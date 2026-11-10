@@ -23,11 +23,11 @@ Envoi réseau (P07), logique de séance (P08).
 - Les fichiers de données sont créés en 0600 dans un dossier 0700.
 
 ## Tâches
-- [ ] Schéma, migrations, accès thread-safe.
-- [ ] `OutboxStore` complet, branché sur `RecordingPipeline` (remplace le sink de test).
-- [ ] Reprise après crash (`release_inflight`, compteurs cohérents).
-- [ ] Quotas, alertes, espace disque.
-- [ ] Commande `emg-agent outbox` (stats, séances à synchroniser).
+- [x] Schéma, migrations, accès thread-safe.
+- [x] `OutboxStore` complet, branché sur `RecordingPipeline` (remplace le sink de test).
+- [x] Reprise après crash (`release_inflight`, compteurs cohérents).
+- [x] Quotas, alertes, espace disque.
+- [x] Commande `emg-agent outbox` (stats, séances à synchroniser).
 
 ## Tests
 - Atomicité : interruption simulée entre bloc et compteur → aucune incohérence.
