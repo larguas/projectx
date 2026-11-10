@@ -189,10 +189,10 @@ async def test_quota_reached_no_data_loss(tmp_path: Path) -> None:
         def huge(_conn: object) -> int:
             return 2 * 1024 * 1024
 
-        setattr(store, "_size_bytes_unlocked", huge)
+        setattr(store, "_size_bytes_unlocked", huge)  # noqa: B010
         with pytest.raises(OutboxFullError):
             await store.enqueue(_make_block(seq=1))
-        setattr(store, "_size_bytes_unlocked", orig)
+        setattr(store, "_size_bytes_unlocked", orig)  # noqa: B010
 
         # le bloc précédent toujours là, aucun perdu
         stats = await store.pending_stats("ses")
