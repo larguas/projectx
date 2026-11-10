@@ -1,0 +1,59 @@
+# Makefile du module PC (sensor-relay) — cibles documentées dans AGENTS.md.
+# À exécuter depuis desktop/sensor-relay/.
+
+UV ?= uv
+
+.PHONY: help install run run-fake fake-backend test test-cov test-hw integration \
+        soak lint format typecheck check sync-protocol build-macos
+
+help: ## Affiche cette aide
+	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-15s\033[0m %s\n", $$1, $$2}'
+
+install: ## uv sync (dépendances runtime + groupe dev)
+	$(UV) sync
+
+run: ## emg-agent daemon (P09 — CLI/daemon complet)
+	$(UV) run emg-agent daemon
+
+run-fake: ## stub : daemon avec capteur simulé et faux backend (implémenté en P08)
+	@echo "run-fake est implémenté en P08 (orchestration de séance, capteur simulé + faux backend)."
+
+fake-backend: ## stub : faux backend local tests/fake_backend (implémenté en P07)
+	@echo "Le faux backend local est implémenté en P07 (client API + uploader)."
+
+test: ## pytest sans hardware/integration/soak
+	$(UV) run pytest
+
+test-cov: ## pytest avec couverture
+	$(UV) run pytest --cov --cov-report=term-missing
+
+test-hw: ## tests avec le vrai capteur
+	$(UV) run pytest -m hardware
+
+integration: ## tests contre le vrai backend
+	$(UV) run pytest -m integration
+
+soak: ## tests de robustesse longs
+	$(UV) run pytest -m soak
+
+lint: ## ruff check
+	$(UV) run ruff check src tests
+
+format: ## ruff format
+	$(UV) run ruff format src tests
+
+typecheck: ## mypy strict (src + tests)
+	$(UV) run mypy src tests
+
+check: lint format-check typecheck test ## vérification complète (CI : lint + format --check + typecheck + tests)
+
+format-check: ## ruff format --check (utilisé par make check / CI)
+	$(UV) run ruff format --check src tests
+
+sync-protocol: ## copie shared/protocol/block.schema.json dans le package
+	mkdir -p src/emg_agent/protocol
+	cp ../../shared/protocol/block.schema.json src/emg_agent/protocol/block.schema.json
+	@echo "block.schema.json copié depuis shared/protocol/ (prérequis P02)."
+
+build-macos: ## stub : .app macOS (implémenté en P14)
+	@echo "Le packaging .app macOS est implémenté en P14 (signature, notarisation, autostart)."

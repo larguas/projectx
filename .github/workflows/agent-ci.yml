@@ -1,0 +1,33 @@
+name: Agent CI (sensor-relay)
+
+# Le module PC est autonome : ce workflow ne se déclenche que sur desktop/**
+# (le CI backend reste dans .github/workflows/ci.yml).
+on:
+  push:
+    branches: [main]
+    paths:
+      - "desktop/**"
+      - ".github/workflows/agent-ci.yml"
+  pull_request:
+    paths:
+      - "desktop/**"
+      - ".github/workflows/agent-ci.yml"
+
+jobs:
+  check:
+    name: make check (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    defaults:
+      run:
+        working-directory: desktop/sensor-relay
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Install dependencies
+        run: make install
+      - name: Check (lint, format --check, typecheck, tests)
+        run: make check
