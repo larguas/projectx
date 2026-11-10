@@ -96,5 +96,5 @@ class SensorAdapterContract:
         await adapter.disconnect()
 
 
-def desc_transport(adapter: SensorAdapter) -> "ConnectionType":
+def desc_transport(adapter: SensorAdapter) -> ConnectionType:
     return ConnectionType.OTHER

@@ -310,7 +310,7 @@ class DeviceManager:
 _T = TypeVar("_T")
 
 
-async def _put_nonblocking(queue: "asyncio.Queue[Any]", item: Any) -> None:
+async def _put_nonblocking(queue: asyncio.Queue[Any], item: Any) -> None:
     try:
         queue.put_nowait(item)
     except asyncio.QueueFull:

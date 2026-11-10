@@ -99,7 +99,7 @@ async def test_two_sensors_simultaneously() -> None:
     c1 = await manager.connect(next(d for d in descs if d.identifier == "s1"))
     c2 = await manager.connect(next(d for d in descs if d.identifier == "s2"))
 
-    async def count(conn: "ManagedConnection") -> int:
+    async def count(conn: ManagedConnection) -> int:
         n = 0
         async for _ in conn.frames():
             n += 1
