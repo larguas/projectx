@@ -1,14 +1,16 @@
-"""P02 — cœur du protocole d'acquisition (protocole v1.0).
+"""P02 — blocs, encodage, séquences, horloge d'acquisition (protocole v1.0).
 
-API publique :
+API publique du cœur de protocole :
 
 - modèles ``Block`` / ``ChannelData`` / ``BlockMetadata`` + enums ;
 - validation par le schéma JSON embarqué (:func:`validate_block`) ;
 - encodage JSON+gzip (:class:`JsonGzipEncoder`) — le binaire reste un stub ;
 - compteurs de séquence par flux (:class:`SequenceCounter`) ;
+- horloge d'acquisition sans dérive cumulée (:class:`AcquisitionClock`) ;
 - en-têtes de version (:func:`headers`).
 """
 
+from emg_agent.protocol.clock import AcquisitionClock
 from emg_agent.protocol.encoding import (
     BinaryEncoder,
     BlockEncoder,
@@ -44,6 +46,7 @@ __all__ = [
     "CLIENT_TYPE",
     "PROTOCOL_VERSION",
     "SCHEMA_FILE_NAME",
+    "AcquisitionClock",
     "BinaryEncoder",
     "Block",
     "BlockEncoder",
