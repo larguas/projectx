@@ -17,12 +17,12 @@ Persistance (P05), envoi (P07), orchestration de séance (P08).
 - **Pipeline** (`pipeline.py`) : `RecordingPipeline.start/stop`, sortie vers une interface `BlockSink` (en P04 : mémoire / fichier JSONL pour les tests ; l'outbox arrive en P05).
 
 ## Tâches
-- [ ] Collector avec file bornée, compteurs de débordement, événements.
-- [ ] Validator : détection de pertes (compteur capteur, sinon écart de temps), bouclage de compteur, doublons, désordre, saturation, signal plat, fréquence mesurée.
-- [ ] Buffer : durée/taille, multi-flux, fermeture de bloc sur trou, vidage final.
-- [ ] Formatter : mappage de canaux configurable, `dropped_samples`, validation contre le schéma (P02).
-- [ ] `QualityReport` consultable en direct (utilisé par le contrôle préalable en P08 et l'UI en P12).
-- [ ] Métriques : trames reçues, blocs produits, échantillons perdus par cause.
+- [x] Collector avec file bornée, compteurs de débordement, événements.
+- [x] Validator : détection de pertes (compteur capteur, sinon écart de temps), bouclage de compteur, doublons, désordre, saturation, signal plat, fréquence mesurée.
+- [x] Buffer : durée/taille, multi-flux, fermeture de bloc sur trou, vidage final.
+- [x] Formatter : mappage de canaux configurable, `dropped_samples`, validation contre le schéma (P02).
+- [x] `QualityReport` consultable en direct (utilisé par le contrôle préalable en P08 et l'UI en P12).
+- [x] Métriques : trames reçues, blocs produits, échantillons perdus par cause.
 
 ## Tests
 - Scénarios Replay avec pertes/doublons/désordre/bouclage : `dropped_samples` exact.
