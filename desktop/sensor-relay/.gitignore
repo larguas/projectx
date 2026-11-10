@@ -1,0 +1,9 @@
+# Environnement et caches du module (déjà couverts par le .gitignore racine,
+# répétés ici pour que le module reste autonome s'il est extrait en repo dédié).
+.venv/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/

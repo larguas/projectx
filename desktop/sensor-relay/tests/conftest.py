@@ -1,0 +1,43 @@
+"""Fixtures communes aux tests du module (P01).
+
+- ``iso_dirs`` (autouse) : redirige TOUS les chemins platformdirs vers un dossier
+  temporaire — aucun test n'écrira dans le vrai home de l'utilisateur ni en CI.
+  Les fonctions sont patchées à l'import de ``platformdirs`` (et non ``sys.platform``)
+  car platformdirs 4.x choisit sa classe plateforme au moment de l'import.
+- Les tests marqués ``macos`` sont auto-skip hors macOS (AGENTS.md).
+"""
+
+from __future__ import annotations
+
+import sys
+from collections.abc import Callable, Iterator
+from pathlib import Path
+
+import platformdirs
+import pytest
+import structlog.contextvars
+
+
+def pytest_runtest_setup(item: pytest.Item) -> None:
+    if "macos" in item.keywords and sys.platform != "darwin":
+        pytest.skip("test réservé à macOS")
+
+
+@pytest.fixture(autouse=True)
+def iso_dirs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Isole les 4 dossiers platformdirs (data/config/log/cache) dans ``tmp_path``."""
+
+    def make_fake(subdir: str) -> Callable[..., str]:
+        def fake(appname: str, appauthor: str | None = None, roaming: bool = False) -> str:
+            return str(tmp_path / subdir / appname)
+
+        return fake
+
+    monkeypatch.setattr(platformdirs, "user_data_dir", make_fake("data"))
+    monkeypatch.setattr(platformdirs, "user_config_dir", make_fake("config"))
+    monkeypatch.setattr(platformdirs, "user_log_dir", make_fake("log"))
+    monkeypatch.setattr(platformdirs, "user_cache_dir", make_fake("cache"))
+
+    structlog.contextvars.clear_contextvars()
+    yield
+    structlog.contextvars.clear_contextvars()
