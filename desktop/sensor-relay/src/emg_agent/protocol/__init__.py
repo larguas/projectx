@@ -5,6 +5,7 @@ API publique :
 - modèles ``Block`` / ``ChannelData`` / ``BlockMetadata`` + enums ;
 - validation par le schéma JSON embarqué (:func:`validate_block`) ;
 - encodage JSON+gzip (:class:`JsonGzipEncoder`) — le binaire reste un stub ;
+- compteurs de séquence par flux (:class:`SequenceCounter`) ;
 - en-têtes de version (:func:`headers`).
 """
 
@@ -31,6 +32,12 @@ from emg_agent.protocol.schema import (
     schema_path,
     validate_block,
 )
+from emg_agent.protocol.sequence import (
+    InMemorySequenceStore,
+    SequenceCounter,
+    SequenceStore,
+    StreamKey,
+)
 from emg_agent.protocol.versions import CLIENT_TYPE, PROTOCOL_VERSION, client_version, headers
 
 __all__ = [
@@ -45,8 +52,12 @@ __all__ = [
     "ChannelData",
     "ConnectionType",
     "DataType",
+    "InMemorySequenceStore",
     "JsonGzipEncoder",
+    "SequenceCounter",
+    "SequenceStore",
     "Source",
+    "StreamKey",
     "client_version",
     "decode_json_gzip",
     "headers",
