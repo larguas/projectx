@@ -21,6 +21,7 @@ from emg_agent import logging as app_logging
 from emg_agent import paths
 from emg_agent.config import Settings, load_config
 from emg_agent.platform import get_platform
+from emg_agent.storage.outbox import OutboxStore, default_db_path
 
 app = typer.Typer(
     name="emg-agent",
@@ -177,3 +178,40 @@ def _system_table() -> Table:
 def main() -> None:
     """Point d'entrée console (``emg-agent``)."""
     app()
+
+
+@app.command()
+def outbox() -> None:
+    """Affiche l'état de l'outbox locale (stats, séances à synchroniser)."""
+    db_path = default_db_path()
+    if not db_path.exists():
+        console.print(f"[yellow]Aucune base outbox trouvée ({db_path}).[/yellow]")
+        return
+
+    async def _run() -> None:
+        store = OutboxStore(db_path)
+        try:
+            await store.startup_recover()
+            stats = await store.pending_stats()
+            size = await store.size_bytes()
+            table = Table(title=f"Outbox — {db_path}")
+            table.add_column("Métrique")
+            table.add_column("Valeur", justify="right")
+            table.add_row("Blocs pending", str(stats.pending_blocks))
+            table.add_row("Échantillons pending", str(stats.pending_samples))
+            table.add_row("Octets pending", str(stats.pending_bytes))
+            table.add_row("Blocs inflight", str(stats.inflight_blocks))
+            table.add_row("Blocs acked", str(stats.acked_blocks))
+            table.add_row("Blocs rejected", str(stats.rejected_blocks))
+            table.add_row("Taille spool (hors acked)", str(size))
+            console.print(table)
+            if stats.sessions_with_unsent:
+                console.print("[bold]Séances à synchroniser :[/bold]")
+                for sid in stats.sessions_with_unsent:
+                    console.print(f"  - {sid}")
+            else:
+                console.print("[green]Aucune séance à synchroniser.[/green]")
+        finally:
+            await store.aclose()
+
+    asyncio.run(_run())
