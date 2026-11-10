@@ -4,9 +4,16 @@ API publique :
 
 - modèles ``Block`` / ``ChannelData`` / ``BlockMetadata`` + enums ;
 - validation par le schéma JSON embarqué (:func:`validate_block`) ;
+- encodage JSON+gzip (:class:`JsonGzipEncoder`) — le binaire reste un stub ;
 - en-têtes de version (:func:`headers`).
 """
 
+from emg_agent.protocol.encoding import (
+    BinaryEncoder,
+    BlockEncoder,
+    JsonGzipEncoder,
+    decode_json_gzip,
+)
 from emg_agent.protocol.models import (
     Block,
     BlockMetadata,
@@ -30,14 +37,18 @@ __all__ = [
     "CLIENT_TYPE",
     "PROTOCOL_VERSION",
     "SCHEMA_FILE_NAME",
+    "BinaryEncoder",
     "Block",
+    "BlockEncoder",
     "BlockMetadata",
     "BlockValidationError",
     "ChannelData",
     "ConnectionType",
     "DataType",
+    "JsonGzipEncoder",
     "Source",
     "client_version",
+    "decode_json_gzip",
     "headers",
     "iso_z",
     "load_schema",
