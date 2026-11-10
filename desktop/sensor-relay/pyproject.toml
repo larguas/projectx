@@ -22,6 +22,8 @@ dependencies = [
     "filelock>=3.13",
     # Numérique (pipeline, P02+)
     "numpy>=1.26",
+    # Validation des blocs contre le schéma JSON partagé (P02)
+    "jsonschema>=4.21",
 ]
 
 [project.scripts]
@@ -35,7 +37,6 @@ dev = [
     "respx>=0.21",
     "ruff>=0.4",
     "mypy>=1.10",
-    "jsonschema>=4.21",
 ]
 
 [build-system]
@@ -77,6 +78,11 @@ python_version = "3.12"
 strict = true
 warn_unreachable = true
 pretty = true
+
+# jsonschema ne fournit pas de marqueur ``py.typed`` : on ignore les imports.
+[[tool.mypy.overrides]]
+module = ["jsonschema", "jsonschema.*", "referencing", "referencing.*"]
+ignore_missing_imports = true
 
 # ---------------------------------------------------------------------------
 # pytest
