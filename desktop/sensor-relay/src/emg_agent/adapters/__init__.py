@@ -7,6 +7,8 @@ from emg_agent.adapters.base import (
     AdapterNotFound,
     SensorAdapter,
 )
+from emg_agent.adapters.replay import ReplayAdapter, ReplayFaults
+from emg_agent.adapters.synthetic import SyntheticAdapter
 from emg_agent.adapters.types import (
     AdapterEvent,
     AdapterEventKind,
@@ -24,8 +26,11 @@ __all__ = [
     "AdapterEventKind",
     "AdapterNotFound",
     "ChannelSpec",
+    "ReplayAdapter",
+    "ReplayFaults",
     "SampleFrame",
     "SensorAdapter",
     "SensorDescriptor",
     "SensorInfo",
+    "SyntheticAdapter",
 ]
