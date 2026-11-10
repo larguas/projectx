@@ -62,7 +62,7 @@ class Settings(BaseSettings):
     #: Durée d'un bloc d'échantillons en millisecondes (protocole, P02).
     block_duration_ms: int = Field(default=200, gt=0)
     #: Taille maximale du spool local en Mo avant purge (P05).
-    spool_max_mb: int = Field(default=512, gt=0)
+    spool_max_mb: int = Field(default=2048, gt=0)
     #: Niveau de log (console + fichier JSON).
     log_level: LogLevel = "INFO"
     #: Port de l'API de contrôle locale (127.0.0.1, P09).
