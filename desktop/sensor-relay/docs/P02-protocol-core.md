@@ -21,12 +21,12 @@ Capteurs réels, réseau, stockage (le compteur persistant est branché en P05).
 - `versions.py` : `PROTOCOL_VERSION`, `client_version()` (métadonnées du package), `headers()` → `X-Protocol-Version`, `X-Client-Version`, `X-Client-Type: pc_agent`.
 
 ## Tâches
-- [ ] Modèles et validation, avec messages d'erreur exploitables.
-- [ ] Copie du schéma dans le package + `make sync-protocol` + test de dérive (copie identique à `shared/`).
-- [ ] `JsonGzipEncoder` + décodeur (pour les tests) ; taille mesurée sur un exemple réaliste.
-- [ ] `SequenceCounter` : strictement croissant, sans trou, reprise via `SequenceStore`.
-- [ ] `AcquisitionClock` : pas de dérive cumulée sur des millions d'échantillons ; coupure = nouveau point d'ancrage explicite.
-- [ ] En-têtes de version.
+- [x] Modèles et validation, avec messages d'erreur exploitables.
+- [x] Copie du schéma dans le package + `make sync-protocol` + test de dérive (copie identique à `shared/`).
+- [x] `JsonGzipEncoder` + décodeur (pour les tests) ; taille mesurée sur un exemple réaliste.
+- [x] `SequenceCounter` : strictement croissant, sans trou, reprise via `SequenceStore`.
+- [x] `AcquisitionClock` : pas de dérive cumulée sur des millions d'échantillons ; coupure = nouveau point d'ancrage explicite.
+- [x] En-têtes de version.
 
 ## Tests
 - Bloc valide accepté par le schéma ; bloc invalide (type, canal vide, taux manquant) refusé.
