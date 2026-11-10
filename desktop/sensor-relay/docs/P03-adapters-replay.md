@@ -20,11 +20,11 @@ BLE et série réels (P10, P11), pipeline (P04).
 - Fixtures de données dans `tests/data/` (échantillon réel anonymisé du spike dès qu'il existe, sinon généré).
 
 ## Tâches
-- [ ] Types et ABC, exceptions typées.
-- [ ] `DeviceManager` avec politique de reconnexion testable (horloge injectable).
-- [ ] `ReplayAdapter` et `SyntheticAdapter` avec injection de fautes.
-- [ ] `tests/adapters/contract.py` : suite de tests que **tout** adaptateur doit passer (découverte, connexion, flux, déconnexion propre, erreurs typées). Réutilisée en P10/P11.
-- [ ] Commande `emg-agent sensors scan --adapter synthetic` (démonstration).
+- [x] Types et ABC, exceptions typées.
+- [x] `DeviceManager` avec politique de reconnexion testable (horloge injectable).
+- [x] `ReplayAdapter` et `SyntheticAdapter` avec injection de fautes.
+- [x] `tests/adapters/contract.py` : suite de tests que **tout** adaptateur doit passer (découverte, connexion, flux, déconnexion propre, erreurs typées). Réutilisée en P10/P11.
+- [x] Commande `emg-agent sensors scan --adapter synthetic` (démonstration).
 
 ## Tests
 - Suite de contrat sur Replay et Synthetic.
