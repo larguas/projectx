@@ -6,6 +6,7 @@ La CLI est un client du cœur headless : aucune logique métier ici.
 
 from __future__ import annotations
 
+import asyncio
 import importlib.metadata
 import importlib.util
 import os
@@ -42,6 +43,44 @@ def _agent_version() -> str:
         return importlib.metadata.version("emg-agent")
     except importlib.metadata.PackageNotFoundError:  # exécution sans installation (dev)
         return "0.0.0+dev"
+
+
+sensors_app = typer.Typer(help="Opérations sur les capteurs.", no_args_is_help=True)
+app.add_typer(sensors_app, name="sensors")
+
+
+def _make_scan_adapter(name: str):  # type: ignore[no-untyped-def]
+    if name == "synthetic":
+        from emg_agent.adapters.synthetic import SyntheticAdapter
+
+        return SyntheticAdapter()
+    if name == "replay":
+        from emg_agent.adapters.replay import ReplayAdapter
+
+        return ReplayAdapter()
+    raise typer.BadParameter(f"Adaptateur inconnu: {name!r} (attendu: synthetic, replay)")
+
+
+@sensors_app.command("scan")
+def sensors_scan(
+    adapter: str = typer.Option("synthetic", "--adapter", help="Adaptateur à utiliser."),
+) -> None:
+    """Détecte les capteurs disponibles via un adaptateur."""
+
+    async def _run() -> None:
+        ad = _make_scan_adapter(adapter)
+        descriptors = await ad.discover()
+        table = Table(title=f"Capteurs détectés ({adapter})")
+        table.add_column("Identifiant")
+        table.add_column("Nom")
+        table.add_column("Transport")
+        for desc in descriptors:
+            table.add_row(desc.identifier, desc.name, desc.transport.value)
+        console.print(table)
+        if not descriptors:
+            err_console.print("[yellow]Aucun capteur détecté.[/yellow]")
+
+    asyncio.run(_run())
 
 
 @app.command()
