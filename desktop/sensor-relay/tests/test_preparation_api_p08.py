@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import AsyncIterator, Callable
+from pathlib import Path
 
 import httpx
 import pytest
@@ -11,12 +12,20 @@ from fastapi import FastAPI
 from emg_agent.authentication.session import AuthSession, SessionAuth
 from emg_agent.authentication.token_store import TokenStore
 from emg_agent.authentication.types import TokenPair
+from emg_agent.adapters.types import ChannelSpec, SampleFrame
+from emg_agent.collector.events import ChannelQuality, QualityReport
+from emg_agent.protocol.models import DataType
 from emg_agent.sessions.preparation import (
+    PreparationError,
+    assess_quality,
     link_device_by_serial,
+    map_channels,
+    probe_quality,
     resolve_setup,
+    run_preflight,
     verify_write_scope,
 )
-from emg_agent.transport.client import BackendClient
+from emg_agent.transport.client import BackendClient, SetupChannel
 from fake_backend.app import FakeBackendState, create_app
 from fake_backend.clock import FakeClock
 
@@ -259,3 +268,161 @@ async def test_link_device_creates_then_reuses(api: BackendClient) -> None:
     second = await link_device_by_serial(api, **kwargs)
     assert second.created is False
     assert second.device.id == first.device.id
+
+
+# --- P08 : mappage canaux et contrôle préalable ------------------------------
+
+
+def _setup_channels(*ids: int) -> list[SetupChannel]:
+    return [SetupChannel(channel_id=i, muscle=f"m{i}") for i in ids]
+
+
+def _sensor_channels(*ids: str) -> list[ChannelSpec]:
+    return [
+        ChannelSpec(id=cid, data_type=DataType.EMG_RAW, units="uV", sample_rate=500.0)
+        for cid in ids
+    ]
+
+
+def test_map_channels_ok() -> None:
+    mapping = map_channels(
+        _setup_channels(0, 1), _sensor_channels("ch0", "ch1"), {0: "ch0", 1: "ch1"}
+    )
+    assert mapping.pairs == ((0, "ch0"), (1, "ch1"))
+
+
+@pytest.mark.parametrize(
+    ("setup_ids", "sensor_ids", "assignment", "needle"),
+    [
+        ([0, 1], ["ch0", "ch1"], {0: "ch0"}, "non mappé"),
+        ([0, 1], ["ch0", "ch1"], {0: "ch0", 1: "ch0"}, "partagé"),
+        ([0], ["ch0"], {0: "nope"}, "canal capteur inconnu : nope"),
+        ([0], ["ch0"], {0: "ch0", 7: "ch0"}, "canal de setup inconnu : 7"),
+    ],
+)
+def test_map_channels_rejected(
+    setup_ids: list[int], sensor_ids: list[str], assignment: dict[int, str], needle: str
+) -> None:
+    with pytest.raises(PreparationError, match=needle):
+        map_channels(_setup_channels(*setup_ids), _sensor_channels(*sensor_ids), assignment)
+
+
+def _report(*, flat: bool = False, dropped: int = 0) -> QualityReport:
+    report = QualityReport()
+    report.inc_frames(200)
+    if dropped:
+        report.add_dropped("gap", dropped)
+    report.set_channel("ch0", ChannelQuality(flat=flat))
+    return report
+
+
+def test_assess_quality_ok() -> None:
+    check = assess_quality(_report())
+    assert check.ok is True
+
+
+def test_assess_quality_flat_rejected() -> None:
+    check = assess_quality(_report(flat=True))
+    assert check.ok is False
+    assert "plat" in check.detail
+
+
+def test_assess_quality_lossy_rejected() -> None:
+    check = assess_quality(_report(dropped=30))  # 30/230 ≈ 13 % > 5 %
+    assert check.ok is False
+    assert "Pertes" in check.detail
+
+
+def test_assess_quality_no_samples_rejected() -> None:
+    check = assess_quality(QualityReport())
+    assert check.ok is False
+    assert "Aucun échantillon" in check.detail
+
+
+@pytest.mark.asyncio
+async def test_probe_quality_collects_samples() -> None:
+    async def stream() -> AsyncIterator[SampleFrame]:
+        for i in range(20):
+            yield SampleFrame(
+                values={"ch0": (float(i % 7) + 1.0,)},
+                host_monotonic_ns=i * 1_000_000,
+                device_counter=i,
+            )
+
+    report = await probe_quality(stream(), duration_s=60.0)
+    assert report.samples_received == 20
+
+
+@pytest.mark.asyncio
+async def test_run_preflight_all_ok(api: BackendClient, tmp_path: Path) -> None:
+    checks = await run_preflight(
+        client=api,
+        clock_skew_ms=12.0,
+        sensor_connected=True,
+        quality_report=_report(),
+        data_dir=tmp_path,
+        spool_max_mb=1,
+    )
+    by_name = {c.name: c for c in checks}
+    assert set(by_name) == {"network", "token", "protocol", "clock", "sensor", "quality", "disk"}
+    assert all(c.ok for c in checks), [(c.name, c.detail) for c in checks]
+
+
+@pytest.mark.asyncio
+async def test_run_preflight_failures_reported(api: BackendClient, tmp_path: Path) -> None:
+    checks = await run_preflight(
+        client=api,
+        clock_skew_ms=9000.0,
+        sensor_connected=False,
+        quality_report=_report(flat=True),
+        data_dir=tmp_path,
+        spool_max_mb=1,
+    )
+    by_name = {c.name: c for c in checks}
+    assert by_name["network"].ok is True
+    assert by_name["token"].ok is True
+    assert by_name["clock"].ok is False
+    assert by_name["sensor"].ok is False
+    assert by_name["quality"].ok is False
+
+
+@pytest.mark.asyncio
+async def test_run_preflight_network_down(tmp_path: Path) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("down")
+
+    client = BackendClient(
+        BASE,
+        client=httpx.AsyncClient(base_url=f"{BASE}/api/v1", transport=httpx.MockTransport(handler)),
+    )
+    try:
+        checks = await run_preflight(
+            client=client,
+            clock_skew_ms=None,
+            sensor_connected=True,
+            quality_report=_report(),
+            data_dir=tmp_path,
+            spool_max_mb=1,
+        )
+    finally:
+        await client.aclose()
+
+    by_name = {c.name: c for c in checks}
+    assert by_name["network"].ok is False
+    assert by_name["token"].ok is False and "Non vérifié" in by_name["token"].detail
+    assert by_name["protocol"].ok is False and "Non vérifié" in by_name["protocol"].detail
+    assert by_name["clock"].ok is True  # inconnu mais non bloquant
+
+
+@pytest.mark.asyncio
+async def test_run_preflight_disk_low(api: BackendClient, tmp_path: Path) -> None:
+    checks = await run_preflight(
+        client=api,
+        clock_skew_ms=None,
+        sensor_connected=True,
+        quality_report=_report(),
+        data_dir=tmp_path,
+        spool_max_mb=10**9,  # 1 To : jamais disponible
+    )
+    by_name = {c.name: c for c in checks}
+    assert by_name["disk"].ok is False
