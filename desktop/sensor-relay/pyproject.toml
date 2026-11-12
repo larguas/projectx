@@ -39,6 +39,8 @@ dev = [
     "mypy>=1.10",
     "fastapi>=0.111",
     "uvicorn>=0.30",
+    # Test de contrat : lecture de backend/openapi.yaml (P07)
+    "pyyaml>=6.0",
 ]
 
 [build-system]
@@ -84,6 +86,11 @@ pretty = true
 # jsonschema ne fournit pas de marqueur ``py.typed`` : on ignore les imports.
 [[tool.mypy.overrides]]
 module = ["jsonschema", "jsonschema.*", "referencing", "referencing.*"]
+ignore_missing_imports = true
+
+# PyYAML (test de contrat P07) ne fournit pas non plus de ``py.typed``.
+[[tool.mypy.overrides]]
+module = ["yaml", "yaml.*"]
 ignore_missing_imports = true
 
 # ---------------------------------------------------------------------------
