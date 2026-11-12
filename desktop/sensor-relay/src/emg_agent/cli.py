@@ -135,7 +135,13 @@ def _make_scan_adapter(name: str):  # type: ignore[no-untyped-def]
         from emg_agent.adapters.ble import BleAdapter
 
         return BleAdapter()
-    raise typer.BadParameter(f"Adaptateur inconnu: {name!r} (attendu: synthetic, replay, ble)")
+    if name == "serial":
+        from emg_agent.adapters.serial import SerialAdapter
+
+        return SerialAdapter()
+    raise typer.BadParameter(
+        f"Adaptateur inconnu: {name!r} (attendu: synthetic, replay, ble, serial)"
+    )
 
 
 @sensors_app.command("scan")
