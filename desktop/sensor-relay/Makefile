@@ -47,7 +47,10 @@ format: ## ruff format
 typecheck: ## mypy strict (src + tests)
 	$(UV) run mypy src tests
 
-check: lint format-check typecheck test ## vérification complète (CI : lint + format --check + typecheck + tests)
+check: lint format-check typecheck test ui-check ## vérification complète (CI : lint + format --check + typecheck + tests + UI)
+
+ui-check: ## lint + tests de l'UI embarquée (P12 ; nécessite node/npm)
+	cd $(UI_DIR) && npm run lint && npx vitest run
 
 format-check: ## ruff format --check (utilisé par make check / CI)
 	$(UV) run ruff format --check src tests
@@ -70,7 +73,7 @@ build-ui: ## build de l'UI embarquée (React+Vite) + copie dans src/emg_agent/ui
 test-ui: ## tests UI (Vitest + Testing Library)
 	cd $(UI_DIR) && npx vitest run
 
-e2e: ## E2E Playwright (connexion → séance → arrêt → fin ; nécessite make fake-backend + build-ui)
+e2e: ## E2E Playwright (connexion → séance → arrêt → fin ; lance faux backend + daemon, nécessite make build-ui)
 	cd $(UI_DIR) && npx playwright test
 
 build-macos: ## stub : .app macOS (implémenté en P14)
