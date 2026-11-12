@@ -25,6 +25,7 @@ dependencies = [
     # Validation des blocs contre le schéma JSON partagé (P02)
     "jsonschema>=4.21",
     "bleak>=3.1.0",
+    "pyserial>=3.5",
 ]
 
 [project.scripts]
@@ -42,6 +43,7 @@ dev = [
     "uvicorn>=0.30",
     # Test de contrat : lecture de backend/openapi.yaml (P07)
     "pyyaml>=6.0",
+    "types-pyserial>=3.5.0.20261104",
 ]
 
 [build-system]
