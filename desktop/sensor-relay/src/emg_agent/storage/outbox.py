@@ -20,7 +20,7 @@ import json
 import os
 import sqlite3
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -673,6 +673,81 @@ class OutboxStore(SequenceStore):
                     """,
                     (local_id, server_id, athlete_id, state, now, now),
                 )
+            finally:
+                conn.close()
+
+        await self._run(_op)
+
+    async def get_local_session(self, local_id: str) -> dict[str, Any] | None:
+        """Ligne ``local_sessions`` (état persisté P08), ou ``None``."""
+
+        def _op() -> dict[str, Any] | None:
+            conn = self._connect()
+            try:
+                row = conn.execute(
+                    "SELECT local_id, server_id, athlete_id, state, created_at, updated_at "
+                    "FROM local_sessions WHERE local_id=?",
+                    (local_id,),
+                ).fetchone()
+                return dict(row) if row is not None else None
+            finally:
+                conn.close()
+
+        return await self._run(_op)
+
+    async def list_local_sessions(
+        self, states: Sequence[str] | None = None
+    ) -> list[dict[str, Any]]:
+        """Séances locales, optionnellement filtrées par état (reprise P08)."""
+
+        def _op() -> list[dict[str, Any]]:
+            conn = self._connect()
+            try:
+                if states is None:
+                    rows = conn.execute(
+                        "SELECT local_id, server_id, athlete_id, state, created_at, updated_at "
+                        "FROM local_sessions ORDER BY updated_at"
+                    ).fetchall()
+                else:
+                    placeholders = ",".join("?" for _ in states)
+                    rows = conn.execute(
+                        f"SELECT local_id, server_id, athlete_id, state, created_at, updated_at "
+                        f"FROM local_sessions WHERE state IN ({placeholders}) ORDER BY updated_at",
+                        tuple(states),
+                    ).fetchall()
+                return [dict(row) for row in rows]
+            finally:
+                conn.close()
+
+        return await self._run(_op)
+
+    async def get_kv(self, key: str) -> str | None:
+        """Valeur du store ``kv`` (contextes de séance P08), ou ``None``."""
+
+        def _op() -> str | None:
+            conn = self._connect()
+            try:
+                row = conn.execute("SELECT value FROM kv WHERE key=?", (key,)).fetchone()
+                return row[0] if row is not None else None
+            finally:
+                conn.close()
+
+        return await self._run(_op)
+
+    async def set_kv(self, key: str, value: str | None) -> None:
+        """Écrit (ou supprime si ``None``) une clé du store ``kv``."""
+
+        def _op() -> None:
+            conn = self._connect()
+            try:
+                if value is None:
+                    conn.execute("DELETE FROM kv WHERE key=?", (key,))
+                else:
+                    conn.execute(
+                        "INSERT INTO kv (key, value) VALUES (?, ?) "
+                        "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                        (key, value),
+                    )
             finally:
                 conn.close()
 
