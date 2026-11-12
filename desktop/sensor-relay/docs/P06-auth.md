@@ -17,9 +17,9 @@ Appels métier (P07), UI de connexion (P12).
 - [x] `authentication/token_store.py` : stockage via `keyring` (Trousseau macOS), clé par serveur (`api_base_url`) ; en l'absence de trousseau : erreur claire (option `--insecure-file-store` réservée au développement, fichier 0600, avertissement visible).
 - [x] `authentication/session.py` : `AuthSession` — rafraîchit avant expiration, **rotation** du refresh (nouvel jeton persisté immédiatement et de façon atomique), verrou « un seul rafraîchissement à la fois », sur `401` : un rafraîchissement puis un nouvel essai, sinon état `reauth_required` (événement, pas de boucle infinie).
 - [x] `httpx.Auth` partagé par tout le client (P07).
-- [ ] CLI : `emg-agent login` (affiche le code et l'URL), `logout` (blacklist côté serveur + suppression locale), `whoami`.
+- [x] CLI : `emg-agent login` (affiche le code et l'URL), `logout` (blacklist côté serveur + suppression locale), `whoami`.
 - [x] **Faux backend** `tests/fake_backend/` (FastAPI) : endpoints d'authentification, avec injection de pannes (révocation, expiration). Sera étendu en P07/P08 ; commande `make fake-backend`.
-- [ ] Jamais de jeton ni de `device_code` dans les logs (test).
+- [x] Jamais de jeton ni de `device_code` dans les logs (test).
 
 ## Tests
 - Flux complet contre le faux backend ; `slow_down` (intervalle augmenté), refus, code expiré, annulation.
