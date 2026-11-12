@@ -9,12 +9,14 @@ from __future__ import annotations
 import asyncio
 import importlib.metadata
 import importlib.util
+import json
 import os
 import platform as python_platform
 import sys
 import time
 from collections.abc import Sequence
-from typing import Any
+from pathlib import Path
+from typing import Any, cast
 
 import httpx
 import typer
@@ -129,7 +131,11 @@ def _make_scan_adapter(name: str):  # type: ignore[no-untyped-def]
         from emg_agent.adapters.replay import ReplayAdapter
 
         return ReplayAdapter()
-    raise typer.BadParameter(f"Adaptateur inconnu: {name!r} (attendu: synthetic, replay)")
+    if name == "ble":
+        from emg_agent.adapters.ble import BleAdapter
+
+        return BleAdapter()
+    raise typer.BadParameter(f"Adaptateur inconnu: {name!r} (attendu: synthetic, replay, ble)")
 
 
 @sensors_app.command("scan")
@@ -150,6 +156,111 @@ def sensors_scan(
         console.print(table)
         if not descriptors:
             err_console.print("[yellow]Aucun capteur détecté.[/yellow]")
+
+    asyncio.run(_run())
+
+
+@sensors_app.command("info")
+def sensors_info(
+    adapter: str = typer.Option("ble", "--adapter", help="Adaptateur à utiliser."),
+    identifier: str | None = typer.Option(None, help="Identifiant du capteur (sinon le 1er)."),
+) -> None:
+    """Connecte au capteur et affiche ses informations (modèle, série, firmware, canaux)."""
+
+    async def _run() -> None:
+        ad = _make_scan_adapter(adapter)
+        descriptors = await ad.discover()
+        if not descriptors:
+            err_console.print("[yellow]Aucun capteur détecté.[/yellow]")
+            raise typer.Exit(code=1)
+        desc = next(
+            (d for d in descriptors if d.identifier == identifier),
+            descriptors[0],
+        )
+        info = await ad.connect(desc)
+        table = Table(title=f"Capteur {desc.name} ({desc.identifier})")
+        table.add_column("Champ")
+        table.add_column("Valeur")
+        table.add_row("modèle", info.model_code)
+        table.add_row("numéro de série", info.serial_number or "—")
+        table.add_row("firmware", info.firmware or "—")
+        for ch in info.channels:
+            rate = f"{ch.sample_rate:g} Hz" if ch.sample_rate else "—"
+            table.add_row(f"canal {ch.id}", f"{ch.data_type.value} / {rate}")
+        console.print(table)
+        await ad.disconnect()
+
+    asyncio.run(_run())
+
+
+@sensors_app.command("dump")
+def sensors_dump(
+    adapter: str = typer.Option("ble", "--adapter", help="Adaptateur à utiliser."),
+    seconds: float = typer.Option(30.0, "--seconds", min=1.0, help="Durée d'enregistrement."),
+    out: str = typer.Option("dump.npz", "--out", help="Fichier .npz de sortie."),
+) -> None:
+    """Enregistre le flux brut localement (.npz), sans backend — remplace le script du spike."""
+
+    async def _run() -> None:
+        import numpy as np
+
+        out_path = Path(out)
+
+        ad = _make_scan_adapter(adapter)
+        descriptors = await ad.discover()
+        if not descriptors:
+            err_console.print("[yellow]Aucun capteur détecté.[/yellow]")
+            raise typer.Exit(code=1)
+        info = await ad.connect(descriptors[0])
+        console.print(f"Enregistrement de {seconds:g} s vers {out_path} …")
+
+        stop_at = asyncio.get_running_loop().time() + seconds
+        chunks: dict[str, list[float]] = {ch.id: [] for ch in info.channels}
+        counters: list[int] = []
+        host_ns: list[int] = []
+
+        async def _drain() -> None:
+            async for frame in ad.stream():
+                for channel_id, values in frame.values.items():
+                    chunks.setdefault(channel_id, []).extend(values)
+                if frame.device_counter is not None:
+                    counters.append(frame.device_counter)
+                host_ns.append(frame.host_monotonic_ns)
+                if asyncio.get_running_loop().time() >= stop_at:
+                    return
+
+        await _drain()
+        await ad.disconnect()
+
+        from numpy.typing import NDArray
+
+        arrays: dict[str, NDArray[Any]] = {
+            "device_counter": np.asarray(counters, dtype=np.int64),
+            "host_monotonic_ns": np.asarray(host_ns, dtype=np.int64),
+        }
+        for channel_id, values in chunks.items():
+            arrays[channel_id] = np.asarray(values, dtype=np.float64)
+        info_payload = {
+            "model_code": info.model_code,
+            "serial_number": info.serial_number,
+            "firmware": info.firmware,
+            "channels": [
+                {"id": ch.id, "data_type": ch.data_type.value, "units": ch.units}
+                for ch in info.channels
+            ],
+        }
+        arrays["metadata"] = np.array(
+            json.dumps({"adapter": adapter, "info": info_payload}), dtype=object
+        )
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+
+        def _save() -> None:
+            # cast : les stubs numpy ne modélisent pas ``**dict[str, NDArray]``.
+            np.savez_compressed(out_path, **cast("dict[str, Any]", arrays))
+
+        await asyncio.get_running_loop().run_in_executor(None, _save)
+        total = sum(len(v) for v in chunks.values())
+        console.print(f"✓ {total} échantillons écrits dans {out_path}")
 
     asyncio.run(_run())
 
@@ -224,6 +335,22 @@ def doctor() -> None:
             warnings.append(f"{module_name} non installé (requis en {feature})")
         optional_table.add_row(module_name, "installé" if installed else "absent", feature)
     console.print(optional_table)
+
+    # Bluetooth (P10) : état du contrôleur + rappel de permission macOS.
+    from emg_agent.platform.base import BluetoothStatus
+
+    bt = get_platform().bluetooth_status()
+    bt_labels = {"available": "✓ allumé", "unavailable": "✗ éteint", "unknown": "? inconnu"}
+    bt_table = Table(title="Bluetooth")
+    bt_table.add_column("État")
+    bt_table.add_row(bt_labels[bt.value])
+    console.print(bt_table)
+    if sys.platform == "darwin" and bt is not BluetoothStatus.AVAILABLE:
+        warnings.append(
+            "Bluetooth indisponible ou inconnu : le scan BLE ne trouvera rien. "
+            "Sous macOS, autoriser aussi la permission Bluetooth de l'application "
+            "qui lance Python (Réglages Système → Confidentialité et sécurité → Bluetooth)."
+        )
 
     for warning in warnings:
         err_console.print(f"[yellow]⚠[/yellow] {warning}")

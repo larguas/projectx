@@ -1,11 +1,11 @@
-"""Implémentation macOS : ``open``, ``osascript``, ``caffeinate``.
+"""Implémentation macOS : ``open``, ``osascript``, ``caffeinate``, Bluetooth.
 
-Autostart et Bluetooth sont des **stubs documentés** : implémentés en P14
-(LaunchAgent) et P10 (état du capteur BLE), pas avant.
+L'autostart est un **stub documenté** : implémenté en P14 (LaunchAgent), pas avant.
 """
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import subprocess
@@ -89,5 +89,27 @@ class MacosPlatform:
         return False
 
     def bluetooth_status(self) -> BluetoothStatus:
-        # Stub : interrogé réellement en P10 avec le capteur BLE.
-        return BluetoothStatus.UNKNOWN
+        """État du contrôleur Bluetooth via ``system_profiler`` (P10).
+
+        L'appel est lent (~2 s) : à n'invoquer que depuis un contexte synchrone
+        ou un exécuteur, jamais dans la boucle asyncio.
+        """
+        try:
+            proc = subprocess.run(
+                ["system_profiler", "SPBluetoothDataType", "-json"],
+                capture_output=True,
+                text=True,
+                timeout=10,
+                check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            _log.warning("bluetooth_status : system_profiler indisponible : %s", exc)
+            return BluetoothStatus.UNKNOWN
+        if proc.returncode != 0:
+            return BluetoothStatus.UNKNOWN
+        try:
+            data = json.loads(proc.stdout)
+            state = data["SPBluetoothDataType"][0]["controller"]["state"]
+        except (json.JSONDecodeError, KeyError, IndexError, TypeError):
+            return BluetoothStatus.UNKNOWN
+        return BluetoothStatus.AVAILABLE if state == "on" else BluetoothStatus.UNAVAILABLE
