@@ -433,8 +433,14 @@ class BackendClient:
 
     async def protocol(self) -> ProtocolInfo:
         """``GET /protocol/`` — versions et limites (public)."""
+        info, _ = await self.protocol_with_headers()
+        return info
+
+    async def protocol_with_headers(self) -> tuple[ProtocolInfo, dict[str, str]]:
+        """``GET /protocol/`` + en-têtes de réponse (clés normalisées en minuscules)."""
         response = await self._get("/protocol/")
-        return ProtocolInfo.model_validate(response.json())
+        headers = {key.lower(): value for key, value in response.headers.items()}
+        return ProtocolInfo.model_validate(response.json()), headers
 
     async def me(self) -> MeProfile:
         response = await self._get("/users/me/")
