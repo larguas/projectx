@@ -33,6 +33,7 @@ from emg_agent.transport.client import (
     RateLimited,
     ServerError,
 )
+from emg_agent.transport.connection import ConnectionManager, ConnectionState
 
 #: Raisons de rejet considérées comme permanentes (problème de contenu).
 PERMANENT_REASONS: frozenset[str] = frozenset(
@@ -102,12 +103,14 @@ class Uploader:
         max_attempts: int = 10,
         poll_interval: float = 2.0,
         on_alert: Callable[[str], None] | None = None,
+        connection: ConnectionManager | None = None,
     ) -> None:
         self._client = client
         self._outbox = outbox
         self._max_attempts = max_attempts
         self._poll_interval = poll_interval
         self._on_alert = on_alert or (lambda _message: None)
+        self._connection = connection
         self._limits: ProtocolInfo | None = None
 
     @property
@@ -125,6 +128,11 @@ class Uploader:
         """Un passage complet sur la séance : réclame et envoie tous les lots."""
         logger = structlog.get_logger()
         result = UploadResult()
+        if (
+            self._connection is not None
+            and self._connection.state is ConnectionState.REAUTH_REQUIRED
+        ):
+            return result  # Aucune requête tant que l'authentification n'est pas rétablie.
         # Réessais transitoires du passage précédent + reprise après crash.
         await self._outbox.release_inflight(session_id)
         if self._limits is None:
@@ -210,6 +218,11 @@ class Uploader:
         logger.info("uploader.purge", session_id=session_id, purgees=purged)
         return PurgeResult(purged=purged)
 
+    def _report_failure(self, exc: BackendError) -> None:
+        """Signale l'échec au Connection Manager (si présent)."""
+        if self._connection is not None:
+            self._connection.record_failure(exc)
+
     async def _send_group(
         self,
         session_id: str,
@@ -231,6 +244,7 @@ class Uploader:
         try:
             receipt = await self._client.send_blocks(session_id, blocks)
         except Conflict as exc:
+            # 409 : le backend répond — la connexion reste en ligne.
             # Contenu différent pour une séquence déjà reçue : quarantaine + alerte.
             for seq in by_seq:
                 await self._outbox.mark_rejected(session_id, seq, f"conflict_409: {exc}")
@@ -244,12 +258,17 @@ class Uploader:
             logger.warning(
                 "uploader.rate_limited", session_id=session_id, retry_after=exc.retry_after
             )
+            self._report_failure(exc)
             result.stopped_early = True
             return
         except (NetworkError, ServerError) as exc:
             logger.warning("uploader.erreur_envoi", session_id=session_id, erreur=str(exc))
+            self._report_failure(exc)
             result.stopped_early = True
             return
+
+        if self._connection is not None:
+            self._connection.record_success(receipt.server_time)
 
         acked_seqs = [*receipt.received, *receipt.duplicates]
         if acked_seqs:

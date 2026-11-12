@@ -15,7 +15,8 @@ import pytest
 
 from emg_agent.protocol.models import make_block
 from emg_agent.storage.outbox import OutboxStore
-from emg_agent.transport.client import BackendClient
+from emg_agent.transport.client import AuthRequired, BackendClient
+from emg_agent.transport.connection import ConnectionManager
 from emg_agent.transport.uploader import Uploader, is_permanent_rejection
 
 BASE = "http://backend.test/api/v1"
@@ -353,6 +354,27 @@ async def test_run_loop_pumps_until_stop(outbox: OutboxStore) -> None:
     stop.set()
     await task
     assert _status_counts(outbox).get("acked") == 2
+
+
+@pytest.mark.asyncio
+async def test_reauth_required_skips_sending(outbox: OutboxStore) -> None:
+    await outbox.enqueue(_block(0))  # type: ignore[arg-type]
+    posts = {"n": 0}
+
+    def data(_request: httpx.Request) -> httpx.Response:
+        posts["n"] += 1
+        return httpx.Response(200, json=_receipt(received=[0]))
+
+    client = make_client({"/api/v1/sessions/s1/data/": data})
+    manager = ConnectionManager(client)
+    manager.record_failure(AuthRequired("401"))
+    uploader = Uploader(client, outbox, connection=manager)
+    result = await uploader.pump_session("s1")
+    assert posts["n"] == 0 and _status_counts(outbox).get("inflight", 0) == 0
+
+    manager.reset_reauth()
+    result = await uploader.pump_session("s1")
+    assert posts["n"] == 1 and result.acked == 1
 
 
 # -- rétention / purge -------------------------------------------------------
