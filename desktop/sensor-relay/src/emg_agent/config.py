@@ -14,6 +14,7 @@ Aucun secret ne vit ici : les jetons vont dans le trousseau OS (P06).
 from __future__ import annotations
 
 import tomllib
+from pathlib import Path
 from typing import Any, Literal
 
 from pydantic import Field, HttpUrl, field_validator
@@ -93,3 +94,47 @@ def load_config(**overrides: Any) -> Settings:
         et points d'entrée qui construisent une config ad hoc).
     """
     return Settings(**overrides)
+
+
+#: Champs persistés par :func:`save_config` (scalars de ``Settings``).
+_PERSISTED_FIELDS: tuple[str, ...] = (
+    "api_base_url",
+    "web_base_url",
+    "block_duration_ms",
+    "spool_max_mb",
+    "log_level",
+    "control_port",
+)
+
+
+def _toml_value(value: object) -> str:
+    """Sérialise une valeur scalar en TOML (str, int, bool)."""
+    if isinstance(value, str):
+        escaped = value.replace("\\", "\\\\").replace('"', '\\"')
+        return f'"{escaped}"'
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, int):
+        return str(value)
+    raise TypeError(f"Valeur non persistable : {value!r}")
+
+
+def save_config(settings: Settings) -> Path:
+    """Persiste la configuration dans le fichier TOML utilisateur (P12).
+
+    Réécrit la table ``[emgagent]`` complète avec les champs scalars ; les
+    valeurs ``None`` sont omises (le lecteur traite l'absence comme le défaut).
+    Le fichier est créé si absent ; seules les clés connues sont écrites.
+    """
+    path = paths.config_file_path()
+    lines: list[str] = ["[emgagent]"]
+    for name in _PERSISTED_FIELDS:
+        value = getattr(settings, name)
+        if value is None:
+            continue
+        if not isinstance(value, (str, int, bool)):  # ex. HttpUrl → str
+            value = str(value)
+        lines.append(f"{name} = {_toml_value(value)}")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path

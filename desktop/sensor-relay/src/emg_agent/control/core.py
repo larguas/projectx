@@ -29,8 +29,9 @@ from emg_agent.authentication.device_flow import (
 )
 from emg_agent.authentication.session import AuthSession, SessionAuth
 from emg_agent.authentication.token_store import TokenStore
-from emg_agent.config import Settings
+from emg_agent.config import Settings, save_config
 from emg_agent.devices.manager import DeviceManager, ManagedConnection
+from emg_agent.platform import get_platform
 from emg_agent.sessions.controller import SessionState
 from emg_agent.sessions.events import EventBus, SessionEventKind
 from emg_agent.sessions.orchestrator import (
@@ -52,6 +53,14 @@ class LoginState:
     user_code: str | None = None
     verification_uri: str | None = None
     error: str | None = None
+
+
+def _autostart_enabled() -> bool:
+    """État de l'autostart (implémenté en P14) ; ``False`` si non géré."""
+    try:
+        return get_platform().autostart_is_enabled()
+    except NotImplementedError:
+        return False
 
 
 class AgentCore:
@@ -556,6 +565,52 @@ class AgentCore:
     async def retry_rejected(self, session_id: str | None = None) -> int:
         """Relance les blocs rejetés en les remettant en attente (P09)."""
         return await self.outbox.release_inflight(session_id)
+
+    # -- réglages (P12) -------------------------------------------------------------
+
+    def settings_view(self) -> dict[str, Any]:
+        """Réglages courants pour l'UI locale (P12)."""
+        return {
+            "api_base_url": str(self.config.api_base_url).rstrip("/"),
+            "web_base_url": (
+                str(self.config.web_base_url).rstrip("/") if self.config.web_base_url else None
+            ),
+            "block_duration_ms": self.config.block_duration_ms,
+            "spool_max_mb": self.config.spool_max_mb,
+            "autostart_enabled": _autostart_enabled(),
+        }
+
+    async def update_settings(
+        self,
+        *,
+        api_base_url: str | None = None,
+        web_base_url: str | None = None,
+        block_duration_ms: int | None = None,
+        spool_max_mb: int | None = None,
+    ) -> dict[str, Any]:
+        """Met à jour et persiste les réglages (P12).
+
+        ``block_duration_ms`` / ``spool_max_mb`` s'appliquent immédiatement
+        (lis au démarrage de séance / dans la boucle de purge).
+        ``api_base_url`` est seulement persisté : le client transport étant
+        déjà construit, il prend effet au redémarrage du daemon.
+        """
+        data = self.config.model_dump(mode="json")
+        if api_base_url is not None:
+            data["api_base_url"] = api_base_url
+        if web_base_url is not None:
+            data["web_base_url"] = web_base_url
+        if block_duration_ms is not None:
+            data["block_duration_ms"] = block_duration_ms
+        if spool_max_mb is not None:
+            data["spool_max_mb"] = spool_max_mb
+        new_config = Settings(**data)  # validation complète (URL, bornes)
+        await asyncio.to_thread(save_config, new_config)
+        restart_for: list[str] = []
+        if api_base_url is not None and str(new_config.api_base_url) != self.base_url:
+            restart_for.append("api_base_url")
+        self.config = new_config
+        return {"settings": self.settings_view(), "restart_required_for": restart_for}
 
     # -- diagnostics --------------------------------------------------------------
 

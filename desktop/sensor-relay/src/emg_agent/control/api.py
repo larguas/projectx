@@ -10,12 +10,14 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 import json
+import mimetypes
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
+from pathlib import Path
 from typing import Any
 
 from fastapi import Depends, FastAPI, HTTPException, Request, WebSocket
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
 from pydantic import BaseModel, Field
 from starlette.requests import HTTPConnection
 from starlette.websockets import WebSocketState
@@ -25,6 +27,7 @@ from emg_agent.control.core import AgentCore, ControlError
 from emg_agent.sessions.events import SessionEvent
 from emg_agent.sessions.orchestrator import MARKER_KINDS
 from emg_agent.transport.client import BackendError
+from emg_agent.ui.static import static_dir
 
 
 class SessionRequest(BaseModel):
@@ -47,6 +50,25 @@ class RetryRequest(BaseModel):
     """Corps de ``POST /v1/outbox/retry`` (séance optionnelle)."""
 
     session_id: str | None = None
+
+
+class SettingsRequest(BaseModel):
+    """Corps de ``PUT /v1/settings`` : mise à jour partielle (P12).
+
+    Seuls les champs non nuls sont appliqués ; la validation complète est
+    faite par :class:`~emg_agent.config.Settings` dans le cœur.
+    """
+
+    api_base_url: str | None = None
+    web_base_url: str | None = None
+    block_duration_ms: int | None = Field(default=None, gt=0)
+    spool_max_mb: int | None = Field(default=None, gt=0)
+
+
+def _media_type(path: Path) -> str:
+    """Type MIME d'un asset statique (défaut : ``application/octet-stream``)."""
+    guessed, _ = mimetypes.guess_type(path.name)
+    return guessed or "application/octet-stream"
 
 
 def create_app(core: AgentCore, *, token: str | None = None) -> FastAPI:
@@ -77,6 +99,11 @@ def create_app(core: AgentCore, *, token: str | None = None) -> FastAPI:
             return
         if not security.host_allowed(request.headers.get("host")):
             raise HTTPException(status_code=403, detail="Host non autorisé")
+        # P12 — UI embarquée : la page et son amorçage (/ui/config) sont servis
+        # en loopback sans jeton ; sans en-têtes CORS, aucun site tiers ne peut
+        # lire ces réponses (le navigateur bloque la lecture cross-origin).
+        if request.url.path == "/ui" or request.url.path.startswith("/ui/"):
+            return
         if not security.origin_allowed(request.headers.get("origin")):
             raise HTTPException(status_code=403, detail="Origin non autorisée")
         provided = security.bearer_from_header(request.headers.get("authorization"))
@@ -271,6 +298,11 @@ def create_app(core: AgentCore, *, token: str | None = None) -> FastAPI:
             )
         return await core.add_marker(body.kind, body.text)
 
+    @app.get("/v1/markers/kinds")
+    async def markers_kinds() -> dict[str, Any]:
+        """Types de marqueurs valides (P12 — l'UI ne duplique pas la liste)."""
+        return {"kinds": list(MARKER_KINDS)}
+
     # -- outbox -----------------------------------------------------------------------
 
     @app.get("/v1/outbox")
@@ -281,6 +313,56 @@ def create_app(core: AgentCore, *, token: str | None = None) -> FastAPI:
     async def outbox_retry(body: RetryRequest) -> dict[str, Any]:
         count = await core.retry_rejected(body.session_id)
         return {"released": count}
+
+    # -- réglages (P12) ---------------------------------------------------------------
+
+    @app.get("/v1/settings")
+    async def settings_get() -> dict[str, Any]:
+        return core.settings_view()
+
+    @app.put("/v1/settings")
+    async def settings_put(body: SettingsRequest) -> dict[str, Any]:
+        return await core.update_settings(
+            api_base_url=body.api_base_url,
+            web_base_url=body.web_base_url,
+            block_duration_ms=body.block_duration_ms,
+            spool_max_mb=body.spool_max_mb,
+        )
+
+    # -- UI locale (P12) -----------------------------------------------------------------
+
+    @app.get("/ui", include_in_schema=False)
+    async def ui_root() -> RedirectResponse:
+        """Racine de l'UI embarquée : redirige vers ``/ui/`` (index.html)."""
+        return RedirectResponse(url="/ui/", status_code=307)
+
+    @app.get("/ui/config")
+    async def ui_config() -> dict[str, Any]:
+        """Amorçage de l'UI embarquée : jeton local.
+
+        Pas d'en-tête Bearer requis — la page n'a pas encore de jeton. La
+        barrière Host loopback suffit : sans CORS, aucun site tiers ne peut
+        lire cette réponse (le navigateur bloque la lecture cross-origin).
+        """
+        return {"token": expected_token}
+
+    @app.get("/ui/{path:path}", response_model=None)
+    async def ui_static(path: str) -> FileResponse | JSONResponse:
+        """Sert l'UI statique embarquée (buildée par ``make build-ui``)."""
+        base = static_dir()
+        if base is None:
+            return JSONResponse(
+                status_code=404,
+                content={"detail": "UI locale non construite — exécutez `make build-ui`."},
+            )
+        target = (base / path).resolve() if path else base / "index.html"
+        if not target.is_relative_to(base) or not target.is_file():
+            # SPA : chemin sans extension inconnu → index.html ; sinon 404.
+            if path and "." not in Path(path).name:
+                target = base / "index.html"
+            else:
+                return JSONResponse(status_code=404, content={"detail": "Fichier introuvable."})
+        return FileResponse(target, media_type=_media_type(target))
 
     # -- live --------------------------------------------------------------------------
 

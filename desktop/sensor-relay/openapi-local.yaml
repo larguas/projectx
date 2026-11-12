@@ -28,6 +28,7 @@ tags:
   - name: session
   - name: outbox
   - name: stream
+  - name: ui
 
 paths:
   /v1/status:
@@ -228,6 +229,13 @@ paths:
         "400": {description: Type de marqueur inconnu.}
         "409": {description: Aucune séance active.}
 
+  /v1/markers/kinds:
+    get:
+      tags: [session]
+      summary: Types de marqueurs valides (P12)
+      responses:
+        "200": {description: Liste des kinds.}
+
   /v1/outbox:
     get:
       tags: [outbox]
@@ -256,6 +264,60 @@ paths:
       summary: WebSocket de signal décimé pour l'UI (4404 si aucune séance)
       responses:
         "200": {description: Connexion WebSocket acceptée.}
+
+  /v1/settings:
+    get:
+      tags: [system]
+      summary: Réglages courants (P12)
+      responses:
+        "200": {description: Réglages + état d'autostart.}
+    put:
+      tags: [system]
+      summary: Met à jour et persiste les réglages (P12)
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                api_base_url: {type: ["string", "null"]}
+                web_base_url: {type: ["string", "null"]}
+                block_duration_ms: {type: ["integer", "null"], minimum: 1}
+                spool_max_mb: {type: ["integer", "null"], minimum: 1}
+      responses:
+        "200": {description: Réglages appliqués (+ redémarrage requis le cas échéant).}
+        "422": {description: Valeur invalide.}
+
+  /ui:
+    get:
+      tags: [ui]
+      summary: Racine de l'UI embarquée — redirige vers /ui/ (P12)
+      responses:
+        "307": {description: Redirection vers /ui/.}
+
+  /ui/config:
+    get:
+      tags: [ui]
+      summary: Amorçage de l'UI embarquée — jeton local (P12)
+      description: >-
+        Exempté du jeton Bearer : servi en loopback uniquement, sans CORS,
+        aucun site tiers ne peut lire la réponse.
+      responses:
+        "200": {description: Jeton de contrôle locale.}
+
+  /ui/{path:path}:
+    get:
+      tags: [ui]
+      summary: UI statique embarquée (P12, buildée par make build-ui)
+      parameters:
+        - name: path
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        "200": {description: Asset statique (ou index.html).}
+        "404": {description: UI non construite ou fichier introuvable.}
 
 components:
   securitySchemes:
