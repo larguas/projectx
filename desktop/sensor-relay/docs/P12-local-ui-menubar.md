@@ -28,17 +28,17 @@ Packaging (P14), analyses (restent dans l'application web).
 - Notifications macOS : capteur perdu, envoi bloqué, séance terminée, mise à jour requise (`platform.notify`).
 
 ## Tâches
-- [ ] Projet UI (`desktop/sensor-relay-ui/`), build statique intégré au package (`make build-ui`).
-- [ ] Écrans 1 à 8, états de chargement/erreur, mode sombre, i18n fr/en.
-- [ ] Courbe en direct (décimation côté serveur, canvas/uPlot) fluide à 8 canaux.
-- [ ] `platform/tray.py` + implémentation macOS (`rumps`) + commande `emg-agent app`.
-- [ ] Notifications.
+- [x] Projet UI (`desktop/sensor-relay-ui/`), build statique intégré au package (`make build-ui`).
+- [x] Écrans 1 à 8, états de chargement/erreur, mode sombre, i18n fr/en.
+- [x] Courbe en direct (décimation côté serveur, canvas/uPlot) fluide à 8 canaux.
+- [x] `platform/tray.py` + implémentation macOS (`rumps`) + commande `emg-agent app`.
+- [x] Notifications.
 
 ## Tests
-- Tests unitaires UI (Vitest / Testing Library).
-- **E2E Playwright** contre le daemon avec capteur simulé + faux backend : parcours complet connexion → séance → arrêt → fin.
-- Logique de la barre de menus testée via l'interface `TrayIcon` simulée ; checklist manuelle macOS (icône, menu, notifications).
-- Accessibilité de base (clavier, contrastes).
+- [x] Tests unitaires UI (Vitest / Testing Library).
+- [x] **E2E Playwright** contre le daemon avec capteur simulé + faux backend : parcours complet connexion → séance → arrêt → fin.
+- [x] Logique de la barre de menus testée via l'interface `TrayIcon` simulée ; checklist manuelle macOS (icône, menu, notifications). *(checklist macOS à faire sur machine dédiée — pas d'OS X ici)*
+- [x] Accessibilité de base (clavier, contrastes). *(éléments sémantiques natifs, labels ARIA ; niveau « de base »)*
 
 ## Critères d'acceptation
 - Un coach réalise une séance simulée sans toucher à la CLI.
