@@ -823,8 +823,9 @@ def create_app(state: FakeBackendState | None = None) -> FastAPI:
     # --- Appareils ------------------------------------------------------------
 
     @app.get("/api/v1/device-models/")
-    async def list_device_models() -> JSONResponse:
-        return JSONResponse(content=device_models)
+    async def list_device_models(page: int = 1, page_size: int = 50) -> JSONResponse:
+        # Paginé comme le vrai backend (DEFAULT_PAGINATION_CLASS global).
+        return JSONResponse(content=_paginate(device_models, page, page_size))
 
     @app.get("/api/v1/devices/")
     async def list_devices(page: int = 1, page_size: int = 50) -> JSONResponse:

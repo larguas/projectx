@@ -12,14 +12,19 @@ import importlib.util
 import os
 import platform as python_platform
 import sys
+import time
+from collections.abc import Sequence
+from typing import Any
 
 import httpx
 import typer
 from rich.console import Console
+from rich.progress import Progress
 from rich.table import Table
 
 from emg_agent import logging as app_logging
 from emg_agent import paths
+from emg_agent.adapters.base import SensorAdapter
 from emg_agent.authentication.device_flow import (
     AccessDeniedError,
     CodeExpiredError,
@@ -36,6 +41,9 @@ from emg_agent.authentication.token_store import (
     TokenStoreError,
 )
 from emg_agent.config import Settings, load_config
+from emg_agent.control import runtime, security
+from emg_agent.control.core import AgentCore
+from emg_agent.control.daemon import DaemonAlreadyRunning, run_daemon
 from emg_agent.platform import get_platform
 from emg_agent.storage.outbox import OutboxStore, default_db_path
 
@@ -235,6 +243,319 @@ def _system_table() -> Table:
     table.add_row("OS", f"{sys.platform} ({python_platform.system()})")
     table.add_row("plateforme", type(get_platform()).__name__)
     return table
+
+
+# ---------------------------------------------------------------------------
+# P09 — daemon + client de l'API locale
+# ---------------------------------------------------------------------------
+
+
+def _local_api() -> tuple[str, str]:
+    """``(base_url, jeton)`` du daemon local (fichier d'exécution)."""
+    info = runtime.read_runtime()
+    if info is None or not runtime.pid_alive(info.pid):
+        err_console.print("[red]✗ Daemon local non détecté. Lancez `emg-agent daemon`.[/red]")
+        raise typer.Exit(code=1)
+    return f"http://127.0.0.1:{info.port}", security.load_or_create_token()
+
+
+async def _api_request(
+    method: str,
+    path: str,
+    *,
+    base: str,
+    token: str,
+    json_body: dict[str, object] | None = None,
+) -> dict[str, Any]:
+    """Requête simple vers l'API locale (erreur → message clair + sortie 1)."""
+    headers = {"Authorization": f"Bearer {token}"}
+    async with httpx.AsyncClient(base_url=base, timeout=15.0) as client:
+        resp = await client.request(method, path, headers=headers, json=json_body)
+    if resp.status_code >= 400:
+        try:
+            detail: object = resp.json().get("detail", resp.text)
+        except Exception:
+            detail = resp.text
+        err_console.print(f"[red]✗ API locale {resp.status_code} : {detail}[/red]")
+        raise typer.Exit(code=1)
+    if not resp.content:
+        return {}
+    data: dict[str, Any] = resp.json()
+    return data
+
+
+def _daemon_args(fake: bool) -> tuple[Settings, Sequence[SensorAdapter]]:
+    """Configuration + adaptateurs du daemon (``--fake`` : capteur simulé)."""
+    overrides: dict[str, object] = {}
+    if fake:
+        overrides["api_base_url"] = "http://127.0.0.1:8100"
+    settings = load_config(**overrides)
+    adapters: Sequence[SensorAdapter] = ()
+    if fake:
+        from emg_agent.adapters.synthetic import SyntheticAdapter
+
+        adapters = (SyntheticAdapter(),)
+    return settings, adapters
+
+
+@app.command()
+def daemon(
+    fake: bool = typer.Option(False, "--fake", help="Capteur simulé + faux backend (port 8100)."),
+    port: int | None = typer.Option(
+        None, "--port", help="Port de l'API locale (défaut : configuration)."
+    ),
+) -> None:
+    """Démarre le daemon (cœur asyncio + API locale sur 127.0.0.1)."""
+    settings, adapters = _daemon_args(fake)
+    core = AgentCore(settings, adapters=adapters)
+
+    async def _run() -> None:
+        await run_daemon(settings, core=core, preferred_port=port)
+
+    try:
+        asyncio.run(_run())
+    except DaemonAlreadyRunning as exc:
+        err_console.print(f"[red]✗ {exc}[/red]")
+        raise typer.Exit(code=1) from exc
+
+
+@app.command()
+def status() -> None:
+    """Affiche le statut agrégé du daemon (connexion, capteurs, séance, outbox)."""
+
+    async def _run() -> None:
+        base, token = _local_api()
+        data = await _api_request("GET", "/v1/status", base=base, token=token)
+        table = Table(title="emg-agent — statut")
+        table.add_column("Champ")
+        table.add_column("Valeur")
+        skew = data.get("clock_skew_ms")
+        auth = data.get("auth") or {}
+        sess = data.get("session")
+        outbox = data.get("outbox") or {}
+        quality = data.get("quality")
+        table.add_row("Connexion", str(data.get("connection", "?")))
+        table.add_row(
+            "Décalage horloge", f"{skew:.0f} ms" if isinstance(skew, (int, float)) else "—"
+        )
+        table.add_row("Authentifié", "oui" if auth.get("logged_in") else "non")
+        if sess:
+            table.add_row("Séance", f"{sess.get('local_id')} ({sess.get('state')})")
+        else:
+            table.add_row("Séance", "aucune")
+        for sensor in data.get("sensors") or []:
+            state = "connecté" if sensor.get("connected") else "déconnecté"
+            table.add_row(f"Capteur {sensor.get('identifier')}", state)
+        table.add_row(
+            "Outbox",
+            f"{outbox.get('pending_blocks', 0)} en attente · {outbox.get('inflight_blocks', 0)} "
+            f"en cours · {outbox.get('rejected_blocks', 0)} rejetés",
+        )
+        if quality:
+            dropped = quality.get("dropped_samples") or {}
+            loss = ", ".join(f"{k}: {v}" for k, v in dropped.items()) or "aucune perte"
+            table.add_row("Qualité", f"{quality.get('samples_emitted', 0)} échantillons — {loss}")
+        console.print(table)
+
+    asyncio.run(_run())
+
+
+@app.command()
+def athletes() -> None:
+    """Liste les athlètes du backend (via le daemon)."""
+
+    async def _run() -> None:
+        base, token = _local_api()
+        data = await _api_request("GET", "/v1/athletes", base=base, token=token)
+        table = Table(title="Athlètes")
+        table.add_column("ID")
+        table.add_column("Nom")
+        for athlete in data.get("athletes") or []:
+            table.add_row(str(athlete.get("id")), str(athlete.get("name", "—")))
+        console.print(table)
+
+    asyncio.run(_run())
+
+
+@app.command()
+def setups() -> None:
+    """Liste les configurations capteur du backend (via le daemon)."""
+
+    async def _run() -> None:
+        base, token = _local_api()
+        data = await _api_request("GET", "/v1/setups", base=base, token=token)
+        table = Table(title="Configurations")
+        table.add_column("ID")
+        table.add_column("Nom")
+        for setup in data.get("setups") or []:
+            table.add_row(str(setup.get("id")), str(setup.get("name", "—")))
+        console.print(table)
+
+    asyncio.run(_run())
+
+
+record_app = typer.Typer(help="Enregistrement d'une séance.", no_args_is_help=True)
+app.add_typer(record_app, name="record")
+
+
+@record_app.command("start")
+def record_start(
+    athlete: str = typer.Option(..., "--athlete", help="ID de l'athlète."),
+    setup: str | None = typer.Option(
+        None, "--setup", help="ID de la configuration (défaut : suggestion du backend)."
+    ),
+    sensor: str | None = typer.Option(
+        None, "--sensor", help="Identifiant du capteur connecté (défaut : le seul)."
+    ),
+    calibration: str | None = typer.Option(
+        None, "--type", help="Type de calibration (sinon séance d'entraînement)."
+    ),
+) -> None:
+    """Démarre l'enregistrement via le daemon."""
+
+    async def _run() -> None:
+        base, token = _local_api()
+        data = await _api_request(
+            "POST",
+            "/v1/session/start",
+            base=base,
+            token=token,
+            json_body={
+                "athlete_id": athlete,
+                "setup_id": setup,
+                "calibration_type": calibration,
+                "sensor": sensor,
+            },
+        )
+        console.print(
+            f"[green]✓ Séance démarrée : {data.get('local_id')} ({data.get('state')}).[/green]"
+        )
+
+    asyncio.run(_run())
+
+
+@record_app.command("stop")
+def record_stop(
+    wait: float = typer.Option(300.0, "--wait", help="Délai maximal d'attente du vidage (s)."),
+) -> None:
+    """Arrête l'enregistrement puis vide l'outbox (barre de progression)."""
+
+    async def _run() -> None:
+        base, token = _local_api()
+        await _api_request("POST", "/v1/session/stop", base=base, token=token)
+        console.print("[bold]Arrêt demandé — vidage de l'outbox…[/bold]")
+        deadline = time.monotonic() + wait
+        remaining = 0
+        with Progress(console=console, transient=True) as progress:
+            task = progress.add_task("Vidage…", total=None)
+            while True:
+                data = await _api_request("GET", "/v1/outbox", base=base, token=token)
+                remaining = int(data.get("pending_blocks", 0)) + int(data.get("inflight_blocks", 0))
+                progress.update(task, description=f"Vidage… ({remaining} blocs restants)")
+                if remaining == 0 or time.monotonic() >= deadline:
+                    break
+                await asyncio.sleep(0.5)
+        final = await _api_request("GET", "/v1/status", base=base, token=token)
+        sess = final.get("session")
+        state = str(sess.get("state")) if sess else "aucune"
+        if remaining > 0:
+            err_console.print(
+                f"[yellow]⚠ Vidage incomplet après {wait:.0f} s "
+                f"({remaining} blocs restants).[/yellow]"
+            )
+        console.print(f"[green]✓ Séance arrêtée (état final : {state}).[/green]")
+
+    asyncio.run(_run())
+
+
+@app.command()
+def mark(
+    kind: str = typer.Argument(..., help="Type de marqueur (ex. note, set_start)."),
+    text: str | None = typer.Argument(None, help="Texte libre optionnel."),
+) -> None:
+    """Ajoute un marqueur à la séance en cours."""
+
+    async def _run() -> None:
+        base, token = _local_api()
+        data = await _api_request(
+            "POST", "/v1/markers", base=base, token=token, json_body={"kind": kind, "text": text}
+        )
+        console.print(f"[green]✓ Marqueur « {data.get('id', kind)} » ajouté.[/green]")
+
+    asyncio.run(_run())
+
+
+@app.command()
+def logs(
+    lines: int = typer.Option(50, "--lines", "-n", help="Nombre de lignes à afficher."),
+) -> None:
+    """Affiche les dernières lignes du journal JSON."""
+    log_file = paths.log_dir() / app_logging.LOG_FILE_NAME
+    if not log_file.exists():
+        err_console.print("[yellow]Aucun journal pour le moment.[/yellow]")
+        return
+    raw_lines = log_file.read_text(encoding="utf-8").splitlines()
+    for line in raw_lines[-lines:]:
+        console.print(line, highlight=False)
+
+
+@app.command()
+def run(
+    fake: bool = typer.Option(False, "--fake", help="Capteur simulé + faux backend (port 8100)."),
+    port: int | None = typer.Option(None, "--port", help="Port de l'API locale."),
+    athlete: str | None = typer.Option(
+        None, "--athlete", help="Démarre l'enregistrement immédiatement (ID athlète)."
+    ),
+    setup: str | None = typer.Option(None, "--setup", help="ID de la configuration."),
+    sensor: str | None = typer.Option(None, "--sensor", help="Identifiant du capteur connecté."),
+    calibration: str | None = typer.Option(None, "--type", help="Type de calibration."),
+) -> None:
+    """Daemon + séance d'essai en un seul processus.
+
+    Démarre le daemon et, si ``--athlete`` est fourni, lance immédiatement
+    l'enregistrement (connexion requise au préalable :
+    ``emg-agent login --api-base-url …``). Ctrl+C pour arrêter proprement.
+    """
+    settings, adapters = _daemon_args(fake)
+    core = AgentCore(settings, adapters=adapters)
+
+    async def _run() -> None:
+        task = run_daemon(settings, core=core, preferred_port=port)
+        base_url: str | None = None
+        for _ in range(100):  # le fichier d'exécution apparaît dès l'écoute
+            info = runtime.read_runtime()
+            if info is not None:
+                base_url = f"http://127.0.0.1:{info.port}"
+                break
+            await asyncio.sleep(0.1)
+        console.print(f"[green]✓ Daemon démarré (API locale : {base_url}).[/green]")
+        if athlete is not None and base_url is not None:
+            try:
+                data = await _api_request(
+                    "POST",
+                    "/v1/session/start",
+                    base=base_url,
+                    token=security.load_or_create_token(),
+                    json_body={
+                        "athlete_id": athlete,
+                        "setup_id": setup,
+                        "calibration_type": calibration,
+                        "sensor": sensor,
+                    },
+                )
+                console.print(
+                    f"[green]✓ Séance démarrée : {data.get('local_id')} — "
+                    "arrêtez-la avec `emg-agent record stop`.[/green]"
+                )
+            except typer.Exit:
+                pass  # erreur déjà affichée ; le daemon reste en service.
+        await task
+
+    try:
+        asyncio.run(_run())
+    except DaemonAlreadyRunning as exc:
+        err_console.print(f"[red]✗ {exc}[/red]")
+        raise typer.Exit(code=1) from exc
 
 
 def main() -> None:
