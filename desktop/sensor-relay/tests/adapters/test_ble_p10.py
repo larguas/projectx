@@ -32,6 +32,7 @@ from emg_agent.adapters.ble import (
 from emg_agent.adapters.profiles import default_profile_path, load_profile
 from emg_agent.adapters.types import AdapterEvent, SampleFrame, SensorDescriptor
 from emg_agent.protocol.models import ConnectionType
+
 from .contract import SensorAdapterContract
 
 PROFILE = load_profile(default_profile_path())
@@ -40,10 +41,12 @@ ADDR = "AA:BB:CC:EE:01"
 
 
 def make_payload(counter: int) -> bytes:
-    ch1 = [i for i in range(STEP)]
+    ch1 = list(range(STEP))
     ch2 = [-i for i in range(STEP)]
-    return counter.to_bytes(4, "little") + struct.pack(f"<{STEP}h", *ch1) + struct.pack(
-        f"<{STEP}h", *ch2
+    return (
+        counter.to_bytes(4, "little")
+        + struct.pack(f"<{STEP}h", *ch1)
+        + struct.pack(f"<{STEP}h", *ch2)
     )
 
 
@@ -200,6 +203,8 @@ async def _collect_events(adapter: BleAdapter, n: int) -> list[AdapterEvent]:
 class TestBleAdapterContract(SensorAdapterContract):
     """L'adaptateur BLE passe la suite de contrat P03 (faux client pour CI)."""
 
+    __test__ = True  # hérité de ``False`` : pytest ne collecte pas sinon
+
     @pytest.fixture
     def adapter(self, tmp_path: Path) -> BleAdapter:
         adapter, _ = make_adapter(tmp_path, {}, payloads=[make_payload(i * STEP) for i in range(6)])
@@ -328,6 +333,7 @@ async def test_duplicate_and_garbage_notifications_are_counted(tmp_path: Path) -
 
 async def test_counter_wraparound_through_transport(tmp_path: Path) -> None:
     modulus = PROFILE.counter_modulus
+    assert modulus is not None
     payloads = [make_payload(modulus - 60), make_payload(40)]
     holder: dict[str, FakeBleakClient] = {}
     client = FakeBleakClient(ADDR, payloads=payloads)
