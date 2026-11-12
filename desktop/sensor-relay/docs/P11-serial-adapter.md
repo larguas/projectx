@@ -10,12 +10,12 @@ Adaptateur `pyserial`, découverte des ports, décodage de trames robuste, hot-u
 Windows (P15).
 
 ## Tâches
-- [ ] `adapters/serial.py` : lecture dans un thread dédié → file bornée → asyncio ; paramètres (débit, parité…) pris dans le profil du capteur.
-- [ ] Découverte par `serial.tools.list_ports` avec filtres VID/PID du profil ; **sous macOS utiliser les ports `/dev/cu.*`** (pas `/dev/tty.*`), pour les puces FTDI, CP210x, CH340 ; documenter les pilotes éventuels (notamment sur Apple Silicon).
-- [ ] Décodage des trames d'après le protocole du capteur (entête de synchro, longueur, CRC/COBS/SLIP selon les constats) : **resynchronisation** après octets corrompus, comptage des trames invalides.
-- [ ] Détection du débranchement à chaud et reconnexion via le Device Manager.
-- [ ] Profil + parser purs, comme en P10 (réutiliser l'agencement `adapters/profiles/`).
-- [ ] Commandes `sensors scan|info|dump` fonctionnant avec ce transport.
+- [x] `adapters/serial.py` : lecture dans un thread dédié → file bornée → asyncio ; paramètres (débit, parité…) pris dans le profil du capteur.
+- [x] Découverte par `serial.tools.list_ports` avec filtres VID/PID du profil ; **sous macOS utiliser les ports `/dev/cu.*`** (pas `/dev/tty.*`), pour les puces FTDI, CP210x, CH340 ; documenter les pilotes éventuels (notamment sur Apple Silicon).
+- [x] Décodage des trames d'après le protocole du capteur (entête de synchro, longueur, CRC/COBS/SLIP selon les constats) : **resynchronisation** après octets corrompus, comptage des trames invalides.
+- [x] Détection du débranchement à chaud et reconnexion via le Device Manager.
+- [x] Profil + parser purs, comme en P10 (réutiliser l'agencement `adapters/profiles/`).
+- [x] Commandes `sensors scan|info|dump` fonctionnant avec ce transport.
 
 ## Tests
 - Suite de contrat de P03.

@@ -26,3 +26,34 @@
 | 6 | Confirmation du profil : UUID réels, agencement de trame, compteur, horodatage capteur | capture brute + ajustement du TOML | — |
 
 > Tant que le capteur n'est pas branché, toute valeur dans le profil reste une hypothèse.
+
+---
+
+# Notes série/USB — relay d'acquisition (P11)
+
+- **Date** : 2026-11-12
+- **Statut** : ⚠️ Architecture livrée ; **mesures physiques en attente du capteur**.
+- Protocole encadré HYPOTHETIQUE : `[A5 5A][longueur u16 LE][payload][CRC16-CCITT u16 LE]`
+  (polynôme 0x1021, init 0xFFFF, CRC sur longueur+payload). À confirmer par capture brute.
+
+## Pilotes macOS (Apple Silicon)
+
+| Puce | Pilote natif Ventura/Sonoma+ | Port créé | Remarques |
+|---|---|---|---|
+| FTDI FT232/FT2232/FT4232 | oui (CDNSSerial) | `/dev/cu.usbserial-*` | rien à installer |
+| CP210x (Silicon Labs) | oui depuis macOS 12.4+ | `/dev/cu.usbmodem*` | sinon [pilote officiel](https://www.silabs.com/documents/sw/CP210x_VCP_MAC_os.zip) (universal2 disponible) |
+| CH340/CH341 | **non** natif | — | pilote tiers requis (ex. `ch341` de lichee, ou Homebrew) ; à tester sur ARM64 avant livraison |
+
+- La découverte ne retient que `/dev/cu.*` sous macOS (`adapters/serial.py`) : les paires
+  `/dev/tty.*` dupliquent la même puce et peuvent se verrouiller.
+- VID/PID du profil hypothétique : `0xCAFE:0xD001` — **à remplacer** par ceux du vrai capteur
+  (`lsusb` sous Linux / `system_profiler SPUSBDataType` sous macOS).
+
+## À mesurer avec le vrai capteur (`make test-hw`)
+
+| # | Mesure | Outil | Résultat |
+|---|---|---|---|
+| 1 | Débit réel (trames/s) vs nominal ; perte sur flux continu ≥ 10 min | `sensors dump --adapter serial --seconds 600`, vérifier stats (`invalid_frames`, `garbage_bytes`, `dropped_frames`) | — |
+| 2 | Resynchronisation : bruit/coupure USB en cours de flux, reprise sans trame en double | test hardware + observation des compteurs | — |
+| 3 | Débranchement/branchement à chaud : `AdapterDisconnected` puis reconnexion | `test_serial_hardware.py::test_unplug_and_reconnect` | — |
+| 4 | Confirmation du protocole : octets de synchro, sens du CRC, taille réelle du payload | capture brute (`sensors dump`) + ajustement de `serial_protocol.py` et du TOML | — |
