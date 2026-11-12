@@ -16,10 +16,12 @@ STEP = PROFILE.samples_per_frame  # 50
 
 
 def make_payload(counter: int) -> bytes:
-    ch1 = [i for i in range(STEP)]
+    ch1 = list(range(STEP))
     ch2 = [-i for i in range(STEP)]
-    return counter.to_bytes(4, "little") + struct.pack(f"<{STEP}h", *ch1) + struct.pack(
-        f"<{STEP}h", *ch2
+    return (
+        counter.to_bytes(4, "little")
+        + struct.pack(f"<{STEP}h", *ch1)
+        + struct.pack(f"<{STEP}h", *ch2)
     )
 
 
@@ -57,6 +59,7 @@ def test_gap_counts_lost_samples() -> None:
 
 def test_counter_wraparound() -> None:
     modulus = PROFILE.counter_modulus
+    assert modulus is not None
     state = ParserState()
     assert parse(make_payload(modulus - 60), PROFILE, state)
     # boucle à 2^32 : delta = 100 → une trame perdue (50 échantillons)

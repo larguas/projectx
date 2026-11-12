@@ -25,7 +25,7 @@ import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from emg_agent.adapters.base import (
     AdapterConnectionError,
@@ -34,7 +34,7 @@ from emg_agent.adapters.base import (
     SensorAdapter,
 )
 from emg_agent.adapters.profiles import SensorProfile, default_profile_path, load_profile
-from emg_agent.adapters.prototype_v1.parser import ParserState, make_parser_state, parse
+from emg_agent.adapters.prototype_v1.parser import make_parser_state, parse
 from emg_agent.adapters.types import (
     AdapterEvent,
     AdapterEventKind,
@@ -108,8 +108,9 @@ class BleAdapter(SensorAdapter):
         self._device_lost = False
         # L'état du parser survit aux reconnexions : reprise du flux sans
         # doublon (un compteur déjà vu est dé-dupliqué).
+        self._lost_task: asyncio.Task[None] | None = None
         self._parser_state = make_parser_state()
-        self._frames: asyncio.Queue[SampleFrame | None | _DeviceLost] = asyncio.Queue(
+        self._frames: asyncio.Queue[SampleFrame | _DeviceLost | None] = asyncio.Queue(
             maxsize=_FRAME_QUEUE_MAXSIZE
         )
         self._events: asyncio.Queue[AdapterEvent | None] = asyncio.Queue()
@@ -145,7 +146,9 @@ class BleAdapter(SensorAdapter):
             client = self._client_factory(descriptor.identifier)
             await client.connect(timeout=self._connect_timeout)
         except Exception as exc:
-            raise AdapterConnectionError(f"Connexion BLE refusée ({descriptor.identifier}): {exc!r}") from exc
+            raise AdapterConnectionError(
+                f"Connexion BLE refusée ({descriptor.identifier}): {exc!r}"
+            ) from exc
 
         model, serial, firmware = await _read_device_information(client)
         channels = tuple(
@@ -194,7 +197,10 @@ class BleAdapter(SensorAdapter):
         if battery is not None:
             await self._events.put(
                 AdapterEvent(
-                    kind=AdapterEventKind.BATTERY, descriptor=descriptor, info=info, battery_level=battery
+                    kind=AdapterEventKind.BATTERY,
+                    descriptor=descriptor,
+                    info=info,
+                    battery_level=battery,
                 )
             )
         return info
@@ -276,7 +282,7 @@ class BleAdapter(SensorAdapter):
     def _on_device_lost_sync(self) -> None:
         """Callback de déconnexion inattendue de bleak (synchrone)."""
         loop = asyncio.get_running_loop()
-        loop.create_task(self._handle_device_lost())
+        self._lost_task = loop.create_task(self._handle_device_lost())
 
     async def _handle_device_lost(self) -> None:
         if not self._connected or self._device_lost:
@@ -304,9 +310,10 @@ class BleAdapter(SensorAdapter):
     def _read_identities(self) -> dict[str, dict[str, str]]:
         path = self._identities_path or _default_identities_path()
         try:
-            return json.loads(path.read_text(encoding="utf-8"))
+            data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return {}
+        return cast("dict[str, dict[str, str]]", data)
 
     def _remember_identity(self, address: str, info: SensorInfo) -> None:
         path = self._identities_path or _default_identities_path()
@@ -338,21 +345,26 @@ def _default_identities_path() -> Path:
 
 # ------------------------------------------------------------------- défauts
 
+
 def _default_client_factory(address: str) -> Any:
     from bleak import BleakClient
 
     return BleakClient(address)
 
 
-def _default_discover(profile: SensorProfile) -> Callable[[float], Awaitable[list[tuple[str, str]]]]:
+def _default_discover(
+    profile: SensorProfile,
+) -> Callable[[float], Awaitable[list[tuple[str, str]]]]:
     """Scan ``bleak`` filtré par l'UUID de service du profil (si déclaré)."""
     from bleak import BleakScanner
 
     async def _discover(timeout: float) -> list[tuple[str, str]]:
-        devices = await BleakScanner.discover(
-            timeout=timeout,
-            service_uuids=[profile.service_uuid] if profile.service_uuid else None,
-        )
+        if profile.service_uuid:
+            devices = await BleakScanner.discover(
+                timeout=timeout, service_uuids=[profile.service_uuid]
+            )
+        else:
+            devices = await BleakScanner.discover(timeout=timeout)
         return [(device.address, device.name or "") for device in devices]
 
     return _discover

@@ -29,7 +29,7 @@ def test_default_profile_is_hypothetical_prototype_v1() -> None:
 
 
 def test_frame_payload_size_matches_layout() -> None:
-    # [compteur u32] + 2 canaux × 50 échantillons i16
+    # [compteur u32] + 2 canaux x 50 echantillons i16
     profile = load_profile(default_profile_path())
     assert profile.frame_payload_size == 4 + 2 * 50 * 2
 
@@ -41,7 +41,7 @@ def test_list_profiles_contains_default() -> None:
 
 def test_invalid_profile_raises_value_error(tmp_path: Path) -> None:
     bad = tmp_path / "bad.toml"
-    bad.write_text("[model]\ncode = \"x\"\n", encoding="utf-8")  # pas de sampling
+    bad.write_text('[model]\ncode = "x"\n', encoding="utf-8")  # pas de sampling
     with pytest.raises(ValueError, match="sample_rate"):
         load_profile(bad)
 
@@ -54,7 +54,7 @@ def test_invalid_profile_raises_value_error(tmp_path: Path) -> None:
 def test_missing_channels_rejected(tmp_path: Path) -> None:
     no_ch = tmp_path / "nochannels.toml"
     no_ch.write_text(
-        "[model]\ncode = \"x\"\n[sampling]\nsample_rate = 100\nsamples_per_frame = 10\n",
+        '[model]\ncode = "x"\n[sampling]\nsample_rate = 100\nsamples_per_frame = 10\n',
         encoding="utf-8",
     )
     with pytest.raises(ValueError, match="canal"):
