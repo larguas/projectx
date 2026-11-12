@@ -5,17 +5,23 @@
   Les fonctions sont patchées à l'import de ``platformdirs`` (et non ``sys.platform``)
   car platformdirs 4.x choisit sa classe plateforme au moment de l'import.
 - Les tests marqués ``macos`` sont auto-skip hors macOS (AGENTS.md).
+- P06 : ``fake_clock`` / ``fake_state`` / ``fake_backend`` — faux backend
+  FastAPI in-process (ASGITransport) avec horloge pilotable.
 """
 
 from __future__ import annotations
 
 import sys
-from collections.abc import Callable, Iterator
+from collections.abc import AsyncIterator, Callable, Iterator
 from pathlib import Path
 
+import httpx
 import platformdirs
 import pytest
 import structlog.contextvars
+
+from fake_backend.app import FakeBackendState, create_app
+from fake_backend.clock import FakeClock
 
 
 def pytest_runtest_setup(item: pytest.Item) -> None:
@@ -41,3 +47,28 @@ def iso_dirs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     structlog.contextvars.clear_contextvars()
     yield
     structlog.contextvars.clear_contextvars()
+
+
+# ---------------------------------------------------------------------------
+# Faux backend d'authentification (P06) — réutilisé en P07/P08.
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture()
+def fake_clock() -> FakeClock:
+    """Horloge pilotable partagée entre le faux backend et les clients de test."""
+    return FakeClock()
+
+
+@pytest.fixture()
+def fake_state(fake_clock: FakeClock) -> FakeBackendState:
+    """État neuf du faux backend, synchronisé sur ``fake_clock`` (un utilisateur)."""
+    return FakeBackendState(clock=fake_clock.now)
+
+
+@pytest.fixture()
+async def fake_backend(fake_state: FakeBackendState) -> AsyncIterator[httpx.AsyncClient]:
+    """Client httpx in-process branché sur le faux backend (ASGITransport)."""
+    transport = httpx.ASGITransport(app=create_app(state=fake_state))
+    async with httpx.AsyncClient(transport=transport, base_url="http://fake-backend") as client:
+        yield client

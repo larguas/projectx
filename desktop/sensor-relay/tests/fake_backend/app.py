@@ -38,6 +38,7 @@ import json
 import secrets
 import time
 import uuid
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from typing import Literal
@@ -72,8 +73,12 @@ def sign_jwt(payload: dict[str, object], secret: str) -> str:
     return f"{signing_input}.{_b64url_encode(signature)}"
 
 
-def decode_jwt(token: str, secret: str) -> dict[str, object] | None:
-    """Vérifie signature et expiration ; retourne la charge ou ``None``."""
+def decode_jwt(token: str, secret: str, now: float | None = None) -> dict[str, object] | None:
+    """Vérifie signature et expiration ; retourne la charge ou ``None``.
+
+    ``now`` (optionnel) : instant utilisé pour l'expiration — les tests passent
+    leur horloge pilotable pour rester synchronisés avec l'émission des jetons.
+    """
     try:
         header_b64, payload_b64, signature_b64 = token.split(".")
         signing_input = f"{header_b64}.{payload_b64}"
@@ -89,7 +94,8 @@ def decode_jwt(token: str, secret: str) -> dict[str, object] | None:
         return None
     payload: dict[str, object] = raw
     exp = payload.get("exp")
-    if isinstance(exp, (int, float)) and time.time() >= exp:
+    now_value = time.time() if now is None else now
+    if isinstance(exp, (int, float)) and now_value >= exp:
         return None
     return payload
 
@@ -199,13 +205,18 @@ class FakeBackendConfig:
 
 
 class FakeBackendState:
-    """État en mémoire du faux backend : chaque ``create_app()`` repart de zéro."""
+    """État en mémoire du faux backend : chaque ``create_app()`` repart de zéro.
 
-    def __init__(self) -> None:
+    ``clock`` (optionnel) : horloge pilotable partagée avec les tests — toutes
+    les dates/terminaisons du flux s'appuient sur elle au lieu de ``time.time``.
+    """
+
+    def __init__(self, clock: Callable[[], float] | None = None) -> None:
         self.config = FakeBackendConfig()
         self.users: dict[str, FakeUser] = {}  # clé : email minuscule
         self.authorizations: dict[str, FakeAuthorization] = {}  # clé : id (uuid)
         self.blacklisted_jtis: set[str] = set()
+        self._now = clock if clock is not None else time.time
 
     # --- Utilisateurs -------------------------------------------------------
 
@@ -238,7 +249,7 @@ class FakeBackendState:
         refresh_ttl_seconds: float | None = None,
     ) -> tuple[str, str]:
         """Paire JWT (access + refresh) ; les claims de révocabilité sont portés."""
-        now = time.time()
+        now = self._now()
         common: dict[str, object] = {
             "sub": user.id,
             "email": user.email,
@@ -290,7 +301,7 @@ class FakeBackendState:
             client_type=client_type,
             user_code=user_code,
             device_code_hash=hash_code(device_code),
-            expires_at=time.time() + self.config.code_ttl_seconds,
+            expires_at=self._now() + self.config.code_ttl_seconds,
             client_name=client_name,
             client_version=client_version,
         )
@@ -303,7 +314,7 @@ class FakeBackendState:
         Lève ``FakeFlowError`` : ``invalid_request``, ``expired_token`` ou
         ``conflict``. L'autorisation est liée au premier utilisateur créé.
         """
-        now = time.time()
+        now = self._now()
         normalized = user_code.strip().upper()
         authorization = next(
             (a for a in self.authorizations.values() if a.user_code == normalized), None
@@ -326,7 +337,7 @@ class FakeBackendState:
         Retourne ``(statut, paire JWT ou None)`` ; statuts : ``granted``,
         ``pending``, ``slow_down``, ``denied``, ``expired``, ``invalid_grant``.
         """
-        now = time.time()
+        now = self._now()
         authorization = next(
             (
                 a
@@ -392,7 +403,7 @@ class FakeBackendState:
         Lève ``FakeFlowError`` : ``client_revoked`` si l'autorisation liée a été
         révoquée, sinon ``authentication_required`` (invalide / expiré / blacklisté).
         """
-        payload = decode_jwt(refresh_token, self.config.secret)
+        payload = decode_jwt(refresh_token, self.config.secret, self._now())
         if payload is None or payload.get("token_type") != "refresh":
             raise FakeFlowError(*_AUTH_REQUIRED)
         jti = str(payload["jti"])
@@ -417,7 +428,7 @@ class FakeBackendState:
 
     def logout(self, refresh_token: str) -> None:
         """Blacklist du refresh transmis ; ``FakeFlowError`` s'il est invalide."""
-        payload = decode_jwt(refresh_token, self.config.secret)
+        payload = decode_jwt(refresh_token, self.config.secret, self._now())
         if payload is None or payload.get("token_type") != "refresh":
             raise FakeFlowError(*_AUTH_REQUIRED)
         jti = str(payload["jti"])
@@ -494,7 +505,7 @@ def _current_user(request: Request, state: FakeBackendState) -> FakeUser | None:
     scheme, _, token = header.partition(" ")
     if scheme.lower() != "bearer" or not token:
         return None
-    payload = decode_jwt(token, state.config.secret)
+    payload = decode_jwt(token, state.config.secret, state._now())
     if payload is None or payload.get("token_type") != "access":
         return None
     user = state.get_user(str(payload.get("sub", "")))
