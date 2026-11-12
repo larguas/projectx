@@ -16,7 +16,7 @@ import logging
 import sys
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
-from typing import Any
+from typing import Any, TextIO
 
 import structlog
 from structlog.dev import ConsoleRenderer
@@ -68,6 +68,19 @@ def mask_sensitive(logger: object, method_name: str, event_dict: dict[str, Any])
     return {k: MASKED if _is_sensitive_key(k) else _scrub(v) for k, v in event_dict.items()}
 
 
+class _StderrHandler(logging.StreamHandler[TextIO]):
+    """Écrit sur le ``sys.stderr`` **courant** (résolu à l'émission).
+
+    Un handler classique fige le stream au moment de la construction : sous
+    pytest, c'est alors l'objet de capture du test en cours, fermé à la fin du
+    test — toute émission ultérieure (thread daemon…) levait ``ValueError``.
+    """
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.stream = sys.stderr
+        super().emit(record)
+
+
 def _pre_chain() -> list[Any]:
     """Processeurs communs aux événements natifs (structlog) et étrangers (stdlib)."""
     return [
@@ -112,7 +125,7 @@ def setup_logging(
     # ``remove_processors_meta`` purge ``_record``/``_from_structlog`` avant le rendu.
     # Ce n'est plus un argument du constructeur dans les structlog récents : c'est un
     # processeur à placer en tête de chaîne (les deux clés sont ajoutées par record).
-    console_handler = logging.StreamHandler(sys.stderr)
+    console_handler = _StderrHandler()
     console_handler.setFormatter(
         ProcessorFormatter(
             processors=[

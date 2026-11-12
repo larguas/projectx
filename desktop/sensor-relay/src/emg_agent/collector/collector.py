@@ -6,6 +6,7 @@ import asyncio
 import logging
 import time
 from collections.abc import AsyncIterator, Callable
+from contextlib import suppress
 from dataclasses import replace
 
 from emg_agent.adapters.types import SampleFrame
@@ -58,14 +59,19 @@ class Collector:
         self.quality.record_event(event)
         if self._on_event is not None:
             self._on_event(event)
-        log.log(
-            logging.CRITICAL if event.severity == ValidationSeverity.CRITICAL else logging.WARNING,
-            "collector.event kind=%s msg=%s dropped=%s",
-            event.kind.value,
-            event.message,
-            event.dropped_samples,
-            extra={"event_kind": event.kind.value, "dropped_samples": event.dropped_samples},
-        )
+        # La journalisation ne doit jamais casser la pipeline (ex. handler dont le
+        # stream est fermé) : les compteurs de perte sont déjà mis à jour.
+        with suppress(Exception):
+            log.log(
+                logging.CRITICAL
+                if event.severity == ValidationSeverity.CRITICAL
+                else logging.WARNING,
+                "collector.event kind=%s msg=%s dropped=%s",
+                event.kind.value,
+                event.message,
+                event.dropped_samples,
+                extra={"event_kind": event.kind.value, "dropped_samples": event.dropped_samples},
+            )
 
     async def _put(self, item: SampleFrame | BaseException | None) -> None:
         """Place un élément en file ; sur débordement de trame, compte et signale."""
