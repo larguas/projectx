@@ -428,8 +428,20 @@ def _daemon_args(fake: bool) -> tuple[Settings, Sequence[SensorAdapter]]:
     if fake:
         from emg_agent.adapters.synthetic import SyntheticAdapter
 
-        adapters = (SyntheticAdapter(),)
+        # Flux infini : le capteur simulé « tourne » comme un vrai capteur.
+        adapters = (SyntheticAdapter(num_frames=None),)
     return settings, adapters
+
+
+def _core_for(
+    settings: Settings,
+    adapters: Sequence[SensorAdapter],
+    *,
+    insecure_file_store: bool,
+) -> AgentCore:
+    """Cœur du daemon ; ``--insecure-file-store`` : jetons en fichier 0600 (développement)."""
+    store = TokenStore(str(settings.api_base_url), insecure_file_store=insecure_file_store)
+    return AgentCore(settings, adapters=adapters, token_store=store)
 
 
 @app.command()
@@ -438,10 +450,15 @@ def daemon(
     port: int | None = typer.Option(
         None, "--port", help="Port de l'API locale (défaut : configuration)."
     ),
+    insecure_file_store: bool = typer.Option(
+        False,
+        "--insecure-file-store",
+        help="Jetons en fichier 0600 au lieu du trousseau (dev. sans keyring).",
+    ),
 ) -> None:
     """Démarre le daemon (cœur asyncio + API locale sur 127.0.0.1)."""
     settings, adapters = _daemon_args(fake)
-    core = AgentCore(settings, adapters=adapters)
+    core = _core_for(settings, adapters, insecure_file_store=insecure_file_store)
 
     async def _run() -> None:
         await run_daemon(settings, core=core, preferred_port=port)
@@ -458,6 +475,7 @@ def _run_app(
     adapters: Sequence[SensorAdapter],
     *,
     preferred_port: int | None,
+    insecure_file_store: bool,
 ) -> int:
     """P12 — barre de menus (thread principal) + cœur asyncio (thread d'arrière-plan)."""
     from emg_agent.platform.tray import build_menu, create_tray
@@ -465,7 +483,7 @@ def _run_app(
 
     platform = get_platform()
     token = security.load_or_create_token()  # pré-créé : évite la course avec le daemon
-    core = AgentCore(settings, adapters=adapters)
+    core = _core_for(settings, adapters, insecure_file_store=insecure_file_store)
 
     quit_event = threading.Event()
     latest: dict[str, Any] = {"status": None}
@@ -565,10 +583,17 @@ def application(
     port: int | None = typer.Option(
         None, "--port", help="Port de l'API locale (défaut : configuration)."
     ),
+    insecure_file_store: bool = typer.Option(
+        False,
+        "--insecure-file-store",
+        help="Jetons en fichier 0600 au lieu du trousseau (dev. sans keyring).",
+    ),
 ) -> None:
     """Lance la barre de menus + le daemon (P12 ; « emg-agent app »)."""
     settings, adapters = _daemon_args(fake)
-    code = _run_app(settings, adapters, preferred_port=port)
+    code = _run_app(
+        settings, adapters, preferred_port=port, insecure_file_store=insecure_file_store
+    )
     raise typer.Exit(code=code)
 
 
