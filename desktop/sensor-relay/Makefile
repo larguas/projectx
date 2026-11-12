@@ -4,7 +4,7 @@
 UV ?= uv
 
 .PHONY: help install run run-fake fake-backend test test-cov test-hw integration \
-        soak lint format typecheck check sync-protocol build-macos
+        soak lint format typecheck check schema-check sync-protocol build-macos
 
 help: ## Affiche cette aide
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-15s\033[0m %s\n", $$1, $$2}'
@@ -49,6 +49,9 @@ check: lint format-check typecheck test ## vérification complète (CI : lint + 
 
 format-check: ## ruff format --check (utilisé par make check / CI)
 	$(UV) run ruff format --check src tests
+
+schema-check: ## cohérence openapi-local.yaml ↔ routes de l'API locale (P09)
+	$(UV) run pytest tests/test_openapi_local_p09.py -q
 
 sync-protocol: ## copie shared/protocol/block.schema.json dans le package
 	mkdir -p src/emg_agent/protocol

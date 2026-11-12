@@ -1,0 +1,265 @@
+# API de contrôle locale de l'agent EMG (P09).
+# Serveur écoutant uniquement sur 127.0.0.1 ; authentification par jeton Bearer
+# (control-token, généré au premier démarrage, fichier 0600 dans le dossier
+# de données). Pas de CORS : seuls les clients locaux (CLI, UI embarquée P12)
+# sont attendus.
+#
+# Ce fichier est la référence committée des routes : `make schema-check`
+# vérifie qu'il reste aligné avec les routes réelles de l'application
+# (tests/test_openapi_local_p09.py).
+openapi: 3.0.3
+info:
+  title: EMG Agent — API de contrôle locale
+  version: "1.0"
+  description: >-
+    Contrôle local du daemon emg-agent : état, authentification backend,
+    capteurs, séances, marqueurs, outbox, événements (SSE/WebSocket) et flux
+    live décimé pour l'UI. Boucle locale uniquement.
+servers:
+  - url: http://127.0.0.1:8420
+    description: Port par défaut (configurable ; le port réel est dans daemon.json).
+security:
+  - bearerAuth: []
+tags:
+  - name: system
+  - name: auth
+  - name: sensors
+  - name: catalog
+  - name: session
+  - name: outbox
+  - name: stream
+
+paths:
+  /v1/status:
+    get:
+      tags: [system]
+      summary: Statut agrégé (connexion, capteurs, séance, outbox, qualité)
+      responses:
+        "200": {description: Statut du daemon.}
+
+  /v1/diagnostics/export:
+    get:
+      tags: [system]
+      summary: Export de diagnostics (sans échantillons ni secrets)
+      responses:
+        "200": {description: Paquet de diagnostics.}
+
+  /v1/events:
+    get:
+      tags: [stream]
+      summary: Flux d'événements SSE (cœur de battement ~1 s)
+      responses:
+        "200": {description: "Flux text/event-stream."}
+
+  /v1/events/ws:
+    get:
+      tags: [stream]
+      summary: Flux d'événements WebSocket (même payload que SSE)
+      responses:
+        "200": {description: Connexion WebSocket acceptée.}
+
+  /v1/auth/login:
+    post:
+      tags: [auth]
+      summary: Démarre le flux device code (ou renvoie l'état si en cours)
+      responses:
+        "200": {description: État du flux de connexion.}
+        "409": {description: Flux déjà en cours ou déjà connecté.}
+    get:
+      tags: [auth]
+      summary: État du flux device code (phase, user_code)
+      responses:
+        "200": {description: État du flux.}
+
+  /v1/auth/login/cancel:
+    post:
+      tags: [auth]
+      summary: Annule le flux device code en cours
+      responses:
+        "200": {description: Flux annulé.}
+
+  /v1/auth/logout:
+    post:
+      tags: [auth]
+      summary: Révoque l'autorisation backend et purge les jetons locaux
+      responses:
+        "200": {description: Déconnexion effectuée.}
+
+  /v1/auth/whoami:
+    get:
+      tags: [auth]
+      summary: Utilisateur courant (backend)
+      responses:
+        "200": {description: Profil utilisateur.}
+        "401": {description: Non connecté.}
+
+  /v1/sensors/scan:
+    post:
+      tags: [sensors]
+      summary: Lance un scan de capteurs (BLE/série selon la plateforme)
+      responses:
+        "200": {description: Liste des capteurs détectés.}
+
+  /v1/sensors:
+    get:
+      tags: [sensors]
+      summary: Capteurs connectés (descripteurs + infos)
+      responses:
+        "200": {description: Connexions actives.}
+
+  /v1/sensors/{identifier}/connect:
+    post:
+      tags: [sensors]
+      summary: Connecte un capteur par identifiant
+      parameters:
+        - name: identifier
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        "200": {description: Capteur connecté.}
+        "404": {description: Capteur introuvable.}
+
+  /v1/sensors/{identifier}/disconnect:
+    post:
+      tags: [sensors]
+      summary: Déconnecte un capteur
+      parameters:
+        - name: identifier
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        "200": {description: Capteur déconnecté.}
+
+  /v1/athletes:
+    get:
+      tags: [catalog]
+      summary: Athlètes du backend (page courante)
+      responses:
+        "200": {description: Liste paginée d'athlètes.}
+
+  /v1/setups:
+    get:
+      tags: [catalog]
+      summary: Configurations (setups) du backend
+      responses:
+        "200": {description: Liste paginée de setups.}
+
+  /v1/session/prepare:
+    post:
+      tags: [session]
+      summary: Prépare une séance sans démarrer l'acquisition
+      responses:
+        "200": {description: Séance préparée.}
+        "409": {description: Une séance est déjà active.}
+
+  /v1/session/preflight:
+    post:
+      tags: [session]
+      summary: Contrôle préalable (sonde qualité ~3 s sur le capteur connecté)
+      responses:
+        "200": {description: Rapport de qualité pré-vol.}
+
+  /v1/session/start:
+    post:
+      tags: [session]
+      summary: Démarre l'enregistrement
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                athlete_id: {type: string}
+                setup_id: {type: ["string", "null"]}
+                calibration_type: {type: ["string", "null"]}
+                sensor: {type: ["string", "null"]}
+      responses:
+        "200": {description: Séance démarrée (local_id, état).}
+        "409": {description: Une séance est déjà active.}
+
+  /v1/session/stop:
+    post:
+      tags: [session]
+      summary: Arrête la séance (vidage de l'outbox avant DONE)
+      responses:
+        "200": {description: Séance arrêtée, état final.}
+        "409": {description: Aucune séance active.}
+
+  /v1/session/cancel:
+    post:
+      tags: [session]
+      summary: Annule la séance (les blocs restent dans l'outbox)
+      responses:
+        "200": {description: Séance annulée.}
+
+  /v1/session/resume:
+    post:
+      tags: [session]
+      summary: Reprend une séance suspendue
+      responses:
+        "200": {description: Séance reprise.}
+
+  /v1/session/force-finish:
+    post:
+      tags: [session]
+      summary: Force la fin de séance (blocs non envoyés conservés)
+      responses:
+        "200": {description: Fin forcée appliquée.}
+
+  /v1/markers:
+    post:
+      tags: [session]
+      summary: Ajoute un marqueur à la séance en cours
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind]
+              properties:
+                kind: {type: string, enum: [set_start, set_end, rep_start, rep_end, note, artifact, sync_pulse]}
+                text: {type: ["string", "null"]}
+      responses:
+        "200": {description: Marqueur ajouté (offset_ms).}
+        "400": {description: Type de marqueur inconnu.}
+        "409": {description: Aucune séance active.}
+
+  /v1/outbox:
+    get:
+      tags: [outbox]
+      summary: Statistiques de l'outbox (en attente, en vol, rejetés)
+      responses:
+        "200": {description: Statistiques.}
+
+  /v1/outbox/retry:
+    post:
+      tags: [outbox]
+      summary: Relance l'envoi des blocs rejetés
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                session_id: {type: ["string", "null"]}
+      responses:
+        "200": {description: Blocs relancés.}
+
+  /v1/live:
+    get:
+      tags: [stream]
+      summary: WebSocket de signal décimé pour l'UI (4404 si aucune séance)
+      responses:
+        "200": {description: Connexion WebSocket acceptée.}
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Jeton de contrôle locale (64 hex, fichier control-token 0600).
