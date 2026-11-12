@@ -109,6 +109,10 @@ class DeviceManager:
     def adapters(self) -> list[SensorAdapter]:
         return list(self._adapters)
 
+    def list_connections(self) -> list[ManagedConnection]:
+        """Connexions capteur actives (vue immédiate, P09)."""
+        return [ManagedConnection(state) for state in self._connections.values()]
+
     async def scan(self) -> list[SensorDescriptor]:
         results: list[SensorDescriptor] = []
         for adapter in self._adapters:

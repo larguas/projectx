@@ -213,6 +213,11 @@ class SessionOrchestrator:
     def backend_session_id(self) -> str | None:
         return self.controller.context.get("backend_session_id")
 
+    @property
+    def pipeline(self) -> RecordingPipeline | None:
+        """Pipeline actif (``None`` hors enregistrement) ; lecture seule (P09)."""
+        return self._pipeline
+
     # -- démarrage ------------------------------------------------------------
 
     async def start(
@@ -308,6 +313,22 @@ class SessionOrchestrator:
             await self._pipeline.stop()
         await self.controller.transition(SessionState.FLUSHING)
         return await self._flush_and_complete()
+
+    async def suspend(self) -> None:
+        """Arrêt propre du processus en cours d'enregistrement (P09, SIGTERM).
+
+        Ferme le flux capteur et arrête le pipeline **sans** transition :
+        l'état ``recording`` reste persisté. À la reprise, la séance est
+        récupérée par :meth:`recoverable` puis terminée via
+        :meth:`finish_after_crash` (le flux capteur ne reprend pas).
+        """
+        if self.state not in (SessionState.RECORDING, SessionState.NEEDS_ATTENTION):
+            return
+        self._cancel_watchdog()
+        if self._gate is not None:
+            self._gate.close()
+        if self._pipeline is not None:
+            await self._pipeline.stop()
 
     async def resume_completion(self) -> StopOutcome:
         """Reprise de la complétion (état ``flushing``/``completing`` persisté)."""
