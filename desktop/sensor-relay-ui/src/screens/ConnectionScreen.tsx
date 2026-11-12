@@ -83,16 +83,22 @@ export function ConnectionScreen() {
               <p className="mb-3 text-sm">{t("conn.login_hint")}</p>
               {login && login.phase === "awaiting_approval" ? (
                 <div className="flex flex-col gap-2">
-                  <p className="text-sm">
-                    {t("conn.device_code")} :{" "}
-                    <code className="rounded bg-zinc-100 px-2 py-0.5 text-lg font-mono dark:bg-zinc-800">
-                      {login.user_code}
-                    </code>
-                  </p>
-                  {login.verification_uri && (
-                    <a href={login.verification_uri} className="text-sm text-blue-600 underline">
-                      {login.verification_uri}
-                    </a>
+                  {login.user_code ? (
+                    <>
+                      <p className="text-sm">
+                        {t("conn.device_code")} :{" "}
+                        <code className="rounded bg-zinc-100 px-2 py-0.5 text-lg font-mono dark:bg-zinc-800">
+                          {login.user_code}
+                        </code>
+                      </p>
+                      {login.verification_uri && (
+                        <a href={login.verification_uri} className="text-sm text-blue-600 underline">
+                          {login.verification_uri}
+                        </a>
+                      )}
+                    </>
+                  ) : (
+                    <Spinner label={t("common.loading")} />
                   )}
                   <Button variant="ghost" onClick={() => void cancelLogin()}>
                     {t("conn.cancel_login")}
