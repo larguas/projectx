@@ -226,7 +226,37 @@ class FakeBackendState:
         self.users: dict[str, FakeUser] = {}  # clé : email minuscule
         self.authorizations: dict[str, FakeAuthorization] = {}  # clé : id (uuid)
         self.blacklisted_jtis: set[str] = set()
+        self.grants: dict[str, dict[str, Any]] = {}  # clé : id (P08, contrôle de scope)
         self._now = clock if clock is not None else time.time
+
+    def add_grant(
+        self,
+        *,
+        athlete_id: str,
+        granted_by_id: str,
+        grantee_type: str,
+        grantee_coach_id: str | None = None,
+        grantee_team_id: str | None = None,
+        scopes: list[str] | None = None,
+        status: str = "active",
+    ) -> dict[str, Any]:
+        """Injecte un access-grant (tests P08 : contrôle du scope ``sessions:write``)."""
+        grant_id = uuid.uuid4().hex[:12]
+        grant: dict[str, Any] = {
+            "id": grant_id,
+            "athlete_id": athlete_id,
+            "granted_by_id": granted_by_id,
+            "grantee_type": grantee_type,
+            "grantee_coach_id": grantee_coach_id,
+            "grantee_team_id": grantee_team_id,
+            "scopes": list(scopes or []),
+            "status": status,
+            "granted_at": datetime.fromtimestamp(self._now(), UTC).isoformat(),
+            "revoked_at": None,
+            "expires_at": None,
+        }
+        self.grants[grant_id] = grant
+        return grant
 
     # --- Utilisateurs -------------------------------------------------------
 
@@ -749,6 +779,47 @@ def create_app(state: FakeBackendState | None = None) -> FastAPI:
             return _error_json(404, "not_found", "Athlète introuvable.")
         return JSONResponse(content=athlete)
 
+    @app.get("/api/v1/athletes/{athlete_id}/sessions/suggested-setup/")
+    async def suggested_setup(athlete_id: str) -> JSONResponse:
+        athlete = athletes.get(athlete_id)
+        if athlete is None:
+            return _error_json(404, "not_found", "Athlète introuvable.")
+        # Dernière séance insérée en cas d'ex-æquo sur ``created_at``.
+        last = None
+        for session in sessions.values():
+            if session.get("athlete") != athlete_id:
+                continue
+            if last is None or (session.get("created_at") or "") >= (last.get("created_at") or ""):
+                last = session
+        if last is None or last.get("setup") is None:
+            return JSONResponse(content={"setup": None})
+        setup = setups.get(last["setup"])
+        reference = (
+            {"id": setup["id"], "name": setup.get("name"), "version": setup.get("version")}
+            if setup is not None
+            else {"id": last["setup"], "name": None, "version": None}
+        )
+        return JSONResponse(content={"setup": reference})
+
+    # --- Accès accordés (P08 : contrôle du scope sessions:write) ---------------
+
+    @app.get("/api/v1/access-grants/")
+    async def list_access_grants(
+        request: Request,
+        status: str | None = None,
+        grantee_type: str | None = None,
+        page: int = 1,
+        page_size: int = 50,
+    ) -> JSONResponse:
+        if _current_user(request, state) is None:
+            return _error_json(401, *_AUTH_REQUIRED)
+        items = list(state.grants.values())
+        if status is not None:
+            items = [g for g in items if g["status"] == status]
+        if grantee_type is not None:
+            items = [g for g in items if g["grantee_type"] == grantee_type]
+        return JSONResponse(content=_paginate(items, page, page_size))
+
     # --- Appareils ------------------------------------------------------------
 
     @app.get("/api/v1/device-models/")
@@ -763,10 +834,15 @@ def create_app(state: FakeBackendState | None = None) -> FastAPI:
     async def create_device(request: Request) -> JSONResponse:
         body = await request.json()
         device_id = uuid.uuid4().hex[:12]
+        model_id = body.get("device_model")
+        if isinstance(model_id, str):
+            # Miroir du serializer réel : ``device_model`` est imbriqué en lecture.
+            model_id = next((m for m in device_models if m["id"] == model_id), None)
         devices[device_id] = {
             "id": device_id,
             "name": body.get("name"),
-            "device_model": body.get("device_model"),
+            "device_model": model_id,
+            "serial_number": body.get("serial_number"),
             "firmware_version": body.get("firmware_version"),
             "status": body.get("status", "idle"),
         }
@@ -877,6 +953,7 @@ def create_app(state: FakeBackendState | None = None) -> FastAPI:
             "source": body.get("source"),
             "protocol_version": protocol_version,
             "calibration_type": body.get("calibration_type"),
+            "created_at": _utcnow().isoformat(),
             "started_at": None,
             "ended_at": None,
             "warnings": [],

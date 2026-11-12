@@ -198,7 +198,33 @@ class Device(_WireModel):
     id: str
     name: str | None = None
     device_model: DeviceModelRef | None = None
+    serial_number: str | None = None
     firmware_version: str | None = None
+    status: str | None = None
+
+
+class SetupReference(_WireModel):
+    """Référence compacte d'une version de setup (``id``, ``name``, ``version``)."""
+
+    id: str
+    name: str | None = None
+    version: int | None = None
+
+
+class SuggestedSetup(_WireModel):
+    """Proposition « même placement que la dernière fois ? » (ou ``None``)."""
+
+    setup: SetupReference | None = None
+
+
+class AccessGrant(_WireModel):
+    id: str
+    athlete_id: str | None = None
+    granted_by_id: str | None = None
+    grantee_type: str | None = None
+    grantee_coach_id: str | None = None
+    grantee_team_id: str | None = None
+    scopes: list[str] = Field(default_factory=list)
     status: str | None = None
 
 
@@ -473,6 +499,29 @@ class BackendClient:
     async def create_athlete(self, data: dict[str, Any]) -> Athlete:
         response = await self._request("POST", "/athletes/", json_body=data)
         return Athlete.model_validate(response.json())
+
+    async def suggested_setup(self, athlete_id: str) -> SuggestedSetup:
+        """Placement de la dernière séance du sportif (ou ``setup=None``)."""
+        response = await self._get(f"/athletes/{athlete_id}/sessions/suggested-setup/")
+        return SuggestedSetup.model_validate(response.json())
+
+    # -- accès accordés ----------------------------------------------------------
+
+    async def list_access_grants(
+        self,
+        *,
+        status: str | None = None,
+        grantee_type: str | None = None,
+        page: int = 1,
+        page_size: int = 50,
+    ) -> Paginated[AccessGrant]:
+        params = f"page={page}&page_size={page_size}"
+        if status is not None:
+            params = f"status={status}&{params}"
+        if grantee_type is not None:
+            params = f"grantee_type={grantee_type}&{params}"
+        response = await self._get(f"/access-grants/?{params}")
+        return Paginated[AccessGrant].model_validate(response.json())
 
     # -- appareils et modèles --------------------------------------------------
 
