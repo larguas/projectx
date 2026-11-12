@@ -256,11 +256,16 @@ class Annotation(_WireModel):
 
 
 class RejectedBlock(_WireModel):
-    """Bloc rejeté par le serveur (``kind`` : permanent ou transitoire)."""
+    """Bloc rejeté par le serveur.
+
+    ``kind`` (``permanent``/``transient``) est optionnel : le contrat backend
+    actuel n'envoie que ``{seq, reason}``, auquel cas c'est la raison qui
+    sert à classer le rejet côté client.
+    """
 
     seq: int
     reason: str
-    kind: str = "permanent"
+    kind: str | None = None
 
 
 class IngestionReceipt(_WireModel):
