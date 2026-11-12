@@ -2,9 +2,11 @@
 # À exécuter depuis desktop/sensor-relay/.
 
 UV ?= uv
+UI_DIR := ../sensor-relay-ui
 
 .PHONY: help install run run-fake fake-backend test test-cov test-hw integration \
-        soak lint format typecheck check schema-check sync-protocol build-macos
+        soak lint format typecheck check schema-check sync-protocol build-ui \
+        test-ui e2e build-macos
 
 help: ## Affiche cette aide
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-15s\033[0m %s\n", $$1, $$2}'
@@ -57,6 +59,19 @@ sync-protocol: ## copie shared/protocol/block.schema.json dans le package
 	mkdir -p src/emg_agent/protocol
 	cp ../../shared/protocol/block.schema.json src/emg_agent/protocol/block.schema.json
 	@echo "block.schema.json copié depuis shared/protocol/ (prérequis P02)."
+
+build-ui: ## build de l'UI embarquée (React+Vite) + copie dans src/emg_agent/ui/static/
+	cd $(UI_DIR) && npm run build
+	rm -rf src/emg_agent/ui/static
+	mkdir -p src/emg_agent/ui/static
+	cp -r $(UI_DIR)/dist/. src/emg_agent/ui/static/
+	@echo "UI copiée dans src/emg_agent/ui/static/ (servie sous /ui/ par le daemon)."
+
+test-ui: ## tests UI (Vitest + Testing Library)
+	cd $(UI_DIR) && npx vitest run
+
+e2e: ## E2E Playwright (connexion → séance → arrêt → fin ; nécessite make fake-backend + build-ui)
+	cd $(UI_DIR) && npx playwright test
 
 build-macos: ## stub : .app macOS (implémenté en P14)
 	@echo "Le packaging .app macOS est implémenté en P14 (signature, notarisation, autostart)."
