@@ -75,5 +75,6 @@ desktop/sensor-relay/
 | `make soak` | tests de robustesse longs |
 | `make lint` / `make format` / `make typecheck` | ruff, ruff format, mypy |
 | `make check` | lint + format --check + typecheck + tests |
+| `make schema-check` | cohérence `openapi-local.yaml` ↔ routes de l'API locale (P09) |
 | `make sync-protocol` | copie `shared/protocol/block.schema.json` dans le package |
 | `make build-macos` | `.app` macOS (P14) |

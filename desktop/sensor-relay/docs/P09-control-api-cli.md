@@ -22,10 +22,10 @@ Interface graphique (P12).
 `daemon`, `status`, `login`/`logout`/`whoami`, `sensors scan|connect|disconnect|info`, `athletes`, `record start --athlete … --setup … --sensor … [--type calibration]`, `record stop`, `mark KIND [texte]`, `outbox`, `doctor`, `logs`. Barre de progression à l'arrêt (vidage). `emg-agent run` : daemon + session interactive en un seul processus pour les essais.
 
 ## Tâches
-- [ ] Application FastAPI, authentification par jeton, contrôles `Host`/`Origin`.
-- [ ] Endpoints et flux d'événements branchés sur le cœur (P04–P08).
-- [ ] Daemon, instance unique, arrêt propre.
-- [ ] CLI complète et schéma OpenAPI local committé.
+- [x] Application FastAPI, authentification par jeton, contrôles `Host`/`Origin`.
+- [x] Endpoints et flux d'événements branchés sur le cœur (P04–P08).
+- [x] Daemon, instance unique, arrêt propre.
+- [x] CLI complète et schéma OpenAPI local committé.
 
 ## Tests
 - API via client ASGI : tous les endpoints, flux d'événements.
