@@ -43,7 +43,8 @@ def test_failure_then_success_transitions() -> None:
     manager.record_failure(NetworkError("down"))
     assert manager.state is ConnectionState.OFFLINE and states == []  # pas de transition
     manager.record_success()
-    assert manager.state is ConnectionState.ONLINE and states == [ConnectionState.ONLINE]
+    state: ConnectionState = manager.state
+    assert state is ConnectionState.ONLINE and states == [ConnectionState.ONLINE]
 
 
 def test_rate_limited_honours_retry_after() -> None:
@@ -69,7 +70,8 @@ def test_reauth_pause_and_reset() -> None:
     manager.record_failure(AuthRequired("401"))
     assert manager.state is ConnectionState.REAUTH_REQUIRED
     manager.reset_reauth()
-    assert manager.state is ConnectionState.OFFLINE
+    state: ConnectionState = manager.state
+    assert state is ConnectionState.OFFLINE
     assert states == [ConnectionState.REAUTH_REQUIRED, ConnectionState.OFFLINE]
 
 
