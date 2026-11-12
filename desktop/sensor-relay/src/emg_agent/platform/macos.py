@@ -9,8 +9,10 @@ import json
 import logging
 import os
 import subprocess
+from collections.abc import Callable, Sequence
 
 from emg_agent.platform.base import BluetoothStatus
+from emg_agent.platform.tray import STATE_GLYPHS, TrayItem, TrayState
 
 _log = logging.getLogger(__name__)
 
@@ -113,3 +115,46 @@ class MacosPlatform:
         except (json.JSONDecodeError, KeyError, IndexError, TypeError):
             return BluetoothStatus.UNKNOWN
         return BluetoothStatus.AVAILABLE if state == "on" else BluetoothStatus.UNAVAILABLE
+
+
+class MacosTray:
+    """Barre de menus macOS via ``rumps`` (extra ``macos`` ; thread principal).
+
+    ``run()`` lance la boucle d'événements Cocoa : à n'appeler que depuis le
+    thread principal. Le cœur asyncio du daemon tourne dans un autre thread.
+    """
+
+    def __init__(self) -> None:
+        import rumps  # type: ignore[import-not-found]  # extra "macos"
+
+        self._rumps = rumps
+        self._app = rumps.App("EMG Agent", title=STATE_GLYPHS[TrayState.OFFLINE])
+
+    def set_state(self, state: TrayState) -> None:
+        self._app.title = STATE_GLYPHS[state]
+
+    def set_menu(self, items: Sequence[TrayItem]) -> None:
+        rumps = self._rumps
+        menu: list[object] = []
+        for item in items:
+            if item.is_separator:
+                menu.append(rumps.separator)
+                continue
+            callback = None
+            if item.action is not None:
+                action = item.action
+
+                def _callback(_sender: object, _action: Callable[[], None] = action) -> None:
+                    _action()
+
+                callback = _callback
+            entry = rumps.MenuItem(item.title, callback=callback)
+            entry.set_enabled(bool(item.enabled))
+            menu.append(entry)
+        self._app.menu = menu
+
+    def run(self) -> None:
+        self._app.run()
+
+    def stop(self) -> None:
+        self._app.stop()

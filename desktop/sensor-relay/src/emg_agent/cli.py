@@ -13,6 +13,7 @@ import json
 import os
 import platform as python_platform
 import sys
+import threading
 import time
 from collections.abc import Sequence
 from pathlib import Path
@@ -450,6 +451,125 @@ def daemon(
     except DaemonAlreadyRunning as exc:
         err_console.print(f"[red]✗ {exc}[/red]")
         raise typer.Exit(code=1) from exc
+
+
+def _run_app(
+    settings: Settings,
+    adapters: Sequence[SensorAdapter],
+    *,
+    preferred_port: int | None,
+) -> int:
+    """P12 — barre de menus (thread principal) + cœur asyncio (thread d'arrière-plan)."""
+    from emg_agent.platform.tray import build_menu, create_tray
+    from emg_agent.ui.app import MenuController, label_for, session_active, tray_state_for
+
+    platform = get_platform()
+    token = security.load_or_create_token()  # pré-créé : évite la course avec le daemon
+    core = AgentCore(settings, adapters=adapters)
+
+    quit_event = threading.Event()
+    latest: dict[str, Any] = {"status": None}
+
+    async def _daemon() -> None:
+        loop = asyncio.get_running_loop()
+        stop = asyncio.Event()
+
+        async def _bridge() -> None:
+            await loop.run_in_executor(None, quit_event.wait)  # thread pool, pas le loop
+            stop.set()
+
+        bridge = asyncio.create_task(_bridge(), name="emg-quit")
+        try:
+            await run_daemon(settings, core=core, preferred_port=preferred_port, stop_event=stop)
+        finally:
+            bridge.cancel()
+
+    core_thread = threading.Thread(
+        target=lambda: asyncio.run(_daemon()), name="emg-core", daemon=True
+    )
+    core_thread.start()
+
+    # Port réel (le daemon bascule sur un port libre si le préféré est occupé).
+    rt_file = paths.data_dir() / runtime.RUNTIME_FILE_NAME
+    base_url: str | None = None
+    deadline = time.monotonic() + 15.0
+    while time.monotonic() < deadline:
+        info = runtime.read_runtime(rt_file)
+        if info is not None and info.pid == os.getpid():
+            base_url = f"http://127.0.0.1:{info.port}"
+            break
+        time.sleep(0.2)
+    if base_url is None:
+        err_console.print("[red]✗ Le daemon n'a pas démarré (voir les logs).[/red]")
+        quit_event.set()
+        core_thread.join(timeout=5)
+        return 1
+
+    tray = create_tray()
+    controller = MenuController(platform.notify)
+
+    def _open_ui() -> None:
+        platform.open_url(f"{base_url}/ui/")
+
+    def _start_stop() -> None:
+        status_now = latest["status"] or {}
+        if session_active(status_now):
+            with httpx.Client(timeout=10.0) as client:
+                client.post(
+                    f"{base_url}/v1/session/stop",
+                    headers={"Authorization": f"Bearer {token}"},
+                )
+        else:  # démarrer exige une préparation → ouvrir l'assistant
+            platform.open_url(f"{base_url}/ui/new-session")
+
+    def _watch() -> None:
+        with httpx.Client(timeout=5.0) as client:
+            while not quit_event.is_set():
+                try:
+                    resp = client.get(
+                        f"{base_url}/v1/status",
+                        headers={"Authorization": f"Bearer {token}"},
+                    )
+                    status_now = cast("dict[str, Any]", resp.json())
+                except httpx.HTTPError:
+                    status_now = {"connection": "offline"}  # daemon pas encore prêt
+                latest["status"] = status_now
+                tray.set_state(tray_state_for(status_now))
+                tray.set_menu(
+                    build_menu(
+                        state_label=label_for(status_now),
+                        session_active=session_active(status_now),
+                        open_action=_open_ui,
+                        start_stop_action=_start_stop,
+                        quit_action=quit_event.set,
+                    )
+                )
+                controller.on_status(status_now)
+                time.sleep(1.0)
+
+    watch_thread = threading.Thread(target=_watch, name="emg-tray-watch", daemon=True)
+    watch_thread.start()
+    try:
+        tray.run()  # thread principal (boucle Cocoa sous macOS)
+    finally:
+        quit_event.set()
+        core_thread.join(timeout=15.0)
+        if core_thread.is_alive():
+            err_console.print("[yellow]! Le cœur n'a pas terminé son arrêt propre.[/yellow]")
+    return 0
+
+
+@app.command(name="app")
+def application(
+    fake: bool = typer.Option(False, "--fake", help="Capteur simulé + faux backend (port 8100)."),
+    port: int | None = typer.Option(
+        None, "--port", help="Port de l'API locale (défaut : configuration)."
+    ),
+) -> None:
+    """Lance la barre de menus + le daemon (P12 ; « emg-agent app »)."""
+    settings, adapters = _daemon_args(fake)
+    code = _run_app(settings, adapters, preferred_port=port)
+    raise typer.Exit(code=code)
 
 
 @app.command()

@@ -31,6 +31,11 @@ dependencies = [
 [project.scripts]
 emg-agent = "emg_agent.cli:main"
 
+[project.optional-dependencies]
+macos = [
+    "rumps>=0.4 ; sys_platform == 'darwin'",
+]
+
 [dependency-groups]
 dev = [
     "pytest>=8.2",
