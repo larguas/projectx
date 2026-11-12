@@ -47,12 +47,12 @@ Au démarrage, lister les séances locales en `recording`/`flushing`/`completing
 `events.py` : événements typés (état, qualité, sensor, upload, alerte) consommés par l'API locale (P09).
 
 ## Tâches
-- [ ] Machine à états persistée et testable (horloge injectable).
-- [ ] Préparation (sportif, setup, appareils, mappage) et contrôle préalable.
-- [ ] Enregistrement, déconnexions, arrêt avec vidage vérifié, `complete`.
-- [ ] Reprise après crash et mode `completing` hors ligne.
-- [ ] Marqueurs, file d'annotations, calibration guidée.
-- [ ] Bus d'événements typé.
+- [x] Machine à états persistée et testable (horloge injectable).
+- [x] Préparation (sportif, setup, appareils, mappage) et contrôle préalable.
+- [x] Enregistrement, déconnexions, arrêt avec vidage vérifié, `complete`.
+- [x] Reprise après crash et mode `completing` hors ligne.
+- [x] Marqueurs, file d'annotations, calibration guidée.
+- [x] Bus d'événements typé.
 
 ## Tests
 - Transitions valides/invalides ; scénarios complets avec capteur simulé + faux backend.
