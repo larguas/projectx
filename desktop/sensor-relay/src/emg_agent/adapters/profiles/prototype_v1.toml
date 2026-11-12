@@ -1,0 +1,48 @@
+# Profil du capteur « prototype_v1 » — HYPOTHETIQUE.
+#
+# ⚠️ Le spike 06b (documentation/acquisition-protocol/SENSOR_FINDINGS.md) n'a pas
+# pu mesurer le vrai capteur (aucun périphérique connecté au démarrage de la
+# session). Toutes les valeurs ci-dessous sont des hypothèses de départ, à
+# remplacer par les mesures réelles dès que le capteur est disponible. Le
+# format du fichier est en revanche définitif : un nouveau capteur = un nouveau
+# profil de ce type + un parser pur (voir docs/P10-ble-adapter-macos.md).
+
+[model]
+code = "prototype_v1"
+name = "Capteur EMG/IMU prototype v1 (hypothétique)"
+connection_type = "ble"
+
+[ble]
+# UUID de service GATT et caractéristique de données (notifications).
+service_uuid = "6E400001-B5A3-F393-E0A9-E50E24DCCA9E"
+data_characteristic_uuid = "6E400003-B5A3-F393-E0A9-E50E24DCCA9E"
+# Préfixe du nom d'annonce BLE (CoreBluetooth ne donne pas l'adresse MAC sur
+# macOS : l'identifiant local est un UUID, la correspondance avec le numéro de
+# série est mémorisée localement par l'adaptateur).
+advertisement_name_prefix = "EMG-PROTO"
+
+[sampling]
+sample_rate = 1000.0          # Hz (hypothèse)
+samples_per_frame = 50        # échantillons par trame / notification
+counter_bit_width = 32        # largeur du compteur d'échantillons (bouclage à 2^32)
+has_device_timestamp = false  # le capteur n'envoie pas d'horodatage propre
+
+# Agencement des canaux : l'ordre dans la trame est l'ordre de cette liste.
+# Trame BLE hypothétique : [compteur u32 LE][échantillons i16 LE × N] par canal,
+# canaux concaténés dans l'ordre ci-dessous.
+
+[[channels]]
+id = "ch_01"
+data_type = "emg_raw"
+units = "raw"
+resolution = 16
+scale = 0.1875                # µV par unité raw (hypothèse)
+offset = 0.0
+
+[[channels]]
+id = "ch_02"
+data_type = "emg_raw"
+units = "raw"
+resolution = 16
+scale = 0.1875
+offset = 0.0
