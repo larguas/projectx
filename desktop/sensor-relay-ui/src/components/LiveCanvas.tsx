@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { LiveFrame } from "../lib/api";
 import { useT } from "../lib/i18n-context";
 
@@ -26,7 +26,7 @@ export function LiveCanvas({ url, channels }: { url: string; channels: string[] 
   const [closed, setClosed] = useState(false);
   // Canaux découverts sur la première trame si non fournis.
   const [auto, setAuto] = useState<string[]>([]);
-  const chs = channels.length > 0 ? channels : auto;
+  const chs = useMemo(() => (channels.length > 0 ? channels : auto), [channels, auto]);
 
   useEffect(() => {
     for (const ch of chs) buffers.current[ch] = [];
@@ -68,7 +68,7 @@ export function LiveCanvas({ url, channels }: { url: string; channels: string[] 
 
     ws.onmessage = (event) => {
       const frame = JSON.parse(String(event.data)) as LiveFrame;
-      if (channels.length === 0 && auto.length === 0) {
+      if (chs.length === 0) {
         setAuto(Object.keys(frame.values)); // l'effet se relance avec les canaux découverts
         return;
       }
@@ -86,7 +86,7 @@ export function LiveCanvas({ url, channels }: { url: string; channels: string[] 
       if (raf !== 0) cancelAnimationFrame(raf);
       ws.close();
     };
-  }, [url, channels, auto]);
+  }, [url, chs]);
 
   if (closed) {
     return <p className="text-sm text-zinc-600 dark:text-zinc-400">{t("rec.no_session")}</p>;
