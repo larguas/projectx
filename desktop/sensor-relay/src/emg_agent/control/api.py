@@ -16,7 +16,7 @@ from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from typing import Any
 
-from fastapi import Depends, FastAPI, HTTPException, Request, WebSocket
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, WebSocket
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
 from pydantic import BaseModel, Field
 from starlette.requests import HTTPConnection
@@ -177,7 +177,10 @@ def create_app(core: AgentCore, *, token: str | None = None) -> FastAPI:
         if not security.origin_allowed(websocket.headers.get("origin")):
             await websocket.close(code=4403)
             return
-        provided = security.bearer_from_header(websocket.headers.get("authorization"))
+        provided = (
+            security.bearer_from_header(websocket.headers.get("authorization"))
+            or websocket.query_params.get("token")  # WS navigateur : pas d'en-têtes possibles
+        )
         if not security.verify_token(provided, expected_token):
             await websocket.close(code=4401)
             return
@@ -367,7 +370,10 @@ def create_app(core: AgentCore, *, token: str | None = None) -> FastAPI:
     # -- live --------------------------------------------------------------------------
 
     @app.websocket("/v1/live")
-    async def live_ws(websocket: WebSocket) -> None:
+    async def live_ws(
+        websocket: WebSocket,
+        decimation: int = Query(default=20, ge=1, le=10_000),
+    ) -> None:
         """Signal décimé (WebSocket) pour l'UI ; refus si aucune séance active."""
         if not security.host_allowed(websocket.headers.get("host")):
             await websocket.close(code=4403)
@@ -375,7 +381,10 @@ def create_app(core: AgentCore, *, token: str | None = None) -> FastAPI:
         if not security.origin_allowed(websocket.headers.get("origin")):
             await websocket.close(code=4403)
             return
-        provided = security.bearer_from_header(websocket.headers.get("authorization"))
+        provided = (
+            security.bearer_from_header(websocket.headers.get("authorization"))
+            or websocket.query_params.get("token")  # WS navigateur : pas d'en-têtes possibles
+        )
         if not security.verify_token(provided, expected_token):
             await websocket.close(code=4401)
             return
@@ -384,7 +393,7 @@ def create_app(core: AgentCore, *, token: str | None = None) -> FastAPI:
             await websocket.close(code=4404, reason="aucune séance active")
             return
         await websocket.accept()
-        stream = core.live_stream(decimation=20)
+        stream = core.live_stream(decimation=decimation)
         try:
             async for chunk in stream:
                 try:

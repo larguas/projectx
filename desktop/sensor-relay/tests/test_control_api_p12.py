@@ -13,6 +13,8 @@ from pathlib import Path
 import httpx
 import pytest
 from fastapi import FastAPI
+from starlette.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
 
 from emg_agent.adapters.synthetic import SyntheticAdapter
 from emg_agent.authentication.token_store import TokenStore
@@ -168,3 +170,40 @@ async def test_ui_spa_fallback_and_missing_file(raw_api: httpx.AsyncClient, asse
     assert resp.status_code == 200
     assert "ui-p12" in resp.text
     assert (await raw_api.get("/ui/assets/nope.js")).status_code == 404
+
+
+# -- WebSocket : jeton en query (navigateur) ----------------------------------
+
+
+def _expect_ws_close(client: TestClient, url: str) -> int:
+    with pytest.raises(WebSocketDisconnect) as excinfo:
+        with client.websocket_connect(url, headers={"host": "127.0.0.1"}) as ws:
+            ws.receive_text()
+    return excinfo.value.code or 1005
+
+
+def test_ws_token_query_param(fake_app: FastAPI) -> None:
+    """WS navigateur (pas d'en-têtes possibles) : le jeton passe en query.
+
+    Cœur non démarré (comme P09) : le TestClient tourne sur son propre loop.
+    """
+    settings = load_config(api_base_url=BASE)
+    core = AgentCore(
+        settings,
+        adapters=(SyntheticAdapter(num_frames=None),),
+        http_transport=httpx.ASGITransport(app=fake_app),
+        token_store=TokenStore(BASE, insecure_file_store=True),
+    )
+    app = create_app(core, token=TOKEN)
+    with TestClient(app, base_url="http://127.0.0.1") as client:
+        # Sans jeton → refusé (4401).
+        assert _expect_ws_close(client, "/v1/live") == 4401
+        # Jeton en query : accepté, puis 4404 car aucune séance active.
+        assert _expect_ws_close(client, f"/v1/live?token={TOKEN}") == 4404
+        # Jeton invalide en query → toujours refusé.
+        assert _expect_ws_close(client, "/v1/live?token=autre") == 4401
+        # Flux d'événements : connexion acceptée avec le jeton en query.
+        with client.websocket_connect(
+            f"/v1/events/ws?token={TOKEN}", headers={"host": "127.0.0.1"}
+        ) as ws:
+            ws.close()

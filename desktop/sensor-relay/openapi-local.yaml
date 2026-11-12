@@ -56,6 +56,12 @@ paths:
     get:
       tags: [stream]
       summary: Flux d'événements WebSocket (même payload que SSE)
+      parameters:
+        - name: token
+          in: query
+          required: false
+          schema: {type: string}
+          description: Jeton de contrôle (fallback en-tête Bearer pour les WS navigateur).
       responses:
         "200": {description: Connexion WebSocket acceptée.}
 
@@ -262,6 +268,17 @@ paths:
     get:
       tags: [stream]
       summary: WebSocket de signal décimé pour l'UI (4404 si aucune séance)
+      parameters:
+        - name: decimation
+          in: query
+          required: false
+          schema: {type: integer, minimum: 1}
+          description: Une trame sur N envoyées (défaut 20).
+        - name: token
+          in: query
+          required: false
+          schema: {type: string}
+          description: Jeton de contrôle (fallback en-tête Bearer pour les WS navigateur).
       responses:
         "200": {description: Connexion WebSocket acceptée.}
 
