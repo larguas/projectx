@@ -18,5 +18,7 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     setupFiles: ["./src/test/setup.ts"],
+    // Les specs Playwright (e2e/) tournent via `npx playwright test`, pas Vitest.
+    include: ["src/**/*.{test,spec}.{ts,tsx}"],
   },
 });
