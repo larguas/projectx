@@ -65,6 +65,15 @@ class AcquisitionClock:
         self._last_index = max(self._last_index, index)
         return self._anchor_utc + timedelta(seconds=index / self._rate + self._gaps_total)
 
+    def elapsed_seconds(self, mono_now: float | None = None) -> float:
+        """Temps écoulé depuis l'ancre (horloge monotone), gaps déclarés inclus.
+
+        Sert à calculer les ``offset_ms`` des marqueurs de façon cohérente avec
+        les timestamps des blocs (doc P08).
+        """
+        now = time.monotonic() if mono_now is None else mono_now
+        return max(0.0, now - self._anchor_mono) + self._gaps_total
+
     def reanchor(self, gap_seconds: float) -> None:
         """Déclare une coupure de ``gap_seconds`` secondes : nouveau point d'ancrage.
 

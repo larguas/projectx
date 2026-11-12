@@ -9,10 +9,10 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
+from emg_agent.adapters.types import ChannelSpec, SampleFrame
 from emg_agent.authentication.session import AuthSession, SessionAuth
 from emg_agent.authentication.token_store import TokenStore
 from emg_agent.authentication.types import TokenPair
-from emg_agent.adapters.types import ChannelSpec, SampleFrame
 from emg_agent.collector.events import ChannelQuality, QualityReport
 from emg_agent.protocol.models import DataType
 from emg_agent.sessions.preparation import (
@@ -260,7 +260,11 @@ async def test_resolve_setup_proposes_last_session(
 
 @pytest.mark.asyncio
 async def test_link_device_creates_then_reuses(api: BackendClient) -> None:
-    kwargs = dict(name="FlexEMG", device_model_id="dm-flexemg-8", serial_number="SN-42")
+    kwargs = {
+        "name": "FlexEMG",
+        "device_model_id": "dm-flexemg-8",
+        "serial_number": "SN-42",
+    }
     first = await link_device_by_serial(api, **kwargs)
     assert first.created is True
     assert first.device.serial_number == "SN-42"

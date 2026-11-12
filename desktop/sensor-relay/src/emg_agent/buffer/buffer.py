@@ -82,6 +82,13 @@ class SignalBuffer:
         self._global_index: dict[DataType, int] = {}
         self._init_streams()
 
+    @property
+    def primary_clock(self) -> AcquisitionClock | None:
+        """Horloge d'acquisition de l'appareil principal (premier flux)."""
+        if not self._clocks:
+            return None
+        return next(iter(self._clocks.values()))
+
     def _clock_for_rate(self, rate: float) -> AcquisitionClock:
         clk = self._clocks.get(rate)
         if clk is None:

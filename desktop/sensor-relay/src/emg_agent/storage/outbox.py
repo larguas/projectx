@@ -109,6 +109,8 @@ class OutboxStore(SequenceStore):
         self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="outbox-db")
         self._closed = False
         self._lock = threading.RLock()
+        # Connexion permanente (WAL), ouverte dans ``_init_db``.
+        self._keeper: sqlite3.Connection | None = None
         # Initialisation synchrone (constructeur appelé hors boucle ou via to_thread).
         self._run_sync(self._init_db)
 
@@ -168,8 +170,14 @@ class OutboxStore(SequenceStore):
         conn = self._connect()
         try:
             self._migrate(conn)
-        finally:
+        except Exception:
             conn.close()
+            raise
+        # On garde une connexion ouverte pour la vie du store : la fermeture
+        # de la *dernière* connexion WAL déclenche un checkpoint coûteux
+        # (mesuré 200-400 ms par écriture sur certains disques). Avec le
+        # keeper, les connexions par opération ferment sans checkpoint.
+        self._keeper = conn
         self._ensure_private_file()
 
     def _migrate(self, conn: sqlite3.Connection) -> None:
@@ -536,6 +544,24 @@ class OutboxStore(SequenceStore):
 
         return await self._run(_op)
 
+    async def reject_session(self, session_id: str, reason: str) -> int:
+        """Rejette tous les blocs ``pending``/``inflight`` d'une séance (perte déclarée)."""
+
+        def _op() -> int:
+            conn = self._connect()
+            try:
+                now = _utc_now_iso()
+                cur = conn.execute(
+                    "UPDATE outbox SET status='rejected', last_error=?, updated_at=? "
+                    "WHERE session_id=? AND status IN ('inflight','pending')",
+                    (reason, now, session_id),
+                )
+                return int(cur.rowcount)
+            finally:
+                conn.close()
+
+        return await self._run(_op)
+
     async def release_inflight(self, session_id: str | None = None) -> int:
         """Remet les blocs ``inflight`` en ``pending`` (reprise après crash/redémarrage)."""
 
@@ -780,6 +806,117 @@ class OutboxStore(SequenceStore):
         return free >= min_free_bytes, int(free)
 
     # ------------------------------------------------------------------
+    # File d'annotations (P08 marqueurs) — mêmes garanties de reprise que les blocs
+    # ------------------------------------------------------------------
+
+    async def enqueue_annotation(self, session_id: str, payload: dict[str, Any]) -> int:
+        """Persiste une annotation en attente d'envoi (écrit avant d'envoyer)."""
+
+        def _op() -> int:
+            conn = self._connect()
+            try:
+                now = _utc_now_iso()
+                cur = conn.execute(
+                    "INSERT INTO annotations_outbox "
+                    "(session_id, payload, status, attempts, created_at, updated_at) "
+                    "VALUES (?, ?, 'pending', 0, ?, ?)",
+                    (
+                        session_id,
+                        json.dumps(payload, sort_keys=True).encode("utf-8"),
+                        now,
+                        now,
+                    ),
+                )
+                lastrowid = cur.lastrowid
+                if lastrowid is None:
+                    raise RuntimeError("Insertion d'annotation sans identifiant")
+                return int(lastrowid)
+            finally:
+                conn.close()
+
+        return await self._run(_op)
+
+    async def claim_annotations(self, session_id: str, limit: int = 20) -> list[dict[str, Any]]:
+        """Passé ``pending`` → ``inflight`` (dans l'ordre d'insertion)."""
+
+        def _op() -> list[dict[str, Any]]:
+            conn = self._connect()
+            try:
+                rows = conn.execute(
+                    "SELECT id, payload FROM annotations_outbox "
+                    "WHERE session_id=? AND status='pending' ORDER BY id LIMIT ?",
+                    (session_id, limit),
+                ).fetchall()
+                now = _utc_now_iso()
+                for row in rows:
+                    conn.execute(
+                        "UPDATE annotations_outbox SET status='inflight', "
+                        "attempts=attempts+1, updated_at=? WHERE id=?",
+                        (now, int(row["id"])),
+                    )
+                return [
+                    {"id": int(r["id"]), "payload": json.loads(r["payload"].decode("utf-8"))}
+                    for r in rows
+                ]
+            finally:
+                conn.close()
+
+        return await self._run(_op)
+
+    async def mark_annotation_done(
+        self, annotation_id: int, *, rejected: bool = False, reason: str | None = None
+    ) -> None:
+        """Accusé (``acked``) ou rejet définitif (``rejected``) d'une annotation."""
+
+        def _op() -> None:
+            conn = self._connect()
+            try:
+                status = "rejected" if rejected else "acked"
+                conn.execute(
+                    "UPDATE annotations_outbox SET status=?, last_error=?, updated_at=? WHERE id=?",
+                    (status, reason, _utc_now_iso(), annotation_id),
+                )
+            finally:
+                conn.close()
+
+        await self._run(_op)
+
+    async def annotation_stats(self, session_id: str) -> tuple[int, int]:
+        """``(en_attente, envoyés)`` : pending+inflight / acked+rejected."""
+
+        def _op() -> tuple[int, int]:
+            conn = self._connect()
+            try:
+                row = conn.execute(
+                    "SELECT "
+                    "SUM(CASE WHEN status IN ('pending','inflight') THEN 1 ELSE 0 END), "
+                    "SUM(CASE WHEN status IN ('acked','rejected') THEN 1 ELSE 0 END) "
+                    "FROM annotations_outbox WHERE session_id=?",
+                    (session_id,),
+                ).fetchone()
+                return (int(row[0] or 0), int(row[1] or 0))
+            finally:
+                conn.close()
+
+        return await self._run(_op)
+
+    async def purge_annotations(self, session_id: str) -> int:
+        """Supprime les annotations accusées (fin de séance vérifiée)."""
+
+        def _op() -> int:
+            conn = self._connect()
+            try:
+                cur = conn.execute(
+                    "DELETE FROM annotations_outbox WHERE session_id=? AND status='acked'",
+                    (session_id,),
+                )
+                return int(cur.rowcount)
+            finally:
+                conn.close()
+
+        return await self._run(_op)
+
+    # ------------------------------------------------------------------
     # Cycle de vie
     # ------------------------------------------------------------------
 
@@ -791,7 +928,32 @@ class OutboxStore(SequenceStore):
             "released_inflight": released,
             "sessions_with_unsent": stats.sessions_with_unsent,
             "pending_blocks": stats.pending_blocks,
+            "annotations_released": await self.release_annotation_inflight(),
         }
+
+    async def release_annotation_inflight(self) -> int:
+        """Reprend les annotations ``inflight`` (crash pendant l'envoi)."""
+
+        def _op() -> int:
+            conn = self._connect()
+            try:
+                cur = conn.execute(
+                    "UPDATE annotations_outbox SET status='pending', updated_at=? "
+                    "WHERE status='inflight'",
+                    (_utc_now_iso(),),
+                )
+                return int(cur.rowcount)
+            finally:
+                conn.close()
+
+        return await self._run(_op)
+
+    def _close_keeper(self) -> None:
+        keeper = self._keeper
+        self._keeper = None
+        if keeper is not None:
+            with contextlib.suppress(Exception):
+                keeper.close()
 
     async def aclose(self) -> None:
         with self._lock:
@@ -799,6 +961,7 @@ class OutboxStore(SequenceStore):
                 return
             self._closed = True
         self._executor.shutdown(wait=True, cancel_futures=False)
+        self._close_keeper()
 
     def close(self) -> None:
         with self._lock:
@@ -806,3 +969,4 @@ class OutboxStore(SequenceStore):
                 return
             self._closed = True
         self._executor.shutdown(wait=True, cancel_futures=False)
+        self._close_keeper()

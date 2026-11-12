@@ -84,6 +84,11 @@ class RecordingPipeline:
         self._started = False
         self._stopping = False
 
+    @property
+    def buffer(self) -> SignalBuffer:
+        """Signal Buffer (accès à l'horloge d'acquisition — marqueurs P08)."""
+        return self._buffer
+
     async def _queue_iter(self) -> AsyncIterator[SampleFrame]:
         while True:
             item = await self._collector.queue.get()
