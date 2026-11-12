@@ -20,13 +20,13 @@ Logique de séance (P08).
 - **Rétention** : les blocs acquittés sont conservés jusqu'à la vérification de fin de séance (`GET /sessions/{id}/ingestion/` sans séquence manquante non déclarée), puis `purge_acked`. Si le serveur déclare des trous que le client possède encore → renvoi.
 
 ## Tâches
-- [ ] Client typé et erreurs.
-- [ ] Vérification de version au démarrage.
-- [ ] Uploader (lots, accusés, rejets, quarantaine, resynchronisation par `next_expected`).
-- [ ] Connection Manager (état, backoff, sonde, décalage d'horloge).
-- [ ] Rétention et purge après vérification.
-- [ ] Étendre `tests/fake_backend/` : endpoint de données **idempotent**, `426`, `429`, `5xx` aléatoires, délais, coupures, rejets.
-- [ ] Test de contrat : requêtes et réponses du client validées contre `backend/openapi.yaml` (`openapi-core` ou équivalent).
+- [x] Client typé et erreurs.
+- [x] Vérification de version au démarrage.
+- [x] Uploader (lots, accusés, rejets, quarantaine, resynchronisation par `next_expected`).
+- [x] Connection Manager (état, backoff, sonde, décalage d'horloge).
+- [x] Rétention et purge après vérification.
+- [x] Étendre `tests/fake_backend/` : endpoint de données **idempotent**, `426`, `429`, `5xx` aléatoires, délais, coupures, rejets. (coupure réseau proprement dite couverte par les tests MockTransport — ASGI ne coupe pas le TCP)
+- [x] Test de contrat : requêtes et réponses du client validées contre `backend/openapi.yaml` (`openapi-core` ou équivalent). (équivalent allégé sans dépendance réseau ; `/protocol/`, `/data/`, `/ingestion/` absents de l'OpenAPI → attendus en phase B)
 - [ ] **Phase B** (backend 07 prêt) : tests `integration` contre le vrai backend ; vérifier le point « `client_sent_at` ignoré dans l'idempotence » (voir index) et le signaler s'il échoue.
 
 ## Tests
