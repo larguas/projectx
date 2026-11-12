@@ -369,11 +369,15 @@ def _error_from_response(response: httpx.Response) -> BackendError:
 
 
 def _block_to_wire(block: Block) -> dict[str, Any]:
-    """Sérialisation fil d'un bloc (timestamps ISO-8601 ``Z``, PROTOCOL.md)."""
+    """Sérialisation fil d'un bloc (timestamps ISO-8601 ``Z``, PROTOCOL.md).
+
+    Les champs optionnels nuls sont absents du fil (``block.schema.json`` ne
+    tolère pas ``null`` : « sinon absent »).
+    """
     data = block.model_dump(mode="json")
     data["acquisition_timestamp"] = iso_z(block.acquisition_timestamp)
     data["client_sent_at"] = iso_z(block.client_sent_at)
-    return data
+    return {key: value for key, value in data.items() if value is not None}
 
 
 class BackendClient:
