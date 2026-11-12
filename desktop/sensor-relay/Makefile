@@ -18,8 +18,8 @@ run: ## emg-agent daemon (P09 — CLI/daemon complet)
 run-fake: ## stub : daemon avec capteur simulé et faux backend (implémenté en P08)
 	@echo "run-fake est implémenté en P08 (orchestration de séance, capteur simulé + faux backend)."
 
-fake-backend: ## stub : faux backend local tests/fake_backend (implémenté en P07)
-	@echo "Le faux backend local est implémenté en P07 (client API + uploader)."
+fake-backend: ## faux backend local d'authentification (tests/fake_backend, port 8100)
+	$(UV) run python -m tests.fake_backend
 
 test: ## pytest sans hardware/integration/soak
 	$(UV) run pytest
