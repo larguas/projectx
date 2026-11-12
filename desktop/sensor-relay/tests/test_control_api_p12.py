@@ -176,9 +176,11 @@ async def test_ui_spa_fallback_and_missing_file(raw_api: httpx.AsyncClient, asse
 
 
 def _expect_ws_close(client: TestClient, url: str) -> int:
-    with pytest.raises(WebSocketDisconnect) as excinfo:
-        with client.websocket_connect(url, headers={"host": "127.0.0.1"}) as ws:
-            ws.receive_text()
+    with (
+        pytest.raises(WebSocketDisconnect) as excinfo,
+        client.websocket_connect(url, headers={"host": "127.0.0.1"}) as ws,
+    ):
+        ws.receive_text()
     return excinfo.value.code or 1005
 
 
