@@ -19,7 +19,9 @@ from emg_agent.protocol.models import ConnectionType, DataType
 __all__ = [
     "ProfileChannel",
     "SensorProfile",
+    "SerialParams",
     "default_profile_path",
+    "default_serial_profile_path",
     "list_profiles",
     "load_profile",
 ]
@@ -40,6 +42,16 @@ class ProfileChannel:
 
 
 @dataclass(frozen=True, slots=True)
+class SerialParams:
+    """Paramètres du port série (transport USB/série, P11)."""
+
+    baud_rate: int
+    bytesize: int = 8
+    parity: str = "N"  # N, E, O, M, S (codes pyserial)
+    stopbits: float = 1.0
+
+
+@dataclass(frozen=True, slots=True)
 class SensorProfile:
     """Profil complet d'un modèle de capteur (transport + échantillonnage)."""
 
@@ -54,6 +66,9 @@ class SensorProfile:
     counter_bit_width: int | None
     has_device_timestamp: bool
     channels: tuple[ProfileChannel, ...]
+    serial: SerialParams | None = None  # requis si le transport est série (P11)
+    usb_vids: tuple[int, ...] = ()  # filtre de découverte (P11), vide = pas de filtre
+    usb_pids: tuple[int, ...] = ()
 
     @property
     def counter_modulus(self) -> int | None:
@@ -76,6 +91,11 @@ class SensorProfile:
 def default_profile_path() -> Path:
     """Chemin du profil par défaut embarqué (prototype_v1, hypothétique)."""
     return _PROFILES_DIR / "prototype_v1.toml"
+
+
+def default_serial_profile_path() -> Path:
+    """Chemin du profil série par défaut embarqué (prototype_v1, hypothétique)."""
+    return _PROFILES_DIR / "prototype_v1_serial.toml"
 
 
 def list_profiles() -> list[Path]:
@@ -133,6 +153,26 @@ def load_profile(path: Path) -> SensorProfile:
     if not channels:
         raise ValueError(f"Profil invalide ({path}) : au moins un canal est requis")
 
+    serial: SerialParams | None = None
+    serial_raw = raw.get("serial", {})
+    if isinstance(serial_raw, dict) and serial_raw:
+        baud_rate = serial_raw.get("baud_rate", 0)
+        if not isinstance(baud_rate, int) or baud_rate <= 0:
+            raise ValueError(f"Profil invalide ({path}) : [serial].baud_rate doit être > 0")
+        parity = str(serial_raw.get("parity", "N"))
+        if parity not in ("N", "E", "O", "M", "S"):
+            raise ValueError(f"Profil invalide ({path}) : [serial].parity inconnue ({parity!r})")
+        serial = SerialParams(
+            baud_rate=baud_rate,
+            bytesize=int(serial_raw.get("bytesize", 8)),
+            parity=parity,
+            stopbits=float(serial_raw.get("stopbits", 1.0)),
+        )
+
+    usb_raw = raw.get("usb", {})
+    usb_vids = tuple(int(v) for v in usb_raw.get("vids", []))
+    usb_pids = tuple(int(p) for p in usb_raw.get("pids", []))
+
     return SensorProfile(
         code=code,
         name=str(model.get("name", code)),
@@ -145,4 +185,7 @@ def load_profile(path: Path) -> SensorProfile:
         counter_bit_width=sampling.get("counter_bit_width"),
         has_device_timestamp=bool(sampling.get("has_device_timestamp", False)),
         channels=tuple(channels),
+        serial=serial,
+        usb_vids=usb_vids,
+        usb_pids=usb_pids,
     )
