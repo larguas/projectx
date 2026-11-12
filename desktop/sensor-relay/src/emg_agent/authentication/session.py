@@ -149,6 +149,18 @@ class AuthSession:
         self.reauth_event.clear()
         await self._store.save(pair)
 
+    async def restore(self, pair: TokenPair) -> None:
+        """Restaure une paire chargée depuis le trousseau (nouveau processus).
+
+        Contrairement à :meth:`login`, ne réécrit pas le stockage : la paire vient
+        d'être lue et n'a pas changé. C'est par ici que la session survit au
+        redémarrage de l'agent (critère P06).
+        """
+        self._pair = pair
+        self._reauth_required = False
+        self.reauth_event.clear()
+        get_logger().info("session_restaurée")
+
     # --- Rafraîchissement -------------------------------------------------------
 
     def _is_stale(self, pair: TokenPair) -> bool:
