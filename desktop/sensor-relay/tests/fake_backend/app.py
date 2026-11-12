@@ -8,7 +8,11 @@ Miroir du contrat réel (feature 02) sous ``/api/v1/`` :
 - ``POST /auth/refresh/`` (rotation + blacklist de l'ancien refresh,
   ``client_revoked`` si le client a été révoqué) ;
 - ``POST /auth/logout/`` (blacklist du refresh transmis) ;
-- ``GET /users/me/``, ``GET /auth/clients/``, ``DELETE /auth/clients/<id>/``.
+- ``GET /users/me/``, ``GET /auth/clients/``, ``DELETE /auth/clients/<id>/`` ;
+- endpoints métier P07 : ``/protocol/``, ``/health/``, athlètes, device-models,
+  appareils, setups, séances (CRUD + start/complete/cancel, canaux, appareils,
+  annotations) et ingestion ``POST /sessions/{id}/data/`` (reçus idempotents)
+  + ``GET /sessions/{id}/ingestion/``.
 
 Injection de pannes via les endpoints ``/admin/`` (hors contrat, réservés aux
 tests) : inspection de l'état, création d'utilisateurs, réglage des durées
@@ -32,16 +36,18 @@ Usage :
 from __future__ import annotations
 
 import base64
+import gzip
 import hashlib
 import hmac
 import json
+import random
 import secrets
 import time
 import uuid
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -202,6 +208,10 @@ class FakeBackendConfig:
     poll_interval_seconds: float = 5.0
     max_poll_attempts: int = 100
     frontend_url: str = "http://localhost:5173"
+    # Pannes simulables (réservées aux tests, hors contrat) :
+    fault_426: bool = False  # toute requête API → 426 Upgrade Required
+    fault_429: float | None = None  # si non None : Retry-After en secondes
+    fault_5xx_rate: float = 0.0  # probabilité de 503 par requête API
 
 
 class FakeBackendState:
@@ -477,6 +487,9 @@ class AdminConfigRequest(BaseModel):
     poll_interval_seconds: float | None = None
     max_poll_attempts: int | None = None
     frontend_url: str | None = None
+    fault_426: bool | None = None
+    fault_429: float | None = None
+    fault_5xx_rate: float | None = None
 
 
 # --- Fabrique d'application ----------------------------------------------------------
@@ -520,7 +533,48 @@ def create_app(state: FakeBackendState | None = None) -> FastAPI:
     if not state.users:
         state.create_user("user@example.com", first_name="Ada", last_name="Lovelace")
 
-    app = FastAPI(title="EMG fake backend (P06)")
+    app = FastAPI(title="EMG fake backend (P06 + P07)")
+
+    @app.middleware("http")
+    async def _fault_injection(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        """Pannes simulables sur l'API (réservées aux tests)."""
+        if request.url.path.startswith("/api/v1/"):
+            config = state.config
+            if config.fault_426:
+                return JSONResponse(
+                    status_code=426,
+                    content={
+                        "min_version": "9.9",
+                        "current_version": "1.0",
+                        "upgrade_url": "https://example.com/upgrade",
+                    },
+                )
+            if config.fault_5xx_rate > 0 and random.random() < config.fault_5xx_rate:
+                return JSONResponse(
+                    status_code=503,
+                    content={
+                        "error": {
+                            "code": "server_error",
+                            "message": "Panne simulée.",
+                            "details": None,
+                        }
+                    },
+                )
+            if config.fault_429 is not None:
+                return JSONResponse(
+                    status_code=429,
+                    headers={"Retry-After": str(config.fault_429)},
+                    content={
+                        "error": {
+                            "code": "rate_limited",
+                            "message": "Trop de requêtes.",
+                            "details": None,
+                        }
+                    },
+                )
+        return await call_next(request)
 
     @app.exception_handler(RequestValidationError)
     async def _validation_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
@@ -609,6 +663,471 @@ def create_app(state: FakeBackendState | None = None) -> FastAPI:
         if authorization is None:
             return _error_json(404, "not_found", "Ressource introuvable.")
         return Response(status_code=204)
+
+    # --- Endpoints métier (miroir P07 : protocole, catalogue, séances, ingestion)
+
+    athletes: dict[str, Any] = {}
+    devices: dict[str, Any] = {}
+    setups: dict[str, Any] = {}
+    sessions: dict[str, Any] = {}
+    session_channels: dict[str, list[dict[str, Any]]] = {}
+    session_devices: dict[str, list[dict[str, Any]]] = {}
+    annotations: dict[str, Any] = {}
+    blocks: dict[tuple[str, str, str, int], dict[str, Any]] = {}
+
+    device_models = [
+        {
+            "id": "dm-flexemg-8",
+            "manufacturer": "FlexEMG",
+            "name": "FlexEMG 8ch",
+            "protocol_version": 1,
+            "connection_types": ["ble"],
+            "capabilities": {"channels": 8},
+        }
+    ]
+
+    session_types = {"training", "calibration", "test"}
+
+    def _utcnow() -> datetime:
+        return datetime.fromtimestamp(state._now(), UTC)
+
+    def _paginate(items: list[Any], page: int, page_size: int) -> dict[str, Any]:
+        start = (page - 1) * page_size
+        chunk = items[start : start + page_size]
+        return {
+            "count": len(items),
+            "next": f"?page={page + 1}&page_size={page_size}"
+            if start + page_size < len(items)
+            else None,
+            "previous": f"?page={page - 1}&page_size={page_size}" if page > 1 else None,
+            "results": chunk,
+        }
+
+    @app.get("/api/v1/protocol/")
+    async def protocol_endpoint() -> JSONResponse:
+        return JSONResponse(
+            content={
+                "current_version": "1.0",
+                "min_supported": "1.0",
+                "deprecated_versions": [],
+                "upgrade_url": None,
+                "limits": {
+                    "max_blocks_per_request": 50,
+                    "max_block_bytes": 262_144,
+                    "max_samples_per_block": 8_192,
+                },
+            }
+        )
+
+    @app.get("/api/v1/health/")
+    async def health_endpoint() -> JSONResponse:
+        return JSONResponse(content={"status": "ok", "checks": {}})
+
+    # --- Athlètes -------------------------------------------------------------
+
+    @app.get("/api/v1/athletes/")
+    async def list_athletes(page: int = 1, page_size: int = 50) -> JSONResponse:
+        return JSONResponse(content=_paginate(list(athletes.values()), page, page_size))
+
+    @app.post("/api/v1/athletes/")
+    async def create_athlete(request: Request) -> JSONResponse:
+        body = await request.json()
+        athlete_id = uuid.uuid4().hex[:12]
+        athletes[athlete_id] = {
+            "id": athlete_id,
+            "email": body.get("email"),
+            "first_name": body.get("first_name"),
+            "last_name": body.get("last_name"),
+            "sport": body.get("sport"),
+        }
+        return JSONResponse(status_code=201, content=athletes[athlete_id])
+
+    @app.get("/api/v1/athletes/{athlete_id}/")
+    async def get_athlete(athlete_id: str) -> JSONResponse:
+        athlete = athletes.get(athlete_id)
+        if athlete is None:
+            return _error_json(404, "not_found", "Athlète introuvable.")
+        return JSONResponse(content=athlete)
+
+    # --- Appareils ------------------------------------------------------------
+
+    @app.get("/api/v1/device-models/")
+    async def list_device_models() -> JSONResponse:
+        return JSONResponse(content=device_models)
+
+    @app.get("/api/v1/devices/")
+    async def list_devices(page: int = 1, page_size: int = 50) -> JSONResponse:
+        return JSONResponse(content=_paginate(list(devices.values()), page, page_size))
+
+    @app.post("/api/v1/devices/")
+    async def create_device(request: Request) -> JSONResponse:
+        body = await request.json()
+        device_id = uuid.uuid4().hex[:12]
+        devices[device_id] = {
+            "id": device_id,
+            "name": body.get("name"),
+            "device_model": body.get("device_model"),
+            "firmware_version": body.get("firmware_version"),
+            "status": body.get("status", "idle"),
+        }
+        return JSONResponse(status_code=201, content=devices[device_id])
+
+    @app.get("/api/v1/devices/{device_id}/")
+    async def get_device(device_id: str) -> JSONResponse:
+        device = devices.get(device_id)
+        if device is None:
+            return _error_json(404, "not_found", "Appareil introuvable.")
+        return JSONResponse(content=device)
+
+    @app.patch("/api/v1/devices/{device_id}/")
+    async def patch_device(device_id: str, request: Request) -> JSONResponse:
+        device = devices.get(device_id)
+        if device is None:
+            return _error_json(404, "not_found", "Appareil introuvable.")
+        device.update(await request.json())
+        return JSONResponse(content=device)
+
+    @app.delete("/api/v1/devices/{device_id}/")
+    async def delete_device(device_id: str) -> Response:
+        if device_id not in devices:
+            return _error_json(404, "not_found", "Appareil introuvable.")
+        del devices[device_id]
+        return Response(status_code=204)
+
+    # --- Setups ---------------------------------------------------------------
+
+    @app.get("/api/v1/setups/")
+    async def list_setups(page: int = 1, page_size: int = 50) -> JSONResponse:
+        return JSONResponse(content=_paginate(list(setups.values()), page, page_size))
+
+    @app.post("/api/v1/setups/")
+    async def create_setup(request: Request) -> JSONResponse:
+        body = await request.json()
+        setup_id = uuid.uuid4().hex[:12]
+        setups[setup_id] = {
+            "id": setup_id,
+            "name": body.get("name"),
+            "version": 1,
+            "athlete": body.get("athlete"),
+            "is_current": False,
+            "channels": [dict(c) for c in body.get("channels", [])],
+        }
+        return JSONResponse(status_code=201, content=setups[setup_id])
+
+    @app.get("/api/v1/setups/{setup_id}/")
+    async def get_setup(setup_id: str) -> JSONResponse:
+        setup = setups.get(setup_id)
+        if setup is None:
+            return _error_json(404, "not_found", "Setup introuvable.")
+        return JSONResponse(content=setup)
+
+    @app.patch("/api/v1/setups/{setup_id}/")
+    async def patch_setup(setup_id: str, request: Request) -> JSONResponse:
+        setup = setups.get(setup_id)
+        if setup is None:
+            return _error_json(404, "not_found", "Setup introuvable.")
+        setup.update(await request.json())
+        return JSONResponse(content=setup)
+
+    @app.delete("/api/v1/setups/{setup_id}/")
+    async def delete_setup(setup_id: str) -> Response:
+        if setup_id not in setups:
+            return _error_json(404, "not_found", "Setup introuvable.")
+        del setups[setup_id]
+        return Response(status_code=204)
+
+    # --- Séances ---------------------------------------------------------------
+
+    @app.get("/api/v1/sessions/")
+    async def list_sessions(page: int = 1, page_size: int = 50) -> JSONResponse:
+        return JSONResponse(content=_paginate(list(sessions.values()), page, page_size))
+
+    @app.post("/api/v1/sessions/")
+    async def create_session(request: Request) -> JSONResponse:
+        body = await request.json()
+        errors: dict[str, list[str]] = {}
+        session_type = body.get("session_type")
+        if session_type is not None and session_type not in session_types:
+            errors["session_type"] = [f"Type de séance invalide : {session_type}."]
+        if body.get("setup") is not None and body.get("channels") is not None:
+            errors["channels"] = ["Préciser `setup` ou `channels`, pas les deux."]
+        if session_type == "calibration":
+            if body.get("setup") is None:
+                errors["setup"] = ["Une séance de calibration exige un setup."]
+            if not body.get("calibration_type"):
+                errors["calibration_type"] = [
+                    "Type de calibration requis pour une séance de calibration."
+                ]
+        protocol_version = body.get("protocol_version", 1)
+        if not isinstance(protocol_version, int) or protocol_version < 1:
+            errors["protocol_version"] = ["Doit être un entier positif."]
+        if errors:
+            return _error_json(400, "validation_error", "La demande est invalide.", errors)
+        session_id = f"ses-{uuid.uuid4().hex[:10]}"
+        channels = [dict(c) for c in body.get("channels", [])]
+        for index, channel in enumerate(channels):
+            channel.setdefault("id", f"ch-{index}")
+        sessions[session_id] = {
+            "id": session_id,
+            "athlete": body.get("athlete"),
+            "session_type": session_type,
+            "setup": body.get("setup"),
+            "setup_declared": body.get("setup") is not None,
+            "status": "created",
+            "source": body.get("source"),
+            "protocol_version": protocol_version,
+            "calibration_type": body.get("calibration_type"),
+            "started_at": None,
+            "ended_at": None,
+            "warnings": [],
+        }
+        session_channels[session_id] = channels
+        return JSONResponse(status_code=201, content=sessions[session_id])
+
+    @app.get("/api/v1/sessions/{session_id}/")
+    async def get_session(session_id: str) -> JSONResponse:
+        session = sessions.get(session_id)
+        if session is None:
+            return _error_json(404, "not_found", "Séance introuvable.")
+        return JSONResponse(content=session)
+
+    @app.patch("/api/v1/sessions/{session_id}/")
+    async def patch_session(session_id: str, request: Request) -> JSONResponse:
+        session = sessions.get(session_id)
+        if session is None:
+            return _error_json(404, "not_found", "Séance introuvable.")
+        updates = await request.json()
+        for name in ("athlete", "session_type", "setup", "source", "calibration_type"):
+            if name in updates:
+                session[name] = updates[name]
+        return JSONResponse(content=session)
+
+    def _transition(session_id: str, target: str, allowed: set[str]) -> JSONResponse:
+        session = sessions.get(session_id)
+        if session is None:
+            return _error_json(404, "not_found", "Séance introuvable.")
+        if session["status"] not in allowed:
+            return _error_json(
+                409, "conflict", f"Impossible de passer à {target} depuis {session['status']}."
+            )
+        session["status"] = target
+        if target == "recording":
+            session["started_at"] = _utcnow().isoformat()
+        else:
+            session["ended_at"] = _utcnow().isoformat()
+        return JSONResponse(content=session)
+
+    @app.post("/api/v1/sessions/{session_id}/start/")
+    async def start_session(session_id: str) -> JSONResponse:
+        return _transition(session_id, "recording", {"created"})
+
+    @app.post("/api/v1/sessions/{session_id}/complete/")
+    async def complete_session(session_id: str) -> JSONResponse:
+        return _transition(session_id, "completed", {"recording"})
+
+    @app.post("/api/v1/sessions/{session_id}/cancel/")
+    async def cancel_session(session_id: str) -> JSONResponse:
+        return _transition(session_id, "cancelled", {"created", "recording"})
+
+    @app.get("/api/v1/sessions/{session_id}/channels/")
+    async def get_session_channels(session_id: str) -> JSONResponse:
+        if session_id not in sessions:
+            return _error_json(404, "not_found", "Séance introuvable.")
+        return JSONResponse(content=session_channels.get(session_id, []))
+
+    @app.put("/api/v1/sessions/{session_id}/channels/")
+    async def replace_session_channels(session_id: str, request: Request) -> Response:
+        if session_id not in sessions:
+            return _error_json(404, "not_found", "Séance introuvable.")
+        body = await request.json()
+        channels = [dict(c) for c in body.get("channels", [])]
+        for index, channel in enumerate(channels):
+            channel.setdefault("id", f"ch-{index}")
+        session_channels[session_id] = channels
+        return Response(status_code=204)
+
+    @app.get("/api/v1/sessions/{session_id}/devices/")
+    async def get_session_devices(session_id: str) -> JSONResponse:
+        if session_id not in sessions:
+            return _error_json(404, "not_found", "Séance introuvable.")
+        return JSONResponse(content=session_devices.get(session_id, []))
+
+    @app.put("/api/v1/sessions/{session_id}/devices/")
+    async def replace_session_devices(session_id: str, request: Request) -> Response:
+        if session_id not in sessions:
+            return _error_json(404, "not_found", "Séance introuvable.")
+        body = await request.json()
+        ids = body.get("devices", [])
+        unknown = [d for d in ids if d not in devices]
+        if unknown:
+            details = {"devices": [f"Appareil inconnu : {d}." for d in unknown]}
+            return _error_json(400, "validation_error", "La demande est invalide.", details)
+        session_devices[session_id] = [devices[d] for d in ids]
+        return Response(status_code=204)
+
+    # --- Annotations -------------------------------------------------------------
+
+    @app.get("/api/v1/sessions/{session_id}/annotations/")
+    async def list_annotations(session_id: str, page: int = 1, page_size: int = 50) -> JSONResponse:
+        if session_id not in sessions:
+            return _error_json(404, "not_found", "Séance introuvable.")
+        items = [a for key, a in annotations.items() if key.startswith(f"{session_id}:")]
+        return JSONResponse(content=_paginate(items, page, page_size))
+
+    @app.post("/api/v1/sessions/{session_id}/annotations/")
+    async def create_annotation(session_id: str, request: Request) -> JSONResponse:
+        if session_id not in sessions:
+            return _error_json(404, "not_found", "Séance introuvable.")
+        body = await request.json()
+        annotation_id = uuid.uuid4().hex[:12]
+        annotations[f"{session_id}:{annotation_id}"] = {
+            "id": annotation_id,
+            "kind": body.get("kind"),
+            "offset_ms": body.get("offset_ms"),
+            "text": body.get("text"),
+            "metadata": body.get("metadata", {}),
+            "created_at": _utcnow().isoformat(),
+        }
+        return JSONResponse(status_code=201, content=annotations[f"{session_id}:{annotation_id}"])
+
+    @app.get("/api/v1/sessions/{session_id}/annotations/{annotation_id}/")
+    async def get_annotation(session_id: str, annotation_id: str) -> JSONResponse:
+        annotation = annotations.get(f"{session_id}:{annotation_id}")
+        if annotation is None:
+            return _error_json(404, "not_found", "Annotation introuvable.")
+        return JSONResponse(content=annotation)
+
+    @app.patch("/api/v1/sessions/{session_id}/annotations/{annotation_id}/")
+    async def patch_annotation(
+        session_id: str, annotation_id: str, request: Request
+    ) -> JSONResponse:
+        key = f"{session_id}:{annotation_id}"
+        annotation = annotations.get(key)
+        if annotation is None:
+            return _error_json(404, "not_found", "Annotation introuvable.")
+        body = await request.json()
+        for name in ("kind", "offset_ms", "text"):
+            if name in body:
+                annotation[name] = body[name]
+        if "metadata" in body:
+            annotation["metadata"] = body["metadata"]
+        return JSONResponse(content=annotation)
+
+    @app.delete("/api/v1/sessions/{session_id}/annotations/{annotation_id}/")
+    async def delete_annotation(session_id: str, annotation_id: str) -> Response:
+        key = f"{session_id}:{annotation_id}"
+        if key not in annotations:
+            return _error_json(404, "not_found", "Annotation introuvable.")
+        del annotations[key]
+        return Response(status_code=204)
+
+    # --- Ingestion -----------------------------------------------------------------
+
+    @app.post("/api/v1/sessions/{session_id}/data/")
+    async def send_data(session_id: str, request: Request) -> JSONResponse:
+        if _current_user(request, state) is None:
+            return _error_json(401, "authentication_required", "Authentification requise.")
+        session = sessions.get(session_id)
+        if session is None:
+            return _error_json(404, "not_found", "Séance introuvable.")
+        if session["status"] != "recording":
+            return _error_json(
+                409, "conflict", f"Séance non en cours d'enregistrement ({session['status']})."
+            )
+        raw = await request.body()
+        if request.headers.get("content-encoding", "").lower() == "gzip":
+            raw = gzip.decompress(raw)
+        payload = json.loads(raw)
+        items = payload if isinstance(payload, list) else [payload]
+        received: list[int] = []
+        duplicates: list[int] = []
+        rejected: list[dict[str, Any]] = []
+        streams: set[tuple[str, str]] = set()
+        for item in items:
+            device_id = str(item.get("device_id", ""))
+            data_type = str(item.get("data_type", ""))
+            sequence_number = item.get("sequence_number")
+            streams.add((device_id, data_type))
+            if (
+                not device_id
+                or not data_type
+                or not isinstance(sequence_number, int)
+                or sequence_number < 0
+            ):
+                rejected.append({"seq": sequence_number, "reason": "invalid_content"})
+                continue
+            key = (session_id, device_id, data_type, sequence_number)
+            signature = json.dumps(
+                {k: v for k, v in item.items() if k != "client_sent_at"},
+                sort_keys=True,
+                default=str,
+            )
+            existing = blocks.get(key)
+            if existing is not None:
+                if existing["signature"] == signature:
+                    duplicates.append(sequence_number)
+                else:
+                    return _error_json(
+                        409,
+                        "conflict",
+                        f"Contenu différent à la séquence {sequence_number} "
+                        f"({device_id}, {data_type}).",
+                    )
+                continue
+            blocks[key] = {
+                "signature": signature,
+                "received_at": _utcnow().isoformat(),
+                "dropped_samples": int(item.get("dropped_samples") or 0),
+            }
+            received.append(sequence_number)
+        next_expected = None
+        if len(streams) == 1:
+            stream_device, stream_type = next(iter(streams))
+            have = {
+                seq
+                for (sid, dev, dtype, seq) in blocks
+                if sid == session_id and dev == stream_device and dtype == stream_type
+            }
+            next_expected = 0
+            while next_expected in have:
+                next_expected += 1
+        return JSONResponse(
+            content={
+                "received": sorted(received),
+                "duplicates": sorted(duplicates),
+                "rejected": rejected,
+                "next_expected": next_expected,
+                "server_time": _utcnow().isoformat(),
+                "warnings": [],
+            }
+        )
+
+    @app.get("/api/v1/sessions/{session_id}/ingestion/")
+    async def ingestion_stats(session_id: str) -> JSONResponse:
+        if session_id not in sessions:
+            return _error_json(404, "not_found", "Séance introuvable.")
+        streams: dict[tuple[str, str], list[tuple[int, dict[str, Any]]]] = {}
+        for (sid, device_id, data_type, seq), meta in blocks.items():
+            if sid != session_id:
+                continue
+            streams.setdefault((device_id, data_type), []).append((seq, meta))
+        stats = []
+        for device_id, data_type in sorted(streams):
+            entries = streams[(device_id, data_type)]
+            seqs = {seq for seq, _ in entries}
+            missing = [s for s in range(max(seqs) + 1) if s not in seqs]
+            stats.append(
+                {
+                    "device_id": device_id,
+                    "data_type": data_type,
+                    "blocks_received": len(entries),
+                    "last_sequence": max(seqs),
+                    "missing_sequences": missing,
+                    "dropped_samples": sum(m["dropped_samples"] for _, m in entries),
+                    "last_received_at": max(m["received_at"] for _, m in entries),
+                }
+            )
+        return JSONResponse(content={"devices": stats})
 
     # --- Injection de pannes (hors contrat, réservés aux tests) -----------------
 
