@@ -15,8 +15,8 @@ install: ## uv sync (dépendances runtime + groupe dev)
 run: ## emg-agent daemon (P09 — CLI/daemon complet)
 	$(UV) run emg-agent daemon
 
-run-fake: ## stub : daemon avec capteur simulé et faux backend (implémenté en P08)
-	@echo "run-fake est implémenté en P08 (orchestration de séance, capteur simulé + faux backend)."
+run-fake: ## daemon avec capteur simulé et faux backend local (port 8100)
+	$(UV) run emg-agent daemon --fake
 
 fake-backend: ## faux backend local d'authentification (tests/fake_backend, port 8100)
 	$(UV) run python -m tests.fake_backend
