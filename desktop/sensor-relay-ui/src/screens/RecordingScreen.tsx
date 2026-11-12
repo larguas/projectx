@@ -69,7 +69,14 @@ export function RecordingScreen() {
   const call = (fn: () => Promise<unknown>) => {
     void (async () => {
       try {
-        await fn();
+        const res = await fn();
+        // À l'issue d'un arrêt/annulation, le statut ne porte plus la séance :
+        // l'état terminal est dans la réponse → bascule sur l'écran de fin.
+        const state = (res as { state?: unknown } | null)?.state;
+        if (typeof state === "string" && TERMINAL.has(state)) {
+          navigate("/end");
+          return;
+        }
         void refresh();
       } catch (err) {
         setError(err instanceof ApiError ? err.message : String(err));

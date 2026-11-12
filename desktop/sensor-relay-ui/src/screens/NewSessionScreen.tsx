@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { api, ApiError, type PreflightCheck } from "../lib/api";
+import { athleteLabel, api, ApiError, type PreflightCheck } from "../lib/api";
 import { useT } from "../lib/i18n-context";
 import { Button, Card, ErrorBox, Spinner } from "../components/ui";
 
@@ -25,7 +25,8 @@ export function NewSessionScreen() {
   const load = useCallback(async () => {
     try {
       const [a, s] = await Promise.all([api(base).athletes(), api(base).setups()]);
-      setAthletes(a.athletes);
+      // L'API locale renvoie first_name/last_name (pas de champ « name »).
+      setAthletes(a.athletes.map((x) => ({ id: x.id, name: athleteLabel(x) })));
       setSetups(s.setups);
       setError(null);
     } catch (err) {
