@@ -320,20 +320,22 @@ async def test_soak_p13(
         # reconnexion possible). Après la grâce, la séance est en
         # ``needs_attention`` ; on l'arrête normalement, comme le ferait
         # l'utilisateur.
-        await _wait_status(
+        body_na = await _wait_status(
             api1,
             lambda b: _session_state(b) == "needs_attention",
             "déconnexion fin de flux séance 1",
             deadline_s=3400.0,
         )
+        session_na = body_na.get("session")
+        assert isinstance(session_na, dict), "séance absente du statut"
+        backend_session_id = str(session_na["backend_session_id"])
+
+        # L'arrêt attend la complétion (flush + purge) : la réponse porte
+        # l'état final ; après ``done``, la séance n'apparaît plus au statut.
         resp = await api1.post("/v1/session/stop")
         assert resp.status_code == 200, resp.text
-        body = await _wait_status(
-            api1, lambda b: _session_state(b) == "done", "fin de séance 1", deadline_s=600.0
-        )
-        session = body.get("session")
-        assert isinstance(session, dict) and session["state"] == "done"
-        backend_session_id = str(session["backend_session_id"])
+        stop_body: dict[str, object] = resp.json()
+        assert stop_body["state"] == "done", stop_body
 
         # Pannes réellement subies par l'uploader (aucune perte silencieuse).
         counters = core1.metrics.snapshot()["counters"]
