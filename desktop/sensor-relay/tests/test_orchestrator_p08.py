@@ -350,6 +350,35 @@ async def test_sensor_disconnect_grace_needs_attention(tmp_path: Path, api: Back
 
 
 @pytest.mark.asyncio
+async def test_clean_stream_end_triggers_needs_attention(
+    tmp_path: Path, api: BackendClient
+) -> None:
+    """Flux terminé proprement (capteur parti, pas de reconnexion).
+
+    La grâce doit se dérouler jusqu'à ``needs_attention`` — et non être
+    annulée par la fin du flux d'événements (régression soak P13 : séance
+    bloquée en ``recording`` après épuisement du capteur simulé).
+    """
+    athlete = await api.create_athlete({"first_name": "Ana"})
+    h = Harness(tmp_path, api, reconnect_grace_s=0.2)
+
+    async def event_stream() -> AsyncIterator[AdapterEvent]:
+        yield AdapterEvent(kind=AdapterEventKind.DISCONNECTED)
+        return  # fin propre du flux (sentinel côté manager)
+
+    try:
+        opts = StartOptions(athlete_id=athlete.id, session_type="training")
+        await h.orch.start(opts, h.factory(), make_frames(30), events=event_stream())
+        assert await _wait_state(h.orch, SessionState.NEEDS_ATTENTION), h.orch.state
+
+        # Arrêt normal depuis ``needs_attention`` après flux terminé.
+        outcome = await h.orch.stop()
+        assert outcome.state is SessionState.DONE and outcome.completed
+    finally:
+        await h.aclose()
+
+
+@pytest.mark.asyncio
 async def test_markers_during_recording(tmp_path: Path, api: BackendClient) -> None:
     athlete = await api.create_athlete({"first_name": "Ana"})
     h = Harness(tmp_path, api)

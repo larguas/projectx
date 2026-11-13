@@ -442,6 +442,7 @@ class SessionOrchestrator:
         """Suit les connexions du capteur (doc P08 : séance continue, trou enregistré)."""
         loop = asyncio.get_running_loop()
         grace_task: asyncio.Task[None] | None = None
+        cancelled = False
         try:
             async for event in events:
                 if event.kind is AdapterEventKind.DISCONNECTED:
@@ -461,10 +462,22 @@ class SessionOrchestrator:
                             SessionState.RECORDING, reason="capteur_reconnecte"
                         )
         except asyncio.CancelledError:
+            cancelled = True
             raise
         finally:
             if grace_task is not None:
-                grace_task.cancel()
+                if cancelled:
+                    # Arrêt de la séance : la grâce n'a plus d'objet.
+                    grace_task.cancel()
+                else:
+                    # Flux terminé proprement (capteur parti, pas de reconnexion) :
+                    # laisser la grâce se dérouler pour que la transition vers
+                    # ``needs_attention`` ait bien lieu.
+                    try:
+                        await grace_task
+                    except asyncio.CancelledError:
+                        grace_task.cancel()
+                        raise
 
     async def _reconnect_grace(self) -> None:
         """Délai de reconnexion dépassé → ``needs_attention`` + décision demandée."""
