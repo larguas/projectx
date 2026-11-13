@@ -17,6 +17,8 @@ make install        # uv sync (venv local .venv)
 emg-agent doctor    # vérifie l'installation (chemins, config, dépendances optionnelles)
 ```
 
+Guide complet d'installation macOS / Windows : [`INSTALL.md`](INSTALL.md).
+
 ## Commandes
 
 | Commande | Rôle |
