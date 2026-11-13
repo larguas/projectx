@@ -704,6 +704,10 @@ def create_app(state: FakeBackendState | None = None) -> FastAPI:
     session_devices: dict[str, list[dict[str, Any]]] = {}
     annotations: dict[str, Any] = {}
     blocks: dict[tuple[str, str, str, int], dict[str, Any]] = {}
+    # Agrégats incrémentaux par flux (session, device, type) : réponses O(1)
+    # de /data/ et /ingestion/, même pour des sessions très longues (soak).
+    stream_next: dict[tuple[str, str, str], int] = {}
+    stream_agg: dict[tuple[str, str, str], dict[str, Any]] = {}
 
     device_models = [
         {
@@ -1152,23 +1156,35 @@ def create_app(state: FakeBackendState | None = None) -> FastAPI:
                         f"({device_id}, {data_type}).",
                     )
                 continue
+            received_at = _utcnow().isoformat()
             blocks[key] = {
                 "signature": signature,
-                "received_at": _utcnow().isoformat(),
+                "received_at": received_at,
                 "dropped_samples": int(item.get("dropped_samples") or 0),
             }
+            agg = stream_agg.setdefault(
+                (session_id, device_id, data_type),
+                {"count": 0, "max_seq": -1, "missing": set(), "dropped": 0, "last_at": ""},
+            )
+            agg["count"] += 1
+            agg["dropped"] += int(item.get("dropped_samples") or 0)
+            if sequence_number > agg["max_seq"]:
+                agg["missing"].update(range(agg["max_seq"] + 1, sequence_number))
+                agg["max_seq"] = sequence_number
+            else:
+                agg["missing"].discard(sequence_number)
+            if received_at > agg["last_at"]:
+                agg["last_at"] = received_at
             received.append(sequence_number)
         next_expected = None
         if len(streams) == 1:
             stream_device, stream_type = next(iter(streams))
-            have = {
-                seq
-                for (sid, dev, dtype, seq) in blocks
-                if sid == session_id and dev == stream_device and dtype == stream_type
-            }
-            next_expected = 0
-            while next_expected in have:
-                next_expected += 1
+            pointer_key = (session_id, stream_device, stream_type)
+            pointer = stream_next.get(pointer_key, 0)
+            while (session_id, stream_device, stream_type, pointer) in blocks:
+                pointer += 1
+            stream_next[pointer_key] = pointer
+            next_expected = pointer
         return JSONResponse(
             content={
                 "received": sorted(received),
@@ -1184,25 +1200,20 @@ def create_app(state: FakeBackendState | None = None) -> FastAPI:
     async def ingestion_stats(session_id: str) -> JSONResponse:
         if session_id not in sessions:
             return _error_json(404, "not_found", "Séance introuvable.")
-        streams: dict[tuple[str, str], list[tuple[int, dict[str, Any]]]] = {}
-        for (sid, device_id, data_type, seq), meta in blocks.items():
-            if sid != session_id:
-                continue
-            streams.setdefault((device_id, data_type), []).append((seq, meta))
         stats = []
-        for device_id, data_type in sorted(streams):
-            entries = streams[(device_id, data_type)]
-            seqs = {seq for seq, _ in entries}
-            missing = [s for s in range(max(seqs) + 1) if s not in seqs]
+        for device_id, data_type in sorted(
+            (key[1], key[2]) for key in stream_agg if key[0] == session_id
+        ):
+            agg = stream_agg[(session_id, device_id, data_type)]
             stats.append(
                 {
                     "device_id": device_id,
                     "data_type": data_type,
-                    "blocks_received": len(entries),
-                    "last_sequence": max(seqs),
-                    "missing_sequences": missing,
-                    "dropped_samples": sum(m["dropped_samples"] for _, m in entries),
-                    "last_received_at": max(m["received_at"] for _, m in entries),
+                    "blocks_received": agg["count"],
+                    "last_sequence": agg["max_seq"],
+                    "missing_sequences": sorted(agg["missing"]),
+                    "dropped_samples": agg["dropped"],
+                    "last_received_at": agg["last_at"],
                 }
             )
         return JSONResponse(content={"devices": stats})
