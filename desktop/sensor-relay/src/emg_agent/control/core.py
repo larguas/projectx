@@ -43,7 +43,12 @@ from emg_agent.sessions.orchestrator import (
     StopOutcome,
 )
 from emg_agent.storage.outbox import OutboxStore
-from emg_agent.transport.client import BackendClient, BackendError
+from emg_agent.transport.client import (
+    BackendClient,
+    BackendError,
+    ProtocolInfo,
+    ProtocolTooOld,
+)
 from emg_agent.transport.connection import ConnectionManager, ConnectionState
 from emg_agent.transport.uploader import Uploader
 
@@ -59,10 +64,10 @@ class LoginState:
 
 
 def _autostart_enabled() -> bool:
-    """État de l'autostart (implémenté en P14) ; ``False`` si non géré."""
+    """État de l'autostart (LaunchAgent sous macOS, P14) ; ``False`` si non géré."""
     try:
         return get_platform().autostart_is_enabled()
-    except NotImplementedError:
+    except OSError:
         return False
 
 
@@ -117,6 +122,9 @@ class AgentCore:
         self._last_quality: tuple[int, int, int] | None = None
         self._sensor_connected_ever = False
         self._last_conn_state: ConnectionState | None = None
+        # Information de mise à jour (P14) : ``unknown`` au démarrage, puis
+        # ``available`` (upgrade_url signalé par le backend) ou ``required`` (426).
+        self._update_info: dict[str, Any] = {"state": "unknown", "upgrade_url": None}
         self._live_queue: asyncio.Queue[SampleFrame | None] | None = None
         self._login = LoginState()
         self._login_sleep = login_sleep or asyncio.sleep
@@ -134,6 +142,7 @@ class AgentCore:
         pair = await self._token_store.load()
         if pair is not None:
             await self.auth.restore(pair)
+        await self._probe_update_info()  # P14 : « mise à jour disponible ? » au démarrage
         self._stop.clear()
         self._tasks.append(asyncio.create_task(self._uploader_loop(), name="emg-uploader"))
         self._tasks.append(
@@ -226,6 +235,11 @@ class AgentCore:
                 return
             except asyncio.CancelledError:
                 raise
+            except ProtocolTooOld as exc:
+                # 426 (contrat P07) : arrêt bloquant — inutile de réessayer à
+                # la même version ; le daemon reste pilotable pour afficher l'alerte.
+                self._mark_update_required(exc)
+                return
             except Exception as exc:
                 if self._stop.is_set():
                     return
@@ -313,6 +327,30 @@ class AgentCore:
 
     def _on_upload_alert(self, message: str) -> None:
         self._emit_alert("upload", message)
+
+    # -- information de mise à jour (P14) -----------------------------------------
+
+    def _apply_protocol_info(self, info: ProtocolInfo) -> None:
+        """Le backend signale une ``upgrade_url`` → « mise à jour disponible »."""
+        if info.upgrade_url:
+            self._update_info = {"state": "available", "upgrade_url": info.upgrade_url}
+
+    def _mark_update_required(self, exc: ProtocolTooOld) -> None:
+        """426 : version du module sous le minimum supporté → « requise »."""
+        url = exc.upgrade_url
+        self._update_info = {"state": "required", "upgrade_url": url}
+        message = "Mise à jour requise : version du module trop ancienne."
+        if url:
+            message += f" {url}"
+        self._emit_alert("update_required", message)
+
+    async def _probe_update_info(self) -> None:
+        """Probe best-effort de ``/protocol/`` au démarrage (bornée, silencieuse)."""
+        try:
+            info = await asyncio.wait_for(self.uploader.refresh_limits(), timeout=5.0)
+        except (BackendError, OSError, TimeoutError):
+            return  # Backend absent : « unknown », re-probé à chaque envoi.
+        self._apply_protocol_info(info)
 
     async def _watchdog_snapshot(self) -> HealthSnapshot:
         """Instantané de santé pour le chien de garde (P13)."""
@@ -669,13 +707,15 @@ class AgentCore:
         web_base_url: str | None = None,
         block_duration_ms: int | None = None,
         spool_max_mb: int | None = None,
+        autostart_enabled: bool | None = None,
     ) -> dict[str, Any]:
-        """Met à jour et persiste les réglages (P12).
+        """Met à jour et persiste les réglages (P12) ; autostart macOS (P14).
 
         ``block_duration_ms`` / ``spool_max_mb`` s'appliquent immédiatement
         (lis au démarrage de séance / dans la boucle de purge).
         ``api_base_url`` est seulement persisté : le client transport étant
         déjà construit, il prend effet au redémarrage du daemon.
+        ``autostart_enabled`` pilote le LaunchAgent (macOS ; no-op ailleurs).
         """
         data = self.config.model_dump(mode="json")
         if api_base_url is not None:
@@ -688,6 +728,10 @@ class AgentCore:
             data["spool_max_mb"] = spool_max_mb
         new_config = Settings(**data)  # validation complète (URL, bornes)
         await asyncio.to_thread(save_config, new_config)
+        if autostart_enabled is not None:
+            platform = get_platform()
+            toggle = platform.autostart_enable if autostart_enabled else platform.autostart_disable
+            await asyncio.to_thread(toggle)  # écriture plist + launchctl : pas dans la boucle
         restart_for: list[str] = []
         if api_base_url is not None and str(new_config.api_base_url) != self.base_url:
             restart_for.append("api_base_url")
@@ -751,6 +795,7 @@ class AgentCore:
                 "logged_in": self.auth.pair is not None,
                 "reauth_required": self.auth.reauth_required,
             },
+            "update": dict(self._update_info),  # P14 : unknown/available/required + upgrade_url
             "sensors": self.sensors_list(),
             "session": session,
             "outbox": outbox,

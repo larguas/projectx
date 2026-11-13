@@ -63,6 +63,7 @@ class SettingsRequest(BaseModel):
     web_base_url: str | None = None
     block_duration_ms: int | None = Field(default=None, gt=0)
     spool_max_mb: int | None = Field(default=None, gt=0)
+    autostart_enabled: bool | None = None  # P14 — LaunchAgent (macOS ; no-op ailleurs)
 
 
 def _media_type(path: Path) -> str:
@@ -330,6 +331,7 @@ def create_app(core: AgentCore, *, token: str | None = None) -> FastAPI:
             web_base_url=body.web_base_url,
             block_duration_ms=body.block_duration_ms,
             spool_max_mb=body.spool_max_mb,
+            autostart_enabled=body.autostart_enabled,
         )
 
     # -- UI locale (P12) -----------------------------------------------------------------
