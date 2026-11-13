@@ -35,6 +35,11 @@ emg-agent = "emg_agent.cli:main"
 macos = [
     "rumps>=0.4 ; sys_platform == 'darwin'",
 ]
+windows = [  # P15 — barre système + notifications Windows
+    "pystray>=0.19 ; sys_platform == 'win32'",
+    "pillow>=10.0 ; sys_platform == 'win32'",
+    "winotify>=0.12 ; sys_platform == 'win32'",
+]
 
 [dependency-groups]
 dev = [
@@ -49,6 +54,8 @@ dev = [
     # Test de contrat : lecture de backend/openapi.yaml (P07)
     "pyyaml>=6.0",
     "types-pyserial>=3.5.0.20261104",
+    # P15 — tests de la pastille d'état du tray (fonction pure, toutes plateformes)
+    "pillow>=10.0",
 ]
 
 [build-system]
@@ -116,6 +123,8 @@ addopts = '-m "not hardware and not integration and not soak"'
 markers = [
     "hardware: nécessite le vrai capteur (ignoré par défaut)",
     "macos: ne tourne que sous macOS (auto-skip ailleurs)",
+    "windows: ne tourne que sous Windows (auto-skip ailleurs, P15)",
+    "posix: ne tourne que sur un système POSIX / pty (auto-skip ailleurs, P15)",
     "integration: nécessite le vrai backend lancé (ignoré par défaut)",
     "soak: tests de robustesse longs (ignoré par défaut)",
 ]
