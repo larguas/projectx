@@ -144,6 +144,7 @@ class SessionOrchestrator:
         bus: EventBus,
         platform: PlatformServices | None = None,
         flush_deadline_s: float = 300.0,
+        flush_stall_s: float = 5.0,
         reconnect_grace_s: float = 15.0,
     ) -> None:
         self._client = client
@@ -152,6 +153,7 @@ class SessionOrchestrator:
         self._bus = bus
         self._platform = platform
         self._flush_deadline_s = flush_deadline_s
+        self._flush_stall_s = flush_stall_s
         self._reconnect_grace_s = reconnect_grace_s
         self._controller: SessionController | None = None
         self._pipeline: RecordingPipeline | None = None
@@ -520,6 +522,7 @@ class SessionOrchestrator:
         session_id = self._require_backend_id()
         loop = asyncio.get_running_loop()
         deadline = loop.time() + self._flush_deadline_s
+        last_progress = loop.time()
         while True:
             stats = await self._outbox.pending_stats(session_id)
             remaining = stats.pending_blocks + stats.inflight_blocks
@@ -545,12 +548,8 @@ class SessionOrchestrator:
                 after.acked_blocks > stats.acked_blocks
                 or (after.pending_blocks + after.inflight_blocks) < remaining
             )
-            if not progressed:
-                # Aucune progression (aucun bloc reçu ni rejeté) : le réseau est
-                # probablement coupé — on persiste ``completing`` plutôt que
-                # d'attendre le délai maximal.
-                log.warning("orchestrator.flush_no_progress", remaining=remaining)
-                return await self._defer_completion(remaining, offline=True)
+            if progressed:
+                last_progress = loop.time()
             if loop.time() >= deadline:
                 self._bus.publish(
                     SessionEventKind.DECISION_REQUIRED,
@@ -560,6 +559,18 @@ class SessionOrchestrator:
                     unsent_blocks=remaining,
                 )
                 return await self._defer_completion(remaining, offline=False, deadline=True)
+            if not progressed:
+                if loop.time() - last_progress >= self._flush_stall_s:
+                    # Aucune progression depuis un moment (aucun bloc reçu ni
+                    # rejeté), alors que des envois peuvent être en cours dans
+                    # une boucle d'envoi concurrente : le réseau est probable-
+                    # ment coupé — on persiste ``completing`` plutôt que
+                    # d'attendre le délai maximal.
+                    log.warning("orchestrator.flush_no_progress", remaining=remaining)
+                    return await self._defer_completion(remaining, offline=True)
+                # Pas encore de progression : des accusés peuvent être en route
+                # (envoi concurrent ou propre) — on laisse le temps au retour.
+                await asyncio.sleep(0.1)
 
     async def _defer_completion(
         self, remaining: int, *, offline: bool, deadline: bool = False

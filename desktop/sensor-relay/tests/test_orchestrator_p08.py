@@ -209,7 +209,7 @@ async def test_stop_offline_persists_completing_then_resumes(
 ) -> None:
     _, _, _, state = fake_bundle
     athlete = await api.create_athlete({"first_name": "Ana"})
-    h = Harness(tmp_path, api)
+    h = Harness(tmp_path, api, flush_stall_s=0.2)
     try:
         await h.start(athlete.id)
         await h.wait_blocks()
@@ -259,6 +259,38 @@ async def test_flush_deadline_asks_decision_then_force_finish(
         assert server_id is not None
         info = await api.get_session(server_id)
         assert info.status == "completed"
+    finally:
+        await h.aclose()
+
+
+@pytest.mark.asyncio
+async def test_flush_waits_for_concurrent_pump_inflight(tmp_path: Path, api: BackendClient) -> None:
+    """Le vidage attend les blocs qu'une boucle d'envoi concurrente détient."""
+    athlete = await api.create_athlete({"first_name": "Ana"})
+    h = Harness(tmp_path, api)
+    try:
+        await h.start(athlete.id, frames=10)
+        await h.wait_blocks(minimum=10)  # tous les blocs sont écrits
+        server_id = h.orch.backend_session_id
+        assert server_id is not None
+
+        # Le vidage n'envoie rien lui-même : les blocs sont détenus par une
+        # autre boucle d'envoi qui met du temps à obtenir les accusés.
+        async def idle_pump(session_id: str) -> UploadResult:
+            return UploadResult()
+
+        h.uploader.pump_session = idle_pump  # type: ignore[method-assign]
+
+        async def external_pump() -> None:
+            entries = await h.store.claim_batch(server_id, max_blocks=50)
+            assert len(entries) == 10
+            await asyncio.sleep(0.3)  # envoi en cours : aucun accusé entre-temps
+            await h.store.mark_acked(server_id, [e.sequence_number for e in entries])
+
+        task = asyncio.create_task(external_pump())
+        outcome = await h.orch.stop()
+        await task
+        assert outcome.state is SessionState.DONE and outcome.completed
     finally:
         await h.aclose()
 
