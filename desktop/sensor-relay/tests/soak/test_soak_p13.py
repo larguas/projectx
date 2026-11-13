@@ -316,8 +316,20 @@ async def test_soak_p13(
         resp = await backend.post("/admin/config/", json={"fault_5xx_rate": 0.0})
         assert resp.status_code == 200
 
+        # Flux épuisé : le capteur simulé s'est déconnecté proprement (pas de
+        # reconnexion possible). Après la grâce, la séance est en
+        # ``needs_attention`` ; on l'arrête normalement, comme le ferait
+        # l'utilisateur.
+        await _wait_status(
+            api1,
+            lambda b: _session_state(b) == "needs_attention",
+            "déconnexion fin de flux séance 1",
+            deadline_s=3400.0,
+        )
+        resp = await api1.post("/v1/session/stop")
+        assert resp.status_code == 200, resp.text
         body = await _wait_status(
-            api1, lambda b: _session_state(b) == "done", "fin de séance 1", deadline_s=3400.0
+            api1, lambda b: _session_state(b) == "done", "fin de séance 1", deadline_s=600.0
         )
         session = body.get("session")
         assert isinstance(session, dict) and session["state"] == "done"
