@@ -46,8 +46,8 @@ from emg_agent.authentication.token_store import (
 from emg_agent.config import Settings, load_config
 from emg_agent.control import runtime, security
 from emg_agent.control.core import AgentCore
-from emg_agent.monitoring.diagnostics import build_diagnostics_archive
 from emg_agent.control.daemon import DaemonAlreadyRunning, run_daemon
+from emg_agent.monitoring.diagnostics import build_diagnostics_archive
 from emg_agent.platform import get_platform
 from emg_agent.storage.outbox import OutboxStore, default_db_path
 
@@ -815,7 +815,9 @@ def diagnostics_export(
         if info is not None and runtime.pid_alive(info.pid):
             try:
                 data = await _api_request(
-                    "GET", "/v1/diagnostics/export", base=f"http://127.0.0.1:{info.port}",
+                    "GET",
+                    "/v1/diagnostics/export",
+                    base=f"http://127.0.0.1:{info.port}",
                     token=security.load_or_create_token(),
                 )
                 status = data.get("status")
@@ -824,8 +826,11 @@ def diagnostics_export(
                 pass  # daemon vivant mais API injoignable : paquet local seulement
 
         archive = build_diagnostics_archive(
-            version=_agent_version(), config_view=config_view,
-            status=status, events=events, out_dir=out,
+            version=_agent_version(),
+            config_view=config_view,
+            status=status,
+            events=events,
+            out_dir=out,
         )
         console.print(f"[green]✓[/green] Paquet de diagnostic : {archive}")
 

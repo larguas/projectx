@@ -71,7 +71,7 @@ def init_sentry(dsn: str | None, *, release: str | None = None) -> bool:
     except ImportError:
         logger.warning(
             "sentry.dsn_sans_sdk",
-            detail="EMGAGENT_SENTRY_DSN défini mais sentry-sdk n'est pas installé (uv add sentry-sdk).",
+            detail="EMGAGENT_SENTRY_DSN défini mais sentry-sdk absent (uv add sentry-sdk).",
         )
         return False
     sentry_sdk.init(dsn=dsn, release=release, before_send=_before_send)

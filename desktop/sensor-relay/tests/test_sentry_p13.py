@@ -18,9 +18,7 @@ def test_masquage_cles_sensibles_en_profondeur() -> None:
     event: dict[str, Any] = {
         "message": "envoi",
         "extra": {"token": "secret-abc", "user": "coach"},
-        "breadcrumbs": [
-            {"category": "http", "data": {"Authorization": "Bearer secret-xyz"}}
-        ],
+        "breadcrumbs": [{"category": "http", "data": {"Authorization": "Bearer secret-xyz"}}],
         "request": {"headers": {"authorization": "Bearer t", "host": "x"}},
     }
     masked = mask_sensitive_event(event)

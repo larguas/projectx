@@ -692,9 +692,7 @@ class AgentCore:
             }
         outbox = await self.outbox_stats()
         self._fold_session_quality(orch)
-        self.metrics.set_gauge(
-            "outbox_depth", outbox["pending_blocks"] + outbox["inflight_blocks"]
-        )
+        self.metrics.set_gauge("outbox_depth", outbox["pending_blocks"] + outbox["inflight_blocks"])
         skew = self.connection.clock_skew_ms
         if skew is not None:
             self.metrics.set_gauge("clock_skew_ms", skew)

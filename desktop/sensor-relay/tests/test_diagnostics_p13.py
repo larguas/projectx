@@ -61,8 +61,11 @@ def secrets_on_disk() -> None:
 
 def test_archive_contient_tous_les_fichiers_attendus(secrets_on_disk: None, tmp_path: Path) -> None:
     archive = build_diagnostics_archive(
-        version="9.9.9", config_view={"api_base_url": "http://x"}, status={"ok": True},
-        events=[{"kind": "state_changed"}], out_dir=tmp_path / "diag",
+        version="9.9.9",
+        config_view={"api_base_url": "http://x"},
+        status={"ok": True},
+        events=[{"kind": "state_changed"}],
+        out_dir=tmp_path / "diag",
     )
     entries = _entries(archive)
     for name in ("manifest.json", "config.json", "status.json", "events.json", "doctor.txt"):
@@ -70,8 +73,9 @@ def test_archive_contient_tous_les_fichiers_attendus(secrets_on_disk: None, tmp_
     assert any(name.startswith("logs/") for name in entries)
 
 
-def test_archive_ne_contient_aucun_secret_ni_echantillon(secrets_on_disk: None, tmp_path: Path) -> None:
-    result = runner.invoke(app, ["diagnostics", "export", "--out", str(tmp_path / "diag")])
+def test_archive_sans_secret_ni_echantillon(secrets_on_disk: None, tmp_path: Path) -> None:
+    args = ["diagnostics", "export", "--out", str(tmp_path / "diag")]
+    result = runner.invoke(app, args)
     assert result.exit_code == 0, result.output
     archives = list((tmp_path / "diag").glob("emg-agent-diagnostics-*.zip"))
     assert len(archives) == 1
@@ -89,7 +93,9 @@ def test_archive_ne_contient_aucun_secret_ni_echantillon(secrets_on_disk: None, 
 
 def test_capture_doctor_sous_processus(monkeypatch: pytest.MonkeyPatch) -> None:
     def fake_run(*args: object, **kwargs: object) -> subprocess.CompletedProcess[str]:
-        return subprocess.CompletedProcess(args=args, returncode=0, stdout="tout va bien\n", stderr="")
+        return subprocess.CompletedProcess(
+            args=args, returncode=0, stdout="tout va bien\n", stderr=""
+        )
 
     monkeypatch.setattr("emg_agent.monitoring.diagnostics.subprocess.run", fake_run)
     text, rc = capture_doctor()
