@@ -46,6 +46,7 @@ from emg_agent.authentication.token_store import (
 from emg_agent.config import Settings, load_config
 from emg_agent.control import runtime, security
 from emg_agent.control.core import AgentCore
+from emg_agent.monitoring.diagnostics import build_diagnostics_archive
 from emg_agent.control.daemon import DaemonAlreadyRunning, run_daemon
 from emg_agent.platform import get_platform
 from emg_agent.storage.outbox import OutboxStore, default_db_path
@@ -775,6 +776,60 @@ def logs(
     raw_lines = log_file.read_text(encoding="utf-8").splitlines()
     for line in raw_lines[-lines:]:
         console.print(line, highlight=False)
+
+
+diagnostics_app = typer.Typer(help="Paquet de diagnostic.", no_args_is_help=True)
+app.add_typer(diagnostics_app, name="diagnostics")
+
+
+@diagnostics_app.command("export")
+def diagnostics_export(
+    out: Path | None = typer.Option(None, "--out", help="Dossier de destination."),
+) -> None:
+    """Crée une archive ZIP de diagnostic (sans jetons ni échantillons).
+
+    Inclut : version, configuration sans secrets, statut et événements du
+    daemon (si actif), sortie de ``doctor`` et derniers journaux tronqués.
+    L'outbox n'est jamais copiée (statistiques seulement).
+    """
+
+    async def _run() -> None:
+        try:
+            settings = load_config()
+            config_view: dict[str, Any] = {
+                "api_base_url": str(settings.api_base_url).rstrip("/"),
+                "web_base_url": (
+                    str(settings.web_base_url).rstrip("/") if settings.web_base_url else None
+                ),
+                "block_duration_ms": settings.block_duration_ms,
+                "spool_max_mb": settings.spool_max_mb,
+                "log_level": settings.log_level,
+                "control_port": settings.control_port,
+            }
+        except Exception as exc:  # configuration illisible : le paquet reste utile
+            config_view = {"erreur_lecture": f"{exc.__class__.__name__} : {exc}"}
+
+        status: dict[str, Any] | None = None
+        events: list[dict[str, Any]] | None = None
+        info = runtime.read_runtime()
+        if info is not None and runtime.pid_alive(info.pid):
+            try:
+                data = await _api_request(
+                    "GET", "/v1/diagnostics/export", base=f"http://127.0.0.1:{info.port}",
+                    token=security.load_or_create_token(),
+                )
+                status = data.get("status")
+                events = data.get("events")
+            except typer.Exit:
+                pass  # daemon vivant mais API injoignable : paquet local seulement
+
+        archive = build_diagnostics_archive(
+            version=_agent_version(), config_view=config_view,
+            status=status, events=events, out_dir=out,
+        )
+        console.print(f"[green]✓[/green] Paquet de diagnostic : {archive}")
+
+    asyncio.run(_run())
 
 
 @app.command()
