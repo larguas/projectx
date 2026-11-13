@@ -4,7 +4,9 @@ Le « capteur » est factice : il écrit des trames encadrées (``serial_protoco
 du côté maître d'un pty ; l'adaptateur lit le côté esclave par son chemin.
 Couvre : suite de contrat P03, trames valides/corrompues/coupées, débit élevé,
 débranchement à chaud, reconnexion sans doublon. Les tests sur vrai matériel
-sont dans ``test_serial_hardware.py`` (marqueur ``hardware``).
+sont dans ``test_serial_hardware.py`` (marqueur ``hardware``). Sous Windows,
+le fichier est sauté en bloc (marqueur ``posix``, P15) : le port virtuel pty
+n'existe pas — voir la checklist matériel de P10 à relancer sur un PC.
 """
 
 from __future__ import annotations
@@ -13,11 +15,8 @@ import asyncio
 import contextlib
 import itertools
 import os
-import select
 import struct
-import termios
 import threading
-import tty
 from collections.abc import Iterator
 from dataclasses import dataclass
 
@@ -30,6 +29,9 @@ from emg_agent.adapters.serial_protocol import make_frame
 from emg_agent.adapters.types import SampleFrame, SensorDescriptor
 
 from .contract import SensorAdapterContract
+
+# Port virtuel via pty : POSIX uniquement — sautés sous Windows (P15).
+pytestmark = pytest.mark.posix
 
 STEP = 50  # échantillons par trame (profil prototype_v1)
 
@@ -60,6 +62,9 @@ class FakePort:
     """Port série factice : lecture du côté esclave du pty (timeout select)."""
 
     def __init__(self, fd: int) -> None:
+        import termios
+        import tty
+
         self._fd = fd
         self.closed = False
         # Le pty est en mode canonique par défaut (N_TTY : tampon ligne par
@@ -68,6 +73,8 @@ class FakePort:
         termios.tcflush(fd, termios.TCIFLUSH)
 
     def read(self, size: int) -> bytes:
+        import select
+
         if self.closed:
             raise OSError("port fermé")
         ready, _, _ = select.select([self._fd], [], [], 0.05)

@@ -4,13 +4,15 @@
   temporaire — aucun test n'écrira dans le vrai home de l'utilisateur ni en CI.
   Les fonctions sont patchées à l'import de ``platformdirs`` (et non ``sys.platform``)
   car platformdirs 4.x choisit sa classe plateforme au moment de l'import.
-- Les tests marqués ``macos`` sont auto-skip hors macOS (AGENTS.md).
+- Les tests marqués ``macos``/``windows``/``posix`` sont auto-skip hors de leur
+  plateforme (AGENTS.md ; ``windows``/``posix`` ajoutés en P15).
 - P06 : ``fake_clock`` / ``fake_state`` / ``fake_backend`` — faux backend
   FastAPI in-process (ASGITransport) avec horloge pilotable.
 """
 
 from __future__ import annotations
 
+import os
 import sys
 from collections.abc import AsyncIterator, Callable, Iterator
 from pathlib import Path
@@ -27,6 +29,10 @@ from fake_backend.clock import FakeClock
 def pytest_runtest_setup(item: pytest.Item) -> None:
     if "macos" in item.keywords and sys.platform != "darwin":
         pytest.skip("test réservé à macOS")
+    if "windows" in item.keywords and sys.platform != "win32":
+        pytest.skip("test réservé à Windows")
+    if "posix" in item.keywords and os.name != "posix":
+        pytest.skip("test réservé à un système POSIX (port virtuel pty)")
 
 
 @pytest.fixture(autouse=True)

@@ -105,12 +105,19 @@ class GenericTray:
 
 
 def create_tray() -> TrayIcon:
-    """Fabrique : ``rumps`` sous macOS (extra ``macos``), sinon repli générique."""
+    """Fabrique : ``rumps`` (macOS), ``pystray`` (Windows, P15), sinon générique."""
     if sys.platform == "darwin":
         from emg_agent.platform.macos import MacosTray
 
         try:
             return MacosTray()
         except ImportError:  # rumps non installé → repli documenté
+            pass
+    if sys.platform == "win32":
+        from emg_agent.platform.windows import WindowsTray
+
+        try:
+            return WindowsTray()
+        except ImportError:  # pystray non installé → repli documenté
             pass
     return GenericTray()
