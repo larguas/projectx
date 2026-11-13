@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- Hardened runtime : exceptions strictement nécessaires. -->
+
+    <!-- BLE (bleak) : accès au contrôleur Bluetooth. -->
+    <key>com.apple.security.device.bluetooth</key>
+    <true/>
+
+    <!-- Client HTTP vers le backend. -->
+    <key>com.apple.security.network.client</key>
+    <true/>
+
+    <!-- API de contrôle locale (écoute 127.0.0.1). -->
+    <key>com.apple.security.network.server</key>
+    <true/>
+
+    <!-- Extensions Python natives non signées (bleak, numpy…) : à valider par
+         test — retirer si l'app passe sans (P14, tâche « Entitlements »). -->
+    <key>com.apple.security.cs.disable-library-validation</key>
+    <true/>
+</dict>
+</plist>

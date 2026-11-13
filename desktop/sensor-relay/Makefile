@@ -6,7 +6,7 @@ UI_DIR := ../sensor-relay-ui
 
 .PHONY: help install run run-fake fake-backend test test-cov test-hw integration \
         soak lint format typecheck check schema-check sync-protocol build-ui \
-        test-ui e2e build-macos
+        test-ui e2e build-macos sign notarize dmg
 
 help: ## Affiche cette aide
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-15s\033[0m %s\n", $$1, $$2}'
@@ -76,5 +76,14 @@ test-ui: ## tests UI (Vitest + Testing Library)
 e2e: ## E2E Playwright (connexion → séance → arrêt → fin ; lance faux backend + daemon, nécessite make build-ui)
 	cd $(UI_DIR) && npx playwright test
 
-build-macos: ## stub : .app macOS (implémenté en P14)
-	@echo "Le packaging .app macOS est implémenté en P14 (signature, notarisation, autostart)."
+build-macos: ## emg-agent.app via PyInstaller (macOS ; EMG_ARCH=arm64|x86_64)
+	@bash packaging/build_macos.sh
+
+sign: ## signature Developer ID hardened runtime (EMG_SIGN_IDENTITY)
+	@bash packaging/sign_macos.sh
+
+notarize: ## notarisation + stapler (APPLE_ID / APPLE_APP_PASSWORD / APPLE_TEAM_ID)
+	@bash packaging/notarize_macos.sh
+
+dmg: ## image disque glisser-déposer avec raccourci Applications
+	@bash packaging/make_dmg.sh

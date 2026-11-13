@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>fr</string>
+    <key>CFBundleExecutable</key>
+    <string>emg-agent</string>
+    <key>CFBundleIdentifier</key>
+    <string>@BUNDLE_ID@</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleName</key>
+    <string>@PRODUCT_NAME@</string>
+    <key>CFBundleDisplayName</key>
+    <string>@PRODUCT_NAME@</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>@VERSION@</string>
+    <key>CFBundleVersion</key>
+    <string>@VERSION@</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>13.0</string>
+    <!-- Application de barre de menus : pas d'icône dans le Dock. -->
+    <key>LSUIElement</key>
+    <true/>
+    <!-- Autorisation Bluetooth demandée au bon moment (P14). -->
+    <key>NSBluetoothAlwaysUsageDescription</key>
+    <string>EMG Agent se connecte au capteur EMG en Bluetooth pour enregistrer vos séances. / EMG Agent connects to the EMG sensor over Bluetooth to record your sessions.</string>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+</dict>
+</plist>
