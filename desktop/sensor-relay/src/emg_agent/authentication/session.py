@@ -235,8 +235,9 @@ class AuthSession:
     async def _do_refresh(self) -> TokenPair | None:
         """Appel ``POST /auth/refresh/`` + installation de la paire retournée.
 
-        - réseau indisponible → avertissement, paire courante conservée (état inchangé) ;
-        - 401 ``client_revoked`` ou autre code d'erreur → état ``reauth_required`` ;
+        - réseau indisponible ou 5xx → avertissement, paire courante conservée (état
+          inchangé : le refresh token est toujours valide, nouvelle tentative ensuite) ;
+        - 4xx (``client_revoked``, refresh blacklisté…) → état ``reauth_required`` ;
         - succès → rotation : l'ancien refresh est mort côté serveur, la nouvelle
           paire est persistée immédiatement (atomique) avant de servir quoi que ce soit.
         """
@@ -252,6 +253,13 @@ class AuthSession:
             return None  # état inchangé : la paire courante sera retentée à la prochaine requête
         if response.status_code != 200:
             code, _message = _parse_error(response)
+            if response.status_code >= 500:
+                # Panne serveur transitoire (P13) : le refresh token est toujours valide.
+                # On conserve la paire courante et on retentera au prochain appel —
+                # entrer en ``reauth_required`` ici serait irréversible sans nouveau
+                # login (aucune requête ne peut plus lever cet état ensuite).
+                log.warning("refresh_echec_serveur", status=response.status_code, error_code=code)
+                return None
             self._enter_reauth(f"refresh refusé (code={code})")
             log.warning("refresh_refuse", status=response.status_code, error_code=code)
             return None

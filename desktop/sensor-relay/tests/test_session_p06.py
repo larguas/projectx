@@ -259,6 +259,45 @@ async def test_refresh_reseau_indisponible_etat_inchange(
 
 
 @pytest.mark.asyncio
+async def test_refresh_5xx_transitoire_conserve_la_session(
+    backend: tuple[httpx.AsyncClient, httpx.AsyncClient, FastAPI],
+    fake_state: FakeBackendState,
+    fake_clock: FakeClock,
+    store: TokenStore,
+) -> None:
+    """Panne serveur (503) pendant le refresh : pas de reauth, la session repart ensuite.
+
+    Régression P13 : un 5xx transitoire ne doit PAS mettre la session en état
+    ``reauth_required`` — cet état ne peut être levé que par un nouveau login, si
+    bien qu'une panne de quelques secondes tuait l'envoi pour le reste de la séance.
+    """
+    browser, _tokens, _app = backend
+    pair, _auth_id = await run_device_flow_to_pair(fake_state, browser)
+    session = AuthSession(_tokens, BASE, store, now=fake_clock.now)
+    await session.login(pair)
+
+    fake_clock.advance(280)  # marge (30 s) franchie → refresh anticipé au prochain appel
+    response = await browser.post("/admin/config/", json={"fault_5xx_rate": 1.0})
+    assert response.status_code == 200
+
+    prepared = await session.prepare_request(httpx.Request("GET", f"{BASE}{ME_PATH}"))
+    # Échec transitoire : pas de reauth, l'ancien jeton part quand même.
+    assert not session.reauth_required
+    assert prepared.headers["Authorization"] == f"Bearer {pair.access}"
+
+    response = await browser.post("/admin/config/", json={"fault_5xx_rate": 0.0})
+    assert response.status_code == 200
+    fake_clock.advance(30)  # access expiré → le refresh est retenté…
+    prepared = await session.prepare_request(httpx.Request("GET", f"{BASE}{ME_PATH}"))
+
+    # …et réussit : rotation installée, session saine.
+    assert not session.reauth_required
+    new_pair = await store.load()
+    assert new_pair is not None and new_pair != pair
+    assert prepared.headers["Authorization"] == f"Bearer {new_pair.access}"
+
+
+@pytest.mark.asyncio
 async def test_session_restoree_depuis_le_stockage(
     backend: tuple[httpx.AsyncClient, httpx.AsyncClient, FastAPI],
     fake_state: FakeBackendState,
