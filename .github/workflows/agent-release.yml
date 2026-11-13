@@ -1,0 +1,84 @@
+name: Agent release (macOS)
+
+# P14 — Déclenché par une étiquette ``agent-v*`` : build, signature Developer ID,
+# notarisation, stapler, artefact DMG. Apple Silicon d'abord ; x86_64 en build
+# séparé (universal2 non garanti avec numpy/pyobjc) — cf. documentation/desktop/release.md.
+#
+# Secrets GitHub (Settings → Secrets and variables → Actions) :
+#   EMG_SIGN_IDENTITY            "Developer ID Application: Nom (TEAMID)"
+#   APPLE_CERTIFICATE            certificat .p12 en base64
+#   APPLE_CERTIFICATE_PASSWORD   mot de passe du .p12
+#   KEYCHAIN_PASSWORD            mot de passe du keychain éphémère
+#   APPLE_ID                     compte Apple Developer
+#   APPLE_APP_PASSWORD           mot de passe applicatif
+#   APPLE_TEAM_ID                identifiant d'équipe
+
+on:
+  push:
+    tags: ["agent-v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build-macos:
+    name: Build + sign + notarize (${{ matrix.arch }})
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [arm64, x86_64]
+    env:
+      EMG_ARCH: ${{ matrix.arch }}
+    defaults:
+      run:
+        working-directory: desktop/sensor-relay
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Install dependencies
+        run: make install
+      - name: Tag/version cohérentes
+        run: |
+          TAG="${GITHUB_REF_NAME#agent-v}"
+          VERSION="$(uv run python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
+          [ "$TAG" = "$VERSION" ] || { echo "::error::tag agent-v$TAG != version $VERSION (pyproject.toml)"; exit 1; }
+      - name: Importer le certificat Developer ID
+        env:
+          CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
+        run: |
+          KEYCHAIN_PATH="$RUNNER_TEMP/app-signing.keychain-db"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          echo "$CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -P "$CERTIFICATE_PASSWORD" \
+            -A -t cert -k "$KEYCHAIN_PATH"
+          security set-key-partition-list -S apple-toolchain,pkcs12 -s \
+            -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security list-keychains -d user -s "$KEYCHAIN_PATH" login.keychain-db
+      - name: Build emg-agent.app
+        run: make build-macos
+      - name: Signature Developer ID (hardened runtime)
+        env:
+          EMG_SIGN_IDENTITY: ${{ secrets.EMG_SIGN_IDENTITY }}
+        run: make sign
+      - name: Notarisation + stapler
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: make notarize
+      - name: Vérifications automatiques
+        run: |
+          codesign --verify --deep --strict dist/emg-agent.app
+          stapler validate dist/emg-agent.app
+      - name: Image disque (glisser-déposer)
+        run: make dmg
+      - name: Artefact DMG
+        uses: actions/upload-artifact@v4
+        with:
+          name: emg-agent-${{ matrix.arch }}.dmg
+          path: desktop/sensor-relay/dist/*.dmg
