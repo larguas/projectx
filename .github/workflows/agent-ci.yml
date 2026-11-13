@@ -20,7 +20,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, ubuntu-latest]
+        # P15 : windows-latest ajouté — les tests POSIX (pty) sont auto-skip
+        # via le marqueur ``posix`` ; les appels Win32 restent no-op hors OS.
+        os: [macos-latest, ubuntu-latest, windows-latest]
     defaults:
       run:
         working-directory: desktop/sensor-relay

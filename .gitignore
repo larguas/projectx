@@ -33,6 +33,8 @@ MANIFEST
 #   before PyInstaller builds the exe, so as to inject date/other infos into it.
 *.manifest
 *.spec
+# Les specs PyInstaller du module PC sont des sources de build (P14/P15).
+!desktop/sensor-relay/packaging/*.spec
 
 # Installer logs
 pip-log.txt

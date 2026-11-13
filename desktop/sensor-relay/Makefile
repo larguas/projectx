@@ -87,3 +87,12 @@ notarize: ## notarisation + stapler (APPLE_ID / APPLE_APP_PASSWORD / APPLE_TEAM_
 
 dmg: ## image disque glisser-déposer avec raccourci Applications
 	@bash packaging/make_dmg.sh
+
+build-windows: ## emg-agent/ via PyInstaller (Windows, onedir ; EMG_PRODUCT_NAME)
+	powershell -NoProfile -ExecutionPolicy Bypass -File packaging/build_windows.ps1
+
+sign-windows: ## signature du code signtool (EMG_SIGN_PFX / EMG_SIGN_PFX_PASSWORD)
+	powershell -NoProfile -ExecutionPolicy Bypass -File packaging/sign_windows.ps1
+
+installer-windows: ## installateur Inno Setup (ISCC requis, rendu sinon)
+	powershell -NoProfile -ExecutionPolicy Bypass -File packaging/installer_windows.ps1
