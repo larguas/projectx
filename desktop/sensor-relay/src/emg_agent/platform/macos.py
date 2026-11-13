@@ -1,20 +1,78 @@
 """Implémentation macOS : ``open``, ``osascript``, ``caffeinate``, Bluetooth.
 
-L'autostart est un **stub documenté** : implémenté en P14 (LaunchAgent), pas avant.
+L'autostart est un **LaunchAgent** (P14) : ``~/Library/LaunchAgents/<bundle-id>.plist``
+activable/désactivable depuis les réglages ; le plist est écrit avant tout appel
+``launchctl`` (pas d'état incohérent si le daemon meurt entre-temps).
 """
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import os
 import subprocess
+import sys
 from collections.abc import Callable, Sequence
+from pathlib import Path
 
+from emg_agent import paths
 from emg_agent.platform.base import BluetoothStatus
 from emg_agent.platform.tray import STATE_GLYPHS, TrayItem, TrayState
 
 _log = logging.getLogger(__name__)
+
+#: Identifiant de bundle par défaut (dev / hors .app) : variable en build
+#: (``EMG_BUNDLE_ID``), lu depuis l'Info.plist dans l'app empaquetée.
+DEFAULT_BUNDLE_ID: str = "com.emgagent.desktop"
+
+
+def render_launch_agent_plist(
+    *, label: str, program: str, stdout_path: str, stderr_path: str
+) -> str:
+    """Contenu du plist LaunchAgent (fonction pure : testable hors macOS)."""
+    return f"""\
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>{label}</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>{program}</string>
+        <string>daemon</string>
+    </array>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <false/>
+    <key>StandardOutPath</key>
+    <string>{stdout_path}</string>
+    <key>StandardErrorPath</key>
+    <string>{stderr_path}</string>
+</dict>
+</plist>
+"""
+
+
+def running_bundle_id() -> str:
+    """Identifiant de bundle de l'app empaquetée, sinon ``EMG_BUNDLE_ID``/défaut."""
+    if getattr(sys, "frozen", False):  # PyInstaller : Contents/MacOS/emg-agent
+        info = Path(sys.executable).resolve().parent.parent / "Info.plist"
+        try:
+            out = subprocess.run(
+                ["/usr/libexec/PlistBuddy", "-c", "Print CFBundleIdentifier", str(info)],
+                capture_output=True,
+                text=True,
+                timeout=10,
+                check=False,
+            )
+            if out.returncode == 0 and out.stdout.strip():
+                return out.stdout.strip()
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    return os.environ.get("EMG_BUNDLE_ID", DEFAULT_BUNDLE_ID)
 
 
 def _escape_applescript(value: str) -> str:
@@ -25,8 +83,10 @@ def _escape_applescript(value: str) -> str:
 class MacosPlatform:
     """Services OS sous macOS."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, home: Path | None = None) -> None:
         self._caffeinate: subprocess.Popen[bytes] | None = None
+        # ``home`` injectable (tests) ; défaut : répertoire utilisateur réel.
+        self._launch_agents_dir = (home or Path.home()) / "Library" / "LaunchAgents"
 
     def prevent_sleep(self) -> None:
         """Lance ``caffeinate -i -w <pid>`` : la veille est bloquée tant que le processus vit."""
@@ -77,18 +137,49 @@ class MacosPlatform:
             _log.warning("notify : osascript indisponible : %s", exc)
 
     # ------------------------------------------------------------------
-    # Stubs documentés (P10 / P14)
+    # Autostart — LaunchAgent (P14)
     # ------------------------------------------------------------------
 
+    def _launch_agent_path(self) -> Path:
+        return self._launch_agents_dir / f"{running_bundle_id()}.plist"
+
+    def _run_launchctl(self, *args: str) -> None:
+        """Appel ``launchctl`` (isolé pour les tests) ; avertit sans lever."""
+        try:
+            proc = subprocess.run(
+                ["launchctl", *args], capture_output=True, text=True, timeout=15, check=False
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            _log.warning("autostart : launchctl indisponible : %s", exc)
+            return
+        if proc.returncode != 0:
+            _log.warning(
+                "autostart : launchctl %s a échoué : %s", " ".join(args), proc.stderr.strip()
+            )
+
     def autostart_enable(self) -> None:
-        raise NotImplementedError("autostart macOS implémenté en P14 (LaunchAgent)")
+        """Écrit le plist puis l'enregistre dans la session utilisateur."""
+        path = self._launch_agent_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        log_dir = paths.log_dir()  # journaux du LaunchAgent (dossier standard du module)
+        plist = render_launch_agent_plist(
+            label=running_bundle_id(),
+            program=sys.executable,
+            stdout_path=str(log_dir / "emg-agent.out.log"),
+            stderr_path=str(log_dir / "emg-agent.err.log"),
+        )
+        path.write_text(plist, encoding="utf-8")
+        self._run_launchctl("bootstrap", f"gui/{os.getuid()}", str(path))
 
     def autostart_disable(self) -> None:
-        raise NotImplementedError("autostart macOS implémenté en P14 (LaunchAgent)")
+        """Retire le LaunchAgent de la session puis supprime le plist."""
+        path = self._launch_agent_path()
+        self._run_launchctl("bootout", f"gui/{os.getuid()}/{running_bundle_id()}")
+        with contextlib.suppress(OSError):
+            path.unlink()
 
     def autostart_is_enabled(self) -> bool:
-        # Stub : rien n'active l'autostart avant P14.
-        return False
+        return self._launch_agent_path().is_file()
 
     def bluetooth_status(self) -> BluetoothStatus:
         """État du contrôleur Bluetooth via ``system_profiler`` (P10).
