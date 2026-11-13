@@ -15,7 +15,12 @@ from emg_agent.adapters.types import SampleFrame
 from emg_agent.pipeline import PipelineConfig, RecordingPipeline
 from emg_agent.protocol.models import Block, DataType, make_block
 from emg_agent.protocol.sequence import SequenceCounter, StreamKey
-from emg_agent.storage.outbox import OutboxFullError, OutboxStore, default_db_path
+from emg_agent.storage.outbox import (
+    _UNACKED_SIZE_SQL,
+    OutboxFullError,
+    OutboxStore,
+    default_db_path,
+)
 
 
 @pytest.mark.asyncio
@@ -241,6 +246,49 @@ async def test_purge_acked_and_sessions_with_unsent(tmp_path: Path) -> None:
 
 
 @pytest.mark.asyncio
+async def test_sessions_with_unsent_ignores_accumulated_acked(tmp_path: Path) -> None:
+    """La boucle d'envoi interroge cette méthode à haute fréquence : elle doit
+    rester correcte (et rapide) quand les lignes ``acked`` s'accumulent."""
+    db = tmp_path / "agent.db"
+    store = OutboxStore(db)
+    try:
+        n = 500
+        for i in range(n):
+            await store.enqueue(_make_block(session_id="s1", seq=i))
+        await store.mark_acked("s1", list(range(n)))
+        await store.enqueue(_make_block(session_id="s2", seq=0))
+        assert await store.sessions_with_unsent_blocks() == ["s2"]
+    finally:
+        await store.aclose()
+
+
+@pytest.mark.asyncio
+async def test_mark_acked_query_plan_is_a_seek(tmp_path: Path) -> None:
+    """Garde-fou perf (soak P13) : l'acquittement par lots doit pointer
+    directement les lignes (``SEARCH`` via index) et non balayer la table —
+    sinon le coût du passage d'envoi croît avec la durée de la séance."""
+    db = tmp_path / "agent.db"
+    store = OutboxStore(db)
+    try:
+        await store.enqueue(_make_block(session_id="s1", seq=0))
+        conn = sqlite3.connect(db)
+        try:
+            plan = conn.execute(
+                "EXPLAIN QUERY PLAN UPDATE outbox SET status='acked' "
+                "WHERE session_id=? AND sequence_number IN (?) "
+                "AND status IN ('inflight','pending')",
+                ("s1", 0),
+            ).fetchall()
+        finally:
+            conn.close()
+        text = " | ".join(str(row) for row in plan)
+        assert "SEARCH" in text, f"plan inattendu (scan ?) : {text}"
+        assert "SCAN outbox" not in text, f"balayage complet de la table : {text}"
+    finally:
+        await store.aclose()
+
+
+@pytest.mark.asyncio
 async def test_sequence_store_load_save_api(tmp_path: Path) -> None:
     db = tmp_path / "agent.db"
     store = OutboxStore(db)
@@ -358,3 +406,125 @@ async def test_enqueue_throughput_documented(tmp_path: Path) -> None:
         assert rate > 0, f"débit enqueue invalide: {rate:.1f} blocs/s (en {dt:.3f}s)"
     finally:
         await store.aclose()
+
+
+@pytest.mark.asyncio
+async def test_quota_check_query_plan_is_a_seek(tmp_path: Path) -> None:
+    """Garde-fou perf (soak P13) : le quota spool doit pointer l'index et non
+    balayer la table — sinon chaque enqueue coûte O(lignes totales) et le
+    débit s'effondre en fin de séance."""
+    db = tmp_path / "agent.db"
+    store = OutboxStore(db)
+    try:
+        await store.enqueue(_make_block(session_id="s1", seq=0))
+        conn = sqlite3.connect(db)
+        try:
+            plan = conn.execute("EXPLAIN QUERY PLAN " + _UNACKED_SIZE_SQL).fetchall()
+        finally:
+            conn.close()
+        text = " | ".join(str(row) for row in plan)
+        assert "SEARCH" in text, f"plan inattendu (scan ?) : {text}"
+        assert "SCAN outbox" not in text, f"balayage complet de la table : {text}"
+    finally:
+        await store.aclose()
+
+
+@pytest.mark.asyncio
+async def test_acked_counter_across_mark_purge_and_reopen(tmp_path: Path) -> None:
+    """Le compteur acked (kv) suit ``mark_acked``/``purge_acked`` et est
+    recalculé à chaque réouverture du store (auto-réparation)."""
+    db = tmp_path / "agent.db"
+    store = OutboxStore(db)
+    try:
+        for i in range(5):
+            await store.enqueue(_make_block(session_id="s1", seq=i))
+        claimed = await store.claim_batch("s1")
+        assert len(claimed) == 5
+        n = await store.mark_acked("s1", [b.sequence_number for b in claimed])
+        assert n == 5
+        assert (await store.pending_stats()).acked_blocks == 5
+        assert (await store.pending_stats("s1")).acked_blocks == 5
+        assert await store.purge_acked("s1") == 5
+        assert (await store.pending_stats()).acked_blocks == 0
+    finally:
+        await store.aclose()
+
+    # Réouverture + altération du compteur : la réconciliation doit le corriger.
+    store2 = OutboxStore(db)
+    try:
+        for i in range(3):
+            await store2.enqueue(_make_block(session_id="s2", seq=i))
+        claimed = await store2.claim_batch("s2")
+        await store2.mark_acked("s2", [b.sequence_number for b in claimed])
+        conn = sqlite3.connect(db)
+        try:
+            conn.execute("DELETE FROM kv WHERE key LIKE 'acked_count:%'")
+        finally:
+            conn.close()
+    finally:
+        await store2.aclose()
+
+    store3 = OutboxStore(db)
+    try:
+        assert (await store3.pending_stats()).acked_blocks == 3
+    finally:
+        await store3.aclose()
+
+
+@pytest.mark.asyncio
+async def test_enqueue_stays_flat_with_many_acked_rows(tmp_path: Path) -> None:
+    """Le coût d'un ``enqueue`` ne doit pas croître avec les lignes acked
+    accumulées (dégradation mesurée au soak P13 : ~5x à 60 k lignes)."""
+    db = tmp_path / "agent.db"
+    # 60 k lignes acked seedées directement, WAL propre (pas de pic checkpoint).
+    conn = sqlite3.connect(db, isolation_level=None)
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA synchronous=NORMAL")
+    conn.execute(
+        "CREATE TABLE outbox ("
+        "id INTEGER PRIMARY KEY AUTOINCREMENT,"
+        "session_id TEXT NOT NULL, device_id TEXT NOT NULL, data_type TEXT NOT NULL,"
+        "sequence_number INTEGER NOT NULL, payload BLOB NOT NULL,"
+        "n_samples INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'pending',"
+        "attempts INTEGER NOT NULL DEFAULT 0, last_error TEXT,"
+        "created_at TEXT NOT NULL, updated_at TEXT NOT NULL,"
+        "UNIQUE (session_id, device_id, data_type, sequence_number))"
+    )
+    conn.execute(
+        "CREATE INDEX idx_outbox_status_session_seq ON outbox (status, session_id, sequence_number)"
+    )
+    conn.execute("CREATE INDEX idx_outbox_session_status ON outbox (session_id, status)")
+    conn.executemany(
+        "INSERT INTO outbox (session_id, device_id, data_type, sequence_number,"
+        " payload, n_samples, status, attempts, last_error, created_at, updated_at)"
+        " VALUES ('s1','dev','emg_raw',?, x'01', 10, 'acked', 0, NULL, 't', 't')",
+        [(i,) for i in range(60_000)],
+    )
+    conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    conn.close()
+
+    def med(times: list[float]) -> float:
+        return sorted(times)[len(times) // 2]
+
+    empty_db = tmp_path / "empty.db"
+    s_empty = OutboxStore(empty_db)
+    ts_empty: list[float] = []
+    for i in range(5):
+        t0 = time.perf_counter()
+        await s_empty.enqueue(_make_block(session_id="e", seq=i))
+        ts_empty.append((time.perf_counter() - t0) * 1000)
+    await s_empty.aclose()
+
+    store = OutboxStore(db)
+    ts_loaded: list[float] = []
+    for i in range(5):
+        t0 = time.perf_counter()
+        await store.enqueue(_make_block(session_id="s1", seq=60_000 + i))
+        ts_loaded.append((time.perf_counter() - t0) * 1000)
+    await store.aclose()
+
+    # L'ancien code (scan complet du quota) dépassait ~5x ; le nouveau est plat.
+    assert med(ts_loaded) < max(4.0 * med(ts_empty), 25.0), (
+        f"enqueue dégradé par les lignes acked : {med(ts_loaded):.1f} ms "
+        f"(médiane) vs {med(ts_empty):.1f} ms à vide"
+    )

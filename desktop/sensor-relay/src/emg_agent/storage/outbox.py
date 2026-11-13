@@ -35,6 +35,13 @@ T = TypeVar("T")
 #: Version de schéma (``PRAGMA user_version``).
 _SCHEMA_VERSION = 1
 
+#: Bytes encore à envoyer (quota spool) : ``IN (…)`` et non ``!= 'acked'``,
+#: car SQLite ne fait pas de plage indexée avec ``!=`` → scan complet.
+_UNACKED_SIZE_SQL = (
+    "SELECT COALESCE(SUM(LENGTH(payload)), 0) FROM outbox "
+    "WHERE status IN ('pending','inflight','rejected')"
+)
+
 #: Taille de lot par défaut pour ``claim_batch``.
 DEFAULT_CLAIM_MAX_BLOCKS = 50
 
@@ -177,6 +184,7 @@ class OutboxStore(SequenceStore):
         # de la *dernière* connexion WAL déclenche un checkpoint coûteux
         # (mesuré 200-400 ms par écriture sur certains disques). Avec le
         # keeper, les connexions par opération ferment sans checkpoint.
+        self._reconcile_acked_counters(conn)
         self._keeper = conn
         self._ensure_private_file()
 
@@ -339,10 +347,59 @@ class OutboxStore(SequenceStore):
 
         return await self._run(_op)
 
-    def _size_bytes_unlocked(self, conn: sqlite3.Connection) -> int:
+    # ------------------------------------------------------------------
+    # Compteurs acked (kv) — O(1) au lieu d'un scan des lignes acked
+    # ------------------------------------------------------------------
+
+    def _reconcile_acked_counters(self, conn: sqlite3.Connection) -> None:
+        """Recalcule les compteurs de blocs acked par séance à l'ouverture.
+
+        Un seul scan O(n) par ouverture du store (négligeable au démarrage) ;
+        ensuite chaque ``mark_acked``/``purge_acked`` met le compteur à jour
+        dans sa transaction, et ``pending_stats`` devient O(1).
+        """
+        conn.execute("DELETE FROM kv WHERE key LIKE 'acked_count:%'")
+        conn.execute(
+            "INSERT INTO kv (key, value) "
+            "SELECT ? || session_id, CAST(COUNT(*) AS TEXT) "
+            "FROM outbox WHERE status='acked' GROUP BY session_id",
+            ("acked_count:",),
+        )
+
+    def _bump_acked_counter(self, conn: sqlite3.Connection, session_id: str, delta: int) -> None:
+        key = f"acked_count:{session_id}"
+        if delta > 0:
+            conn.execute(
+                "INSERT INTO kv (key, value) VALUES (?, ?) "
+                "ON CONFLICT(key) DO UPDATE SET "
+                "value = CAST(value AS INTEGER) + excluded.value",
+                (key, str(delta)),
+            )
+            return
+        row = conn.execute("SELECT value FROM kv WHERE key=?", (key,)).fetchone()
+        if row is None:
+            return  # absente : recréée par la réconciliation à l'ouverture
+        new = max(int(row[0]) + delta, 0)
+        if new == 0:
+            conn.execute("DELETE FROM kv WHERE key=?", (key,))
+        else:
+            conn.execute("UPDATE kv SET value=? WHERE key=?", (str(new), key))
+
+    def _acked_count_unlocked(self, conn: sqlite3.Connection, session_id: str | None) -> int:
+        if session_id is not None:
+            row = conn.execute(
+                "SELECT value FROM kv WHERE key=?", (f"acked_count:{session_id}",)
+            ).fetchone()
+            return int(row[0]) if row else 0
         row = conn.execute(
-            "SELECT COALESCE(SUM(LENGTH(payload)), 0) FROM outbox WHERE status != 'acked'"
+            "SELECT COALESCE(SUM(CAST(value AS INTEGER)), 0) FROM kv WHERE key LIKE 'acked_count:%'"
         ).fetchone()
+        return int(row[0]) if row else 0
+
+    def _size_bytes_unlocked(self, conn: sqlite3.Connection) -> int:
+        # Garde-fou : voir ``_UNACKED_SIZE_SQL`` — un ``!= 'acked'`` ici serait
+        # un scan complet à chaque enqueue (mesuré ~13 ms à 60 k lignes acked).
+        row = conn.execute(_UNACKED_SIZE_SQL).fetchone()
         return int(row[0]) if row else 0
 
     def _enqueue_sync(self, block: Block) -> int:
@@ -488,21 +545,44 @@ class OutboxStore(SequenceStore):
             try:
                 now = _utc_now_iso()
                 placeholders = ",".join("?" for _ in seq_list)
-                if session_id is None:
-                    cur = conn.execute(
-                        f"UPDATE outbox SET status='acked', updated_at=? "
-                        f"WHERE sequence_number IN ({placeholders}) "
-                        f"AND status IN ('inflight','pending')",
-                        [now, *seq_list],
-                    )
-                else:
+                conn.execute("BEGIN IMMEDIATE")
+                if session_id is not None:
                     cur = conn.execute(
                         f"UPDATE outbox SET status='acked', updated_at=? "
                         f"WHERE session_id=? AND sequence_number IN ({placeholders}) "
                         f"AND status IN ('inflight','pending')",
                         [now, session_id, *seq_list],
                     )
-                return int(cur.rowcount)
+                    acked = int(cur.rowcount)
+                    if acked:
+                        self._bump_acked_counter(conn, session_id, acked)
+                else:
+                    # Par séance : chaque UPDATE reste un seek indexé (sans
+                    # session_id, ``sequence_number IN (…)`` scannerait tout).
+                    sessions = [
+                        str(r[0])
+                        for r in conn.execute(
+                            "SELECT DISTINCT session_id FROM outbox "
+                            "WHERE status IN ('inflight','pending')"
+                        ).fetchall()
+                    ]
+                    acked = 0
+                    for sid in sessions:
+                        cur = conn.execute(
+                            f"UPDATE outbox SET status='acked', updated_at=? "
+                            f"WHERE session_id=? AND sequence_number IN ({placeholders}) "
+                            f"AND status IN ('inflight','pending')",
+                            [now, sid, *seq_list],
+                        )
+                        n = int(cur.rowcount)
+                        if n:
+                            self._bump_acked_counter(conn, sid, n)
+                        acked += n
+                conn.execute("COMMIT")
+                return acked
+            except Exception:
+                conn.execute("ROLLBACK")
+                raise
             finally:
                 conn.close()
 
@@ -630,7 +710,9 @@ class OutboxStore(SequenceStore):
                     pending_bytes=int(prow[2]) if prow else 0,
                     inflight_blocks=count("inflight"),
                     rejected_blocks=count("rejected"),
-                    acked_blocks=count("acked"),
+                    # Compteur kv (O(1)) : un COUNT(*) des lignes acked serait
+                    # O(n) et ``pending_stats`` est appelée toutes les 0,25 s.
+                    acked_blocks=self._acked_count_unlocked(conn, session_id),
                     sessions_with_unsent=[str(r[0]) for r in unsent],
                 )
             finally:
@@ -644,10 +726,18 @@ class OutboxStore(SequenceStore):
         def _op() -> int:
             conn = self._connect()
             try:
+                conn.execute("BEGIN IMMEDIATE")
                 cur = conn.execute(
                     "DELETE FROM outbox WHERE session_id=? AND status='acked'", (session_id,)
                 )
-                return int(cur.rowcount)
+                n = int(cur.rowcount)
+                if n:
+                    self._bump_acked_counter(conn, session_id, -n)
+                conn.execute("COMMIT")
+                return n
+            except Exception:
+                conn.execute("ROLLBACK")
+                raise
             finally:
                 conn.close()
 
@@ -666,8 +756,22 @@ class OutboxStore(SequenceStore):
         return await self._run(_op)
 
     async def sessions_with_unsent_blocks(self) -> list[str]:
-        stats = await self.pending_stats()
-        return list(stats.sessions_with_unsent)
+        """Séances ayant des blocs non envoyés (requête indexée, sans compter
+        les lignes ``acked`` : la boucle d'envoi l'appelle à haute fréquence et
+        les acquittés s'accumulent jusqu'à la purge de fin de séance)."""
+
+        def _op() -> list[str]:
+            conn = self._connect()
+            try:
+                rows = conn.execute(
+                    "SELECT DISTINCT session_id FROM outbox "
+                    "WHERE status IN ('pending','inflight') ORDER BY session_id"
+                ).fetchall()
+                return [str(r[0]) for r in rows]
+            finally:
+                conn.close()
+
+        return await self._run(_op)
 
     # ------------------------------------------------------------------
     # Sessions locales / kv (utilitaires P05+)
