@@ -55,6 +55,7 @@ export interface Status {
   clock_skew_ms: number | null;
   server: { base_url: string };
   auth: { logged_in: boolean; reauth_required: boolean };
+  update: { state: "unknown" | "available" | "required"; upgrade_url: string | null };
   sensors: SensorInfo[];
   session: {
     local_id: string;

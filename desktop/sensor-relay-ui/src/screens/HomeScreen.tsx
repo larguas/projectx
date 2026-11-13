@@ -35,6 +35,15 @@ export function HomeScreen() {
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-4">
       <h1 className="text-xl font-semibold">{t("home.title")}</h1>
+      {status.update.state !== "unknown" && (
+        <Card title={status.update.state === "required" ? t("update.required") : t("update.available")}>
+          {status.update.upgrade_url ? (
+            <a href={status.update.upgrade_url} className="text-sm text-blue-600 underline">
+              {t("update.open_link")}
+            </a>
+          ) : null}
+        </Card>
+      )}
       <Card title={t("home.connection")}>
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
           <dt>{t("conn.backend")}</dt>
@@ -60,6 +69,15 @@ export function HomeScreen() {
             </Link>
           </div>
         )}
+      </Card>
+      {/* Première ouverture (P14) : explique les autorisations avant de les déclencher. */}
+      <Card title={t("home.permissions")}>
+        <p className="mb-2 text-sm">{t("home.permissions_hint")}</p>
+        <ul className="flex flex-col gap-1 text-sm">
+          <li>{t("home.perm.bluetooth")}</li>
+          <li>{t("home.perm.notifications")}</li>
+          <li>{t("home.perm.keychain")}</li>
+        </ul>
       </Card>
       {q && (
         <Card title={t("home.quality")}>
