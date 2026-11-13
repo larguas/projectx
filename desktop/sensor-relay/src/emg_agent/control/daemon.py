@@ -24,7 +24,8 @@ from emg_agent import paths
 from emg_agent.config import Settings
 from emg_agent.control import runtime
 from emg_agent.control.api import create_app
-from emg_agent.control.core import AgentCore
+from emg_agent.control.core import AgentCore, _agent_version
+from emg_agent.monitoring.sentry import init_sentry
 
 
 class DaemonAlreadyRunning(RuntimeError):
@@ -85,6 +86,7 @@ async def _run(
             "Le verrou du daemon est détenu par un autre processus."
         ) from err
 
+    init_sentry(config.sentry_dsn, release=_agent_version())
     agent = core if core is not None else AgentCore(config)
     stop = stop_event if stop_event is not None else asyncio.Event()
     try:

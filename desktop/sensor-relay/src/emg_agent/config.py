@@ -68,6 +68,8 @@ class Settings(BaseSettings):
     log_level: LogLevel = "INFO"
     #: Port de l'API de contrôle locale (127.0.0.1, P09).
     control_port: int = Field(default=8420, ge=1, le=65535)
+    #: DSN Sentry — optionnel, désactivé par défaut (opt-in explicite, P13).
+    sentry_dsn: str | None = None
 
     @field_validator("log_level", mode="before")
     @classmethod
