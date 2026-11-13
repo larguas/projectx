@@ -42,7 +42,9 @@ def mask_sensitive_event(event: dict[str, Any]) -> dict[str, Any]:
 
     Parcourt l'événement en profondeur (breadcrumbs, en-têtes HTTP, extra…).
     """
-    return _mask(dict(event))
+    masked = _mask(dict(event))
+    assert isinstance(masked, dict)
+    return masked
 
 
 def _mask(node: Any) -> Any:

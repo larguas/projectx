@@ -6,6 +6,7 @@ import asyncio
 import datetime as dt
 import subprocess
 import zipfile
+from collections.abc import Sequence
 from pathlib import Path
 
 import pytest
@@ -92,9 +93,10 @@ def test_archive_sans_secret_ni_echantillon(secrets_on_disk: None, tmp_path: Pat
 
 
 def test_capture_doctor_sous_processus(monkeypatch: pytest.MonkeyPatch) -> None:
-    def fake_run(*args: object, **kwargs: object) -> subprocess.CompletedProcess[str]:
+    def fake_run(cmd: Sequence[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        del kwargs
         return subprocess.CompletedProcess(
-            args=args, returncode=0, stdout="tout va bien\n", stderr=""
+            args=list(cmd), returncode=0, stdout="tout va bien\n", stderr=""
         )
 
     monkeypatch.setattr("emg_agent.monitoring.diagnostics.subprocess.run", fake_run)

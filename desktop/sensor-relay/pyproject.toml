@@ -96,8 +96,9 @@ warn_unreachable = true
 pretty = true
 
 # jsonschema ne fournit pas de marqueur ``py.typed`` : on ignore les imports.
+# sentry-sdk est optionnel (P13) : absent par défaut, import différé.
 [[tool.mypy.overrides]]
-module = ["jsonschema", "jsonschema.*", "referencing", "referencing.*"]
+module = ["jsonschema", "jsonschema.*", "referencing", "referencing.*", "sentry_sdk", "sentry_sdk.*"]
 ignore_missing_imports = true
 
 # PyYAML (test de contrat P07) ne fournit pas non plus de ``py.typed``.

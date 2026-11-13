@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Any
+import sys
+from types import ModuleType
+from typing import Any, cast
 
 import pytest
 
@@ -47,14 +49,6 @@ def test_toutes_les_cles_sensibles_sont_recouvertes() -> None:
 
 def test_init_sans_sdk_journalise_une_alerte(monkeypatch: pytest.MonkeyPatch) -> None:
     """DSN défini mais sentry-sdk absent : pas d'exception, télémétrie inactive."""
-    import builtins
-
-    real_import = builtins.__import__
-
-    def guarded(name: str, *args: object, **kwargs: object) -> Any:
-        if name == "sentry_sdk":
-            raise ImportError("No module named 'sentry_sdk'")
-        return real_import(name, *args, **kwargs)
-
-    monkeypatch.setattr(builtins, "__import__", guarded)
+    # ``sys.modules["sentry_sdk"] = None`` fait échouer l'import (mécanisme stdlib).
+    monkeypatch.setitem(sys.modules, "sentry_sdk", cast(ModuleType, None))
     assert init_sentry("https://k@sentry.example/1") is False
