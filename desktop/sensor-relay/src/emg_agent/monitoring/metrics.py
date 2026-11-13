@@ -64,7 +64,7 @@ class MetricsRegistry:
 
     def __init__(self, *, now: Callable[[], float] | None = None) -> None:
         self._now = now or time.monotonic
-        self._counters: dict[str, int] = {name: 0 for name in BASE_COUNTERS}
+        self._counters: dict[str, int] = dict.fromkeys(BASE_COUNTERS, 0)
         self._gauges: dict[str, float] = {}
         self._latencies: dict[str, LatencyTracker] = {}
         self.started_at: float = self._now()
