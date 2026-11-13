@@ -73,6 +73,10 @@ class MetricsRegistry:
         """Incrément un compteur (créé à la volée si inconnu)."""
         self._counters[name] = self._counters.get(name, 0) + n
 
+    def counter(self, name: str) -> int:
+        """Valeur d'un compteur (0 s'il est inconnu)."""
+        return self._counters.get(name, 0)
+
     def set_gauge(self, name: str, value: float) -> None:
         """Positionne une jauge (valeur instantanée)."""
         self._gauges[name] = value

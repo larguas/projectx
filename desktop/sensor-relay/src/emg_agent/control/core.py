@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import shutil
 import time
 from collections.abc import AsyncGenerator, AsyncIterator, Callable, Coroutine, Sequence
 from dataclasses import dataclass
@@ -32,6 +33,7 @@ from emg_agent.authentication.token_store import TokenStore
 from emg_agent.config import Settings, save_config
 from emg_agent.devices.manager import DeviceManager, ManagedConnection
 from emg_agent.monitoring.metrics import MetricsRegistry
+from emg_agent.monitoring.watchdog import HealthSnapshot, Watchdog, WatchdogConfig
 from emg_agent.platform import get_platform
 from emg_agent.sessions.controller import SessionState
 from emg_agent.sessions.events import EventBus, SessionEventKind
@@ -138,6 +140,13 @@ class AgentCore:
             asyncio.create_task(self.connection.probe_loop(self._stop), name="emg-probe")
         )
         self._tasks.append(asyncio.create_task(self._events_listener(), name="emg-metrics"))
+        watchdog = Watchdog(
+            WatchdogConfig(),
+            snapshot_provider=self._watchdog_snapshot,
+            on_alert=self._emit_alert,
+            on_resume=self._on_watchdog_resume,
+        )
+        self._tasks.append(asyncio.create_task(watchdog.run(self._stop), name="emg-watchdog"))
         recovered = await SessionOrchestrator.recoverable(
             client=self.client, outbox=self.outbox, uploader=self.uploader, bus=self.bus
         )
@@ -304,6 +313,37 @@ class AgentCore:
 
     def _on_upload_alert(self, message: str) -> None:
         self._emit_alert("upload", message)
+
+    async def _watchdog_snapshot(self) -> HealthSnapshot:
+        """Instantané de santé pour le chien de garde (P13)."""
+        orch = self.orchestrator
+        frames: int | None = None
+        if orch is not None and orch.pipeline is not None:
+            frames = orch.pipeline.quality.frames_received
+        stats = await self.outbox.pending_stats()
+        usage = await asyncio.to_thread(shutil.disk_usage, paths.data_dir())
+        return HealthSnapshot(
+            sensor_connected=any(c.connected for c in self.devices.list_connections()),
+            frames_received=frames,
+            pending_blocks=stats.pending_blocks,
+            inflight_blocks=stats.inflight_blocks,
+            blocks_acked=self.metrics.counter("blocks_acked"),
+            disk_free_mb=usage.free / (1024 * 1024),
+            clock_skew_ms=self.connection.clock_skew_ms,
+        )
+
+    async def _on_watchdog_resume(self, gap_s: float) -> None:
+        """Réveil après veille : le trou est consigné (P13).
+
+        La reconnexion capteur et la re-vérification réseau sont assurées par
+        les boucles existantes (``_watch_sensor``, probe loop du backend) ;
+        ici on ne fait que tracer l'écart et l'exposer.
+        """
+        self.metrics.inc("sleep_wake_events")
+        self.metrics.record_latency("sleep_gap_s", gap_s * 1000)
+        self._emit_alert(
+            "resume", f"Réveil après {gap_s:.0f} s de veille : trou d'acquisition consigné."
+        )
 
     # -- capteurs ---------------------------------------------------------------
 
