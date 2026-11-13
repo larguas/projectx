@@ -549,6 +549,13 @@ class AgentCore:
         return await self._outcome("stop")
 
     async def session_resume(self) -> dict[str, Any]:
+        """Reprise (P08) : crash en ``recording`` → terminer sans reprendre le
+        flux capteur ; ``flushing``/``completing`` → reprise de la complétion."""
+        orch = self.orchestrator
+        if orch is None:
+            raise NoActiveSessionError()
+        if orch.state is SessionState.RECORDING:
+            return await self._outcome("finish_after_crash")
         return await self._outcome("resume_completion")
 
     async def session_force_finish(self) -> dict[str, Any]:
