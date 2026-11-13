@@ -31,6 +31,7 @@ from emg_agent.authentication.session import AuthSession, SessionAuth
 from emg_agent.authentication.token_store import TokenStore
 from emg_agent.config import Settings, save_config
 from emg_agent.devices.manager import DeviceManager, ManagedConnection
+from emg_agent.monitoring.metrics import MetricsRegistry
 from emg_agent.platform import get_platform
 from emg_agent.sessions.controller import SessionState
 from emg_agent.sessions.events import EventBus, SessionEventKind
@@ -41,7 +42,7 @@ from emg_agent.sessions.orchestrator import (
 )
 from emg_agent.storage.outbox import OutboxStore
 from emg_agent.transport.client import BackendClient, BackendError
-from emg_agent.transport.connection import ConnectionManager
+from emg_agent.transport.connection import ConnectionManager, ConnectionState
 from emg_agent.transport.uploader import Uploader
 
 
@@ -82,6 +83,7 @@ class AgentCore:
         self.config = config
         self.base_url = str(config.api_base_url).rstrip("/")
         self.bus = EventBus()
+        self.metrics = MetricsRegistry()
         self.outbox = OutboxStore(outbox_path or paths.data_dir() / "agent.db")
         self.devices = DeviceManager()
         for adapter in adapters:
@@ -102,10 +104,17 @@ class AgentCore:
             self.client, on_state_change=self._on_conn_state, on_warn=self._on_conn_warn
         )
         self.uploader = Uploader(
-            self.client, self.outbox, connection=self.connection, on_alert=self._on_upload_alert
+            self.client,
+            self.outbox,
+            connection=self.connection,
+            on_alert=self._on_upload_alert,
+            metrics=self.metrics,
         )
 
         self.orchestrator: SessionOrchestrator | None = None
+        self._last_quality: tuple[int, int, int] | None = None
+        self._sensor_connected_ever = False
+        self._last_conn_state: ConnectionState | None = None
         self._live_queue: asyncio.Queue[SampleFrame | None] | None = None
         self._login = LoginState()
         self._login_sleep = login_sleep or asyncio.sleep
@@ -128,6 +137,7 @@ class AgentCore:
         self._tasks.append(
             asyncio.create_task(self.connection.probe_loop(self._stop), name="emg-probe")
         )
+        self._tasks.append(asyncio.create_task(self._events_listener(), name="emg-metrics"))
         recovered = await SessionOrchestrator.recoverable(
             client=self.client, outbox=self.outbox, uploader=self.uploader, bus=self.bus
         )
@@ -139,10 +149,9 @@ class AgentCore:
                 state=self.orchestrator.state.value,
             )
             if len(recovered) > 1:
-                self.bus.publish(
-                    SessionEventKind.ALERT,
-                    code="multiple_sessions_recoverable",
-                    message=f"{len(recovered)} séances récupérables ; la première est active.",
+                self._emit_alert(
+                    "multiple_sessions_recoverable",
+                    f"{len(recovered)} séances récupérables ; la première est active.",
                 )
 
     async def shutdown(self) -> None:
@@ -183,6 +192,21 @@ class AgentCore:
         await self.client.aclose()
         await self._token_client.aclose()
         await self.outbox.aclose()
+
+    async def _events_listener(self) -> None:
+        """Compte les reconnexions capteur depuis le bus (P13)."""
+        queue = self.bus.subscribe()
+        try:
+            while True:
+                event = await queue.get()
+                if event.kind is SessionEventKind.SENSOR_CONNECTED:
+                    if self._sensor_connected_ever:
+                        self.metrics.inc("sensor_reconnections")
+                    self._sensor_connected_ever = True
+        except asyncio.CancelledError:
+            raise
+        finally:
+            self.bus.unsubscribe(queue)
 
     async def _uploader_loop(self) -> None:
         """Boucle d'envoi tolérante : le backend peut être absent au démarrage."""
@@ -262,13 +286,24 @@ class AgentCore:
         self.bus.publish(SessionEventKind.ALERT, code="device_code", message=info.user_code)
 
     def _on_conn_state(self, state: object) -> None:
+        if (
+            self._last_conn_state in (ConnectionState.OFFLINE, ConnectionState.REAUTH_REQUIRED)
+            and state is ConnectionState.ONLINE
+        ):
+            self.metrics.inc("backend_reconnections")
+        self._last_conn_state = state  # type: ignore[assignment]
         self.bus.publish(SessionEventKind.STATE_CHANGED, scope="connection", state=str(state))
 
+    def _emit_alert(self, code: str, message: str) -> None:
+        """Émet une alerte sur le bus et compte la métrique (P13)."""
+        self.metrics.inc("alerts_emitted")
+        self.bus.publish(SessionEventKind.ALERT, code=code, message=message)
+
     def _on_conn_warn(self, message: str) -> None:
-        self.bus.publish(SessionEventKind.ALERT, code="clock_skew", message=message)
+        self._emit_alert("clock_skew", message)
 
     def _on_upload_alert(self, message: str) -> None:
-        self.bus.publish(SessionEventKind.ALERT, code="upload", message=message)
+        self._emit_alert("upload", message)
 
     # -- capteurs ---------------------------------------------------------------
 
@@ -655,9 +690,17 @@ class AgentCore:
                 "dropped_samples": dict(report.dropped_samples_by_cause),
                 "measured_frequency_hz": report.measured_frequency_hz,
             }
+        outbox = await self.outbox_stats()
+        self._fold_session_quality(orch)
+        self.metrics.set_gauge(
+            "outbox_depth", outbox["pending_blocks"] + outbox["inflight_blocks"]
+        )
+        skew = self.connection.clock_skew_ms
+        if skew is not None:
+            self.metrics.set_gauge("clock_skew_ms", skew)
         return {
             "connection": self.connection.state.value,
-            "clock_skew_ms": self.connection.clock_skew_ms,
+            "clock_skew_ms": skew,
             "server": {"base_url": self.base_url},
             "auth": {
                 "logged_in": self.auth.pair is not None,
@@ -665,9 +708,27 @@ class AgentCore:
             },
             "sensors": self.sensors_list(),
             "session": session,
-            "outbox": await self.outbox_stats(),
+            "outbox": outbox,
             "quality": quality,
+            "metrics": self.metrics.snapshot(),
         }
+
+    def _fold_session_quality(self, orch: SessionOrchestrator | None) -> None:
+        """Ajoute la progression de la séance courante aux compteurs du daemon."""
+        if orch is None or orch.pipeline is None:
+            return
+        report = orch.pipeline.quality
+        cur = (
+            report.frames_received,
+            report.blocks_produced,
+            sum(report.dropped_samples_by_cause.values()),
+        )
+        prev = self._last_quality
+        if prev is not None:
+            self.metrics.inc("frames_received", max(0, cur[0] - prev[0]))
+            self.metrics.inc("blocks_formatted", max(0, cur[1] - prev[1]))
+            self.metrics.inc("samples_dropped", max(0, cur[2] - prev[2]))
+        self._last_quality = cur
 
     @property
     def live_active(self) -> bool:

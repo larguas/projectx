@@ -17,11 +17,13 @@ import asyncio
 import datetime as dt
 import gzip
 import json
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import structlog
 
+from emg_agent.monitoring.metrics import MetricsRegistry
 from emg_agent.protocol.models import Block
 from emg_agent.storage.outbox import OutboxBlock, OutboxStore
 from emg_agent.transport.client import (
@@ -104,6 +106,7 @@ class Uploader:
         poll_interval: float = 2.0,
         on_alert: Callable[[str], None] | None = None,
         connection: ConnectionManager | None = None,
+        metrics: MetricsRegistry | None = None,
     ) -> None:
         self._client = client
         self._outbox = outbox
@@ -111,6 +114,7 @@ class Uploader:
         self._poll_interval = poll_interval
         self._on_alert = on_alert or (lambda _message: None)
         self._connection = connection
+        self._metrics = metrics
         self._limits: ProtocolInfo | None = None
 
     @property
@@ -241,6 +245,8 @@ class Uploader:
             by_seq[entry.sequence_number] = entry
             blocks.append(block)
         result.sent += len(blocks)
+        batch_bytes = sum(len(entry.payload) for entry in entries)
+        t0 = time.monotonic()
         try:
             receipt = await self._client.send_blocks(session_id, blocks)
         except Conflict as exc:
@@ -259,14 +265,23 @@ class Uploader:
                 "uploader.rate_limited", session_id=session_id, retry_after=exc.retry_after
             )
             self._report_failure(exc)
+            if self._metrics is not None:
+                self._metrics.inc("upload_failures")
             result.stopped_early = True
             return
         except (NetworkError, ServerError) as exc:
             logger.warning("uploader.erreur_envoi", session_id=session_id, erreur=str(exc))
             self._report_failure(exc)
+            if self._metrics is not None:
+                self._metrics.inc("upload_failures")
             result.stopped_early = True
             return
 
+        latency_ms = (time.monotonic() - t0) * 1000.0
+        if self._metrics is not None:
+            self._metrics.inc("blocks_sent", len(blocks))
+            self._metrics.inc("bytes_sent", batch_bytes)
+            self._metrics.record_latency("upload", latency_ms)
         if self._connection is not None:
             self._connection.record_success(receipt.server_time)
 
@@ -275,6 +290,8 @@ class Uploader:
             await self._outbox.mark_acked(session_id, acked_seqs)
         result.acked += len(receipt.received)
         result.duplicates += len(receipt.duplicates)
+        if self._metrics is not None:
+            self._metrics.inc("blocks_acked", len(receipt.received))
 
         for rej in receipt.rejected:
             claimed = by_seq.get(rej.seq)
