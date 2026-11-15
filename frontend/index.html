@@ -13,6 +13,31 @@
       type="font/woff2"
       crossorigin
     />
+    <!-- Thème avant peinture : évite le flash clair/sombre au chargement (F03).
+         Lit la préférence mémorisée ('system' | 'light' | 'dark'), sinon suit
+         le système. Le stockage est protégé (mode privé, navigation privée…). -->
+    <script>
+      ;(function () {
+        var theme = null
+        try {
+          var stored = localStorage.getItem('theme')
+          if (stored === 'light' || stored === 'dark') theme = stored
+          else if (stored !== 'system') {
+            theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+          }
+        } catch (error) {
+          theme = null
+        }
+        if (!theme) {
+          try {
+            theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+          } catch (error) {
+            theme = 'light'
+          }
+        }
+        document.documentElement.dataset.theme = theme
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>
