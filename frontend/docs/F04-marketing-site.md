@@ -1,0 +1,54 @@
+# F04 — Site vitrine
+
+## Objectif
+Un site de présentation élégant, sobre et rapide : c'est la première page que l'on voit. Il présente le produit et mène vers la connexion.
+
+## Pré-requis
+F03 (design system). Indépendant du backend (sauf tarifs en F19).
+
+## Périmètre
+Page d'accueil à défilement, pages légales provisoires, SEO de base, i18n fr/en.
+
+## Hors périmètre
+Prérendu serveur (F21), tarifs dynamiques (F19), formulaire de contact avec collecte de données (aucun endpoint backend pour l'instant : utiliser un lien `mailto:`).
+
+## Contraintes de contenu
+- Aucune allégation médicale, aucune promesse de performance non justifiée ; fatigue = indicateur indirect (voir `AGENTS.md`).
+- Textes provisoires marqués `TODO(copy)` dans les fichiers de traduction ; nom du produit via `VITE_APP_NAME`.
+- Pas d'images protégées : visuels générés par le code (courbe EMG animée en SVG, maquettes de l'application construites avec les vrais composants et des données fictives), à remplacer par de vraies photos plus tard.
+
+## Pages et sections
+- **`/`** (défilement vertical) :
+  1. En-tête fixe translucide : logo, liens d'ancre (Produit, Coachs, Tarifs, FAQ), « Se connecter », « Commencer ». Si l'utilisateur est déjà connecté : « Ouvrir l'application ».
+  2. **Hero** : grand titre, sous-titre, deux boutons, courbe EMG animée discrète.
+  3. **Comment ça marche** : capteur → module (ordinateur ou mobile) → analyses en ligne, en trois étapes.
+  4. **Fonctionnalités** : grille de cartes (activité musculaire EMG, mouvement IMU, graphiques interactifs, progression, partage maîtrisé avec un coach).
+  5. **Aperçu de l'application** : maquette (dashboard + signaux) construite avec les vrais composants, légère parallaxe.
+  6. **Sportifs / Coachs** : contrôle segmenté qui alterne les deux discours.
+  7. **Vos données vous appartiennent** : partage explicite, révocable, données privées par défaut.
+  8. **Compatibilité** : module pour Mac aujourd'hui, Windows et mobile « bientôt ».
+  9. **Tarifs** : aperçu statique « à venir » (relié au backend en F19).
+  10. **FAQ** (accordéon), **appel final**, **pied de page** (liens légaux).
+- **`/legal/mentions`, `/legal/confidentialite`, `/legal/cgu`** : modèles provisoires clairement signalés comme à valider par un professionnel.
+
+## Tâches
+- [ ] `MarketingLayout` (en-tête translucide, pied de page, thème, sélecteur de langue) et routes publiques.
+- [ ] Sections ci-dessus, responsive mobile d'abord, animations d'apparition au défilement (désactivées avec `prefers-reduced-motion`).
+- [ ] Courbe EMG animée (SVG/canvas léger) et maquettes d'application avec données fictives locales.
+- [ ] Liens d'ancre avec défilement fluide et focus géré ; boutons vers `/login` et `/register` (conservent `next` si présent).
+- [ ] i18n fr + en pour tous les textes.
+- [ ] SEO de base : `title`, `description`, Open Graph/Twitter (react-helmet-async ou équivalent), `lang`, `robots.txt`, `sitemap.xml`, favicon, image de partage générée.
+- [ ] Chargement différé du code de l'application (la vitrine ne charge pas les écrans de l'app).
+- [ ] Images en formats modernes, `loading="lazy"`, dimensions réservées (pas de décalage de mise en page).
+- [ ] Captures Playwright (desktop, mobile, clair, sombre) de chaque section pour revue.
+
+## Tests
+- Navigation par ancres, boutons de connexion/inscription, redirection si déjà connecté, changement de langue.
+- axe sans violation ; navigation clavier complète.
+- **Lighthouse** (cible : Performance ≥ 90, Accessibilité ≥ 95, SEO ≥ 95 sur mobile).
+- Pas de requête vers des domaines tiers (polices, scripts).
+
+## Critères d'acceptation
+- La page d'accueil est belle, légère et rapide sur desktop et mobile, en clair et en sombre.
+- Du site vitrine, un clic sur « Se connecter » mène à `/login`.
+- `make check` passe.

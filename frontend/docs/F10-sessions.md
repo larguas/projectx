@@ -1,0 +1,43 @@
+# F10 — Séances : liste et détail
+
+## Objectif
+Consulter et gérer les séances de l'athlète actif : liste filtrable, page de détail, annotations, intégrité des données.
+
+## Pré-requis backend
+Feature 06 (séances, canaux, appareils, annotations) ; feature 07 pour les statistiques d'ingestion. Données de démonstration (F02).
+
+## Périmètre
+Liste, détail (onglets), annotations, actions d'état, création depuis le web.
+
+## Hors périmètre
+Indicateurs et graphiques (F11, F12), rapports (F17), temps réel (F18).
+
+## Écrans
+- **`/app/sessions`** : tableau (cartes sur mobile) — date, sportif, exercice, type (entraînement/calibration/test), statut, durée, appareils, placement déclaré ou non, état de l'analyse. Filtres (athlète, statut, dates, exercice, appareil, type, « placement non déclaré ») synchronisés avec l'URL, tri, pagination.
+- **`/app/sessions/:id`** avec onglets :
+  - **Résumé** : métadonnées (source `mobile/pc/import`, version du protocole, début/fin), statut, placement utilisé (lien vers F09), appareils et rôles, canaux (muscle, côté, type, unités), avertissements (`setup_not_declared`, etc.).
+  - **Analyse** (F11) et **Signaux** (F12) : emplacements prêts, contenu ajouté par ces features.
+  - **Annotations** : liste triée par temps (`set_start`, `rep_start`, `note`, `artifact`, `sync_pulse`…), création/édition/suppression (autorisées pendant et après la séance, pas sur une séance annulée), affichage d'un `artifact` comme zone à exclure.
+  - **Intégrité des données** : blocs reçus, séquences manquantes, échantillons déclarés perdus, par appareil (`GET /sessions/{id}/ingestion/`), présenté de façon transparente et non alarmiste.
+- **Actions** (selon l'état et les droits) : annuler une séance, démarrer/terminer lorsque l'état le permet, avec confirmation. Les transitions invalides renvoyées par le backend (`409`) sont expliquées.
+- **Nouvelle séance** (formulaire) : sportif, type, exercice ou entraînement, placement (proposition « même placement que la dernière fois »), appareils. Remarque : le module PC crée ses propres séances ; ce formulaire sert à planifier/créer depuis le web.
+
+## Tâches
+- [ ] Pages, filtres liés à l'URL, pagination du backend, mise en cache TanStack Query avec invalidation après chaque action.
+- [ ] Onglets avec chargement différé, structure prête pour F11/F12.
+- [ ] CRUD des annotations avec droits (`sessions:write`) et gestion des `403`/`409`.
+- [ ] Composants `StatusBadge` et mentions « placement non déclaré » / « calibration non applicable » cohérents.
+- [ ] Vue d'intégrité des données (tableau par appareil, séquences manquantes listées).
+- [ ] États vide (« Aucune séance — connectez votre capteur » avec lien vers l'aide au module PC), chargement, erreur.
+- [ ] Captures Playwright (liste et détail, clair/sombre, desktop/mobile).
+
+## Tests
+- Filtres, tri, pagination, URL partageable.
+- Détail : séance avec/sans placement, séance multi-appareils, séance annulée (annotations refusées).
+- Annotations : création pendant/après, droits, suppression.
+- Intégrité : séquences manquantes affichées.
+- **E2E contre le vrai backend** avec les séances de démonstration.
+
+## Critères d'acceptation
+- On retrouve les séances simulées, on ouvre le détail, on ajoute une annotation, on voit l'intégrité des données.
+- `make check` passe.

@@ -1,0 +1,42 @@
+# F18 — Temps réel et notifications
+
+## Objectif
+Tenir l'interface à jour sans rechargement : état des séances, progression des analyses, notifications. **Aucun échantillon de signal** ne transite par le web (voir index, décision 7).
+
+## Pré-requis backend
+Feature 10 : WebSocket `/ws/sessions/{id}/` et `/ws/notifications/` (authentification par JWT), `notifications` (liste, lecture).
+
+## Périmètre
+Client WebSocket, intégration aux requêtes, centre de notifications, bandeaux de progression.
+
+## Hors périmètre
+Notifications push mobiles.
+
+## Client WebSocket
+- Connexion via le proxy `/ws`, authentification selon la méthode documentée par le backend ; reconnexion avec attente exponentielle et gigue ; ré-authentification quand le jeton est renouvelé ; battements de cœur ; fermeture propre à la déconnexion.
+- Événements typés : `session.status_changed`, `ingestion.progress`, `analysis.started|progress|succeeded|failed`, `grant.requested|accepted|revoked`.
+- Les événements **invalident** ou **mettent à jour** les caches TanStack Query concernés (pas d'état parallèle).
+- Mise à jour de l'interface limitée (≤ 4 par seconde) ; **repli sur interrogation périodique** si la connexion WebSocket est impossible.
+
+## Interface
+- **Bandeau de séance en cours** (détail d'une séance) : « Séance en cours — N blocs reçus — M trous » en direct ; passage fluide à « terminée » puis « analyse en cours (x %) » puis résultats.
+- **Notifications** : cloche avec compteur, panneau déroulant, page dédiée, marquer comme lu / tout lire, lien direct vers l'objet concerné ; toasts discrets pour les événements importants (analyse terminée, partage reçu/révoqué).
+- Indicateur de connexion temps réel discret (connecté/reconnexion).
+
+## Tâches
+- [ ] `RealtimeProvider` + hooks (`useSessionEvents`, `useNotifications`), types d'événements dérivés de la documentation du backend.
+- [ ] Mappage événements → invalidations de requêtes, avec limitation de fréquence.
+- [ ] Centre de notifications et bandeaux de progression.
+- [ ] Gestion du cycle de vie (onglet en arrière-plan, reprise, jeton expiré, plusieurs onglets).
+- [ ] Repli par interrogation périodique.
+- [ ] Captures Playwright.
+
+## Tests
+- Faux serveur WebSocket (MSW ou équivalent) : événements reçus, reconnexion, jeton renouvelé, repli.
+- Invalidations correctes des requêtes ; limitation de fréquence.
+- Notifications : isolation par utilisateur, marquage lu.
+- **E2E contre le vrai backend** : lancer `make simulate` pendant qu'une page de séance est ouverte et voir la progression puis les résultats apparaître.
+
+## Critères d'acceptation
+- Pendant une séance simulée, le détail de la séance se met à jour seul jusqu'aux résultats.
+- `make check` passe.
