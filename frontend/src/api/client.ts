@@ -50,7 +50,7 @@ export function unwrap<TData>(result: {
  */
 const middlewares: Middleware[] = []
 
-function resolveBaseUrl(mount: string): string {
+export function resolveBaseUrl(mount: string): string {
   // Les chemins du schéma OpenAPI incluent déjà le préfixe de montage `/api`
   // (ex. `GET /api/v1/health/`) ; la base du client doit être l'origine,
   // sinon on obtiendrait des URLs doubles (`/api/api/...`).

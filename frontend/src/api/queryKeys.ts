@@ -7,4 +7,10 @@ export const queryKeys = {
     all: ['health'] as const,
     detail: () => [...queryKeys.health.all, 'detail'] as const,
   },
+  devStatus: {
+    all: ['dev-status'] as const,
+    /** Le rapport de sondage dépend du jeton fourni (endpoints protégés). */
+    report: (token: string | null) =>
+      [...queryKeys.devStatus.all, 'report', token ?? 'anonymous'] as const,
+  },
 } satisfies Record<string, unknown>
