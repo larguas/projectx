@@ -2,12 +2,17 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, type RenderResult } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider, type RouteObject } from 'react-router'
 
+import { ThemeProvider } from '@/components/theme/ThemeProvider'
+
 interface RenderOptions {
   initialEntries?: string[]
   queryClient?: QueryClient
 }
 
-/** Rendu des tests : providers applicatifs (TanStack Query) + routeur mémoire. */
+/**
+ * Rendu des tests : mêmes providers que `main.tsx` (thème, TanStack Query) +
+ * routeur mémoire. Le thème suit le système sous jsdom (clair).
+ */
 export function renderWithProviders(
   routes: RouteObject[],
   options: RenderOptions = {},
@@ -17,8 +22,10 @@ export function renderWithProviders(
   const router = createMemoryRouter(routes, { initialEntries: options.initialEntries ?? ['/'] })
 
   return render(
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>,
+    <ThemeProvider>
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>
+    </ThemeProvider>,
   )
 }
