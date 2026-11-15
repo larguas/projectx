@@ -4,11 +4,12 @@ import { Link, Outlet, useLocation } from 'react-router'
 import { Menu, Moon, Sun, X } from 'lucide-react'
 
 import { LanguageSwitcher } from '@/components/LanguageSwitcher'
+import { Logo } from '@/components/Logo'
 import { prefersReducedMotion } from '@/components/motion/Reveal'
 import { useTheme } from '@/components/theme/ThemeProvider'
 import { Button } from '@/components/ui/button'
+import { useAuth } from '@/features/authentication/useAuth'
 import { env } from '@/lib/env'
-import { cn } from '@/lib/utils'
 
 /** Liens d'ancre de la page d'accueil (les cibles existent sur `/`). */
 const ANCHORS = [
@@ -17,28 +18,6 @@ const ANCHORS = [
   { id: 'tarifs', key: 'marketing.nav.pricing' },
   { id: 'faq', key: 'marketing.nav.faq' },
 ] as const
-
-/** Logo : même motif que le favicon (marque provisoire, F04), en tokens. */
-function Logo({ className }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 32 32"
-      className={cn('size-8', className)}
-      aria-hidden="true"
-      focusable="false"
-    >
-      <rect width="32" height="32" rx="8" fill="var(--primary)" />
-      <path
-        d="M6 16h4l3-7 4 14 3-7h6"
-        stroke="var(--primary-foreground)"
-        strokeWidth={2.5}
-        fill="none"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  )
-}
 
 /** Bascule thème clair/sombre (icône = état cible, libellé explicite). */
 function ThemeToggle() {
@@ -98,8 +77,9 @@ export function MarketingLayout() {
     setMenuOpen(false)
   }
 
-  // TODO(F05) : si l'utilisateur est déjà connecté, afficher « Ouvrir l'application »
-  // à la place de « Se connecter » (le store d'auth n'existe pas encore).
+  // F05 : connecté → « Ouvrir l'application » ; sinon connexion / inscription.
+  const { status } = useAuth()
+  const authenticated = status === 'authenticated'
   const loginHref = '/login?next=/'
   const registerHref = '/register?next=/'
 
@@ -147,12 +127,20 @@ export function MarketingLayout() {
           <div className="hidden items-center gap-1.5 md:flex">
             <ThemeToggle />
             <LanguageSwitcher />
-            <Button asChild variant="ghost" size="sm">
-              <Link to={loginHref}>{t('marketing.nav.login')}</Link>
-            </Button>
-            <Button asChild size="sm">
-              <Link to={registerHref}>{t('marketing.nav.start')}</Link>
-            </Button>
+            {authenticated ? (
+              <Button asChild size="sm">
+                <Link to="/app">{t('marketing.nav.openApp')}</Link>
+              </Button>
+            ) : (
+              <>
+                <Button asChild variant="ghost" size="sm">
+                  <Link to={loginHref}>{t('marketing.nav.login')}</Link>
+                </Button>
+                <Button asChild size="sm">
+                  <Link to={registerHref}>{t('marketing.nav.start')}</Link>
+                </Button>
+              </>
+            )}
           </div>
 
           {/* Actions compactes (mobile). */}
@@ -189,12 +177,20 @@ export function MarketingLayout() {
             ))}
             <div className="mt-3 flex flex-col gap-2 border-t border-border/60 pt-4">
               <LanguageSwitcher />
-              <Button asChild variant="secondary" className="w-full">
-                <Link to={loginHref}>{t('marketing.nav.login')}</Link>
-              </Button>
-              <Button asChild className="w-full">
-                <Link to={registerHref}>{t('marketing.nav.start')}</Link>
-              </Button>
+              {authenticated ? (
+                <Button asChild className="w-full">
+                  <Link to="/app">{t('marketing.nav.openApp')}</Link>
+                </Button>
+              ) : (
+                <>
+                  <Button asChild variant="secondary" className="w-full">
+                    <Link to={loginHref}>{t('marketing.nav.login')}</Link>
+                  </Button>
+                  <Button asChild className="w-full">
+                    <Link to={registerHref}>{t('marketing.nav.start')}</Link>
+                  </Button>
+                </>
+              )}
             </div>
           </nav>
         )}
