@@ -17,7 +17,7 @@ async function call<TData>(fn: () => Promise<ApiResult<TData>>): Promise<TData> 
   try {
     result = await fn()
   } catch {
-    throw new ApiError(0, { code: 'network_error', message: 'network_error' })
+    throw ApiError.network()
   }
   if (!result.response.ok || result.data === undefined) {
     throw toApiError(result.response.status, result.error)
@@ -75,7 +75,11 @@ export function forgotPasswordRequest(email: string): Promise<string> {
 }
 
 /** Réinitialisation avec le lien d'e-mail (`uid` + `token`, usage unique). */
-export function resetPasswordRequest(uid: string, token: string, newPassword: string): Promise<string> {
+export function resetPasswordRequest(
+  uid: string,
+  token: string,
+  newPassword: string,
+): Promise<string> {
   return call(() =>
     api.POST('/api/v1/auth/password/reset/', { body: { uid, token, new_password: newPassword } }),
   ).then((message) => message.message)

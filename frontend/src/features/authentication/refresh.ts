@@ -1,4 +1,5 @@
-import { api } from '@/api/client'
+import { ApiError, api } from '@/api/client'
+import { reportNetworkError } from '@/api/errorToasts'
 
 import { postAuthEvent } from './authChannel'
 import { getJwtExp } from './jwt'
@@ -60,7 +61,9 @@ export function refreshSessionTokens(force = false): Promise<boolean> {
       }
     } catch {
       // Échec réseau pendant le rafraîchissement : on ne détruit pas la session,
-      // le jeton de rafraîchissement reste valable (7 jours).
+      // le jeton de rafraîchissement reste valable (7 jours). L'échec est
+      // systémique (aucune réponse reçue) : signalé par un toast global.
+      reportNetworkError(ApiError.network())
       return false
     }
     signOutLocal()

@@ -23,6 +23,11 @@ export class ApiError extends Error {
     this.code = payload?.code ?? 'unknown_error'
     this.details = payload?.details ?? null
   }
+
+  /** Échec réseau (aucune réponse HTTP reçue) : statut 0, sans URL ni jeton. */
+  static network(): ApiError {
+    return new ApiError(0, { code: 'network_error', message: 'network_error' })
+  }
 }
 
 /** Convertit le corps d'une réponse d'erreur (`ErrorResponse`) en `ApiError`. */
