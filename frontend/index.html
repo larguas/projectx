@@ -4,7 +4,16 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>EMG</title>
+    <!-- SEO statique (F04) : le composant <Seo> affine titre/description par
+         page côté client (nom du produit via VITE_APP_NAME) ; sans pré-rendu
+         serveur (F21), ces balises sont la valeur initiale. Le nom « EMG » est
+         un repli statique identique au défaut de src/lib/env.ts.
+         TODO(copy) : textes provisoires. -->
+    <title>EMG — L’effort musculaire, enfin visible</title>
+    <meta
+      name="description"
+      content="Capteur EMG et IMU, analyses en ligne, partage maîtrisé avec votre coach. EMG transforme chaque séance d'entraînement en repères objectifs."
+    />
     <!-- Police principale auto-hébergée : préchargement (F03). -->
     <link
       rel="preload"

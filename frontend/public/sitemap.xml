@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Site vitrine (F04) — domaine provisoire en attendant la décision finale. TODO(copy) -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://emg.example/</loc>
+    <lastmod>2026-11-15</lastmod>
+  </url>
+  <url>
+    <loc>https://emg.example/legal/mentions</loc>
+    <lastmod>2026-11-15</lastmod>
+  </url>
+  <url>
+    <loc>https://emg.example/legal/confidentialite</loc>
+    <lastmod>2026-11-15</lastmod>
+  </url>
+  <url>
+    <loc>https://emg.example/legal/cgu</loc>
+    <lastmod>2026-11-15</lastmod>
+  </url>
+</urlset>

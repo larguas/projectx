@@ -1,0 +1,5 @@
+# Site vitrine (F04) — domaine provisoire en attendant la décision finale. TODO(copy)
+User-agent: *
+Allow: /
+
+Sitemap: https://emg.example/sitemap.xml
