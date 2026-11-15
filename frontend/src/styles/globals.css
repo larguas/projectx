@@ -1,12 +1,18 @@
 @import 'tailwindcss';
+@import 'tw-animate-css';
 @import './tokens.css';
 
-/* Expose les tokens comme utilitaires Tailwind (bg-background, text-muted-foreground, …). */
+/* Expose les tokens comme utilitaires Tailwind (bg-background, text-muted-foreground, …).
+   `inline` : les utilitaires référencent la variable directement, ce qui permet au
+   thème de basculer à l'exécution (data-theme sur <html>). */
 @theme inline {
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --font-sans: var(--font-sans);
+
+  --radius-xs: var(--radius-xs);
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -22,22 +28,67 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-overlay: var(--overlay);
+
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
+  --color-chart-6: var(--chart-6);
+  --color-chart-7: var(--chart-7);
+  --color-chart-8: var(--chart-8);
+  --color-seq-1: var(--seq-1);
+  --color-seq-2: var(--seq-2);
+  --color-seq-3: var(--seq-3);
+  --color-seq-4: var(--seq-4);
+  --color-seq-5: var(--seq-5);
+
+  --shadow-soft: var(--shadow-soft);
+  --shadow-card: var(--shadow-card);
+  --shadow-popover: var(--shadow-popover);
+
+  --ease-soft: var(--ease-soft);
+  --ease-spring: var(--ease-spring);
+}
+
+/* Valeurs statiques (identiques aux deux thèmes). */
+@theme {
+  /* Largeurs de contenu cohérentes : vitrine ~1080 px, application fluide. */
+  --container-marketing: 1080px;
+  --container-app: 1440px;
+
+  /* Échelle typographique fluide (clamp) — grands titres à interlettrage serré. */
+  --text-display: clamp(2.75rem, 1.9rem + 3.4vw, 4.25rem);
+  --text-display--line-height: 1.05;
+  --text-display--letter-spacing: -0.025em;
+  --text-title: clamp(2rem, 1.5rem + 2vw, 2.75rem);
+  --text-title--line-height: 1.15;
+  --text-title--letter-spacing: -0.02em;
+  --text-heading: clamp(1.5rem, 1.3rem + 0.9vw, 1.875rem);
+  --text-heading--line-height: 1.3;
+  --text-heading--letter-spacing: -0.01em;
+  --text-subheading: 1.125rem;
+  --text-subheading--line-height: 1.4;
+  --text-subheading--letter-spacing: -0.005em;
+
+  /* Animations nommées (désactivées par prefers-reduced-motion, cf. base). */
+  --animate-pulse-soft: pulse-soft 2s var(--ease-soft) infinite;
+  @keyframes pulse-soft {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.35;
+    }
+  }
 }
 
 @layer base {
@@ -47,12 +98,89 @@
 
   html {
     color-scheme: light dark;
+    scroll-behavior: smooth;
+  }
+
+  :root[data-theme='dark'] {
+    color-scheme: dark;
   }
 
   body {
     margin: 0;
     min-height: 100vh;
     -webkit-font-smoothing: antialiased;
-    @apply bg-background text-foreground;
+    text-rendering: optimizeLegibility;
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+
+  /* Focus visible global : anneau de la couleur d'accent, décalé. */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  /* Matière translucide des barres fixes (repli sans flou). */
+  .glass {
+    background-color: color-mix(in srgb, var(--background) 75%, transparent);
+    @supports (backdrop-filter: blur(20px)) or (-webkit-backdrop-filter: blur(20px)) {
+      backdrop-filter: saturate(180%) blur(20px);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+    }
+    @supports not ((backdrop-filter: blur(20px)) or (-webkit-backdrop-filter: blur(20px))) {
+      background-color: var(--background);
+    }
+  }
+
+  /* Apparition progressive au défilement (composant <Reveal>). */
+  .reveal {
+    opacity: 0;
+    transform: translateY(16px);
+    transition:
+      opacity var(--duration-slow) var(--ease-soft),
+      transform var(--duration-slow) var(--ease-spring);
+  }
+
+  .reveal[data-visible='true'] {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* Transition de page (composant <PageTransition>). */
+  .page-transition {
+    animation: page-in var(--duration-base) var(--ease-soft);
+  }
+
+  @keyframes page-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  /* Mouvement réduit : tout est désactivé ou ramené à l'instantané. */
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+
+    .reveal,
+    .page-transition {
+      opacity: 1;
+      transform: none;
+      animation: none;
+      transition: none;
+    }
   }
 }
