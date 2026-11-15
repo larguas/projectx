@@ -161,6 +161,28 @@
     }
   }
 
+  /* Courbe EMG (composant <EmgCurve>) : tracé progressif au chargement.
+     `pathLength="1"` + dasharray 1 : sans animation, la courbe est complète
+     (repli `prefers-reduced-motion`, cf. base). */
+  .emg-curve-line {
+    stroke-dasharray: 1;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .emg-curve-line {
+      animation: emg-draw 2.6s var(--ease-soft) both;
+    }
+  }
+
+  @keyframes emg-draw {
+    from {
+      stroke-dashoffset: 1;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+
   /* Mouvement réduit : tout est désactivé ou ramené à l'instantané. */
   @media (prefers-reduced-motion: reduce) {
     html {
