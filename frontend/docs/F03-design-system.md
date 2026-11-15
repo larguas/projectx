@@ -22,28 +22,28 @@ Pages de la vitrine (F04) et de l'application.
 ## Tâches
 
 ### Fondations
-- [ ] `styles/tokens.css` (variables CSS + thème Tailwind v4 `@theme`) : couleurs clair/sombre, typographie, espacements, rayons, ombres, durées, courbes, z-index.
-- [ ] `ThemeProvider` : système / clair / sombre, préférence mémorisée (accès au stockage protégé par `try/catch`), pas de flash au chargement.
-- [ ] Polices auto-hébergées, préchargement de la police principale.
-- [ ] Utilitaires de mouvement (`Reveal`, transitions de page) respectant `prefers-reduced-motion`.
+- [x] `styles/tokens.css` (variables CSS + thème Tailwind v4 `@theme`) : couleurs clair/sombre, typographie, espacements, rayons, ombres, durées, courbes, z-index.
+- [x] `ThemeProvider` : système / clair / sombre, préférence mémorisée (accès au stockage protégé par `try/catch`), pas de flash au chargement.
+- [x] Polices auto-hébergées, préchargement de la police principale.
+- [x] Utilitaires de mouvement (`Reveal`, transitions de page) respectant `prefers-reduced-motion`.
 
 ### Composants de base (shadcn/ui personnalisés aux tokens)
-- [ ] Button (primaire, secondaire, discret, destructif, icône), Input, Textarea, Select, Checkbox, Switch, RadioGroup, Slider, Segmented control, Tabs, Badge, Card, Avatar, Tooltip, Popover, DropdownMenu, Dialog, Sheet/Drawer, Accordion, Toast (sonner), Skeleton, Progress, Separator, ScrollArea.
-- [ ] Table de données (TanStack Table) minimaliste, tri, pagination alignée sur la pagination du backend, version cartes sur mobile.
-- [ ] Champs de formulaire liés à React Hook Form + Zod (`FormField` : libellé, aide, erreur, erreurs serveur).
+- [x] Button (primaire, secondaire, discret, destructif, icône), Input, Textarea, Select, Checkbox, Switch, RadioGroup, Slider, Segmented control, Tabs, Badge, Card, Avatar, Tooltip, Popover, DropdownMenu, Dialog, Sheet/Drawer, Accordion, Toast (sonner), Skeleton, Progress, Separator, ScrollArea.
+- [x] Table de données (TanStack Table) minimaliste, tri, pagination alignée sur la pagination du backend, version cartes sur mobile.
+- [x] Champs de formulaire liés à React Hook Form + Zod (`FormField` : libellé, aide, erreur, erreurs serveur).
 - [ ] Palette de commandes (⌘K) : optionnelle, si le temps le permet.
 
 ### Composants métier réutilisables
-- [ ] `StatCard` (grand chiffre, libellé, unité, variation, mini-courbe optionnelle).
-- [ ] `ChartCard` (titre, légende, actions, états chargement/erreur/vide) et thème de graphiques (Recharts et uPlot) lié aux tokens.
-- [ ] `StatusBadge` pour les statuts de séance (`created`, `recording`, `completed`, `cancelled`, `failed`) et d'analyse (`pending`, `running`, `succeeded`, `failed`).
-- [ ] `ComparabilityBadge` pour `identical`, `equivalent`, `approximate`, `different`, `unknown`.
-- [ ] `CaveatList` : liste de réserves lisible (icône d'information, ton neutre) — obligatoire sur toute comparaison.
-- [ ] `EmptyState` (illustration légère + message + action), `ErrorState` (message + « Réessayer »), `PageHeader`, `Section`.
+- [x] `StatCard` (grand chiffre, libellé, unité, variation, mini-courbe optionnelle).
+- [x] `ChartCard` (titre, légende, actions, états chargement/erreur/vide) et thème de graphiques (Recharts et uPlot) lié aux tokens.
+- [x] `StatusBadge` pour les statuts de séance (`created`, `recording`, `completed`, `cancelled`, `failed`) et d'analyse (`pending`, `running`, `succeeded`, `failed`).
+- [x] `ComparabilityBadge` pour `identical`, `equivalent`, `approximate`, `different`, `unknown`.
+- [x] `CaveatList` : liste de réserves lisible (icône d'information, ton neutre) — obligatoire sur toute comparaison.
+- [x] `EmptyState` (illustration légère + message + action), `ErrorState` (message + « Réessayer »), `PageHeader`, `Section`.
 
 ### Page de démonstration
-- [ ] Route `/_dev/design` (dev uniquement) montrant tous les composants et états, en clair et en sombre.
-- [ ] Captures Playwright de la page (desktop et mobile, clair et sombre) dans `.dev/screenshots/` pour revue.
+- [x] Route `/_dev/design` (dev uniquement) montrant tous les composants et états, en clair et en sombre.
+- [x] Captures Playwright de la page (desktop et mobile, clair et sombre) dans `.dev/screenshots/` pour revue.
 
 ## Tests
 - Tests RTL des composants interactifs (clavier, focus, états).
