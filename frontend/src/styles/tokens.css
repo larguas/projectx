@@ -17,6 +17,8 @@
   /* Accent unique (point de départ, modifiable en cet endroit). */
   --primary: #0071e3;
   --primary-foreground: #ffffff;
+  /* Texte interactif (liens) : = primary en clair (AA sur fond et carte). */
+  --link: #0071e3;
   --secondary: #f5f5f7;
   --secondary-foreground: #1d1d1f;
   --muted: #f5f5f7;
@@ -103,6 +105,9 @@
   /* Bleu assombri pour rester AA (4,5:1) avec du texte blanc ET sur le fond. */
   --primary: #2074d4;
   --primary-foreground: #ffffff;
+  /* Texte interactif (liens) : bleu éclairci, AA en texte sur fonds sombres
+     (le primary sombre ne fait que 3,6:1 sur la carte — trop peu pour du texte). */
+  --link: #6ab3f9;
   --secondary: #2c2c2e;
   --secondary-foreground: #f5f5f7;
   --muted: #2c2c2e;
@@ -154,6 +159,8 @@
     --popover-foreground: #f5f5f7;
     --primary: #2074d4;
     --primary-foreground: #ffffff;
+    /* Texte interactif (liens) : bleu éclairci, AA sur fonds sombres. */
+    --link: #6ab3f9;
     --secondary: #2c2c2e;
     --secondary-foreground: #f5f5f7;
     --muted: #2c2c2e;

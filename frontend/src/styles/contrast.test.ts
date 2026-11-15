@@ -77,6 +77,9 @@ describe('contrastes AA — thème clair', () => {
     ['muted-foreground', 'background'],
     ['primary-foreground', 'primary'],
     ['destructive-foreground', 'destructive'],
+    // Liens posés sur le fond de page et sur la carte (pages d'auth).
+    ['link', 'background'],
+    ['link', 'card'],
     ['success', 'background'],
     ['warning', 'background'],
   ]
@@ -105,6 +108,9 @@ describe('contrastes AA — thème sombre', () => {
     ['foreground', 'background'],
     ['muted-foreground', 'background'],
     ['primary-foreground', 'primary'],
+    // Liens posés sur le fond de page et sur la carte (pages d'auth).
+    ['link', 'background'],
+    ['link', 'card'],
     ['success', 'background'],
     ['warning', 'background'],
   ]
