@@ -1,0 +1,11 @@
+dist
+coverage
+node_modules
+playwright-report
+test-results
+.dev
+pnpm-lock.yaml
+src/api/schema.d.ts
+# Documents existants : on ne re-formate pas le style markdown déjà commité.
+docs/
+AGENTS.md

@@ -1,0 +1,22 @@
+# Dépendances
+node_modules/
+
+# Builds
+dist/
+
+# Tests / outillage
+coverage/
+playwright-report/
+test-results/
+
+# Pile de développement (logs, captures, artefacts) — voir AGENTS.md
+.dev/
+
+# Environnement local (seules les variables VITE_* publiques sont versionnées dans .env.example)
+.env
+.env.local
+.env.*.local
+
+# Divers
+*.log
+.DS_Store

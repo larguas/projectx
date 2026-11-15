@@ -1,0 +1,5 @@
+# Réglages pnpm (le champ "pnpm" de package.json n'est plus lu depuis pnpm 10+).
+# Dépendances autorisées à exécuter des scripts d'installation.
+allowBuilds:
+  esbuild: true
+  msw: true
