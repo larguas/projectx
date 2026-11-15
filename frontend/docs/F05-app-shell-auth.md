@@ -23,15 +23,15 @@ Profil et paramètres (F06), contenu des pages de l'app.
 - Aucun jeton dans les logs, l'URL ou les rapports d'erreur.
 
 ## Tâches
-- [ ] Intercepteurs du client d'API (en-tête `Authorization`, un seul rafraîchissement, une seule relance de la requête), `ApiError` complet.
-- [ ] Store d'authentification, `useAuth`, restauration de session au démarrage (écran de chargement sobre).
-- [ ] Pages d'authentification avec React Hook Form + Zod ; erreurs serveur rattachées aux champs ; indications sur la politique de mot de passe (issues des erreurs serveur) ; états de chargement ; protection contre le double envoi.
-- [ ] Bandeau « e-mail non vérifié » avec renvoi (limité) et explication des fonctions restreintes (partage, export).
-- [ ] `RequireAuth` / `RedirectIfAuth` ; `next` validé (chemins internes uniquement, pas de redirection ouverte).
-- [ ] `AppLayout` : sidebar translucide repliable (Tableau de bord, Séances, Sportifs, Appareils, Exercices, Placements, Comparaisons, Rapports, Paramètres ; chaque entrée n'apparaît que lorsque sa route existe), barre supérieure (emplacement du sélecteur d'athlète — F07, cloche — F18, menu utilisateur avec thème et langue), mobile : tiroir ou barre d'onglets.
-- [ ] Gestion globale des erreurs : `ErrorBoundary` par route, 404, bandeau hors-ligne, toasts pour les erreurs réseau, `403` expliqué.
-- [ ] Chargement différé par route (`lazy`).
-- [ ] Captures Playwright de toutes les pages d'authentification et de la coque (clair/sombre, desktop/mobile).
+- [x] Intercepteurs du client d'API (en-tête `Authorization`, un seul rafraîchissement, une seule relance de la requête), `ApiError` complet.
+- [x] Store d'authentification, `useAuth`, restauration de session au démarrage (écran de chargement sobre).
+- [x] Pages d'authentification avec React Hook Form + Zod ; erreurs serveur rattachées aux champs ; indications sur la politique de mot de passe (issues des erreurs serveur) ; états de chargement ; protection contre le double envoi.
+- [x] Bandeau « e-mail non vérifié » avec renvoi (limité) et explication des fonctions restreintes (partage, export).
+- [x] `RequireAuth` / `RedirectIfAuth` ; `next` validé (chemins internes uniquement, pas de redirection ouverte).
+- [x] `AppLayout` : sidebar translucide repliable (Tableau de bord, Séances, Sportifs, Appareils, Exercices, Placements, Comparaisons, Rapports, Paramètres ; chaque entrée n'apparaît que lorsque sa route existe), barre supérieure (emplacement du sélecteur d'athlète — F07, cloche — F18, menu utilisateur avec thème et langue), mobile : tiroir ou barre d'onglets.
+- [x] Gestion globale des erreurs : `ErrorBoundary` par route, 404, bandeau hors-ligne, toasts pour les erreurs réseau, `403` expliqué.
+- [x] Chargement différé par route (`lazy`).
+- [x] Captures Playwright de toutes les pages d'authentification et de la coque (clair/sombre, desktop/mobile).
 
 ## Tests
 - Inscription (succès, e-mail déjà utilisé, mot de passe faible), connexion (succès, erreurs), déconnexion.
