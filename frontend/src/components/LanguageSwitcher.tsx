@@ -15,7 +15,9 @@ export function LanguageSwitcher() {
     <button
       type="button"
       onClick={() => void i18n.changeLanguage(next)}
-      aria-label={t('language.label')}
+      // Le nom accessible contient le texte visible (langue cible) :
+      // « Passer en English » / « Switch to Français ».
+      aria-label={t('language.switchTo', { language: t(`language.${next}`) })}
       className="rounded-full border border-border px-4 py-2 text-sm transition-opacity hover:opacity-70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
       {t(`language.${next}`)}

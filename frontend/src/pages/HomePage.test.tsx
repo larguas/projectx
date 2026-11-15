@@ -25,7 +25,8 @@ describe('Page d’accueil', () => {
     renderWithProviders(routes)
     await screen.findByRole('heading', { name: 'Bienvenue' })
 
-    await user.click(screen.getByRole('button', { name: /changer de langue/i }))
+    // Le libellé accessible est « Passer en English » (la langue cible, visible dans le bouton).
+    await user.click(screen.getByRole('button', { name: /passer en english/i }))
 
     expect(await screen.findByRole('heading', { name: 'Welcome' })).toBeVisible()
   })
