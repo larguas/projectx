@@ -57,10 +57,213 @@ export const fr = {
     chartCard: {
       legend: 'Légende du graphique',
     },
-    home: {
-      title: 'Bienvenue',
-      description:
-        'Le socle de l’application est en place : les écrans arrivent avec les prochaines features.',
+    // Site vitrine (F04) — textes provisoires, à faire relire par la rédaction
+    // (TODO(copy)) ; le nom du produit vient de VITE_APP_NAME (`{{app}}`).
+    marketing: {
+      nav: {
+        skipToContent: 'Aller au contenu principal',
+        sectionsLabel: 'Sections du site',
+        product: 'Produit',
+        coaches: 'Coachs',
+        pricing: 'Tarifs',
+        faq: 'FAQ',
+        login: 'Se connecter',
+        start: 'Commencer',
+        openApp: 'Ouvrir l’application',
+        menuOpen: 'Ouvrir le menu',
+        menuClose: 'Fermer le menu',
+      },
+      theme: {
+        toggleLight: 'Activer le thème clair',
+        toggleDark: 'Activer le thème sombre',
+      },
+      hero: {
+        title: 'L’effort musculaire, enfin visible.',
+        subtitle:
+          '{{app}} relie un capteur léger à votre ordinateur : activité des muscles, mouvement, analyses en ligne. Des repères objectifs pour chaque séance.',
+        ctaStart: 'Commencer',
+        ctaLogin: 'Se connecter',
+      },
+      howItWorks: {
+        title: 'Comment ça marche',
+        intro: 'Trois étapes, sans configuration compliquée.',
+        step1Title: 'Brancher le capteur',
+        step1Text:
+          'Le module se connecte à votre Mac et reçoit le signal musculaire en temps réel.',
+        step2Title: 'Enregistrer la séance',
+        step2Text: 'Chaque canal est horodaté et synchronisé avec les données de mouvement.',
+        step3Title: 'Analyser en ligne',
+        step3Text:
+          'Les analyses sont calculées sur nos serveurs : graphiques et indicateurs dès la fin de la séance.',
+      },
+      features: {
+        title: 'Tout comprendre de votre séance',
+        intro:
+          'Activité musculaire, mouvement, progression : les données brutes deviennent des repères.',
+        emgTitle: 'Activité musculaire EMG',
+        emgText: 'L’activation de vos muscles pendant l’effort, canal par canal.',
+        imuTitle: 'Mouvement IMU',
+        imuText: 'Position et dynamique du mouvement, sans caméra.',
+        chartsTitle: 'Graphiques interactifs',
+        chartsText: 'Explorez chaque séance dans le détail : zoom et comparaison de périodes.',
+        progressTitle: 'Progression',
+        progressText:
+          'Vos indicateurs s’accumulent séance après séance pour révéler les tendances.',
+        sharingTitle: 'Partage maîtrisé',
+        sharingText: 'Donnez accès à votre coach comme vous le souhaitez : explicite et révocable.',
+      },
+      preview: {
+        title: 'Un aperçu de l’application',
+        intro:
+          'Maquette construite avec les vrais composants — données fictives pour la démonstration.',
+        stats: {
+          volumeLabel: 'Volume cette semaine',
+          volumeUnit: 'h',
+          volumeDelta: '+1 h vs semaine dernière',
+          loadLabel: 'Charge relative (indicateur indirect)',
+          loadUnit: '%',
+          loadDelta: '-12 % vs semaine dernière',
+          sessionsLabel: 'Séances analysées',
+          sessionsDelta: '+2 cette semaine',
+        },
+        signalTitle: 'Activité musculaire',
+        signalSubtitle: 'Séance du 12 nov. — épaule droite (données fictives)',
+      },
+      audiences: {
+        title: 'Pensé pour les sportifs comme pour les coachs',
+        intro: 'Le même capteur, deux points de vue.',
+        athletesLabel: 'Sportifs',
+        coachesLabel: 'Coachs',
+        athletesTitle: 'Des repères objectifs, séance après séance',
+        athletesPoint1: 'Comparez vos séances et repérez vos tendances de charge.',
+        athletesPoint2: 'Un indicateur indirect de fatigue pour doser la récupération.',
+        athletesPoint3: 'Vos données restent privées tant que vous ne partagez rien.',
+        coachesTitle: 'Une vue d’ensemble, avec l’accord de vos athlètes',
+        coachesPoint1: 'Accédez aux séances partagées par vos athlètes, rien d’autre.',
+        coachesPoint2: 'Suivez la charge relative de chacun pour adapter le programme.',
+        coachesPoint3: 'Le partage est explicite et révocable à tout moment par l’athlète.',
+      },
+      data: {
+        title: 'Vos données vous appartiennent',
+        intro:
+          'Par défaut, vos données sont privées. C’est vous qui décidez de ce qui est partagé, et avec qui.',
+        sharingTitle: 'Partage explicite',
+        sharingText:
+          'Aucun partage sans votre action : chaque accès accordé à un coach est une décision consciente.',
+        revocableTitle: 'Révocable à tout moment',
+        revocableText:
+          'Retirez l’accès en un clic ; vous restez le seul propriétaire de vos données.',
+        privateTitle: 'Privées par défaut',
+        privateText:
+          'Vos séances ne sont visibles que par vous, jusqu’à ce que vous décidiez l’inverse.',
+      },
+      compatibility: {
+        title: 'Compatible avec votre matériel',
+        intro:
+          'Le module de capture est disponible aujourd’hui sur Mac ; les autres plateformes arrivent.',
+        macLabel: 'Mac',
+        windowsLabel: 'Windows',
+        mobileLabel: 'Mobile',
+        today: 'Aujourd’hui',
+        soon: 'Bientôt',
+      },
+      pricing: {
+        title: 'Tarifs',
+        intro: 'Les formules et les prix seront annoncés au lancement.',
+        badge: 'À venir',
+      },
+      faq: {
+        title: 'Questions fréquentes',
+        q1: 'De quoi ai-je besoin pour commencer ?',
+        a1: 'Un Mac, le module de capture et l’application. L’installation est guidée : brancher le module, vérifier les électrodes, lancer une première séance.',
+        q2: 'Est-ce un dispositif médical ?',
+        a2: 'Non. {{app}} fournit des indicateurs d’effort et de charge à visée sportive ; la fatigue y est présentée comme un indicateur indirect, jamais comme une mesure physiologique ou médicale.',
+        q3: 'Qui peut voir mes données ?',
+        a3: 'Personne, par défaut. Vous pouvez partager des séances avec un coach de manière explicite, et révoquer cet accès à tout moment.',
+        q4: 'Sur quelles plateformes fonctionne l’application ?',
+        a4: 'Le module de capture est disponible aujourd’hui sur Mac. Windows et mobile arrivent prochainement.',
+        q5: 'Combien ça coûte ?',
+        a5: 'Les tarifs et les modalités d’accès seront annoncés au lancement.',
+      },
+      finalCta: {
+        title: 'Prêt à voir votre effort autrement ?',
+        subtitle: 'L’inscription ouvre bientôt. Revenez nous voir.',
+        ctaStart: 'Commencer',
+        ctaLogin: 'Se connecter',
+      },
+      footer: {
+        productTitle: 'Produit',
+        legalTitle: 'Légal',
+        contactTitle: 'Contact',
+        mentions: 'Mentions légales',
+        privacy: 'Politique de confidentialité',
+        terms: 'Conditions générales d’utilisation',
+        contactAction: 'Nous contacter',
+        // Domaine réservé (RFC 2606) en attendant l'adresse définitive. TODO(copy)
+        contactEmail: 'contact@emg.example',
+        rights: '© {{year}} {{app}}. Tous droits réservés.',
+        provisional: 'Site en préparation — contenus et tarifs provisoires.',
+      },
+      legal: {
+        updated: 'Dernière mise à jour : {{date}}',
+        provisionalNotice:
+          'Ce document est un modèle provisoire, à faire valider par un professionnel du droit avant publication.',
+        mentions: {
+          title: 'Mentions légales',
+          publisherTitle: 'Éditeur du site',
+          publisherText:
+            'Le présent site est édité par [Raison sociale], dont le siège social est situé au [Adresse]. Directeur de la publication : [Nom et prénom].',
+          hostingTitle: 'Hébergement',
+          hostingText: 'Le site est hébergé par [Nom de l’hébergeur], [Adresse de l’hébergeur].',
+          ipTitle: 'Propriété intellectuelle',
+          ipText:
+            'L’ensemble des contenus du site (textes, visuels, code) est la propriété de son éditeur. Toute reproduction sans autorisation écrite préalable est interdite.',
+        },
+        privacy: {
+          title: 'Politique de confidentialité',
+          dataTitle: 'Données collectées',
+          dataText:
+            'L’application collecte les données strictement nécessaires au service : compte utilisateur, séances d’entraînement enregistrées et leurs analyses. Aucune donnée n’est cédée à des tiers hors du cadre décrit ici.',
+          sharingTitle: 'Partage avec un coach',
+          sharingText:
+            'Le partage de séances avec un coach est toujours explicite, limité aux éléments que vous choisissez, et révocable à tout moment depuis votre compte.',
+          rightsTitle: 'Vos droits',
+          rightsText:
+            'Vous disposez d’un droit d’accès, de rectification et de suppression de vos données. Pour l’exercer, contactez-nous via l’adresse indiquée dans le pied de page.',
+        },
+        cgu: {
+          title: 'Conditions générales d’utilisation',
+          purposeTitle: 'Objet',
+          purposeText:
+            'Les présentes conditions régissent l’utilisation du service {{app}} par les utilisateurs inscrits, sportifs comme coachs.',
+          useTitle: 'Utilisation du service',
+          useText:
+            'Le service fournit des indicateurs d’effort et de charge à visée sportive. Il ne constitue pas un dispositif médical et ne remplace ni un avis médical, ni une prescription personnalisée.',
+          liabilityTitle: 'Responsabilité',
+          liabilityText:
+            'L’éditeur s’efforce d’assurer la disponibilité du service mais ne peut garantir l’absence totale d’interruptions. Les données de santé ne sont ni collectées, ni traitées par le service.',
+        },
+      },
+      seo: {
+        home: {
+          title: '{{app}} — L’effort musculaire, enfin visible',
+          description:
+            'Capteur EMG et IMU, analyses en ligne, partage maîtrisé avec votre coach. {{app}} transforme chaque séance d’entraînement en repères objectifs.',
+        },
+        mentions: {
+          title: 'Mentions légales — {{app}}',
+          description: 'Mentions légales du site {{app}} (modèle provisoire).',
+        },
+        privacy: {
+          title: 'Politique de confidentialité — {{app}}',
+          description:
+            'Comment vos données sont collectées, protégées et partagées sur {{app}} (modèle provisoire).',
+        },
+        cgu: {
+          title: 'Conditions générales d’utilisation — {{app}}',
+          description: 'Conditions d’utilisation du service {{app}} (modèle provisoire).',
+        },
+      },
     },
     notFound: {
       title: 'Page introuvable',
