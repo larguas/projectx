@@ -13,6 +13,12 @@ const api = createApiClient(TEST_API_ORIGIN)
 
 describe('client API', () => {
   it('effectue un appel typé à /api/v1/health/', async () => {
+    server.use(
+      http.get(`${TEST_API_ORIGIN}/api/v1/health/`, () =>
+        HttpResponse.json({ status: 'ok', checks: { app: 'ok', database: 'ok', redis: 'ok' } }),
+      ),
+    )
+
     const result = await api.GET('/api/v1/health/')
 
     expect(result.response.status).toBe(200)

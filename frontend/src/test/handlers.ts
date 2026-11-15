@@ -1,15 +1,11 @@
-import { http, HttpResponse } from 'msw'
-import type { components } from '@/api/schema'
-import { TEST_API_ORIGIN } from './api-origin'
+import { http } from 'msw'
 
-type HealthResponse = components['schemas']['HealthResponse']
-
-// MOCK(backend-01) : fixture du endpoint de santé ; le serveur backend démarre en F02.
-const healthOk: HealthResponse = {
-  status: 'ok',
-  checks: { app: 'ok', database: 'ok', redis: 'ok' },
-}
-
-export const handlers = [
-  http.get(`${TEST_API_ORIGIN}/api/v1/health/`, () => HttpResponse.json(healthOk)),
-]
+/**
+ * Handlers MSW de base, partagés par tous les tests.
+ *
+ * Depuis la F02, le vrai backend est disponible en local (`make dev-bg`) :
+ * plus de fixture « serveur absent » ici. Chaque test déclare ses fixtures
+ * via `server.use(...)` ; celles qui remplacent une feature backend pas encore
+ * prête sont marquées `// MOCK(backend-NN)` et listées dans `docs/MOCKS.md`.
+ */
+export const handlers: ReturnType<typeof http.get>[] = []

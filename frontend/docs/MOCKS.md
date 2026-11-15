@@ -1,7 +1,9 @@
 # Mocks (fixtures MSW)
 
-Fixtures en attente du backend réel. À retirer dès que le backend est prêt ; ne jamais présenter un mock comme une donnée réelle.
+Fixtures qui remplacent une feature backend **pas encore prête**. À retirer dès que le backend est disponible ; ne jamais présenter un mock comme une donnée réelle.
 
-| Fixture                                        | Usage                                                 | Référence                                    |
-| ---------------------------------------------- | ----------------------------------------------------- | -------------------------------------------- |
-| `GET /api/v1/health/` — `src/test/handlers.ts` | Tests unitaires F01 (appel typé + mappage `ApiError`) | MOCK(backend-01) — le serveur démarre en F02 |
+Règle : chaque fixture est marquée `// MOCK(backend-NN)` dans le code et listée ci-dessous. Depuis la F02, les tests s'appuient par défaut sur le vrai backend (`make dev-bg`) ; les fixtures MSW ne servent qu'à couvrir des états (erreurs, permissions) ou des endpoints absents du contrat.
+
+| Fixture | Usage | Référence |
+| --- | --- | --- |
+| — | Aucun mock en attente au moment de la F02. Les endpoints `protocol` / simulateur / analytics (features 07–09) sont **sondés et affichés « Absents »** sur la page d'état de dev (`/_dev/status`) plutôt que mockés. | — |
