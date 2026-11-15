@@ -1,0 +1,10 @@
+/* Police auto-hébergée (jamais de CDN : confidentialité).
+   Source : @fontsource-variable/inter — Inter Variable, axe wght 100–900, subset latin.
+   Licence OFL 1.1 (copyright RSMS / Google). Préchargée dans index.html. */
+@font-face {
+  font-family: 'Inter Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('/fonts/inter-latin-wght.woff2') format('woff2-variations');
+}

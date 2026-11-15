@@ -5,6 +5,7 @@ import { RouterProvider } from 'react-router'
 import { createQueryClient } from '@/api/queryClient'
 import { createAppRouter } from '@/router'
 import '@/i18n'
+import '@/styles/fonts.css'
 import '@/styles/globals.css'
 
 const container = document.getElementById('root')
