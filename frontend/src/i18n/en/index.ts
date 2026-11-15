@@ -59,6 +59,142 @@ export const en: { translation: Translation } = {
     chartCard: {
       legend: 'Chart legend',
     },
+    // Authentication and application shell (F05).
+    session: {
+      restoring: 'Restoring your session…',
+    },
+    auth: {
+      login: {
+        title: 'Sign in',
+        description: 'Access your training space.',
+        emailLabel: 'Email address',
+        emailPlaceholder: 'you@example.com',
+        passwordLabel: 'Password',
+        submit: 'Sign in',
+        submitting: 'Signing in…',
+        forgotLink: 'Forgot your password?',
+        noAccount: 'No account yet?',
+        registerLink: 'Create an account',
+      },
+      register: {
+        title: 'Create an account',
+        description: 'Track your EMG sessions and compare your progress.',
+        firstNameLabel: 'First name',
+        lastNameLabel: 'Last name',
+        emailLabel: 'Email address',
+        passwordLabel: 'Password',
+        submit: 'Create my account',
+        submitting: 'Creating your account…',
+        successTitle: 'Check your inbox',
+        successMessage:
+          'A verification email has been sent to {{email}}. Click the link to activate your account.',
+        resendButton: 'Resend email',
+        resending: 'Resending…',
+        resendSent: 'Email resent, check your inbox.',
+        haveAccount: 'Already have an account?',
+        loginLink: 'Sign in',
+      },
+      forgotPassword: {
+        title: 'Forgot password',
+        description:
+          'Enter your email address: if an account exists, we will send a reset link to it.',
+        emailLabel: 'Email address',
+        submit: 'Send link',
+        submitting: 'Sending…',
+        successTitle: 'Check your inbox',
+        successMessage:
+          'If an account exists for {{email}}, a reset link has just been sent to it. The link stays valid for one hour.',
+        backToLogin: 'Back to sign in',
+      },
+      resetPassword: {
+        title: 'New password',
+        description: 'Choose a new password for your account.',
+        passwordLabel: 'New password',
+        confirmPasswordLabel: 'Confirm password',
+        submit: 'Save password',
+        submitting: 'Saving…',
+        successTitle: 'Password updated',
+        successMessage: 'Your password has been changed. You can sign in now.',
+        loginLink: 'Sign in',
+        invalidToken:
+          'This reset link is invalid or has expired. Request a new one from “Forgot password”.',
+      },
+      verifyEmail: {
+        title: 'Verifying your email',
+        verifying: 'Verifying…',
+        successTitle: 'Email verified',
+        successMessage: 'Your address is confirmed. You can now sign in and access all features.',
+        loginLink: 'Sign in',
+        invalidToken:
+          'This verification link is invalid or has expired (24 hours). Request a new one from the registration page.',
+      },
+      validation: {
+        email: 'Invalid email address.',
+        passwordMinLength: 'The password must be at least {{count}} characters long.',
+        passwordMismatch: 'The two passwords do not match.',
+        required: 'This field is required.',
+      },
+      errors: {
+        invalidCredentials: 'Incorrect email address or password.',
+        network: 'Cannot reach the server. Check your connection and try again.',
+        server: 'A server error occurred. Try again in a moment.',
+        rateLimited: 'Too many requests: try again in a minute.',
+      },
+    },
+    appShell: {
+      loading: 'Loading the application…',
+      nav: {
+        label: 'Main navigation',
+        dashboard: 'Dashboard',
+        sessions: 'Sessions',
+        athletes: 'Athletes',
+        devices: 'Devices',
+        exercises: 'Exercises',
+        placements: 'Placements',
+        comparisons: 'Comparisons',
+        reports: 'Reports',
+        settings: 'Settings',
+      },
+      sidebar: {
+        collapse: 'Collapse the sidebar',
+        expand: 'Expand the sidebar',
+      },
+      topbar: {
+        openMenu: 'Open navigation',
+        signOut: 'Sign out',
+        signingOut: 'Signing out…',
+        appearance: 'Appearance',
+        athleteSlot: 'Athlete selector (coming soon)',
+        notifications: 'Notifications (coming soon)',
+        themeSystem: 'System',
+        themeLight: 'Light',
+        themeDark: 'Dark',
+      },
+      unverifiedBanner: {
+        title: 'Unverified email address',
+        message: 'Sharing and exporting data stay unavailable until your address is confirmed.',
+        resendButton: 'Resend verification email',
+        sent: 'Email resent, check your inbox.',
+      },
+    },
+    appDashboard: {
+      title: 'Dashboard',
+      welcome: 'Hello, {{name}}',
+      placeholderTitle: 'Welcome to your space',
+      placeholderMessage:
+        'The dashboard content arrives in a next step. In the meantime, explore the navigation.',
+    },
+    errors: {
+      offlineBanner: 'You are offline: updates will resume when the network is back.',
+      networkToast: 'Cannot reach the server. Check your connection.',
+      permissionDeniedTitle: 'Access denied',
+      permissionDeniedMessage: 'Your account does not have the rights needed for this action.',
+      boundaryTitle: 'Something went wrong',
+      boundaryMessage:
+        'This page ran into an unexpected problem. Reload it or go back to the dashboard.',
+      reload: 'Reload the page',
+      backToDashboard: 'Back to the dashboard',
+    },
     // Showcase site (F04) — provisional copy, to be reviewed by the editorial
     // team (TODO(copy)); product name comes from VITE_APP_NAME (`{{app}}`).
     marketing: {
