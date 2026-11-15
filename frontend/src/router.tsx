@@ -1,12 +1,41 @@
+import { lazy } from 'react'
 import { createBrowserRouter, type RouteObject } from 'react-router'
+
 import { DesignDemoPage } from '@/features/design-demo/DesignDemoPage'
 import { DevStatusPage } from '@/features/dev-status/DevStatusPage'
+import { RedirectIfAuth } from '@/features/authentication/RedirectIfAuth'
+import { RequireAuth } from '@/features/authentication/RequireAuth'
+import { AppLayout } from '@/layouts/AppLayout'
+import { AuthLayout } from '@/layouts/AuthLayout'
 import { MarketingLayout } from '@/layouts/MarketingLayout'
 import { HomePage } from '@/pages/HomePage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { ConfidentialitePage } from '@/pages/marketing/ConfidentialitePage'
 import { CguPage } from '@/pages/marketing/CguPage'
 import { MentionsLegalesPage } from '@/pages/marketing/MentionsLegalesPage'
+
+/**
+ * Chargement différé par route (F05) : les pages sont des exports nommés,
+ * l'adaptation `.then` fournit l'export par défaut attendu par `lazy`.
+ */
+const LoginPage = lazy(() =>
+  import('@/pages/auth/LoginPage').then((m) => ({ default: m.LoginPage })),
+)
+const RegisterPage = lazy(() =>
+  import('@/pages/auth/RegisterPage').then((m) => ({ default: m.RegisterPage })),
+)
+const ForgotPasswordPage = lazy(() =>
+  import('@/pages/auth/ForgotPasswordPage').then((m) => ({ default: m.ForgotPasswordPage })),
+)
+const ResetPasswordPage = lazy(() =>
+  import('@/pages/auth/ResetPasswordPage').then((m) => ({ default: m.ResetPasswordPage })),
+)
+const VerifyEmailPage = lazy(() =>
+  import('@/pages/auth/VerifyEmailPage').then((m) => ({ default: m.VerifyEmailPage })),
+)
+const DashboardPage = lazy(() =>
+  import('@/pages/app/DashboardPage').then((m) => ({ default: m.DashboardPage })),
+)
 
 /** Routes publiques du site vitrine (F04) : en-tête et pied de page partagés. */
 const marketingRoutes: RouteObject[] = [
@@ -16,9 +45,62 @@ const marketingRoutes: RouteObject[] = [
   { path: '/legal/cgu', element: <CguPage /> },
 ]
 
+/**
+ * Pages d'authentification (F05) : cartes centrées sous `AuthLayout`.
+ * Les routes pilotées par un jeton de lien (`reset`, `verify`) restent
+ * accessibles même avec une session active : le lien doit toujours fonctionner.
+ */
+const authRoutes: RouteObject[] = [
+  {
+    path: '/login',
+    element: (
+      <RedirectIfAuth>
+        <LoginPage />
+      </RedirectIfAuth>
+    ),
+  },
+  {
+    path: '/register',
+    element: (
+      <RedirectIfAuth>
+        <RegisterPage />
+      </RedirectIfAuth>
+    ),
+  },
+  {
+    path: '/forgot-password',
+    element: (
+      <RedirectIfAuth>
+        <ForgotPasswordPage />
+      </RedirectIfAuth>
+    ),
+  },
+  // Alias de la spec, montés sur les mêmes pages que les liens réels.
+  { path: '/reset-password', element: <ResetPasswordPage /> },
+  { path: '/verify-email', element: <VerifyEmailPage /> },
+  // Liens envoyés par le backend (services.py).
+  { path: '/auth/password/reset', element: <ResetPasswordPage /> },
+  { path: '/auth/email/verify', element: <VerifyEmailPage /> },
+]
+
+/** Application (F05) : session requise, coque partagée, pages en différé. */
+const appRoutes: RouteObject[] = [
+  {
+    path: '/app',
+    element: (
+      <RequireAuth>
+        <AppLayout />
+      </RequireAuth>
+    ),
+    children: [{ index: true, element: <DashboardPage /> }],
+  },
+]
+
 /** Routes de l'application. */
 export const routes: RouteObject[] = [
   { element: <MarketingLayout />, children: marketingRoutes },
+  { element: <AuthLayout />, children: authRoutes },
+  ...appRoutes,
   // Pages de dev : montées uniquement en environnement de développement ;
   // en production les routes n'existent pas et retombent sur la page 404.
   ...(import.meta.env.DEV
