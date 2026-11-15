@@ -1,0 +1,62 @@
+/* Styles des graphiques liés aux tokens (F03) — Recharts & uPlot.
+   Importés après `uplot/dist/uPlot.min.css` pour en surcharger la base.
+   Seules valeurs non-token : les largeurs de trait (1 px, fil). */
+
+/* ——— Recharts : infobulle translucide, texte aux tokens ——— */
+.recharts-default-tooltip {
+  background-color: var(--chart-tooltip);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  box-shadow: var(--shadow-popover);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+}
+
+.recharts-default-tooltip .recharts-tooltip-label {
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+.recharts-default-tooltip .recharts-tooltip-item {
+  color: var(--muted-foreground);
+}
+
+/* ——— uPlot : police, légende, curseur et sélection ——— */
+.uplot {
+  font-family: var(--font-sans);
+}
+
+.uplot .u-legend {
+  margin: 0;
+  text-align: left;
+  font-size: 0.875rem;
+}
+
+.uplot .u-legend th {
+  font-weight: 500;
+}
+
+.uplot .u-series {
+  color: var(--muted-foreground);
+}
+
+.uplot .u-series:not(.u-off) {
+  color: var(--foreground);
+}
+
+/* Lignes du curseur (réticule) en pointillés discrets. */
+.uplot .u-hz .u-cursor-x,
+.uplot .u-vt .u-cursor-y {
+  border-right-color: var(--muted-foreground);
+}
+
+.uplot .u-hz .u-cursor-y,
+.uplot .u-vt .u-cursor-x {
+  border-bottom-color: var(--muted-foreground);
+}
+
+/* Rectangle de sélection à l'accent, translucide. */
+.uplot .u-select {
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
