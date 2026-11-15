@@ -50,6 +50,12 @@ export function unwrap<TData>(result: {
  */
 const middlewares: Middleware[] = []
 
+/** Enregistre un intercepteur sur le client par défaut (et tout futur client). */
+export function registerMiddleware(middleware: Middleware): void {
+  middlewares.push(middleware)
+  api.use(middleware)
+}
+
 export function resolveBaseUrl(mount: string): string {
   // Les chemins du schéma OpenAPI incluent déjà le préfixe de montage `/api`
   // (ex. `GET /api/v1/health/`) ; la base du client doit être l'origine,
