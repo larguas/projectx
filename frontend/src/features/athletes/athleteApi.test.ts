@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { TEST_API_ORIGIN } from '@/test/api-origin'
 import { server } from '@/test/server'
 
+import type { AthleteProfile } from './athleteApi'
+
 vi.stubEnv('VITE_API_BASE_URL', TEST_API_ORIGIN)
 
 const { createAthlete, findOwnProfile, getAthlete, listAthletes, updateAthlete } = await import(
@@ -13,7 +15,7 @@ const { createAthlete, findOwnProfile, getAthlete, listAthletes, updateAthlete }
 const O = TEST_API_ORIGIN
 
 /** Réponse réelle observée sur le backend de démo (propre profil vu par son propriétaire). */
-const OWN_PROFILE = {
+const OWN_PROFILE: AthleteProfile = {
   id: 'aa7e4d13-e2e3-4120-b839-9f19863cb8d8',
   email: 'athlete@demo.local',
   date_of_birth: '1992-05-14',
