@@ -20,12 +20,12 @@ Facturation (F19), export et suppression de compte (F20).
 - **`/activate`** : page où l'on saisit (ou arrive avec `?code=…` pré-rempli) le code affiché par le module PC, puis « Autoriser » ou « Refuser ». Si non connecté : connexion puis retour avec le code conservé.
 
 ## Tâches
-- [ ] Pages de paramètres avec navigation latérale interne, formulaires RHF + Zod.
-- [ ] Page `/activate` : saisie du code (format lisible, majuscules automatiques), affichage clair de ce que l'on autorise (nom et type du client si fournis), confirmation, succès, erreurs (code expiré, déjà utilisé, trop de tentatives).
-- [ ] Liste et révocation des clients connectés ; après révocation le module doit se reconnecter (le message l'explique).
-- [ ] Bandeau et action de renvoi de la vérification d'e-mail.
-- [ ] Mise à jour du profil reflétée immédiatement dans le menu utilisateur et la langue.
-- [ ] Captures Playwright de chaque écran.
+- [x] Pages de paramètres avec navigation latérale interne, formulaires RHF + Zod.
+- [x] Page `/activate` : saisie du code (format lisible, majuscules automatiques), affichage clair de ce que l'on autorise (nom et type du client si fournis), confirmation, succès, erreurs (code expiré, déjà utilisé, trop de tentatives).
+- [x] Liste et révocation des clients connectés ; après révocation le module doit se reconnecter (le message l'explique).
+- [x] Bandeau et action de renvoi de la vérification d'e-mail.
+- [x] Mise à jour du profil reflétée immédiatement dans le menu utilisateur et la langue.
+- [x] Captures Playwright de chaque écran.
 
 ## Tests
 - Modification du profil, changement de mot de passe (ancien incorrect, nouveau faible).
