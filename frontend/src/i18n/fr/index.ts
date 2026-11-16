@@ -906,9 +906,15 @@ export const fr = {
       description: 'Vos équipes et leurs membres.',
       createButton: 'Nouvelle équipe',
       createTitle: 'Créer une équipe',
+      createDescription: 'Le compte connecté deviendra propriétaire de l’équipe.',
       form: {
         nameLabel: 'Nom de l’équipe',
         namePlaceholder: 'Ex. : Élite Cyclisme',
+      },
+      errors: {
+        nameInvalid: 'Le nom d’équipe doit contenir au moins 2 caractères.',
+        forbidden: 'Vous n’avez pas les droits pour effectuer cette action.',
+        notFound: 'Cette équipe ou ce membre n’existe plus.',
       },
       submit: 'Créer l’équipe',
       submitting: 'Création en cours…',
@@ -939,6 +945,7 @@ export const fr = {
         removeConfirmAction: 'Retirer le membre',
         removing: 'Retrait en cours…',
         removed: 'Membre retiré.',
+        emptyMembers: 'Aucun membre pour le moment.',
         inviteNote: 'L’ajout de membres par invitation n’est pas encore disponible.',
       },
     },

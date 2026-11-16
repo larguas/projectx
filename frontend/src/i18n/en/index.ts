@@ -890,9 +890,15 @@ export const en: { translation: Translation } = {
       description: 'Your teams and their members.',
       createButton: 'New team',
       createTitle: 'Create a team',
+      createDescription: 'The signed-in account will own the team.',
       form: {
         nameLabel: 'Team name',
         namePlaceholder: 'e.g. Cycling Elite',
+      },
+      errors: {
+        nameInvalid: 'The team name must contain at least 2 characters.',
+        forbidden: 'You do not have permission to perform this action.',
+        notFound: 'This team or member no longer exists.',
       },
       submit: 'Create the team',
       submitting: 'Creating…',
@@ -922,6 +928,7 @@ export const en: { translation: Translation } = {
         removeConfirmAction: 'Remove the member',
         removing: 'Removing…',
         removed: 'Member removed.',
+        emptyMembers: 'No members yet.',
         inviteNote: 'Adding members by invitation is not available yet.',
       },
     },

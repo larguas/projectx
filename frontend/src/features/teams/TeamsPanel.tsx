@@ -1,0 +1,324 @@
+import { useEffect, useMemo, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import type { TFunction } from 'i18next'
+import { Plus, Users } from 'lucide-react'
+import { toast } from 'sonner'
+import { useTranslation } from 'react-i18next'
+
+import { ApiError } from '@/api/client'
+import { queryKeys } from '@/api/queryKeys'
+import { ErrorState } from '@/components/ErrorState'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Skeleton } from '@/components/ui/skeleton'
+import { authErrorMessage } from '@/features/authentication/authErrors'
+import { useAuth } from '@/features/authentication/useAuth'
+import { cn } from '@/lib/utils'
+
+import { TeamCreateDialog } from './TeamCreateDialog'
+import {
+  listTeamMembers,
+  listTeams,
+  removeTeamMember,
+  type Team,
+  type TeamMembership,
+} from './teamApi'
+
+/** Badge de statut d'adhésion (en attente / actif / retiré) ; tokens uniquement. */
+function StatusBadge({ status }: { status: TeamMembership['status'] }) {
+  const { t } = useTranslation()
+  const styles: Record<TeamMembership['status'], string> = {
+    active: 'bg-primary/10 text-primary',
+    pending: 'bg-muted text-muted-foreground',
+    removed: 'bg-destructive/10 text-destructive',
+  }
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium',
+        styles[status],
+      )}
+    >
+      {t(`teams.detail.statuses.${status}`)}
+    </span>
+  )
+}
+
+/** Codes d'erreurs stables du backend → messages dédiés (jamais de message brut). */
+function removeErrorMessage(error: unknown, t: TFunction): string {
+  if (error instanceof ApiError) {
+    switch (error.code) {
+      case 'forbidden':
+        return t('teams.errors.forbidden')
+      case 'not_found':
+        return t('teams.errors.notFound')
+    }
+  }
+  return authErrorMessage(error, {
+    network: t('auth.errors.network'),
+    fallback: t('auth.errors.server'),
+  })
+}
+
+/**
+ * Section « Équipes » (F07) : liste de mes équipes, création, détail d'une équipe
+ * avec ses membres (rôle, statut) et retrait. L'ajout par invitation n'est pas
+ * implémentable côté interface (pas d'endpoint de recherche d'utilisateur).
+ */
+export function TeamsPanel() {
+  const { t } = useTranslation()
+  const { user } = useAuth()
+  const queryClient = useQueryClient()
+
+  const [selectedTeamId, setSelectedTeamId] = useState<string | null>(null)
+  const [createOpen, setCreateOpen] = useState(false)
+  const [removal, setRemoval] = useState<{ team: Team; member: TeamMembership } | null>(null)
+  const [removing, setRemoving] = useState(false)
+  const [removalError, setRemovalError] = useState<string | null>(null)
+
+  const teamsQuery = useQuery({
+    queryKey: queryKeys.teams.list(1),
+    queryFn: () => listTeams(1),
+  })
+  const teams = useMemo(() => teamsQuery.data?.results ?? [], [teamsQuery.data])
+  const selectedTeam = teams.find((team) => team.id === selectedTeamId) ?? null
+
+  // Première équipe sélectionnée dès que la liste est chargée.
+  useEffect(() => {
+    if (selectedTeamId === null && teams.length > 0) setSelectedTeamId(teams[0].id)
+  }, [selectedTeamId, teams])
+
+  const membersQuery = useQuery({
+    queryKey: queryKeys.teams.members(selectedTeamId ?? ''),
+    enabled: selectedTeamId !== null,
+    queryFn: () => listTeamMembers(selectedTeamId as string),
+  })
+  const members = membersQuery.data?.results ?? []
+
+  // Retrait autorisé pour le propriétaire ou le membre lui-même (le backend
+  // reste l'autorité : `forbidden` 403 sinon).
+  const canRemoveMember = (member: TeamMembership) =>
+    user !== null && (selectedTeam?.owner_id === user.id || member.user_id === user.id)
+
+  const handleRemoveConfirm = async () => {
+    if (!removal || removing) return
+    setRemoving(true)
+    setRemovalError(null)
+    try {
+      await removeTeamMember(removal.team.id, removal.member.user_id)
+      toast(t('teams.detail.removed'))
+      setRemoval(null)
+      void queryClient.invalidateQueries({ queryKey: queryKeys.teams.members(removal.team.id) })
+    } catch (error) {
+      setRemovalError(removeErrorMessage(error, t))
+    } finally {
+      setRemoving(false)
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-1.5">
+              <CardTitle>{t('teams.title')}</CardTitle>
+              <CardDescription>{t('teams.description')}</CardDescription>
+            </div>
+            <Button size="sm" onClick={() => setCreateOpen(true)}>
+              <Plus aria-hidden />
+              {t('teams.createButton')}
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {teamsQuery.isError ? (
+            <ErrorState onRetry={() => void teamsQuery.refetch()} />
+          ) : teamsQuery.isPending ? (
+            <div className="space-y-3" aria-busy data-testid="teams-loading">
+              {[0, 1].map((row) => (
+                <Skeleton key={row} className="h-12 w-full" />
+              ))}
+            </div>
+          ) : teams.length === 0 ? (
+            <div className="flex flex-col items-center gap-2 py-10 text-center">
+              <Users aria-hidden className="size-8 text-muted-foreground/60" />
+              <p className="text-sm font-medium">{t('teams.emptyTitle')}</p>
+              <p className="max-w-sm text-sm text-muted-foreground">{t('teams.emptyMessage')}</p>
+            </div>
+          ) : (
+            <ul className="divide-y divide-border/60 overflow-hidden rounded-xl border border-border/60">
+              {teams.map((team) => {
+                const selected = team.id === selectedTeamId
+                return (
+                  <li key={team.id}>
+                    <button
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => setSelectedTeamId(team.id)}
+                      className={cn(
+                        'flex w-full flex-col gap-1 px-4 py-3 text-left transition-colors duration-(--duration-fast)',
+                        'focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring',
+                        selected ? 'bg-accent' : 'hover:bg-muted/60',
+                      )}
+                    >
+                      <span className="text-sm font-medium">{team.name}</span>
+                      <span className="text-xs text-muted-foreground">{team.owner_email}</span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+
+      {selectedTeam ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>{selectedTeam.name}</CardTitle>
+            <CardDescription>{t('teams.detail.membersTitle')}</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {membersQuery.isError ? (
+              <ErrorState onRetry={() => void membersQuery.refetch()} />
+            ) : membersQuery.isPending ? (
+              <div className="space-y-3" aria-busy data-testid="team-members-loading">
+                {[0, 1].map((row) => (
+                  <Skeleton key={row} className="h-10 w-full" />
+                ))}
+              </div>
+            ) : members.length === 0 ? (
+              <p className="py-6 text-center text-sm text-muted-foreground">
+                {t('teams.detail.emptyMembers')}
+              </p>
+            ) : (
+              <div className="overflow-x-auto rounded-xl border border-border/60">
+                <table className="w-full min-w-[480px] text-sm">
+                  <thead>
+                    <tr className="border-b border-border bg-muted/40 text-left">
+                      <th
+                        scope="col"
+                        className="px-4 py-2.5 text-xs font-medium text-muted-foreground"
+                      >
+                        {t('teams.detail.columns.member')}
+                      </th>
+                      <th
+                        scope="col"
+                        className="px-4 py-2.5 text-xs font-medium text-muted-foreground"
+                      >
+                        {t('teams.detail.columns.role')}
+                      </th>
+                      <th
+                        scope="col"
+                        className="px-4 py-2.5 text-xs font-medium text-muted-foreground"
+                      >
+                        {t('teams.detail.columns.status')}
+                      </th>
+                      <th scope="col" className="sr-only">
+                        {t('teams.detail.removeButton')}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border/60">
+                    {members.map((member) => (
+                      <tr key={member.id}>
+                        <td className="px-4 py-3">{member.email}</td>
+                        <td className="px-4 py-3 text-muted-foreground">
+                          {t(`teams.detail.roles.${member.role}`)}
+                        </td>
+                        <td className="px-4 py-3">
+                          <StatusBadge status={member.status} />
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          {canRemoveMember(member) ? (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="text-destructive hover:text-destructive"
+                              onClick={() => setRemoval({ team: selectedTeam, member })}
+                            >
+                              {t('teams.detail.removeButton')}
+                            </Button>
+                          ) : null}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <p className="text-xs text-muted-foreground">{t('teams.detail.inviteNote')}</p>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      <TeamCreateDialog
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+        onCreated={(teamId) => setSelectedTeamId(teamId)}
+      />
+
+      <Dialog
+        open={removal !== null}
+        onOpenChange={(open) => {
+          if (!open && !removing) {
+            setRemoval(null)
+            setRemovalError(null)
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t('teams.detail.removeConfirmTitle')}</DialogTitle>
+            <DialogDescription>
+              {removal
+                ? t('teams.detail.removeConfirmMessage', {
+                    name: removal.member.email,
+                    team: removal.team.name,
+                  })
+                : ''}
+            </DialogDescription>
+          </DialogHeader>
+          {removalError ? (
+            <p
+              role="alert"
+              className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+            >
+              {removalError}
+            </p>
+          ) : null}
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={removing}
+              onClick={() => {
+                setRemoval(null)
+                setRemovalError(null)
+              }}
+            >
+              {t('common.close')}
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={removing}
+              onClick={() => void handleRemoveConfirm()}
+            >
+              {removing ? t('teams.detail.removing') : t('teams.detail.removeConfirmAction')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}
