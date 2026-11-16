@@ -24,13 +24,13 @@ Un état global (Zustand + URL) « je consulte les données de … ». Par défa
 - **Équipes** : liste, création, détail, membres (ajout/retrait, rôles, statut).
 
 ## Tâches
-- [ ] Store `activeAthlete` (persisté pour confort, validé à chaque démarrage), sélecteur dans la barre supérieure, bannière lorsque l'on consulte les données de quelqu'un d'autre.
-- [ ] Hook `useAthleteAccess()` : scopes effectifs pour l'athlète actif (confort d'interface ; le backend reste l'autorité, gestion propre des `403`).
-- [ ] Pages ci-dessus avec RHF + Zod, états vide/chargement/erreur, confirmations pour les actions destructives.
-- [ ] Traduction des scopes (`sessions:read`, `sessions:write`, `analytics:read`, `reports:read`, `devices:read`, `setups:read`, `setups:write`) en libellés compréhensibles, listés depuis une constante alignée sur le backend.
-- [ ] Désignation du destinataire d'un partage : voir « à vérifier côté backend » (recherche/invitation d'un coach). Si l'endpoint manque, le signaler et limiter l'interface à ce qui est possible.
-- [ ] Message clair si l'e-mail n'est pas vérifié (partage impossible).
-- [ ] Captures Playwright des écrans.
+- [x] Store `activeAthlete` (persisté pour confort, validé à chaque démarrage), sélecteur dans la barre supérieure, bannière lorsque l'on consulte les données de quelqu'un d'autre.
+- [x] Hook `useAthleteAccess()` : scopes effectifs pour l'athlète actif (confort d'interface ; le backend reste l'autorité, gestion propre des `403`).
+- [x] Pages ci-dessus avec RHF + Zod, états vide/chargement/erreur, confirmations pour les actions destructives.
+- [x] Traduction des scopes (`sessions:read`, `sessions:write`, `analytics:read`, `reports:read`, `devices:read`, `setups:read`, `setups:write`) en libellés compréhensibles, listés depuis une constante alignée sur le backend.
+- [x] Désignation du destinataire d'un partage : voir « à vérifier côté backend » (recherche/invitation d'un coach). Si l'endpoint manque, le signaler et limiter l'interface à ce qui est possible.
+- [x] Message clair si l'e-mail n'est pas vérifié (partage impossible).
+- [x] Captures Playwright des écrans.
 
 ## Tests
 - Création de profil, édition, activation du profil coach.
