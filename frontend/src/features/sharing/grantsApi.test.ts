@@ -83,7 +83,9 @@ describe('grantsApi (F07)', () => {
     server.use(
       http.post(`${O}/api/v1/access-grants/:id/accept/`, ({ request }) => {
         const url = new URL(request.url)
-        expect(url.pathname).toBe('/api/v1/access-grants/96db6f84-896f-4416-98c6-dbfc29651efe/accept/')
+        expect(url.pathname).toBe(
+          '/api/v1/access-grants/96db6f84-896f-4416-98c6-dbfc29651efe/accept/',
+        )
         return HttpResponse.json({ ...GRANT, status: 'active' })
       }),
     )
@@ -96,7 +98,10 @@ describe('grantsApi (F07)', () => {
   it('propage `grant_expired` (410) à l’acceptation', async () => {
     server.use(
       http.post(`${O}/api/v1/access-grants/:id/accept/`, () =>
-        HttpResponse.json({ error: { code: 'grant_expired', message: 'Partage expiré.' } }, { status: 410 }),
+        HttpResponse.json(
+          { error: { code: 'grant_expired', message: 'Partage expiré.' } },
+          { status: 410 },
+        ),
       ),
     )
 
@@ -110,7 +115,9 @@ describe('grantsApi (F07)', () => {
     server.use(
       http.post(`${O}/api/v1/access-grants/:id/revoke/`, ({ request }) => {
         const url = new URL(request.url)
-        expect(url.pathname).toBe('/api/v1/access-grants/96db6f84-896f-4416-98c6-dbfc29651efe/revoke/')
+        expect(url.pathname).toBe(
+          '/api/v1/access-grants/96db6f84-896f-4416-98c6-dbfc29651efe/revoke/',
+        )
         return HttpResponse.json({ ...GRANT, status: 'revoked' })
       }),
     )

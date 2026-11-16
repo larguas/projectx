@@ -27,6 +27,8 @@ export const queryKeys = {
     all: ['athletes'] as const,
     /** Sportifs visibles (propre profil + partages actifs) : liste paginée. */
     list: (page: number) => [...queryKeys.athletes.all, 'list', page] as const,
+    /** Tous les sportifs autorisés, agrégés sur plusieurs pages (sélecteur, bannière). */
+    authorized: () => [...queryKeys.athletes.all, 'authorized'] as const,
     /** Détail d'un profil sportif (`GET /athletes/{id}/`). */
     detail: (id: string) => [...queryKeys.athletes.all, 'detail', id] as const,
   },

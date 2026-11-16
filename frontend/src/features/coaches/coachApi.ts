@@ -29,7 +29,10 @@ async function call<TData>(fn: () => Promise<ApiResult<TData>>): Promise<TData> 
 }
 
 /** Annuaire des coachs (profils publics) : liste paginée. */
-export function listCoaches(page = 1, query: CoachesQuery = {}): Promise<PaginatedCoachProfileList> {
+export function listCoaches(
+  page = 1,
+  query: CoachesQuery = {},
+): Promise<PaginatedCoachProfileList> {
   return call(() => api.GET('/api/v1/coaches/', { params: { query: { page, ...query } } }))
 }
 
@@ -47,10 +50,11 @@ export function createCoachProfile(input: CoachProfileRequest = {}): Promise<Coa
 }
 
 /** Met à jour le propre profil coach (propriétaire uniquement, `forbidden` sinon). */
-export function updateCoachProfile(id: string, input: PatchedCoachProfileRequest): Promise<CoachProfile> {
-  return call(() =>
-    api.PATCH('/api/v1/coaches/{id}/', { params: { path: { id } }, body: input }),
-  )
+export function updateCoachProfile(
+  id: string,
+  input: PatchedCoachProfileRequest,
+): Promise<CoachProfile> {
+  return call(() => api.PATCH('/api/v1/coaches/{id}/', { params: { path: { id } }, body: input }))
 }
 
 export type { CoachProfile, CoachProfileRequest, PatchedCoachProfileRequest }

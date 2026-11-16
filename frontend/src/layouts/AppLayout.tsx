@@ -6,6 +6,7 @@ import { PageLoading } from '@/components/PageLoading'
 import { RouteErrorBoundary } from '@/components/RouteErrorBoundary'
 import { Sidebar } from '@/features/app-shell/Sidebar'
 import { Topbar } from '@/features/app-shell/Topbar'
+import { ViewingAthleteBanner } from '@/features/app-shell/ViewingAthleteBanner'
 import { UnverifiedEmailBanner } from '@/features/app-shell/UnverifiedEmailBanner'
 import { cn } from '@/lib/utils'
 import { useUiStore } from '@/stores/uiStore'
@@ -28,6 +29,7 @@ export function AppLayout() {
         )}
       >
         <Topbar />
+        <ViewingAthleteBanner />
         <UnverifiedEmailBanner />
         <main
           id="contenu"

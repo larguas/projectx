@@ -10,6 +10,8 @@ type PaginatedAthleteProfileList = components['schemas']['PaginatedAthleteProfil
 export interface AthletesQuery {
   sex?: components['schemas']['SexEnum']
   sport?: string
+  /** Taille de page backend (`page_size`, max 200). */
+  pageSize?: number
 }
 
 type ApiResult<TData> = { data?: TData; error?: unknown; response: Response }
@@ -29,8 +31,18 @@ async function call<TData>(fn: () => Promise<ApiResult<TData>>): Promise<TData> 
 }
 
 /** Sportifs visibles (propre profil + partages actifs) : liste paginée. */
-export function listAthletes(page = 1, query: AthletesQuery = {}): Promise<PaginatedAthleteProfileList> {
-  return call(() => api.GET('/api/v1/athletes/', { params: { query: { page, ...query } } }))
+export function listAthletes(
+  page = 1,
+  query: AthletesQuery = {},
+): Promise<PaginatedAthleteProfileList> {
+  const { pageSize, ...filters } = query
+  return call(() =>
+    api.GET('/api/v1/athletes/', {
+      params: {
+        query: { page, ...(pageSize !== undefined ? { page_size: pageSize } : {}), ...filters },
+      },
+    }),
+  )
 }
 
 /** Détail d'un profil sportif visible (404 `not_found` sinon). */
@@ -48,9 +60,7 @@ export function updateAthlete(
   id: string,
   input: PatchedAthleteProfileRequest,
 ): Promise<AthleteProfile> {
-  return call(() =>
-    api.PATCH('/api/v1/athletes/{id}/', { params: { path: { id } }, body: input }),
-  )
+  return call(() => api.PATCH('/api/v1/athletes/{id}/', { params: { path: { id } }, body: input }))
 }
 
 /**

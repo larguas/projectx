@@ -8,9 +8,8 @@ import type { AthleteProfile } from './athleteApi'
 
 vi.stubEnv('VITE_API_BASE_URL', TEST_API_ORIGIN)
 
-const { createAthlete, findOwnProfile, getAthlete, listAthletes, updateAthlete } = await import(
-  './athleteApi'
-)
+const { createAthlete, findOwnProfile, getAthlete, listAthletes, updateAthlete } =
+  await import('./athleteApi')
 
 const O = TEST_API_ORIGIN
 
@@ -93,7 +92,10 @@ describe('athleteApi (F07)', () => {
   it('propage `forbidden` (403) quand on modifie un profil non propriétaire', async () => {
     server.use(
       http.patch(`${O}/api/v1/athletes/:id/`, () =>
-        HttpResponse.json({ error: { code: 'forbidden', message: 'Accès refusé.' } }, { status: 403 }),
+        HttpResponse.json(
+          { error: { code: 'forbidden', message: 'Accès refusé.' } },
+          { status: 403 },
+        ),
       ),
     )
 

@@ -49,9 +49,7 @@ describe('coachApi (F07)', () => {
   })
 
   it('crée le propre profil coach (corps optionnel)', async () => {
-    server.use(
-      http.post(`${O}/api/v1/coaches/`, () => HttpResponse.json(COACH, { status: 201 })),
-    )
+    server.use(http.post(`${O}/api/v1/coaches/`, () => HttpResponse.json(COACH, { status: 201 })))
 
     const profile = await createCoachProfile({ organization_name: 'Cabinet Démo EMG' })
 
@@ -61,7 +59,10 @@ describe('coachApi (F07)', () => {
   it('propage `conflict` (409) si le profil existe déjà', async () => {
     server.use(
       http.post(`${O}/api/v1/coaches/`, () =>
-        HttpResponse.json({ error: { code: 'conflict', message: 'Profil coach déjà créé.' } }, { status: 409 }),
+        HttpResponse.json(
+          { error: { code: 'conflict', message: 'Profil coach déjà créé.' } },
+          { status: 409 },
+        ),
       ),
     )
 
@@ -85,7 +86,10 @@ describe('coachApi (F07)', () => {
   it('propage `forbidden` (403) sur un profil non propriétaire', async () => {
     server.use(
       http.patch(`${O}/api/v1/coaches/:id/`, () =>
-        HttpResponse.json({ error: { code: 'forbidden', message: 'Accès refusé.' } }, { status: 403 }),
+        HttpResponse.json(
+          { error: { code: 'forbidden', message: 'Accès refusé.' } },
+          { status: 403 },
+        ),
       ),
     )
 

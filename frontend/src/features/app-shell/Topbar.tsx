@@ -1,4 +1,4 @@
-import { Bell, Menu, Users } from 'lucide-react'
+import { Bell, Menu } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { NavLink } from 'react-router'
@@ -15,13 +15,14 @@ import {
 import { env } from '@/lib/env'
 import { cn } from '@/lib/utils'
 
+import { AthleteSelector } from '@/features/athletes/AthleteSelector'
 import { visibleNavItems } from './nav'
 import { UserMenu } from './UserMenu'
 
 /**
  * Barre supérieure (F05) : sur mobile, ouvre le tiroir de navigation ; à
- * droite, l'emplacement du sélecteur d'athlète (F07), la cloche (F18) et le
- * menu du compte. Matière translucide, collée en haut.
+ * droite, le sélecteur d'athlète actif (F07), la cloche (F18) et le menu du
+ * compte. Matière translucide, collée en haut.
  */
 export function Topbar() {
   const { t } = useTranslation()
@@ -81,17 +82,8 @@ export function Topbar() {
       </span>
 
       <div className="ml-auto flex items-center gap-1">
-        {/* Emplacement du sélecteur d'athlète (F07) : réservé tant que la
-            feature n'existe pas. */}
-        <Button
-          variant="ghost"
-          size="icon"
-          disabled
-          aria-label={t('appShell.topbar.athleteSlot')}
-          title={t('appShell.topbar.athleteSlot')}
-        >
-          <Users />
-        </Button>
+        {/* Sélecteur d'athlète actif (F07). */}
+        <AthleteSelector />
         {/* Cloche de notifications (F18). */}
         <Button
           variant="ghost"
