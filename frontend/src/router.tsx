@@ -51,6 +51,14 @@ const PreferencesPage = lazy(() =>
 const ClientsPage = lazy(() =>
   import('@/pages/app/settings/ClientsPage').then((m) => ({ default: m.ClientsPage })),
 )
+const AthletesLayoutPage = lazy(() =>
+  import('@/features/athletes/AthletesLayout').then((m) => ({ default: m.AthletesLayout })),
+)
+const AthleteProfilePage = lazy(() =>
+  import('@/pages/app/athletes/AthleteProfilePage').then((m) => ({
+    default: m.AthleteProfilePage,
+  })),
+)
 const ActivationPage = lazy(() =>
   import('@/pages/activate/ActivationPage').then((m) => ({ default: m.ActivationPage })),
 )
@@ -122,6 +130,15 @@ const appRoutes: RouteObject[] = [
     ),
     children: [
       { index: true, element: <DashboardPage /> },
+      // Sportifs (F07) : coque partagée + sections en différé.
+      {
+        path: 'athletes',
+        element: <AthletesLayoutPage />,
+        children: [
+          { index: true, element: <AthleteProfilePage /> },
+          { path: 'profile', element: <AthleteProfilePage /> },
+        ],
+      },
       // Paramètres du compte (F06) : coque partagée + sections en différé.
       {
         path: 'settings',

@@ -53,10 +53,11 @@ describe('coque d’application (AppLayout)', () => {
     renderLayout()
 
     expect(screen.getByRole('link', { name: 'Tableau de bord' })).toBeTruthy()
+    // F07 : la section « Sportifs » a une page (hub `/app/athletes`).
+    expect(screen.getByRole('link', { name: 'Sportifs' })).toBeTruthy()
     // Les autres features n’ont pas encore de page : aucune entrée fantôme.
     for (const label of [
       'Séances',
-      'Sportifs',
       'Appareils',
       'Exercices',
       'Placements',

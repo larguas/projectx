@@ -732,6 +732,7 @@ export const en: { translation: Translation } = {
         sexUnspecified: 'Not specified',
         sexMale: 'Male',
         sexFemale: 'Female',
+        sexNonBinary: 'Non-binary',
         heightCmLabel: 'Height (cm)',
         weightKgLabel: 'Weight (kg)',
         dominantSideLabel: 'Dominant side',
@@ -745,7 +746,9 @@ export const en: { translation: Translation } = {
       save: 'Save',
       saving: 'Saving…',
       saved: 'Profile updated.',
+      activated: 'Athlete profile activated.',
       validation: {
+        dateOfBirthRequired: 'Date of birth is required.',
         heightRange: 'Height must be between {{min}} and {{max}} cm.',
         weightRange: 'Weight must be between {{min}} and {{max}} kg.',
       },

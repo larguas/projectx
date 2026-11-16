@@ -743,6 +743,7 @@ export const fr = {
         sexUnspecified: 'Non précisé',
         sexMale: 'Homme',
         sexFemale: 'Femme',
+        sexNonBinary: 'Non binaire',
         heightCmLabel: 'Taille (cm)',
         weightKgLabel: 'Poids (kg)',
         dominantSideLabel: 'Côté dominant',
@@ -756,7 +757,9 @@ export const fr = {
       save: 'Enregistrer',
       saving: 'Enregistrement en cours…',
       saved: 'Profil mis à jour.',
+      activated: 'Profil sportif activé.',
       validation: {
+        dateOfBirthRequired: 'La date de naissance est obligatoire.',
         heightRange: 'La taille doit être comprise entre {{min}} et {{max}} cm.',
         weightRange: 'Le poids doit être compris entre {{min}} et {{max}} kg.',
       },

@@ -30,7 +30,7 @@ export interface NavItem {
 export const NAV_ITEMS: readonly NavItem[] = [
   { id: 'dashboard', labelKey: 'appShell.nav.dashboard', path: '/app', icon: LayoutDashboard },
   { id: 'sessions', labelKey: 'appShell.nav.sessions', icon: Activity },
-  { id: 'athletes', labelKey: 'appShell.nav.athletes', icon: Users },
+  { id: 'athletes', labelKey: 'appShell.nav.athletes', path: '/app/athletes', icon: Users },
   { id: 'devices', labelKey: 'appShell.nav.devices', icon: Plug2 },
   { id: 'exercises', labelKey: 'appShell.nav.exercises', icon: Dumbbell },
   { id: 'placements', labelKey: 'appShell.nav.placements', icon: Crosshair },
