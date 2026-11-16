@@ -13,4 +13,14 @@ export const queryKeys = {
     report: (token: string | null) =>
       [...queryKeys.devStatus.all, 'report', token ?? 'anonymous'] as const,
   },
+  users: {
+    all: ['users'] as const,
+    /** Profil de l'utilisateur connecté (`GET /users/me/`). */
+    me: () => [...queryKeys.users.all, 'me'] as const,
+  },
+  clients: {
+    all: ['clients'] as const,
+    /** Clients autorisés (module PC / mobile) : liste paginée. */
+    list: (page: number) => [...queryKeys.clients.all, 'list', page] as const,
+  },
 } satisfies Record<string, unknown>

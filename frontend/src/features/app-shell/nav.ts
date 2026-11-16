@@ -36,7 +36,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { id: 'placements', labelKey: 'appShell.nav.placements', icon: Crosshair },
   { id: 'comparisons', labelKey: 'appShell.nav.comparisons', icon: ArrowLeftRight },
   { id: 'reports', labelKey: 'appShell.nav.reports', icon: FileText },
-  { id: 'settings', labelKey: 'appShell.nav.settings', icon: Settings },
+  { id: 'settings', labelKey: 'appShell.nav.settings', path: '/app/settings', icon: Settings },
 ]
 
 /** Seules les entrées dont la route existe sont affichées (garde de type incluse). */

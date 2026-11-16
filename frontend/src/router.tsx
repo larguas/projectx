@@ -36,6 +36,24 @@ const VerifyEmailPage = lazy(() =>
 const DashboardPage = lazy(() =>
   import('@/pages/app/DashboardPage').then((m) => ({ default: m.DashboardPage })),
 )
+const SettingsLayoutPage = lazy(() =>
+  import('@/features/account-settings/SettingsLayout').then((m) => ({ default: m.SettingsLayout })),
+)
+const ProfilePage = lazy(() =>
+  import('@/pages/app/settings/ProfilePage').then((m) => ({ default: m.ProfilePage })),
+)
+const SecurityPage = lazy(() =>
+  import('@/pages/app/settings/SecurityPage').then((m) => ({ default: m.SecurityPage })),
+)
+const PreferencesPage = lazy(() =>
+  import('@/pages/app/settings/PreferencesPage').then((m) => ({ default: m.PreferencesPage })),
+)
+const ClientsPage = lazy(() =>
+  import('@/pages/app/settings/ClientsPage').then((m) => ({ default: m.ClientsPage })),
+)
+const ActivationPage = lazy(() =>
+  import('@/pages/activate/ActivationPage').then((m) => ({ default: m.ActivationPage })),
+)
 
 /** Routes publiques du site vitrine (F04) : en-tête et pied de page partagés. */
 const marketingRoutes: RouteObject[] = [
@@ -81,6 +99,16 @@ const authRoutes: RouteObject[] = [
   // Liens envoyés par le backend (services.py).
   { path: '/auth/password/reset', element: <ResetPasswordPage /> },
   { path: '/auth/email/verify', element: <VerifyEmailPage /> },
+  // Approbation du module PC (F06) : publique mais session requise ; sans
+  // session, retour à la connexion en conservant `?code=…` (safeNext).
+  {
+    path: '/activate',
+    element: (
+      <RequireAuth>
+        <ActivationPage />
+      </RequireAuth>
+    ),
+  },
 ]
 
 /** Application (F05) : session requise, coque partagée, pages en différé. */
@@ -92,7 +120,20 @@ const appRoutes: RouteObject[] = [
         <AppLayout />
       </RequireAuth>
     ),
-    children: [{ index: true, element: <DashboardPage /> }],
+    children: [
+      { index: true, element: <DashboardPage /> },
+      // Paramètres du compte (F06) : coque partagée + sections en différé.
+      {
+        path: 'settings',
+        element: <SettingsLayoutPage />,
+        children: [
+          { index: true, element: <ProfilePage /> },
+          { path: 'security', element: <SecurityPage /> },
+          { path: 'preferences', element: <PreferencesPage /> },
+          { path: 'clients', element: <ClientsPage /> },
+        ],
+      },
+    ],
   },
 ]
 
