@@ -1,4 +1,4 @@
-import { GraduationCap, Share2, User, type LucideIcon } from 'lucide-react'
+import { GraduationCap, Inbox, Share2, User, type LucideIcon } from 'lucide-react'
 import { NavLink } from 'react-router'
 import { useTranslation } from 'react-i18next'
 
@@ -34,6 +34,12 @@ const ITEMS: readonly AthletesNavItem[] = [
     labelKey: 'athletes.nav.grants',
     to: '/app/athletes/sharing',
     icon: Share2,
+  },
+  {
+    id: 'invitations',
+    labelKey: 'athletes.nav.invitations',
+    to: '/app/athletes/invitations',
+    icon: Inbox,
   },
 ]
 
