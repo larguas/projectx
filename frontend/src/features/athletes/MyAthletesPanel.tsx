@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 
 import { queryKeys } from '@/api/queryKeys'
 import { ErrorState } from '@/components/ErrorState'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -21,16 +22,11 @@ function AccessBadge({ scopes }: { scopes: string[] | undefined }) {
   const { t } = useTranslation()
   if (!scopes) return null
   const readWrite = hasWriteAccess(scopes)
+  // Variantes AA du badge partagé : l'accès enrichi est mis en avant (accent plein).
   return (
-    <span
-      className={
-        readWrite
-          ? 'inline-flex items-center rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary'
-          : 'inline-flex items-center rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground'
-      }
-    >
+    <Badge variant={readWrite ? 'primary' : 'secondary'}>
       {readWrite ? t('myAthletes.accessLevels.readWrite') : t('myAthletes.accessLevels.read')}
-    </span>
+    </Badge>
   )
 }
 

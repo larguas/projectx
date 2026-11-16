@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next'
 import { ApiError } from '@/api/client'
 import { queryKeys } from '@/api/queryKeys'
 import { ErrorState } from '@/components/ErrorState'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
@@ -32,24 +33,15 @@ import {
   type TeamMembership,
 } from './teamApi'
 
-/** Badge de statut d'adhésion (en attente / actif / retiré) ; tokens uniquement. */
+/** Badge de statut d'adhésion (en attente / actif / retiré) ; variantes AA du badge partagé. */
 function StatusBadge({ status }: { status: TeamMembership['status'] }) {
   const { t } = useTranslation()
-  const styles: Record<TeamMembership['status'], string> = {
-    active: 'bg-primary/10 text-primary',
-    pending: 'bg-muted text-muted-foreground',
-    removed: 'bg-destructive/10 text-destructive',
+  const variants: Record<TeamMembership['status'], 'success' | 'warning' | 'destructive'> = {
+    active: 'success',
+    pending: 'warning',
+    removed: 'destructive',
   }
-  return (
-    <span
-      className={cn(
-        'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium',
-        styles[status],
-      )}
-    >
-      {t(`teams.detail.statuses.${status}`)}
-    </span>
-  )
+  return <Badge variant={variants[status]}>{t(`teams.detail.statuses.${status}`)}</Badge>
 }
 
 /** Codes d'erreurs stables du backend → messages dédiés (jamais de message brut). */
@@ -171,7 +163,15 @@ export function TeamsPanel() {
                       )}
                     >
                       <span className="text-sm font-medium">{team.name}</span>
-                      <span className="text-xs text-muted-foreground">{team.owner_email}</span>
+                      {/* Sur la surface accent, le texte utilise le token de premier plan dédié. */}
+                      <span
+                        className={cn(
+                          'text-xs',
+                          selected ? 'text-accent-foreground' : 'text-muted-foreground',
+                        )}
+                      >
+                        {team.owner_email}
+                      </span>
                     </button>
                   </li>
                 )
