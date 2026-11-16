@@ -100,19 +100,21 @@ export function MyAthletesPanel() {
                 key={athlete.id}
                 className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center"
               >
-                <div className="min-w-0 flex-1">
-                  {/* Pas de nom côté backend (point ouvert F07) : le libellé est le sport, puis l'ID. */}
-                  <p className="truncate text-sm font-medium">{athleteDisplayName(athlete)}</p>
+                {/* Pas de nom côté backend (point ouvert F07) : le libellé est le sport, puis l'ID. */}
+                <p className="min-w-0 truncate text-sm font-medium sm:flex-1">
+                  {athleteDisplayName(athlete)}
+                </p>
+                <div className="flex items-center gap-3">
+                  <AccessBadge scopes={scopesByAthlete.get(athlete.id)} />
+                  <Button
+                    size="sm"
+                    variant={activeAthleteId === athlete.id ? 'secondary' : 'ghost'}
+                    className="shrink-0"
+                    onClick={() => onConsult(athlete)}
+                  >
+                    {t('myAthletes.openButton')}
+                  </Button>
                 </div>
-                <AccessBadge scopes={scopesByAthlete.get(athlete.id)} />
-                <Button
-                  size="sm"
-                  variant={activeAthleteId === athlete.id ? 'secondary' : 'ghost'}
-                  className="shrink-0"
-                  onClick={() => onConsult(athlete)}
-                >
-                  {t('myAthletes.openButton')}
-                </Button>
               </li>
             ))}
           </ul>
