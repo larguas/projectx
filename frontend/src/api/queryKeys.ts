@@ -38,6 +38,8 @@ export const queryKeys = {
     list: (page: number) => [...queryKeys.coaches.all, 'list', page] as const,
     /** Profil d'un coach (`GET /coaches/{id}/`). */
     detail: (id: string) => [...queryKeys.coaches.all, 'detail', id] as const,
+    /** Recherche dans l'annuaire (`GET /coaches/?organization_name=…`). */
+    search: (q: string) => [...queryKeys.coaches.all, 'search', q] as const,
   },
   teams: {
     all: ['teams'] as const,

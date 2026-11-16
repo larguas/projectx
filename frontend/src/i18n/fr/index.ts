@@ -835,6 +835,8 @@ export const fr = {
         scopesHint: 'Sélectionnez au moins un accès.',
         expiresAtLabel: 'Date d’expiration (optionnel)',
         expiresAtHint: 'Laissez vide pour un partage sans limite de durée.',
+        recipientRequired: 'Sélectionnez un destinataire.',
+        expiresAtInvalid: 'La date d’expiration doit être postérieure à aujourd’hui.',
       },
       submit: 'Créer le partage',
       submitting: 'Création en cours…',

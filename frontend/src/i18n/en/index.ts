@@ -822,6 +822,8 @@ export const en: { translation: Translation } = {
         scopesHint: 'Select at least one access.',
         expiresAtLabel: 'Expiry date (optional)',
         expiresAtHint: 'Leave empty for a share with no time limit.',
+        recipientRequired: 'Select a recipient.',
+        expiresAtInvalid: 'The expiry date must be after today.',
       },
       submit: 'Create the share',
       submitting: 'Creating…',

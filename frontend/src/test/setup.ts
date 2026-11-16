@@ -18,6 +18,16 @@ if (typeof window !== 'undefined' && typeof globalWithRO.ResizeObserver === 'und
   globalWithRO.ResizeObserver = ResizeObserverStub
 }
 
+// jsdom n'implémente pas la capture de pointeur ; le trigger du Select Radix
+// appelle hasPointerCapture/releasePointerCapture sur pointer-down.
+if (typeof window !== 'undefined') {
+  Element.prototype.hasPointerCapture = () => false
+  Element.prototype.releasePointerCapture = () => {}
+  // jsdom n'implémente pas scrollIntoView ; le Select Radix y recourt pour
+  // centrer l'option sélectionnée. Un stub inerte suffit aux tests.
+  Element.prototype.scrollIntoView = () => {}
+}
+
 // `listen` au niveau module (et non dans `beforeAll`) : openapi-fetch capture
 // `globalThis.fetch` à la création du client, et les tests peuvent créer leur
 // client au chargement du module, avant l'exécution des hooks.
