@@ -40,7 +40,9 @@ export function UnverifiedEmailBanner() {
         <MailWarning className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
         <div>
           <p className="text-sm font-medium text-warning">{t('appShell.unverifiedBanner.title')}</p>
-          <p className="text-sm text-muted-foreground">{t('appShell.unverifiedBanner.message')}</p>
+          {/* text-foreground (et non muted) : sur la teinte bg-warning/10,
+              muted-foreground passe sous 4,5:1 en thème clair. */}
+          <p className="text-sm text-foreground">{t('appShell.unverifiedBanner.message')}</p>
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-3 sm:ml-4">
