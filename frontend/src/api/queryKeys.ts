@@ -23,4 +23,32 @@ export const queryKeys = {
     /** Clients autorisés (module PC / mobile) : liste paginée. */
     list: (page: number) => [...queryKeys.clients.all, 'list', page] as const,
   },
+  athletes: {
+    all: ['athletes'] as const,
+    /** Sportifs visibles (propre profil + partages actifs) : liste paginée. */
+    list: (page: number) => [...queryKeys.athletes.all, 'list', page] as const,
+    /** Détail d'un profil sportif (`GET /athletes/{id}/`). */
+    detail: (id: string) => [...queryKeys.athletes.all, 'detail', id] as const,
+  },
+  coaches: {
+    all: ['coaches'] as const,
+    /** Annuaire des coachs : liste paginée. */
+    list: (page: number) => [...queryKeys.coaches.all, 'list', page] as const,
+    /** Profil d'un coach (`GET /coaches/{id}/`). */
+    detail: (id: string) => [...queryKeys.coaches.all, 'detail', id] as const,
+  },
+  teams: {
+    all: ['teams'] as const,
+    /** Équipes auxquelles je participe : liste paginée. */
+    list: (page: number) => [...queryKeys.teams.all, 'list', page] as const,
+    /** Détail d'une équipe (`GET /teams/{id}/`). */
+    detail: (id: string) => [...queryKeys.teams.all, 'detail', id] as const,
+    /** Membres d'une équipe (`GET /teams/{team_id}/members/`). */
+    members: (teamId: string) => [...queryKeys.teams.all, teamId, 'members'] as const,
+  },
+  grants: {
+    all: ['grants'] as const,
+    /** Partages accordés + partages qui me sont adressés : liste paginée. */
+    list: (page: number) => [...queryKeys.grants.all, 'list', page] as const,
+  },
 } satisfies Record<string, unknown>
