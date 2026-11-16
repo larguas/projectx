@@ -70,6 +70,9 @@ const SharingPage = lazy(() =>
 const InvitationsPage = lazy(() =>
   import('@/pages/app/athletes/InvitationsPage').then((m) => ({ default: m.InvitationsPage })),
 )
+const MyAthletesPage = lazy(() =>
+  import('@/pages/app/athletes/MyAthletesPage').then((m) => ({ default: m.MyAthletesPage })),
+)
 const ActivationPage = lazy(() =>
   import('@/pages/activate/ActivationPage').then((m) => ({ default: m.ActivationPage })),
 )
@@ -151,6 +154,7 @@ const appRoutes: RouteObject[] = [
           { path: 'coach', element: <CoachProfilePage /> },
           { path: 'sharing', element: <SharingPage /> },
           { path: 'invitations', element: <InvitationsPage /> },
+          { path: 'my-athletes', element: <MyAthletesPage /> },
         ],
       },
       // Paramètres du compte (F06) : coque partagée + sections en différé.
