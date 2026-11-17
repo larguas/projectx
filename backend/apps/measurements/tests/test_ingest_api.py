@@ -22,17 +22,6 @@ from apps.sessions.models import Session
 DATA_URL = "/api/v1/sessions/{pk}/data/"
 
 
-@pytest.fixture()
-def device():
-    return DeviceFactory()
-
-
-@pytest.fixture()
-def owner(device):
-    session = setup_session(devices_channels={device: [(1, "emg_raw"), (2, "emg_raw")]})
-    return session.athlete.user, session
-
-
 def _post(client, session, payload, user=None, **extra):
     headers = auth_headers(user or session.athlete.user)
     headers.update(extra)
