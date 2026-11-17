@@ -27,11 +27,11 @@ Calcul de la MVC (backend), séances de calibration (module PC).
 - *(Optionnel)* **Schéma du corps** en SVG cliquable pour choisir les muscles ; sinon sélecteur de muscles.
 
 ## Tâches
-- [ ] Pages et assistant, formulaires RHF + Zod ; photo en option avec limites de taille/type affichées.
-- [ ] Gestion des états de lecture seule (setup figé) avec action « Nouvelle version ».
-- [ ] Intégration du niveau de comparabilité et des raisons **telles que fournies par le backend**.
-- [ ] Guides de placement affichés dans l'assistant.
-- [ ] Captures Playwright.
+- [x] Pages et assistant, formulaires RHF + Zod ; photo en option avec limites de taille/type affichées.
+- [x] Gestion des états de lecture seule (setup figé) avec action « Nouvelle version ».
+- [x] Intégration du niveau de comparabilité et des raisons **telles que fournies par le backend**.
+- [x] Guides de placement affichés dans l'assistant.
+- [x] Captures Playwright.
 
 ## Tests
 - Création d'un setup simple en quelques actions ; création détaillée.
