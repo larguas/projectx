@@ -79,6 +79,15 @@ const TeamsPage = lazy(() =>
 const ActivationPage = lazy(() =>
   import('@/pages/activate/ActivationPage').then((m) => ({ default: m.ActivationPage })),
 )
+const DevicesPage = lazy(() =>
+  import('@/pages/app/DevicesPage').then((m) => ({ default: m.DevicesPage })),
+)
+const ExercisesPage = lazy(() =>
+  import('@/pages/app/ExercisesPage').then((m) => ({ default: m.ExercisesPage })),
+)
+const WorkoutsPage = lazy(() =>
+  import('@/pages/app/WorkoutsPage').then((m) => ({ default: m.WorkoutsPage })),
+)
 
 /** Routes publiques du site vitrine (F04) : en-tête et pied de page partagés. */
 const marketingRoutes: RouteObject[] = [
@@ -161,6 +170,10 @@ const appRoutes: RouteObject[] = [
           { path: 'teams', element: <TeamsPage /> },
         ],
       },
+      // Capteurs, exercices et entraînements (F08).
+      { path: 'devices', element: <DevicesPage /> },
+      { path: 'exercises', element: <ExercisesPage /> },
+      { path: 'workouts', element: <WorkoutsPage /> },
       // Paramètres du compte (F06) : coque partagée + sections en différé.
       {
         path: 'settings',

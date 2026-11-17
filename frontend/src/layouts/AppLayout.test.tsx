@@ -55,15 +55,12 @@ describe('coque d’application (AppLayout)', () => {
     expect(screen.getByRole('link', { name: 'Tableau de bord' })).toBeTruthy()
     // F07 : la section « Sportifs » a une page (hub `/app/athletes`).
     expect(screen.getByRole('link', { name: 'Sportifs' })).toBeTruthy()
+    // F08 : capteurs, exercices et entraînements ont leur page.
+    expect(screen.getByRole('link', { name: 'Appareils' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Exercices' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Entraînements' })).toBeTruthy()
     // Les autres features n’ont pas encore de page : aucune entrée fantôme.
-    for (const label of [
-      'Séances',
-      'Appareils',
-      'Exercices',
-      'Placements',
-      'Comparaisons',
-      'Rapports',
-    ]) {
+    for (const label of ['Séances', 'Placements', 'Comparaisons', 'Rapports']) {
       expect(screen.queryByRole('link', { name: label })).toBeNull()
     }
   })
