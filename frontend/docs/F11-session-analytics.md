@@ -27,9 +27,11 @@ Visualiseur de signaux (F12), comparaisons (F14), insights (F15).
 - [ ] Hooks de requêtes (run courant, liste des runs, relance) et clés de requêtes.
 - [ ] Composants : `MetricCard`, `MetricsTable`, `QualityPanel`, `RunSelector`, `ProvenanceDrawer`, `ReprocessDialog`.
 - [ ] Formatage cohérent (unités, arrondis, i18n des noms d'indicateurs avec courte explication au survol).
-- [ ] Libellés de fatigue/fréquence médiane présentés comme indicateurs indirects.
+- [x] Libellés de fatigue/fréquence médiane présentés comme indicateurs indirects.
 - [ ] États : analyse en cours (squelettes + progression), échec, séance sans données.
-- [ ] Captures Playwright.
+- [x] Captures Playwright.
+
+> **État au 17/11/2026** : la feature 09 backend est absente du contrat OpenAPI — l'onglet « Analyse » affiche un état honnête (voir `MOCKS.md`), vérifié contre le vrai backend (`e2e/f11-analytics.spec.ts`). La fondation d'affichage (types provisoires, catalogue d'indicateurs, formatage, i18n fr/en) et les clés de requêtes sont prêtes dans `src/features/analytics/` ; hooks, composants et états de données seront branchés dès que la feature 09 existe.
 
 ## Tests
 - Run réussi, en cours, échoué ; run précédent sélectionné ; run épinglé.
