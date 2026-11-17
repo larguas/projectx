@@ -23,13 +23,13 @@ Indicateurs et graphiques (F11, F12), rapports (F17), temps réel (F18).
 - **Nouvelle séance** (formulaire) : sportif, type, exercice ou entraînement, placement (proposition « même placement que la dernière fois »), appareils. Remarque : le module PC crée ses propres séances ; ce formulaire sert à planifier/créer depuis le web.
 
 ## Tâches
-- [ ] Pages, filtres liés à l'URL, pagination du backend, mise en cache TanStack Query avec invalidation après chaque action.
-- [ ] Onglets avec chargement différé, structure prête pour F11/F12.
-- [ ] CRUD des annotations avec droits (`sessions:write`) et gestion des `403`/`409`.
-- [ ] Composants `StatusBadge` et mentions « placement non déclaré » / « calibration non applicable » cohérents.
-- [ ] Vue d'intégrité des données (tableau par appareil, séquences manquantes listées).
-- [ ] États vide (« Aucune séance — connectez votre capteur » avec lien vers l'aide au module PC), chargement, erreur.
-- [ ] Captures Playwright (liste et détail, clair/sombre, desktop/mobile).
+- [x] Pages, filtres liés à l'URL, pagination du backend, mise en cache TanStack Query avec invalidation après chaque action.
+- [x] Onglets avec chargement différé, structure prête pour F11/F12.
+- [x] CRUD des annotations avec droits (`sessions:write`) et gestion des `403`/`409`.
+- [x] Composants `StatusBadge` et mentions « placement non déclaré » / « calibration non applicable » cohérents.
+- [x] Vue d'intégrité des données (tableau par appareil, séquences manquantes listées). Écart : `GET /sessions/{id}/ingestion/` est absent du contrat OpenAPI — l'onglet affiche un état honnête « disponible prochainement », sans mock (voir `docs/MOCKS.md`).
+- [x] États vide (« Aucune séance — connectez votre capteur » avec lien vers l'aide au module PC), chargement, erreur. Écart : aucune page d'aide au module PC n'existe dans l'app — état vide en message seul, sans lien.
+- [x] Captures Playwright (liste et détail, clair/sombre, desktop/mobile).
 
 ## Tests
 - Filtres, tri, pagination, URL partageable.
