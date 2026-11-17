@@ -524,9 +524,11 @@ def on_session_completed(session) -> None:
     from apps.measurements.tasks import finalize_session_data
 
     context = structlog.contextvars.get_contextvars()
-    kwargs = {"headers": {"request_id": context["request_id"]}} if context.get("request_id") else {}
+    headers = {"request_id": context["request_id"]} if context.get("request_id") else None
     try:
-        finalize_session_data.delay(str(session.pk), **kwargs)
+        # ``apply_async`` (et non ``delay``) : seuls les headers de tâche
+        # (corrélation des logs) sont optionnels ; l'argument est positionnel.
+        finalize_session_data.apply_async([str(session.pk)], headers=headers)
     except Exception:  # noqa: BLE001 — l'envoi est un best-effort observé, jamais bloquant
         logger.exception("session.completed_finalize_dispatch_failed", session_id=session.pk)
 
