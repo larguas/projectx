@@ -109,7 +109,9 @@ describe('SetupDetailPanel (F09)', () => {
   })
 
   it('setup figé : bandeau explicatif, pas d’édition, « Nouvelle version » proposée', async () => {
-    const setup = makeSetup({ is_used: true, editable: false })
+    // Contrat réel du backend : `editable` reflète les droits (propriétaire →
+    // true), PAS l'état figé — c'est bien `is_used` qui doit masquer l'édition.
+    const setup = makeSetup({ is_used: true, editable: true })
     mockDetail(setup)
     renderDetail(setup.id, true)
 

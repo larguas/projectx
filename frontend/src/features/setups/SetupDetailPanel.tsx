@@ -31,7 +31,8 @@ function sideLabel(t: ReturnType<typeof useTranslation>['t'], side: string): str
  * Détail d'un placement (F09) : canaux, historique des versions (lignée via
  * `parent`), « Nouvelle version » et guides de placement par muscle. Un setup
  * utilisé par une séance est figé : le bandeau l'explique et oriente vers la
- * nouvelle version ; les actions d'édition ne s'affichent que si `editable`.
+ * nouvelle version ; les actions d'édition ne s'affichent que si `editable`
+ * et que le placement n'est pas figé.
  */
 export function SetupDetailPanel({
   setupId,
@@ -120,7 +121,11 @@ export function SetupDetailPanel({
   }
 
   const frozen = setup.is_used
-  const editable = setup.editable && hasWrite
+  // `editable` du backend reflète uniquement les droits (propriétaire/grant),
+  // pas l'état figé : toute mutation d'un setup utilisé est refusée en 409,
+  // on n'offre donc aucune action d'édition dans ce cas (« Nouvelle version »
+  // reste disponible — elle fonctionne sur un setup figé).
+  const editable = !frozen && setup.editable && hasWrite
 
   return (
     <div className="space-y-6">
@@ -323,10 +328,10 @@ export function SetupDetailPanel({
         </CardContent>
       </Card>
 
-      {setup.editable ? (
+      {editable ? (
         <SetupEditDialog open={editOpen} onOpenChange={setEditOpen} setup={setup} />
       ) : null}
-      {setup.editable ? (
+      {editable ? (
         <SetupChannelsDialog open={channelsOpen} onOpenChange={setChannelsOpen} setup={setup} />
       ) : null}
       <SetupNewVersionDialog
