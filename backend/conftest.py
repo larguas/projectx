@@ -7,13 +7,22 @@ base au teardown, ce qui efface ces données seedées et casse tous les tests
 non-transactionnels suivants de la session (ils s'appuient sur les catalogues
 globaux — exercices, modèles de capteurs, guides de pose).
 
-Après chaque test transactionnel, on réapplique donc les trois migrations de
-seed, idempotentes (``get_or_create``). Le flush se fait dans un finaliseur de
-fixture, après lequel pytest-django a re-bloqué l'accès à la base : le hook
-wrapper sur ``pytest_runtest_teardown`` est exécuté *après* tous les finaliseurs,
-et on y réactive temporairement l'accès réel via l'instance globale de
-``DjangoDbBlocker`` (seule elle détient la référence à l'implémentation réelle
-de ``ensure_connection``, capturée avant le premier blocage).
+Après chaque test transactionnel, on restaure donc l'état seedé de la base. Le
+flush se fait dans un finaliseur de fixture, après lequel pytest-django a
+re-bloqué l'accès à la base : le hook wrapper sur ``pytest_runtest_teardown``
+est exécuté *après* tous les finaliseurs, et on y réactive temporairement
+l'accès réel via l'instance globale de ``DjangoDbBlocker`` (seule elle détient
+la référence à l'implémentation réelle de ``ensure_connection``, capturée avant
+le premier blocage).
+
+La restauration préfère la désérialisation du snapshot
+``_test_serialized_contents`` (pris par Django à la création de la base de
+tests) : elle préserve les identifiants des lignes seedées, ce que le ré-apply
+des migrations ne fait pas (nouveaux UUID). C'est INDISPENSABLE aux tests
+``serialized_rollback=True`` : leur phase de setup désérialise le même snapshot,
+et une ligne seedée au PK d'origine se met à jour silencieusement — alors qu'un
+PK différent violerait l'unicité ``(manufacturer, name)``. Le ré-apply des
+migrations reste en secours si le snapshot est indisponible.
 """
 
 import contextlib
@@ -73,6 +82,22 @@ def _reapply_seed_migrations() -> None:
         executor.apply_migration(state, migration)
 
 
+def _restore_seeded_state() -> None:
+    """Restaure l'état seedé de la base après le flush d'un test transactionnel.
+
+    Préfère la désérialisation du snapshot ``_test_serialized_contents`` (PKs
+    d'origine préservés — cf. docstring du module) ; en secours, ré-apply des
+    migrations de seed idempotentes.
+    """
+    from django.db import connection
+
+    contents = getattr(connection, "_test_serialized_contents", None)
+    if contents:
+        connection.creation.deserialize_db_from_string(contents)
+        return
+    _reapply_seed_migrations()
+
+
 def _is_transactional_db_test(item) -> bool:
     """Vrai si le test tourne dans un ``TransactionTestCase`` (flush au teardown)."""
     from pytest_django.fixtures import validate_django_db
@@ -89,10 +114,10 @@ def _is_transactional_db_test(item) -> bool:
 
 @pytest.hookimpl(wrapper=True)
 def pytest_runtest_teardown(item, nextitem):  # noqa: ARG001
-    """Ré-seed la base après chaque test qui l'a flushée (transactionnel)."""
+    """Restaure l'état seedé après chaque test qui a flushé la base (transactionnel)."""
     try:
         yield
     finally:
         if _is_transactional_db_test(item):
             with _unblocked_db(item.config):
-                _reapply_seed_migrations()
+                _restore_seeded_state()
