@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TFunction } from 'i18next'
 import { Plus, Users } from 'lucide-react'
@@ -70,7 +70,10 @@ export function TeamsPanel() {
   const { user } = useAuth()
   const queryClient = useQueryClient()
 
-  const [selectedTeamId, setSelectedTeamId] = useState<string | null>(null)
+  // Sélection explicite (clic ou création) ; à défaut, première équipe.
+  // État dérivé (pas d'effet de synchronisation) : le premier rendu avec des
+  // équipes est déjà cohérent, sans frame intermédiaire non sélectionnée.
+  const [explicitTeamId, setExplicitTeamId] = useState<string | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
   const [removal, setRemoval] = useState<{ team: Team; member: TeamMembership } | null>(null)
   const [removing, setRemoving] = useState(false)
@@ -81,12 +84,11 @@ export function TeamsPanel() {
     queryFn: () => listTeams(1),
   })
   const teams = useMemo(() => teamsQuery.data?.results ?? [], [teamsQuery.data])
-  const selectedTeam = teams.find((team) => team.id === selectedTeamId) ?? null
-
-  // Première équipe sélectionnée dès que la liste est chargée.
-  useEffect(() => {
-    if (selectedTeamId === null && teams.length > 0) setSelectedTeamId(teams[0].id)
-  }, [selectedTeamId, teams])
+  const selectedTeam =
+    teams.find((team) => team.id === explicitTeamId) ??
+    (explicitTeamId === null ? teams[0] : undefined) ??
+    null
+  const selectedTeamId = selectedTeam?.id ?? null
 
   const membersQuery = useQuery({
     queryKey: queryKeys.teams.members(selectedTeamId ?? ''),
@@ -155,7 +157,7 @@ export function TeamsPanel() {
                     <button
                       type="button"
                       aria-pressed={selected}
-                      onClick={() => setSelectedTeamId(team.id)}
+                      onClick={() => setExplicitTeamId(team.id)}
                       className={cn(
                         'flex w-full flex-col gap-1 px-4 py-3 text-left transition-colors duration-(--duration-fast)',
                         'focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring',
@@ -264,7 +266,7 @@ export function TeamsPanel() {
       <TeamCreateDialog
         open={createOpen}
         onOpenChange={setCreateOpen}
-        onCreated={(teamId) => setSelectedTeamId(teamId)}
+        onCreated={(teamId) => setExplicitTeamId(teamId)}
       />
 
       <Dialog
