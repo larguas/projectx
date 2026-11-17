@@ -54,7 +54,11 @@ const SESSION_DETAIL = {
   channels: [
     {
       id: 'channel-1',
-      device: { id: DEVICE_ID, name: 'Capteur démo', device_model: { id: 'm-1', manufacturer: 'EMG Co', name: 'Flex 8' } },
+      device: {
+        id: DEVICE_ID,
+        name: 'Capteur démo',
+        device_model: { id: 'm-1', manufacturer: 'EMG Co', name: 'Flex 8' },
+      },
       channel_id: 1,
       muscle: { id: MUSCLE_ID, name: 'Biceps brachial', muscle_group: 'upper_arm' },
       side: 'left',
@@ -64,7 +68,16 @@ const SESSION_DETAIL = {
     },
   ],
   devices: [
-    { id: 'dev-1', device: { id: DEVICE_ID, name: 'Capteur démo', device_model: { id: 'm-1', manufacturer: 'EMG Co', name: 'Flex 8' } }, role: 'primary', clock_offset_ms: null },
+    {
+      id: 'dev-1',
+      device: {
+        id: DEVICE_ID,
+        name: 'Capteur démo',
+        device_model: { id: 'm-1', manufacturer: 'EMG Co', name: 'Flex 8' },
+      },
+      role: 'primary',
+      clock_offset_ms: null,
+    },
   ],
   annotations: [],
   editable: true,
@@ -133,7 +146,10 @@ describe('sessionApi (F10)', () => {
   it('renvoie `not_found` (404) pour une séance invisible', async () => {
     server.use(
       http.get(`${O}/api/v1/sessions/:id/`, () =>
-        HttpResponse.json({ error: { code: 'not_found', message: 'Ressource introuvable.' } }, { status: 404 }),
+        HttpResponse.json(
+          { error: { code: 'not_found', message: 'Ressource introuvable.' } },
+          { status: 404 },
+        ),
       ),
     )
 
@@ -149,7 +165,9 @@ describe('sessionApi (F10)', () => {
       }),
     )
 
-    await expect(createSession({ athlete: ATHLETE_ID, session_type: 'training', setup: SETUP_ID })).resolves.toMatchObject({
+    await expect(
+      createSession({ athlete: ATHLETE_ID, session_type: 'training', setup: SETUP_ID }),
+    ).resolves.toMatchObject({
       id: SESSION_ID,
     })
   })
@@ -160,7 +178,12 @@ describe('sessionApi (F10)', () => {
         const body = (await request.json()) as Record<string, unknown>
         expect(body).toMatchObject({ athlete: ATHLETE_ID, session_type: 'test', setup: null })
         return HttpResponse.json(
-          { ...SESSION_LIST_ROW, setup: null, setup_declared: false, warnings: ['setup_not_declared'] },
+          {
+            ...SESSION_LIST_ROW,
+            setup: null,
+            setup_declared: false,
+            warnings: ['setup_not_declared'],
+          },
           { status: 201 },
         )
       }),
@@ -179,7 +202,9 @@ describe('sessionApi (F10)', () => {
             error: {
               code: 'validation',
               message: 'Données invalides.',
-              details: { calibration_type: ['Une séance de calibration exige un ``calibration_type``.'] },
+              details: {
+                calibration_type: ['Une séance de calibration exige un ``calibration_type``.'],
+              },
             },
           },
           { status: 400 },
@@ -197,7 +222,11 @@ describe('sessionApi (F10)', () => {
       http.post(`${O}/api/v1/sessions/:id/start/`, ({ request }) => {
         const url = new URL(request.url)
         expect(url.pathname).toBe(`/api/v1/sessions/${SESSION_ID}/start/`)
-        return HttpResponse.json({ ...SESSION_DETAIL, status: 'recording', started_at: '2026-11-17T08:10:00Z' })
+        return HttpResponse.json({
+          ...SESSION_DETAIL,
+          status: 'recording',
+          started_at: '2026-11-17T08:10:00Z',
+        })
       }),
     )
 
@@ -208,7 +237,12 @@ describe('sessionApi (F10)', () => {
     server.use(
       http.post(`${O}/api/v1/sessions/:id/start/`, () =>
         HttpResponse.json(
-          { error: { code: 'conflict', message: 'Transition d’état invalide : created → start (séance déjà terminée).' } },
+          {
+            error: {
+              code: 'conflict',
+              message: 'Transition d’état invalide : created → start (séance déjà terminée).',
+            },
+          },
           { status: 409 },
         ),
       ),
@@ -220,7 +254,11 @@ describe('sessionApi (F10)', () => {
   it('termine une séance (`recording` → `completed`)', async () => {
     server.use(
       http.post(`${O}/api/v1/sessions/:id/complete/`, () =>
-        HttpResponse.json({ ...SESSION_DETAIL, status: 'completed', ended_at: '2026-11-17T08:20:00Z' }),
+        HttpResponse.json({
+          ...SESSION_DETAIL,
+          status: 'completed',
+          ended_at: '2026-11-17T08:20:00Z',
+        }),
       ),
     )
 
@@ -259,7 +297,9 @@ describe('sessionApi (F10)', () => {
       }),
     )
 
-    await expect(createAnnotation(SESSION_ID, { kind: 'set_start', offset_ms: 0 })).resolves.toMatchObject({
+    await expect(
+      createAnnotation(SESSION_ID, { kind: 'set_start', offset_ms: 0 }),
+    ).resolves.toMatchObject({
       id: ANNOTATION_ID,
     })
   })
@@ -274,7 +314,9 @@ describe('sessionApi (F10)', () => {
       ),
     )
 
-    await expect(createAnnotation(SESSION_ID, { kind: 'note', offset_ms: 1 })).rejects.toMatchObject({
+    await expect(
+      createAnnotation(SESSION_ID, { kind: 'note', offset_ms: 1 }),
+    ).rejects.toMatchObject({
       status: 409,
       code: 'conflict',
     })
@@ -283,11 +325,16 @@ describe('sessionApi (F10)', () => {
   it('annotation refusée sans droit d’écriture (403 `forbidden`)', async () => {
     server.use(
       http.post(`${O}/api/v1/sessions/:id/annotations/`, () =>
-        HttpResponse.json({ error: { code: 'forbidden', message: 'Accès refusé.' } }, { status: 403 }),
+        HttpResponse.json(
+          { error: { code: 'forbidden', message: 'Accès refusé.' } },
+          { status: 403 },
+        ),
       ),
     )
 
-    await expect(createAnnotation(SESSION_ID, { kind: 'note', offset_ms: 1 })).rejects.toMatchObject({
+    await expect(
+      createAnnotation(SESSION_ID, { kind: 'note', offset_ms: 1 }),
+    ).rejects.toMatchObject({
       status: 403,
       code: 'forbidden',
     })
@@ -304,7 +351,9 @@ describe('sessionApi (F10)', () => {
       }),
     )
 
-    await expect(updateAnnotation(SESSION_ID, ANNOTATION_ID, { text: 'Texte corrigé' })).resolves.toMatchObject({
+    await expect(
+      updateAnnotation(SESSION_ID, ANNOTATION_ID, { text: 'Texte corrigé' }),
+    ).resolves.toMatchObject({
       text: 'Texte corrigé',
     })
   })

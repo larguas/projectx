@@ -3,10 +3,23 @@ import type { components } from '@/api/schema'
 
 type Schemas = components['schemas']
 
-/** Séance en liste (références compactes, sans canaux ni annotations). */
-export type SessionListRow = Schemas['SessionList']
+/**
+ * Séance en liste (références compactes, sans canaux ni annotations). Le schéma
+ * généré omet le `null` sur `setup` / `exercise` / `workout`, alors que le
+ * backend renvoie bien `null` quand la référence n'est pas déclarée (à corriger
+ * côté backend) : on retype ici la forme réelle.
+ */
+export type SessionListRow = Omit<Schemas['SessionList'], 'setup' | 'exercise' | 'workout'> & {
+  setup: Schemas['SessionsSetupReference'] | null
+  exercise: Schemas['SessionsExerciseReference'] | null
+  workout: Schemas['SessionsWorkoutReference'] | null
+}
 /** Détail d'une séance (+ canaux, appareils, annotations, `editable`). */
-export type SessionDetailData = Schemas['SessionDetail']
+export type SessionDetailData = Omit<Schemas['SessionDetail'], 'setup' | 'exercise' | 'workout'> & {
+  setup: Schemas['SessionsSetupReference'] | null
+  exercise: Schemas['SessionsExerciseReference'] | null
+  workout: Schemas['SessionsWorkoutReference'] | null
+}
 /** Canal de séance (muscle/côté figés, calibration gelée). */
 export type SessionChannel = Schemas['SessionChannel']
 /** Appareil de séance (rôle + décalage d'horloge). */
@@ -125,10 +138,11 @@ async function callVoid(fn: () => Promise<ApiResult<unknown>>): Promise<void> {
 }
 
 /** Séances visibles (sélecteur backend) : liste paginée filtrable. */
-export function listSessions(page = 1, filters?: SessionListFilters): Promise<PaginatedSessionList> {
-  return call(() =>
-    api.GET('/api/v1/sessions/', { params: { query: { page, ...filters } } }),
-  )
+export function listSessions(
+  page = 1,
+  filters?: SessionListFilters,
+): Promise<PaginatedSessionList> {
+  return call(() => api.GET('/api/v1/sessions/', { params: { query: { page, ...filters } } }))
 }
 
 /** Détail d'une séance visible (404 sinon — l'existence n'est pas révélée). */
@@ -192,12 +206,11 @@ export function replaceSessionChannels(
 }
 
 /** Annotations d'une séance : liste paginée triée par `offset_ms`. */
-export function listAnnotations(
-  sessionId: string,
-  page = 1,
-): Promise<PaginatedAnnotationList> {
+export function listAnnotations(sessionId: string, page = 1): Promise<PaginatedAnnotationList> {
   return call(() =>
-    api.GET('/api/v1/sessions/{id}/annotations/', { params: { path: { id: sessionId }, query: { page } } }),
+    api.GET('/api/v1/sessions/{id}/annotations/', {
+      params: { path: { id: sessionId }, query: { page } },
+    }),
   )
 }
 
@@ -208,7 +221,10 @@ export function listAnnotations(
  */
 export function createAnnotation(sessionId: string, input: AnnotationInput): Promise<Annotation> {
   return call(() =>
-    api.POST('/api/v1/sessions/{id}/annotations/', { params: { path: { id: sessionId } }, body: input as never }),
+    api.POST('/api/v1/sessions/{id}/annotations/', {
+      params: { path: { id: sessionId } },
+      body: input as never,
+    }),
   )
 }
 
@@ -239,6 +255,12 @@ export function deleteAnnotation(sessionId: string, annotationId: string): Promi
  * Placement de la dernière séance d'un sportif (proposition « même placement
  * que la dernière fois ? ») ; `setup` est `null` si rien à proposer.
  */
-export function getSuggestedSetup(athleteId: string): Promise<{ setup: Schemas['SessionsSetupReference'] | null }> {
-  return call(() => api.GET('/api/v1/athletes/{athlete_pk}/sessions/suggested-setup/', { params: { path: { athlete_pk: athleteId } } }))
+export function getSuggestedSetup(
+  athleteId: string,
+): Promise<{ setup: Schemas['SessionsSetupReference'] | null }> {
+  return call(() =>
+    api.GET('/api/v1/athletes/{athlete_pk}/sessions/suggested-setup/', {
+      params: { path: { athlete_pk: athleteId } },
+    }),
+  )
 }

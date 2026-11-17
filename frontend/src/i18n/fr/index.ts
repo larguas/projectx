@@ -1196,6 +1196,56 @@ export const fr = {
         invalidTargets: 'Chaque exercice doit avoir au moins 1 série et 1 répétition.',
       },
     },
+    sessions: {
+      eyebrow: 'Activité',
+      title: 'Séances',
+      description:
+        'Vos séances d’entraînement, de calibration et de test : statut, placement, durée et annotations.',
+      count: {
+        one: '{{count}} séance',
+        other: '{{count}} séances',
+      },
+      types: {
+        training: 'Entraînement',
+        calibration: 'Calibration',
+        test: 'Test',
+      },
+      columns: {
+        date: 'Date',
+        athlete: 'Sportif',
+        exercise: 'Exercice / plan',
+        type: 'Type',
+        status: 'Statut',
+        duration: 'Durée',
+        setup: 'Placement',
+      },
+      filters: {
+        athlete: 'Sportif',
+        status: 'Statut',
+        type: 'Type',
+        exercise: 'Exercice',
+        device: 'Appareil',
+        from: 'Du',
+        to: 'Au',
+        undeclared: 'Placement non déclaré',
+        reset: 'Réinitialiser les filtres',
+      },
+      filterAll: 'Tous',
+      setupNotDeclared: 'Non déclaré',
+      version: 'v{{version}}',
+      duration: {
+        hours: '{{h}} h {{m}}',
+        minutes: '{{m}} min',
+      },
+      pageInfo: 'Page {{page}}',
+      emptyTitle: 'Aucune séance',
+      emptyMessage:
+        'Connectez votre capteur via le module PC, ou planifiez une séance depuis ce formulaire pour commencer.',
+      emptyFilteredTitle: 'Aucune séance ne correspond aux filtres',
+      emptyFilteredMessage:
+        'Élargissez la période ou retirez un filtre pour retrouver vos séances.',
+      emptyFilteredAction: 'Effacer les filtres',
+    },
     setups: {
       eyebrow: 'Capteurs',
       title: 'Placements de capteurs',
