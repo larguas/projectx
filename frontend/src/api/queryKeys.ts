@@ -142,6 +142,18 @@ export const queryKeys = {
     /** Guide de placement d'un muscle (`GET /muscles/{id}/placement-guide/`). */
     byMuscle: (muscleId: string) => [...queryKeys.placementGuides.all, 'muscle', muscleId] as const,
   },
+  analytics: {
+    all: ['analytics'] as const,
+    /**
+     * Run courant d'une séance (`GET /sessions/{id}/analytics/`, dernier run réussi ou
+     * `?run=<id>`). Endpoint de la feature 09 du backend — pas encore dans le contrat
+     * OpenAPI : les hooks d'interrogation arrivent avec l'endpoint (voir docs/MOCKS.md).
+     */
+    current: (sessionId: string, runId?: string) =>
+      [...queryKeys.analytics.all, sessionId, 'current', runId ?? 'latest'] as const,
+    /** Historique des runs (`GET /sessions/{id}/analytics/runs/`). */
+    runs: (sessionId: string) => [...queryKeys.analytics.all, sessionId, 'runs'] as const,
+  },
 } satisfies Record<string, unknown>
 
 /** Filtres de la liste des calibrations (paramètres réels de `GET /athletes/{id}/calibrations/`). */
