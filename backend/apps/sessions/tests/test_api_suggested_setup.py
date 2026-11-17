@@ -40,7 +40,9 @@ class TestSuggestedSetup:
         profile = AthleteProfileFactory(user=owner)
         response = client.get(_url(profile), **auth_headers(owner))
         assert response.status_code == 200
-        assert response.json() == {"setup": None}
+        # Feature 07 : ``server_time`` est ajouté à toute réponse JSON dict.
+        body = {k: v for k, v in response.json().items() if k != "server_time"}
+        assert body == {"setup": None}
 
     def test_last_session_setup_returned(self, client):
         owner = UserFactory()
@@ -63,7 +65,8 @@ class TestSuggestedSetup:
         make_session(athlete=profile, created_at=now - timedelta(days=1))  # sans setup
         response = client.get(_url(profile), **auth_headers(owner))
         assert response.status_code == 200
-        assert response.json() == {"setup": None}
+        body = {k: v for k, v in response.json().items() if k != "server_time"}
+        assert body == {"setup": None}
 
     def test_owner_read_not_audited(self, client):
         owner = UserFactory()

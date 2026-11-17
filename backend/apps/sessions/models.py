@@ -199,7 +199,12 @@ class SessionDevice(TimestampedModel, UUIDModel):
         "décalage d'horloge (ms)",
         null=True,
         blank=True,
-        help_text="Offset estimé par rapport à l'horloge de l'appareil primaire (feature 07).",
+        help_text=(
+            "Offset estimé horloge appareil → serveur en ms (feature 07) : "
+            "``t_serveur ≈ t_appareil + clock_offset_ms``. Médiane de "
+            "``received_at - client_sent_at`` des blocs reçus, corrigée de la "
+            "latence estimée — mis à jour pendant et à la fin de la séance."
+        ),
     )
 
     class Meta:
@@ -234,7 +239,11 @@ class SessionChannel(TimestampedModel, UUIDModel):
         NA = "na", "Non applicable"
 
     class DataType(models.TextChoices):
+        # Même ensemble de valeurs que l'enum ``data_type`` du protocole v1.0
+        # (shared/protocol/block.schema.json) : un canal de séance ne peut
+        # porter qu'un type de signal, et il doit être celui des blocs reçus.
         EMG_RAW = "emg_raw", "EMG brut"
+        EMG_RECTIFIED = "emg_rectified", "EMG rectifié"
         EMG_ENVELOPE = "emg_envelope", "Enveloppe EMG"
         IMU_ACCEL = "imu_accel", "Accéléromètre"
         IMU_GYRO = "imu_gyro", "Gyroscope"

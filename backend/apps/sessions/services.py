@@ -109,7 +109,11 @@ def _check_device_capabilities(device, channel_entries: list[dict]) -> None:
     from apps.sessions.models import SessionChannel
 
     capabilities = device.device_model.capabilities or {}
-    emg_types = (SessionChannel.DataType.EMG_RAW, SessionChannel.DataType.EMG_ENVELOPE)
+    emg_types = (
+        SessionChannel.DataType.EMG_RAW,
+        SessionChannel.DataType.EMG_RECTIFIED,
+        SessionChannel.DataType.EMG_ENVELOPE,
+    )
     emg_count = sum(1 for entry in channel_entries if entry["data_type"] in emg_types)
     max_emg = capabilities.get("emg_channels_max")
     if max_emg is not None and emg_count > int(max_emg):
@@ -500,14 +504,31 @@ def fail_session(user, session_pk: str) -> Session:
 
 
 def on_session_completed(session) -> None:
-    """Hook appelé après ``complete_session`` — vide en feature 06.
+    """Hook appelé après ``complete_session`` (APRÈS commit de la transition).
 
-    Branché en features 07 et 09 : pour une séance ``session_type =
-    calibration``, la feature 09 créera la calibration correspondante via
-    ``Calibration.source_session`` (le champ ``session_type`` de la séance est
-    l'information transmise au hook). Un échec du hook ne doit pas casser
-    l'état de la séance : le point d'appel logge et continue.
+    Feature 07 : déclenche la tâche Celery ``finalize_session_data``
+    (consolidation des segments en fichiers bruts, scellement, vérification des
+    séquences manquantes, recalcul final de l'horloge). L'identifiant de
+    requête est propagé dans les headers de tâche pour la corrélation des logs.
+
+    Feature 09 (à brancher) : pour une séance ``session_type = calibration``,
+    création de la calibration correspondante via ``Calibration.source_session``.
+
+    Un échec du hook ne doit JAMAIS casser l'état de la séance : le point
+    d'appel logge et continue ; un simple échec d'ENVOI (broker indisponible)
+    est loggé ici — la finalisation pourra être relancée manuellement (tâche
+    idempotente).
     """
+    import structlog
+
+    from apps.measurements.tasks import finalize_session_data
+
+    context = structlog.contextvars.get_contextvars()
+    kwargs = {"headers": {"request_id": context["request_id"]}} if context.get("request_id") else {}
+    try:
+        finalize_session_data.delay(str(session.pk), **kwargs)
+    except Exception:  # noqa: BLE001 — l'envoi est un best-effort observé, jamais bloquant
+        logger.exception("session.completed_finalize_dispatch_failed", session_id=session.pk)
 
 
 def create_annotation(user, session_pk: str, data: dict) -> SessionAnnotation:
