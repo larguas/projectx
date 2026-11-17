@@ -111,6 +111,19 @@ export const queryKeys = {
     list: (athleteId: string, page: number, filters?: CalibrationListFilters) =>
       [...queryKeys.calibrations.all, 'list', athleteId, page, filters ?? {}] as const,
   },
+  sessions: {
+    all: ['sessions'] as const,
+    /** Séances visibles : liste paginée avec filtres (clé stable JSON). */
+    list: (page: number, filters?: SessionListFilters) =>
+      [...queryKeys.sessions.all, 'list', page, JSON.stringify(filters ?? {})] as const,
+    /** Détail d'une séance (`GET /sessions/{id}/`). */
+    detail: (id: string) => [...queryKeys.sessions.all, 'detail', id] as const,
+    /** Annotations d'une séance : liste paginée triée par `offset_ms`. */
+    annotations: (sessionId: string, page: number) =>
+      [...queryKeys.sessions.all, sessionId, 'annotations', page] as const,
+    /** Placement de la dernière séance d'un sportif (`GET /athletes/{id}/sessions/suggested-setup/`). */
+    suggestedSetup: (athleteId: string) => [...queryKeys.sessions.all, 'suggested-setup', athleteId] as const,
+  },
   placementGuides: {
     all: ['placement-guides'] as const,
     /** Guide de placement d'un muscle (`GET /muscles/{id}/placement-guide/`). */
@@ -126,4 +139,17 @@ export interface CalibrationListFilters {
   type?: 'mvc' | 'rest_baseline'
   /** Non invalidée et non expirée. */
   applicable?: boolean
+}
+
+/** Filtres de la liste des séances (paramètres réels de `GET /sessions/`). */
+export interface SessionListFilters {
+  athlete?: string
+  created_at_from?: string
+  created_at_to?: string
+  device?: string
+  exercise?: string
+  session_type?: 'calibration' | 'test' | 'training'
+  /** `false` = « placement non déclaré ». */
+  setup_declared?: boolean
+  status?: 'cancelled' | 'completed' | 'created' | 'failed' | 'recording'
 }
