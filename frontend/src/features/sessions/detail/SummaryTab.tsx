@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import type { ReactNode } from 'react'
 
+import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { athleteDisplayName } from '@/features/athletes/athleteDisplay'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -97,7 +98,8 @@ export function SummaryTab({ session }: { session: SessionDetailData }) {
               </span>
               <Link
                 to={`/app/setups?setup=${session.setup.id}`}
-                className="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline focus-visible:outline-2"
+                // `text-link` (et non `text-primary`) : AA en texte sur fonds sombres.
+                className="inline-flex items-center gap-1 text-link underline-offset-4 hover:underline focus-visible:outline-2"
               >
                 {t('sessions.summary.viewSetup')}
                 <ArrowUpRight className="size-3.5" aria-hidden />
@@ -178,9 +180,13 @@ function DeviceList({ session }: { session: SessionDetailData }) {
   )
 }
 
-/** Canaux déclarés : muscle, côté, type de donnée, unités (valeurs backend). */
+/**
+ * Canaux déclarés : muscle, côté, type de donnée, unités (valeurs backend).
+ * Mobile : cartes empilées — le tableau 5 colonnes est illisible à 390 px.
+ */
 function ChannelTable({ session }: { session: SessionDetailData }) {
   const { t } = useTranslation()
+  const isDesktop = useMediaQuery('(min-width: 640px)')
 
   return (
     <Card>
@@ -190,7 +196,7 @@ function ChannelTable({ session }: { session: SessionDetailData }) {
       <CardContent>
         {session.channels.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t('sessions.summary.noChannels')}</p>
-        ) : (
+        ) : isDesktop ? (
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-sm" data-testid="session-channels-table">
               <thead>
@@ -228,12 +234,37 @@ function ChannelTable({ session }: { session: SessionDetailData }) {
                         defaultValue: channel.data_type,
                       })}
                     </td>
-                    <td className="py-2.5">{channel.units}</td>
+                    <td className="py-2.5">{channel.units || '—'}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+        ) : (
+          <ul className="space-y-3">
+            {session.channels.map((channel) => (
+              <li key={channel.id} className="rounded-lg border border-border/60 p-3">
+                <p className="text-sm font-medium">
+                  {channel.device.name} —{' '}
+                  {t('sessions.summary.channelNumber', { id: channel.channel_id })}
+                </p>
+                <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+                  <dt className="text-muted-foreground">{t('sessions.summary.muscle')}</dt>
+                  <dd>{channel.muscle.name}</dd>
+                  <dt className="text-muted-foreground">{t('sessions.summary.side')}</dt>
+                  <dd>{t(`setups.sides.${channel.side}`, { defaultValue: channel.side })}</dd>
+                  <dt className="text-muted-foreground">{t('sessions.summary.dataType')}</dt>
+                  <dd>
+                    {t(`sessions.summary.dataTypes.${channel.data_type}`, {
+                      defaultValue: channel.data_type,
+                    })}
+                  </dd>
+                  <dt className="text-muted-foreground">{t('sessions.summary.units')}</dt>
+                  <dd>{channel.units || '—'}</dd>
+                </dl>
+              </li>
+            ))}
+          </ul>
         )}
       </CardContent>
     </Card>
