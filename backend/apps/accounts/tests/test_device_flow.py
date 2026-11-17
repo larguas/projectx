@@ -141,12 +141,14 @@ class TestDeviceApproval:
 
         response = approve(client, user, data["user_code"], approve=True)
         assert response.status_code == 200, response.data
-        assert response.json() == {"status": "approved"}
+        # Feature 07 : ``server_time`` est ajouté à toute réponse JSON dict.
+        body = {k: v for k, v in response.json().items() if k != "server_time"}
+        assert body == {"status": "approved"}
 
         response = poll(client, data["device_code"])
         assert response.status_code == 200, response.data
         tokens = response.json()
-        assert set(tokens) == {"access", "refresh"}
+        assert {k for k in tokens if k != "server_time"} == {"access", "refresh"}
 
         # Les jetons portent les claims de révocabilité.
         access = AccessToken(tokens["access"])

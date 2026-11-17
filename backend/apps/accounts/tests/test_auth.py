@@ -29,7 +29,8 @@ class TestLogin:
         )
         assert response.status_code == 200, response.data
         data = response.json()
-        assert set(data) == {"access", "refresh"}
+        # Feature 07 : ``server_time`` est ajouté à toute réponse JSON dict.
+        assert {k for k in data if k != "server_time"} == {"access", "refresh"}
 
         access = AccessToken(data["access"])
         # Claim simplejwt par défaut : l'identifiant utilisateur.
