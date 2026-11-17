@@ -18,12 +18,12 @@ Placements (F09), séances (F10).
 - **Entraînements** : liste, création, édition ; constructeur d'entraînement avec exercices **réordonnables par glisser-déposer** (dnd-kit, accessible au clavier), séries/répétitions cibles, paramètres.
 
 ## Tâches
-- [ ] Pages et formulaires avec RHF + Zod ; message clair en cas de numéro de série déjà enregistré.
-- [ ] Sélecteurs de muscles (recherche, groupés par groupe musculaire) réutilisables (utilisés en F09).
-- [ ] Constructeur d'entraînement : réordonnancement, ajout/suppression, enregistrement via `PUT workouts/{id}/exercises/`.
-- [ ] Filtres synchronisés avec l'URL, pagination du backend.
-- [ ] États vide/chargement/erreur ; confirmations de suppression/désactivation.
-- [ ] Captures Playwright.
+- [x] Pages et formulaires avec RHF + Zod ; message clair en cas de numéro de série déjà enregistré.
+- [x] Sélecteurs de muscles (recherche, groupés par groupe musculaire) réutilisables (utilisés en F09).
+- [x] Constructeur d'entraînement : réordonnancement, ajout/suppression, enregistrement via `PUT workouts/{id}/exercises/`.
+- [x] Filtres synchronisés avec l'URL, pagination du backend.
+- [x] États vide/chargement/erreur ; confirmations de suppression/désactivation.
+- [x] Captures Playwright.
 
 ## Tests
 - Enregistrement d'un capteur (succès, doublon), isolation entre utilisateurs, accès coach avec/sans scope.
