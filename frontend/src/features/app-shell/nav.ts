@@ -35,7 +35,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { id: 'devices', labelKey: 'appShell.nav.devices', path: '/app/devices', icon: Plug2 },
   { id: 'exercises', labelKey: 'appShell.nav.exercises', path: '/app/exercises', icon: Dumbbell },
   { id: 'workouts', labelKey: 'appShell.nav.workouts', path: '/app/workouts', icon: ClipboardList },
-  { id: 'placements', labelKey: 'appShell.nav.placements', icon: Crosshair },
+  { id: 'placements', labelKey: 'appShell.nav.placements', path: '/app/setups', icon: Crosshair },
   { id: 'comparisons', labelKey: 'appShell.nav.comparisons', icon: ArrowLeftRight },
   { id: 'reports', labelKey: 'appShell.nav.reports', icon: FileText },
   { id: 'settings', labelKey: 'appShell.nav.settings', path: '/app/settings', icon: Settings },

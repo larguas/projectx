@@ -88,6 +88,9 @@ const ExercisesPage = lazy(() =>
 const WorkoutsPage = lazy(() =>
   import('@/pages/app/WorkoutsPage').then((m) => ({ default: m.WorkoutsPage })),
 )
+const SetupsPage = lazy(() =>
+  import('@/pages/app/SetupsPage').then((m) => ({ default: m.SetupsPage })),
+)
 
 /** Routes publiques du site vitrine (F04) : en-tête et pied de page partagés. */
 const marketingRoutes: RouteObject[] = [
@@ -174,6 +177,8 @@ const appRoutes: RouteObject[] = [
       { path: 'devices', element: <DevicesPage /> },
       { path: 'exercises', element: <ExercisesPage /> },
       { path: 'workouts', element: <WorkoutsPage /> },
+      // Placements de capteurs et calibrations (F09).
+      { path: 'setups', element: <SetupsPage /> },
       // Paramètres du compte (F06) : coque partagée + sections en différé.
       {
         path: 'settings',
