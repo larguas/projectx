@@ -59,7 +59,11 @@
 
   /* ——— Empilement ——— */
   --z-sticky: 10;
-  --z-dropdown: 40;
+  /* Les listes (Select/Popover/DropdownMenu) sont portées dans <body> par Radix :
+     elles doivent empiler AU-DESSUS des dialogues (--z-modal), sinon un Select
+     ouvert dans un dialogue se retrouve derrière le voile et n'est plus cliquable.
+     Radix recopie le z-index calculé du contenu sur son wrapper de positionnement. */
+  --z-dropdown: 65;
   --z-overlay: 50;
   --z-modal: 60;
   --z-toast: 70;
