@@ -30,3 +30,6 @@ REST_FRAMEWORK = {  # noqa: F405
 
 # Les photos de test vont dans un répertoire temporaire (pas dans le dépôt).
 MEDIA_ROOT = Path(tempfile.mkdtemp(prefix="emg-test-media-"))  # noqa: F405
+
+# Les segments bruts de test (feature 07) aussi : jamais dans ``backend/raw``.
+RAW_STORAGE_ROOT = Path(tempfile.mkdtemp(prefix="emg-test-raw-"))  # noqa: F405

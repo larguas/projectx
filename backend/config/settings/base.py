@@ -46,6 +46,7 @@ INSTALLED_APPS = [
     "apps.setups",
     "apps.workouts",
     "apps.sessions",
+    "apps.measurements",
     "apps.audit",
 ]
 
@@ -75,6 +76,12 @@ MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     # Doit précéder les middlewares qui loggent pour que request_id soit présent.
     "core.middleware.RequestIDMiddleware",
+    # Feature 07 : politique de version du protocole (426 / dépréciation) et
+    # ``server_time`` sur chaque réponse API — avant le reste pour court-circuiter
+    # proprement les versions trop anciennes.
+    "core.middleware.ProtocolPolicyMiddleware",
+    # Feature 07 : transport gzip des blocs d'acquisition (PROTOCOL.md §2).
+    "core.middleware.GzipBodyMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -126,6 +133,45 @@ SENTRY_TRACES_SAMPLE_RATE = env.float("SENTRY_TRACES_SAMPLE_RATE", default=0.1)
 DEFAULT_PAGE_SIZE = env.int("DEFAULT_PAGE_SIZE", default=50)
 CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=["http://localhost:5173"])
 
+# --- Feature 07 : protocole d'acquisition -----------------------------------------
+# Versions du protocole (format « majeure.minore », ex. "1.0") :
+# - ``PROTOCOL_CURRENT`` : version produite par cette API ;
+# - ``PROTOCOL_MIN_SUPPORTED`` : en dessous → ``426 Upgrade Required`` ;
+# - ``PROTOCOL_DEPRECATED`` : versions acceptées mais dépréciées (en-têtes
+#   ``Deprecation``/``Sunset`` + avertissement dans le corps de réponse).
+# Politique de dépréciation : une version reste supportée au moins UN cycle de
+# release majeur après son remplacement (cf. shared/protocol/PROTOCOL.md §4).
+PROTOCOL_CURRENT = env("PROTOCOL_CURRENT", default="1.0")
+PROTOCOL_MIN_SUPPORTED = env("PROTOCOL_MIN_SUPPORTED", default="1.0")
+PROTOCOL_DEPRECATED = env.list("PROTOCOL_DEPRECATED", default=[])
+# Lien renvoyé dans le corps des ``426`` (et utile aux clients à mettre à jour).
+PROTOCOL_UPGRADE_URL = env(
+    "PROTOCOL_UPGRADE_URL",
+    default="https://github.com/larguas/projectx/blob/main/shared/protocol/PROTOCOL.md",
+)
+# Date de fin de support des versions dépréciées (en-tête ``Sunset``) : au moins
+# un cycle de release majeur après le spike 06b (2026-11-09), cf. PROTOCOL.md §4.
+PROTOCOL_SUNSET = env("PROTOCOL_SUNSET", default="2027-11-09")
+
+# Limites d'ingestion configurables (exposées par ``GET /api/v1/protocol/``).
+INGEST_MAX_BLOCK_BYTES = env.int("INGEST_MAX_BLOCK_BYTES", default=1_048_576)  # 1 Mo
+INGEST_MAX_SAMPLES_PER_BLOCK = env.int("INGEST_MAX_SAMPLES_PER_BLOCK", default=5_000)
+INGEST_MAX_BLOCKS_PER_REQUEST = env.int("INGEST_MAX_BLOCKS_PER_REQUEST", default=20)
+
+# Stockage brut en segments (core.storage.LocalRawStore).
+RAW_STORAGE_ROOT = Path(env("RAW_STORAGE_ROOT", default=str(BASE_DIR / "raw")))
+# fsync à chaque append : durabilité maximale ; couper pour le débit (loadtest).
+RAW_STORE_FSYNC = env.bool("RAW_STORE_FSYNC", default=True)
+# Fermeture d'un segment tous les N blocs OU à une taille limite.
+RAW_SEGMENT_MAX_BLOCKS = env.int("RAW_SEGMENT_MAX_BLOCKS", default=100)
+RAW_SEGMENT_MAX_BYTES = env.int("RAW_SEGMENT_MAX_BYTES", default=8_388_608)  # 8 Mo
+
+# Taille maximale du corps de requête : le pire cas valide (blocs max × taille
+# max + marge JSON). Au-delà → 413 avant même le parsing.
+DATA_UPLOAD_MAX_MEMORY_SIZE = (
+    INGEST_MAX_BLOCKS_PER_REQUEST * (INGEST_MAX_BLOCK_BYTES + 4096) + 4096
+)
+
 LANGUAGE_CODE = "en-us"
 TIME_ZONE = "UTC"
 USE_I18N = True
@@ -165,6 +211,10 @@ REST_FRAMEWORK = {
         "email_resend": env("THROTTLE_EMAIL_RESEND", default="3/min"),
         "device_code": env("THROTTLE_DEVICE_CODE", default="5/min"),
         "device_approve": env("THROTTLE_DEVICE_APPROVE", default="10/min"),
+        # Ingestion (feature 07) : débit ÉLEVÉ autorisé mais borné — chaque
+        # requête porte jusqu'à ``INGEST_MAX_BLOCKS_PER_REQUEST`` blocs, donc
+        # quelques dizaines de req/s par utilisateur couvrent l'acquisition.
+        "ingest": env("THROTTLE_INGEST", default="600/min"),
     },
 }
 

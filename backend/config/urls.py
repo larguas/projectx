@@ -3,6 +3,7 @@ from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from rest_framework.permissions import AllowAny
 
+from apps.measurements import views as measurements_views
 from core import views
 
 urlpatterns = [
@@ -33,6 +34,13 @@ urlpatterns = [
     # ``/athletes/{id}/sessions/suggested-setup/`` vit dans les urls de
     # l'app hôte ``athletes`` — même vue, app ``sessions``).
     path("api/v1/sessions/", include("apps.sessions.urls")),
+    # Feature 07 : informations publiques du protocole (sans JWT — un client
+    # peut se configurer avant d'envoyer son premier bloc).
+    path(
+        "api/v1/protocol/",
+        measurements_views.ProtocolInfoView.as_view(),
+        name="protocol_info",
+    ),
     # Contrat OpenAPI versionné dans le repo (décision n°14) : `make schema`.
     path(
         "api/schema/",
