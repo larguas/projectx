@@ -406,7 +406,9 @@ def ingest_block(session: Session, payload: object, user) -> dict:
             last_index = RawSegment.objects.filter(
                 session=locked, device_id=device_id, data_type=data_type
             ).aggregate(m=Max("index"))["m"]
-            state.next_index = (last_index or -1) + 1
+            # NB : ``last_index`` peut valoir 0 (segment initial) → test d'identité,
+            # pas de vérité booléenne.
+            state.next_index = last_index + 1 if last_index is not None else 0
             state.segment = RawSegment.objects.filter(
                 session=locked, device_id=device_id, data_type=data_type, sealed=False
             ).first()
@@ -557,7 +559,15 @@ def finalize_session(session: Session) -> dict:
         "sealed_segments": 0,
         "clock_offsets_ms": {},
     }
-    streams = DataBlock.objects.filter(session=session).values("device_id", "data_type").distinct()
+    # ``.order_by()`` VIDE : l'ordre par défaut de ``DataBlock`` (qui sort du
+    # ``values()``) ferait sinon élargir le ``DISTINCT`` aux colonnes d'ordre —
+    # un flux unique renverrait alors UNE LIGNE PAR BLOC.
+    streams = (
+        DataBlock.objects.filter(session=session)
+        .values("device_id", "data_type")
+        .order_by()
+        .distinct()
+    )
     for stream in streams:
         device_id, data_type = str(stream["device_id"]), stream["data_type"]
         device = Device.objects.get(pk=device_id)
