@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, BrainCircuit, LineChart, Play, Square, XCircle } from 'lucide-react'
+import { ArrowLeft, LineChart, Play, Square, XCircle } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
@@ -7,10 +7,12 @@ import { useState } from 'react'
 
 import { ApiError } from '@/api/client'
 import { queryKeys } from '@/api/queryKeys'
+import { AnalyticsTab } from '@/features/analytics/AnalyticsTab'
 import { authErrorMessage } from '@/features/authentication/authErrors'
 import { athleteDisplayName } from '@/features/athletes/athleteDisplay'
 import { EmptyState } from '@/components/EmptyState'
 import { ErrorState } from '@/components/ErrorState'
+import { FeaturePlaceholder } from '@/components/FeaturePlaceholder'
 import { StatusBadge } from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
 import {
@@ -26,12 +28,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 
 import { formatDateTime } from './format'
 import { AnnotationsTab } from './detail/AnnotationsTab'
-import { FeaturePlaceholder } from './detail/FeaturePlaceholder'
 import { IntegrityTab } from './detail/IntegrityTab'
 import { SummaryTab } from './detail/SummaryTab'
 import { cancelSession, completeSession, getSession, startSession } from './sessionApi'
 
-/** Onglets du détail (F10) ; Analyse/Signaux sont des emplacements pour F11/F12. */
+/** Onglets du détail (F10) ; Signaux est un emplacement pour F12, Analyse attend la feature 09 backend (F11). */
 const TABS = ['summary', 'analysis', 'signals', 'annotations', 'integrity'] as const
 type TabId = (typeof TABS)[number]
 
@@ -206,11 +207,7 @@ export function SessionDetailPanel({ sessionId }: { sessionId: string }) {
         ) : null}
         {activeTab === 'analysis' ? (
           <TabsContent value="analysis">
-            <FeaturePlaceholder
-              icon={BrainCircuit}
-              title={t('sessions.placeholders.analysisTitle')}
-              message={t('sessions.placeholders.analysisMessage')}
-            />
+            <AnalyticsTab />
           </TabsContent>
         ) : null}
         {activeTab === 'signals' ? (

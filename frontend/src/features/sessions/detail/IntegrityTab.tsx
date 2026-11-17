@@ -1,7 +1,7 @@
 import { Database } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
-import { FeaturePlaceholder } from './FeaturePlaceholder'
+import { FeaturePlaceholder } from '@/components/FeaturePlaceholder'
 
 /**
  * Onglet « Intégrité des données » (F10) : les statistiques d'ingestion par
