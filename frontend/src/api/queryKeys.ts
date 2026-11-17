@@ -93,4 +93,37 @@ export const queryKeys = {
     /** Détail d'un plan (`GET /workouts/{id}/`). */
     detail: (id: string) => [...queryKeys.workouts.all, 'detail', id] as const,
   },
+  setups: {
+    all: ['setups'] as const,
+    /** Versions courantes des setups d'un sportif (`GET /athletes/{id}/setups/current/`). */
+    currentList: (athleteId: string, page: number) =>
+      [...queryKeys.setups.all, 'current', athleteId, page] as const,
+    /** Détail d'une version de setup (`GET /setups/{id}/`). */
+    detail: (id: string) => [...queryKeys.setups.all, 'detail', id] as const,
+    /** Lignée d'un setup : chaîne des versions via `parent` (dérivée côté client). */
+    lineage: (id: string) => [...queryKeys.setups.all, 'lineage', id] as const,
+    /** Comparabilité de deux setups (`GET /setups/compare/?a=&b=`). */
+    compare: (a: string, b: string) => [...queryKeys.setups.all, 'compare', a, b] as const,
+  },
+  calibrations: {
+    all: ['calibrations'] as const,
+    /** Calibrations d'un sportif (`GET /athletes/{id}/calibrations/`), avec filtres optionnels. */
+    list: (athleteId: string, page: number, filters?: CalibrationListFilters) =>
+      [...queryKeys.calibrations.all, 'list', athleteId, page, filters ?? {}] as const,
+  },
+  placementGuides: {
+    all: ['placement-guides'] as const,
+    /** Guide de placement d'un muscle (`GET /muscles/{id}/placement-guide/`). */
+    byMuscle: (muscleId: string) => [...queryKeys.placementGuides.all, 'muscle', muscleId] as const,
+  },
 } satisfies Record<string, unknown>
+
+/** Filtres de la liste des calibrations (paramètres réels de `GET /athletes/{id}/calibrations/`). */
+export interface CalibrationListFilters {
+  /** UUID d'une version de setup. */
+  setup?: string
+  /** `mvc` ou `rest_baseline`. */
+  type?: 'mvc' | 'rest_baseline'
+  /** Non invalidée et non expirée. */
+  applicable?: boolean
+}
