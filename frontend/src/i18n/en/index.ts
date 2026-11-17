@@ -1178,10 +1178,10 @@ export const en: { translation: Translation } = {
       title: 'Sessions',
       description:
         'Your training, calibration and test sessions: status, setup, duration and annotations.',
-      count: {
-        one: '{{count}} session',
-        other: '{{count}} sessions',
-      },
+      // i18next plurals: flat `*_one` / `*_other` keys (nested objects are no
+      // longer resolved since i18next v25).
+      count_one: '{{count}} session',
+      count_other: '{{count}} sessions',
       types: {
         training: 'Training',
         calibration: 'Calibration',

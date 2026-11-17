@@ -1201,10 +1201,10 @@ export const fr = {
       title: 'Séances',
       description:
         'Vos séances d’entraînement, de calibration et de test : statut, placement, durée et annotations.',
-      count: {
-        one: '{{count}} séance',
-        other: '{{count}} séances',
-      },
+      // Pluriels i18next : clés plates `*_one` / `*_other` (les objets imbriqués
+      // ne sont plus résolus depuis i18next v25).
+      count_one: '{{count}} séance',
+      count_other: '{{count}} séances',
       types: {
         training: 'Entraînement',
         calibration: 'Calibration',

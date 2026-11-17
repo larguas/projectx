@@ -120,7 +120,11 @@ export function SessionsPanel() {
 
       <Card>
         <CardContent className="space-y-4 pt-6">
-          <p className="text-sm text-muted-foreground" aria-live="polite">
+          <p
+            className="text-sm text-muted-foreground"
+            aria-live="polite"
+            data-testid="sessions-count"
+          >
             {t('sessions.count', { count: data?.count ?? 0 })}
           </p>
 
