@@ -64,6 +64,8 @@ export const queryKeys = {
     detail: (id: string) => [...queryKeys.devices.all, 'detail', id] as const,
     /** Catalogue des modèles de capteurs, agrégé sur plusieurs pages. */
     models: () => [...queryKeys.devices.all, 'models'] as const,
+    /** Capteurs visibles, agrégés sur plusieurs pages (options de formulaires). */
+    catalog: () => [...queryKeys.devices.all, 'catalog'] as const,
   },
   muscles: {
     all: ['muscles'] as const,
@@ -85,11 +87,15 @@ export const queryKeys = {
     ) => [...queryKeys.exercises.all, 'list', page, JSON.stringify(filters ?? {})] as const,
     /** Détail d'un exercice (`GET /exercises/{id}/`). */
     detail: (id: string) => [...queryKeys.exercises.all, 'detail', id] as const,
+    /** Bibliothèque non archivée, agrégée sur plusieurs pages (options de formulaires). */
+    library: () => [...queryKeys.exercises.all, 'library'] as const,
   },
   workouts: {
     all: ['workouts'] as const,
     /** Plans d'entraînement visibles : liste paginée. */
     list: (page: number) => [...queryKeys.workouts.all, 'list', page] as const,
+    /** Plans visibles, agrégés sur plusieurs pages (options de formulaires). */
+    catalog: () => [...queryKeys.workouts.all, 'catalog'] as const,
     /** Détail d'un plan (`GET /workouts/{id}/`). */
     detail: (id: string) => [...queryKeys.workouts.all, 'detail', id] as const,
   },
@@ -98,6 +104,9 @@ export const queryKeys = {
     /** Versions courantes des setups d'un sportif (`GET /athletes/{id}/setups/current/`). */
     currentList: (athleteId: string, page: number) =>
       [...queryKeys.setups.all, 'current', athleteId, page] as const,
+    /** Versions courantes d'un sportif, agrégées (options du formulaire de séance). */
+    currentCatalog: (athleteId: string) =>
+      [...queryKeys.setups.all, 'current-catalog', athleteId] as const,
     /** Détail d'une version de setup (`GET /setups/{id}/`). */
     detail: (id: string) => [...queryKeys.setups.all, 'detail', id] as const,
     /** Lignée d'un setup : chaîne des versions via `parent` (dérivée côté client). */

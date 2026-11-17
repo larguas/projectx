@@ -1245,6 +1245,48 @@ export const fr = {
       emptyFilteredMessage:
         'Élargissez la période ou retirez un filtre pour retrouver vos séances.',
       emptyFilteredAction: 'Effacer les filtres',
+      create: {
+        button: 'Nouvelle séance',
+        title: 'Nouvelle séance',
+        description:
+          'Planifiez une séance : l’enregistrement se fait depuis le module PC ou l’application mobile.',
+        athleteLabel: 'Sportif',
+        athletePlaceholder: 'Choisir un sportif',
+        typeLabel: 'Type de séance',
+        setupLabel: 'Placement',
+        setupNone: 'Sans placement',
+        setupHint:
+          'Avec un placement, les canaux sont copiés depuis lui. Sans placement, déclarez-les manuellement ci-dessous.',
+        suggestedTitle: 'Même placement que la dernière fois ?',
+        suggestedAction: 'Utiliser ce placement',
+        calibrationTypeLabel: 'Type de calibration',
+        exerciseLabel: 'Exercice (optionnel)',
+        workoutLabel: 'Plan d’entraînement (optionnel)',
+        channelsTitle: 'Canaux — déclaration manuelle',
+        channelsHint:
+          'Optionnel : un canal par ligne. Sans placement, la séance sera marquée « placement non déclaré ».',
+        addChannel: 'Ajouter un canal',
+        removeChannel: 'Retirer ce canal',
+        channelDevice: 'Appareil',
+        channelId: 'N° de canal',
+        chooseOption: 'Choisir…',
+        noDevices:
+          'Aucun capteur enregistré : ajoutez-en un dans « Appareils » avant de déclarer des canaux.',
+        notesLabel: 'Notes (optionnel)',
+        submit: 'Créer la séance',
+        success: 'Séance créée.',
+        errors: {
+          athleteRequired: 'Choisissez un sportif.',
+          setupRequired: 'Une séance de calibration exige un placement.',
+          calibrationTypeRequired: 'Choisissez le type de calibration.',
+          channelDeviceRequired: 'Choisissez l’appareil du canal.',
+          channelMuscleRequired: 'Choisissez le muscle du canal.',
+          channelInvalid: 'Numéro de canal invalide (1 ou plus).',
+          forbidden: 'Vous n’avez pas le droit de créer une séance pour ce sportif.',
+          validation: 'Données invalides : vérifiez les champs signalés.',
+          server: 'Impossible de créer la séance. Réessayez dans un instant.',
+        },
+      },
       detail: {
         back: 'Retour à la liste',
         notFoundTitle: 'Séance introuvable',

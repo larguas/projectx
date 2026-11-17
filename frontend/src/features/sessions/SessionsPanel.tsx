@@ -1,5 +1,6 @@
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Activity, AlertTriangle, FilterX } from 'lucide-react'
+import { Activity, AlertTriangle, FilterX, Plus } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 
@@ -25,6 +26,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 
 import { formatDateTime, formatDuration } from './format'
+import { SessionCreateDialog } from './SessionCreateDialog'
 import {
   listSessions,
   type SessionListRow,
@@ -54,6 +56,9 @@ const TYPES: readonly SessionType[] = ['training', 'calibration', 'test']
 export function SessionsPanel() {
   const { t, i18n } = useTranslation()
   const isDesktop = useMediaQuery('(min-width: 640px)')
+
+  // Formulaire « Nouvelle séance » (planification web).
+  const [createOpen, setCreateOpen] = useState(false)
 
   // Filtres + pagination synchronisés avec l'URL (`?athlete=…&status=…&page=…`).
   const [searchParams, setSearchParams] = useSearchParams()
@@ -98,6 +103,12 @@ export function SessionsPanel() {
         eyebrow={t('sessions.eyebrow')}
         title={t('sessions.title')}
         description={t('sessions.description')}
+        actions={
+          <Button onClick={() => setCreateOpen(true)}>
+            <Plus className="size-4" aria-hidden />
+            {t('sessions.create.button')}
+          </Button>
+        }
       />
 
       <SessionFilters
@@ -184,6 +195,8 @@ export function SessionsPanel() {
           )}
         </CardContent>
       </Card>
+
+      <SessionCreateDialog open={createOpen} onOpenChange={setCreateOpen} />
     </div>
   )
 }
