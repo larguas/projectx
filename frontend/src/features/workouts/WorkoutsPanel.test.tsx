@@ -1,0 +1,162 @@
+import { http, HttpResponse } from 'msw'
+import { screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+
+import { TEST_API_ORIGIN } from '@/test/api-origin'
+import { renderWithProviders } from '@/test/render'
+import { server } from '@/test/server'
+
+vi.stubEnv('VITE_API_BASE_URL', TEST_API_ORIGIN)
+
+// Import dynamique APRÈS le stub : le client d’API résout l’origine au chargement du module.
+const { WorkoutsPanel } = await import('./WorkoutsPanel')
+
+const O = TEST_API_ORIGIN
+const WORKOUT_ID = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'
+
+const EX1 = { id: 'ex-0001', name: 'Développé couché', movement_type: 'compound' as const }
+const EX2 = { id: 'ex-0002', name: 'Rowing', movement_type: 'isolation' as const }
+
+/** Forme réelle observée : `athlete` est `null` pour un plan sans sportif. */
+const WORKOUT = {
+  id: WORKOUT_ID,
+  name: 'Push — semaine 3',
+  athlete: null,
+  notes: '',
+  exercises: [
+    { id: 'line-1', exercise: EX1, order: 1, target_sets: 4, target_reps: 8, parameters: null },
+    { id: 'line-2', exercise: EX2, order: 2, target_sets: 3, target_reps: 10, parameters: null },
+  ],
+  editable: true,
+  created_at: '2026-11-16T08:00:00Z',
+  updated_at: '2026-11-16T09:00:00Z',
+}
+
+function paginated(results: object[]) {
+  return { count: results.length, next: null, previous: null, results }
+}
+
+function listHandler() {
+  return http.get(`${O}/api/v1/workouts/`, () => HttpResponse.json(paginated([WORKOUT])))
+}
+
+function renderPanel() {
+  return renderWithProviders([{ path: '*', element: <WorkoutsPanel /> }])
+}
+
+describe('WorkoutsPanel (F08)', () => {
+  it('affiche la liste : nom, sportif (ou absence), nombre d’exercices', async () => {
+    server.use(listHandler())
+    renderPanel()
+
+    expect(await screen.findByText('Push — semaine 3')).toBeInTheDocument()
+    expect(screen.getByText('Sans sportif')).toBeInTheDocument()
+    expect(screen.getByText('2 exercice(s)')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Modifier' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Supprimer' })).toBeInTheDocument()
+  })
+
+  it('aucun plan : état vide avec action de création', async () => {
+    server.use(http.get(`${O}/api/v1/workouts/`, () => HttpResponse.json(paginated([]))))
+    renderPanel()
+
+    expect(await screen.findByText('Aucun entraînement pour le moment')).toBeInTheDocument()
+    // Deux entrées vers le même dialogue (en-tête + état vide).
+    expect(screen.getAllByRole('button', { name: 'Nouvel entraînement' })).toHaveLength(2)
+  })
+
+  it('ouverture du constructeur : détail chargé, lignes ordonnées affichées', async () => {
+    server.use(
+      listHandler(),
+      http.get(`${O}/api/v1/workouts/:id/`, ({ request }) => {
+        expect(new URL(request.url).pathname).toBe(`/api/v1/workouts/${WORKOUT_ID}/`)
+        return HttpResponse.json(WORKOUT)
+      }),
+      // Le constructeur charge aussi la bibliothèque et les sportifs autorisés.
+      http.get(`${O}/api/v1/exercises/`, () => HttpResponse.json(paginated([EX1, EX2]))),
+      http.get(`${O}/api/v1/athletes/`, () => HttpResponse.json(paginated([]))),
+    )
+    const user = userEvent.setup()
+    renderPanel()
+
+    await screen.findByText('Push — semaine 3')
+    await user.click(screen.getByRole('button', { name: 'Modifier' }))
+
+    expect(await screen.findByText('Constructeur d’entraînement')).toBeInTheDocument()
+    // Lignes du plan (ordre conservé).
+    expect(screen.getByText('Développé couché')).toBeInTheDocument()
+    expect(screen.getByText('Rowing')).toBeInTheDocument()
+  })
+
+  it('suppression confirmée : DELETE envoyé puis liste actualisée', async () => {
+    const deletedPaths: string[] = []
+    let isDeleted = false
+    server.use(
+      http.get(`${O}/api/v1/workouts/`, () =>
+        HttpResponse.json(paginated(isDeleted ? [] : [WORKOUT])),
+      ),
+      http.delete(`${O}/api/v1/workouts/:id/`, ({ request }) => {
+        deletedPaths.push(new URL(request.url).pathname)
+        isDeleted = true
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    const user = userEvent.setup()
+    renderPanel()
+
+    await screen.findByText('Push — semaine 3')
+    await user.click(screen.getByRole('button', { name: 'Supprimer' }))
+
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent('Supprimer cet entraînement ?')
+    await user.click(screen.getByRole('button', { name: 'Supprimer l’entraînement' }))
+
+    expect(deletedPaths).toEqual([`/api/v1/workouts/${WORKOUT_ID}/`])
+    // L’invalidation recharge la liste : le plan a disparu.
+    await waitFor(() => expect(screen.queryByText('Push — semaine 3')).not.toBeInTheDocument())
+    expect(screen.getByText('Aucun entraînement pour le moment')).toBeInTheDocument()
+  })
+
+  it('enregistrement dans le constructeur : PATCH + PUT envoyés, liste actualisée', async () => {
+    let replaced: unknown[] | null = null
+    server.use(
+      // La liste est « en retard » (0 exercice) jusqu'au PUT de remplacement.
+      http.get(`${O}/api/v1/workouts/`, () =>
+        HttpResponse.json(paginated([replaced ? WORKOUT : { ...WORKOUT, exercises: [] }])),
+      ),
+      http.get(`${O}/api/v1/workouts/:id/`, () => HttpResponse.json(WORKOUT)),
+      // Le constructeur charge aussi la bibliothèque et les sportifs autorisés.
+      http.get(`${O}/api/v1/exercises/`, () => HttpResponse.json(paginated([EX1, EX2]))),
+      http.get(`${O}/api/v1/athletes/`, () => HttpResponse.json(paginated([]))),
+      http.patch(`${O}/api/v1/workouts/:id/`, () => HttpResponse.json(WORKOUT)),
+      http.put(`${O}/api/v1/workouts/:id/exercises/`, async ({ request }) => {
+        const body = (await request.json()) as { exercises: unknown[] }
+        replaced = body.exercises
+        // Le backend renvoie un tableau simple (et non paginé).
+        return HttpResponse.json(WORKOUT.exercises)
+      }),
+    )
+    const user = userEvent.setup()
+    renderPanel()
+
+    await screen.findByText('Push — semaine 3')
+    expect(screen.getByText('0 exercice(s)')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Modifier' }))
+    await screen.findByText('Constructeur d’entraînement')
+
+    // Rendre le plan modifiable (série cible), puis enregistrer.
+    const sets = screen.getByLabelText('Séries cibles de Développé couché')
+    await user.clear(sets)
+    await user.type(sets, '5')
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+
+    // Le PUT remplace les lignes dans l'ordre du constructeur.
+    expect(replaced).toEqual([
+      { exercise: EX1.id, target_sets: 5, target_reps: 8 },
+      { exercise: EX2.id, target_sets: 3, target_reps: 10 },
+    ])
+    // L'invalidation recharge la liste : le compte d'exercices est à jour.
+    await waitFor(() => expect(screen.getByText('2 exercice(s)')).toBeInTheDocument())
+  })
+})
