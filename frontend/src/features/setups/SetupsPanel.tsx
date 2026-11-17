@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { LayoutGrid, Lock, Plus } from 'lucide-react'
+import { LayoutGrid, Lock, Plus, Users } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
@@ -10,7 +10,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 
 import { findOwnProfile } from '@/features/athletes/athleteApi'
 import { useAthleteAccess } from '@/features/athletes/useAthleteAccess'
@@ -47,7 +47,12 @@ export function SetupsPanel() {
 
   // Sportif cible : l'athlète actif (coach) ou le propre profil (sportif).
   const activeAthleteId = useActiveAthleteStore((s) => s.activeAthleteId)
-  const { data: athletes } = useAuthorizedAthletes()
+  const {
+    data: athletes,
+    isPending: athletesPending,
+    isError: athletesError,
+    refetch: refetchAthletes,
+  } = useAuthorizedAthletes()
   const ownProfile = findOwnProfile(athletes ?? [])
   const access = useAthleteAccess()
   const targetAthleteId = activeAthleteId ?? ownProfile?.id ?? null
@@ -74,18 +79,6 @@ export function SetupsPanel() {
     enabled: targetAthleteId !== null,
   })
 
-  // Vue détail (le paramètre `setup` prime sur les onglets).
-  if (selectedSetupId !== null) {
-    return (
-      <SetupDetailPanel
-        setupId={selectedSetupId}
-        hasWrite={access.hasWrite}
-        onBack={() => setParam('setup', null)}
-        onNavigate={(id) => setParam('setup', id)}
-      />
-    )
-  }
-
   const setups = data?.results ?? []
 
   return (
@@ -104,124 +97,159 @@ export function SetupsPanel() {
         }
       />
 
-      <Tabs
-        value={view}
-        onValueChange={(value) => setParam('view', value === 'list' ? null : value)}
-      >
-        <TabsList className="w-fit">
-          <TabsTrigger value="list">{t('setups.tab.placements')}</TabsTrigger>
-          <TabsTrigger value="compare">{t('setups.tab.compare')}</TabsTrigger>
-          <TabsTrigger value="calibrations">{t('setups.tab.calibrations')}</TabsTrigger>
-        </TabsList>
+      {/* Le paramètre `setup` prime sur les onglets (détail en pleine page). */}
+      {selectedSetupId !== null ? (
+        <SetupDetailPanel
+          setupId={selectedSetupId}
+          hasWrite={access.hasWrite}
+          onBack={() => setParam('setup', null)}
+          onNavigate={(id) => setParam('setup', id)}
+        />
+      ) : (
+        <Tabs
+          value={view}
+          onValueChange={(value) => setParam('view', value === 'list' ? null : value)}
+        >
+          <TabsList className="w-fit">
+            <TabsTrigger value="list">{t('setups.tab.placements')}</TabsTrigger>
+            <TabsTrigger value="compare">{t('setups.tab.compare')}</TabsTrigger>
+            <TabsTrigger value="calibrations">{t('setups.tab.calibrations')}</TabsTrigger>
+          </TabsList>
 
-        {view === 'list' ? (
-          <Card className="mt-4">
-            <CardContent className="space-y-4 pt-6">
-              <p className="text-sm text-muted-foreground" aria-live="polite">
-                {t('setups.count', { count: data?.count ?? 0 })}
-              </p>
+          <TabsContent value="list">
+            <Card>
+              <CardContent className="space-y-4 pt-6">
+                <p className="text-sm text-muted-foreground" aria-live="polite">
+                  {t('setups.count', { count: data?.count ?? 0 })}
+                </p>
 
-              {isError ? (
-                <div role="alert" className="flex flex-col items-center gap-3 py-10 text-center">
-                  <p className="text-sm font-medium">{t('errorState.defaultTitle')}</p>
-                  <p className="max-w-sm text-sm text-muted-foreground">
-                    {t('errorState.defaultMessage')}
-                  </p>
-                  <Button variant="secondary" size="sm" onClick={() => void refetch()}>
-                    {t('common.retry')}
-                  </Button>
-                </div>
-              ) : isPending || targetAthleteId === null ? (
-                <div className="space-y-3" aria-busy data-testid="setups-loading">
-                  {[0, 1, 2].map((row) => (
-                    <Skeleton key={row} className="h-16 w-full rounded-xl" />
-                  ))}
-                </div>
-              ) : setups.length === 0 ? (
-                <div className="flex flex-col items-center gap-2 py-10 text-center">
-                  <LayoutGrid className="size-8 text-muted-foreground/60" aria-hidden />
-                  <p className="text-sm font-medium">{t('setups.emptyTitle')}</p>
-                  <p className="max-w-sm text-sm text-muted-foreground">
-                    {t('setups.emptyMessage')}
-                  </p>
-                  {access.hasWrite && targetAthleteId !== null ? (
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      className="mt-2"
-                      onClick={() => setCreateOpen(true)}
-                    >
-                      {t('setups.newSetup')}
+                {isError ? (
+                  <div role="alert" className="flex flex-col items-center gap-3 py-10 text-center">
+                    <p className="text-sm font-medium">{t('errorState.defaultTitle')}</p>
+                    <p className="max-w-sm text-sm text-muted-foreground">
+                      {t('errorState.defaultMessage')}
+                    </p>
+                    <Button variant="secondary" size="sm" onClick={() => void refetch()}>
+                      {t('common.retry')}
                     </Button>
-                  ) : null}
-                </div>
-              ) : (
-                <>
-                  <ul className="grid gap-3 sm:grid-cols-2">
-                    {setups.map((setup) => (
-                      <li key={setup.id}>
-                        <Link
-                          to={`?setup=${setup.id}`}
-                          className="block rounded-xl border border-border/70 bg-muted/20 p-4 transition-colors hover:border-border hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-ring"
-                        >
-                          <div className="flex items-start justify-between gap-3">
-                            <p className="min-w-0 truncate text-sm font-medium">{setup.name}</p>
-                            {setup.is_used ? (
-                              <Badge variant="secondary" className="shrink-0">
-                                <Lock className="size-3" aria-hidden />
-                                {t('setups.frozen')}
-                              </Badge>
-                            ) : null}
-                          </div>
-                          <p className="mt-0.5 text-xs text-muted-foreground">
-                            {t('setups.version', { version: setup.version })}
-                          </p>
-                          <dl className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                            <DetailLevelBadge setup={setup} />
-                            <span>
-                              {t('setups.channelCount', { count: setup.channels.length })}
-                            </span>
-                          </dl>
-                        </Link>
-                      </li>
+                  </div>
+                ) : athletesPending || (targetAthleteId !== null && isPending) ? (
+                  <div className="space-y-3" aria-busy data-testid="setups-loading">
+                    {[0, 1, 2].map((row) => (
+                      <Skeleton key={row} className="h-16 w-full rounded-xl" />
                     ))}
-                  </ul>
-
-                  {data.next ? (
-                    <div className="flex justify-center">
+                  </div>
+                ) : targetAthleteId === null ? (
+                  // Sans athlète cible la requête est désactivée (isPending resterait
+                  // vrai à jamais) : état vide dédié plutôt que squelette éternel.
+                  athletesError ? (
+                    <div
+                      role="alert"
+                      className="flex flex-col items-center gap-3 py-10 text-center"
+                    >
+                      <p className="text-sm font-medium">{t('errorState.defaultTitle')}</p>
+                      <p className="max-w-sm text-sm text-muted-foreground">
+                        {t('errorState.defaultMessage')}
+                      </p>
+                      <Button variant="secondary" size="sm" onClick={() => void refetchAthletes()}>
+                        {t('common.retry')}
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col items-center gap-2 py-10 text-center">
+                      <Users className="size-8 text-muted-foreground/60" aria-hidden />
+                      <p className="text-sm font-medium">{t('setups.selectAthleteTitle')}</p>
+                      <p className="max-w-sm text-sm text-muted-foreground">
+                        {t('setups.selectAthleteMessage')}
+                      </p>
+                    </div>
+                  )
+                ) : setups.length === 0 ? (
+                  <div className="flex flex-col items-center gap-2 py-10 text-center">
+                    <LayoutGrid className="size-8 text-muted-foreground/60" aria-hidden />
+                    <p className="text-sm font-medium">{t('setups.emptyTitle')}</p>
+                    <p className="max-w-sm text-sm text-muted-foreground">
+                      {t('setups.emptyMessage')}
+                    </p>
+                    {access.hasWrite && targetAthleteId !== null ? (
                       <Button
                         variant="secondary"
                         size="sm"
-                        onClick={() => setParam('page', String(page + 1))}
+                        className="mt-2"
+                        onClick={() => setCreateOpen(true)}
                       >
-                        {t('common.nextPage')}
+                        {t('setups.newSetup')}
                       </Button>
-                    </div>
-                  ) : null}
-                </>
-              )}
-            </CardContent>
-          </Card>
-        ) : null}
+                    ) : null}
+                  </div>
+                ) : (
+                  <>
+                    <ul className="grid gap-3 sm:grid-cols-2">
+                      {setups.map((setup) => (
+                        <li key={setup.id}>
+                          <Link
+                            to={`?setup=${setup.id}`}
+                            className="block rounded-xl border border-border/70 bg-muted/20 p-4 transition-colors hover:border-border hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-ring"
+                          >
+                            <div className="flex items-start justify-between gap-3">
+                              <p className="min-w-0 truncate text-sm font-medium">{setup.name}</p>
+                              {setup.is_used ? (
+                                <Badge variant="secondary" className="shrink-0">
+                                  <Lock className="size-3" aria-hidden />
+                                  {t('setups.frozen')}
+                                </Badge>
+                              ) : null}
+                            </div>
+                            <p className="mt-0.5 text-xs text-muted-foreground">
+                              {t('setups.version', { version: setup.version })}
+                            </p>
+                            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                              <DetailLevelBadge setup={setup} />
+                              <span>
+                                {t('setups.channelCount', { count: setup.channels.length })}
+                              </span>
+                            </div>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
 
-        {view === 'compare' ? (
-          <CompareView
-            setups={setups}
-            isPending={isPending}
-            valueA={searchParams.get('a')}
-            valueB={searchParams.get('b')}
-            onParam={(key, value) => setParam(key, value)}
-          />
-        ) : null}
+                    {data?.next ? (
+                      <div className="flex justify-center">
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => setParam('page', String(page + 1))}
+                        >
+                          {t('common.nextPage')}
+                        </Button>
+                      </div>
+                    ) : null}
+                  </>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
 
-        {view === 'calibrations' ? (
-          <CalibrationsSection
-            athleteId={targetAthleteId}
-            hasWrite={access.hasWrite}
-            setups={setups}
-          />
-        ) : null}
-      </Tabs>
+          <TabsContent value="compare">
+            <CompareView
+              setups={setups}
+              isPending={isPending}
+              valueA={searchParams.get('a')}
+              valueB={searchParams.get('b')}
+              onParam={(key, value) => setParam(key, value)}
+            />
+          </TabsContent>
+
+          <TabsContent value="calibrations">
+            <CalibrationsSection
+              athleteId={targetAthleteId}
+              hasWrite={access.hasWrite}
+              setups={setups}
+            />
+          </TabsContent>
+        </Tabs>
+      )}
 
       {targetAthleteId !== null ? (
         <SetupCreateDialog

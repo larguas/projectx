@@ -1211,6 +1211,9 @@ export const fr = {
       emptyTitle: 'Aucun placement déclaré',
       emptyMessage:
         'Déclarez le placement des électrodes de ce sportif : il sera réutilisé par les séances suivantes.',
+      selectAthleteTitle: 'Aucun athlète sélectionné',
+      selectAthleteMessage:
+        'Choisissez un athlète dans la barre supérieure pour afficher ses placements et ses calibrations.',
       frozen: 'Figé',
       version: 'Version {{version}}',
       channelCount: '{{count}} canal(s)',

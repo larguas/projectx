@@ -112,7 +112,7 @@ export function CalibrationsSection({ athleteId, hasWrite, setups }: Calibration
   const calibrations = data?.results ?? []
 
   return (
-    <Card className="mt-4">
+    <Card>
       <CardContent className="space-y-4 pt-6">
         <div role="note" className="rounded-lg bg-muted/40 p-3 text-sm text-muted-foreground">
           {t('setups.calibrations.explainer')}

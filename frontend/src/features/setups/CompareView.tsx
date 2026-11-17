@@ -58,7 +58,7 @@ export function CompareView({ setups, isPending, valueA, valueB, onParam }: Comp
     `${setup.name} — ${t('setups.version', { version: setup.version })}`
 
   return (
-    <Card className="mt-4">
+    <Card>
       <CardContent className="space-y-5 pt-6">
         <p className="text-sm text-muted-foreground">{t('setups.compareHint')}</p>
 

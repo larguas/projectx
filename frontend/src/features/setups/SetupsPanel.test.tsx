@@ -193,6 +193,20 @@ describe('SetupsPanel (F09)', () => {
     expect(dialog).toHaveTextContent('Nouveau placement')
   })
 
+  it('sans athlète cible : état vide dédié, pas de squelette éternel', async () => {
+    // Coach sans athlète actif et sans propre profil dans la liste : la requête
+    // des setups est désactivée (isPending resterait vrai à jamais) — l'état
+    // vide doit s'afficher plutôt qu'un squelette en attente d'une requête qui
+    // ne partira jamais.
+    mockTargetAthlete([SHARED_PROFILE])
+    mockMuscleCatalog()
+    mockDevices()
+    renderPanel()
+
+    expect(await screen.findByText('Aucun athlète sélectionné')).toBeInTheDocument()
+    expect(screen.queryByTestId('setups-loading')).not.toBeInTheDocument()
+  })
+
   it('coach en lecture seule : aucune action de création', async () => {
     useActiveAthleteStore.setState({ activeAthleteId: SHARED_ID })
     mockTargetAthlete([OWN_PROFILE, SHARED_PROFILE], [grant(SHARED_ID, ['setups:read'])])

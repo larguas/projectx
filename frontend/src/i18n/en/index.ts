@@ -1188,6 +1188,9 @@ export const en: { translation: Translation } = {
       emptyTitle: 'No placement declared',
       emptyMessage:
         'Declare this athlete’s electrode placement: it will be reused by later sessions.',
+      selectAthleteTitle: 'No athlete selected',
+      selectAthleteMessage:
+        'Select an athlete in the top bar to view their placements and calibrations.',
       frozen: 'Frozen',
       version: 'Version {{version}}',
       channelCount: '{{count}} channel(s)',
