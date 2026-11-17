@@ -317,11 +317,16 @@ def ensure_grant(athlete_token: str, coach_token: str, athlete_id: str, coach_pr
         )
     status, body = http("GET", "/api/v1/access-grants/", token=athlete_token)
     expect(status, body, "liste des autorisations")
+    # Un grant révoqué ne compte pas comme « déjà présent » : le backend
+    # autorise la création d'un nouveau grant pour ce bénéficiaire (le conflit
+    # n'est levé que par les grants non révoqués).
     grant = next(
         (
             g
             for g in list_items(body)
-            if g.get("grantee_type") == "coach" and g.get("grantee_coach_id") == coach_id
+            if g.get("grantee_type") == "coach"
+            and g.get("grantee_coach_id") == coach_id
+            and g.get("status") != "revoked"
         ),
         None,
     )
