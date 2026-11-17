@@ -118,11 +118,15 @@ export const queryKeys = {
       [...queryKeys.sessions.all, 'list', page, JSON.stringify(filters ?? {})] as const,
     /** Détail d'une séance (`GET /sessions/{id}/`). */
     detail: (id: string) => [...queryKeys.sessions.all, 'detail', id] as const,
-    /** Annotations d'une séance : liste paginée triée par `offset_ms`. */
-    annotations: (sessionId: string, page: number) =>
-      [...queryKeys.sessions.all, sessionId, 'annotations', page] as const,
+    /**
+     * Annotations d'une séance : `useInfiniteQuery` trié par `offset_ms`
+     * (TanStack Query ajoute les pages à la clé lui-même).
+     */
+    annotations: (sessionId: string) =>
+      [...queryKeys.sessions.all, sessionId, 'annotations'] as const,
     /** Placement de la dernière séance d'un sportif (`GET /athletes/{id}/sessions/suggested-setup/`). */
-    suggestedSetup: (athleteId: string) => [...queryKeys.sessions.all, 'suggested-setup', athleteId] as const,
+    suggestedSetup: (athleteId: string) =>
+      [...queryKeys.sessions.all, 'suggested-setup', athleteId] as const,
   },
   placementGuides: {
     all: ['placement-guides'] as const,

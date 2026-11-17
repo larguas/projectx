@@ -24,6 +24,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 
+import { formatDateTime, formatDuration } from './format'
 import {
   listSessions,
   type SessionListRow,
@@ -487,27 +488,4 @@ function SetupCell({ session, t }: { session: SessionListRow; t: TFunction }) {
       {session.setup.name} · {t('sessions.version', { version: session.setup.version })}
     </span>
   )
-}
-
-function formatDateTime(value: string, locale: string): string {
-  try {
-    return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(
-      new Date(value),
-    )
-  } catch {
-    return value
-  }
-}
-
-/** Durée `started_at` → `ended_at` ; « — » tant que la séance n'est pas terminée. */
-function formatDuration(startedAt: string | null, endedAt: string | null, t: TFunction): string {
-  if (!startedAt || !endedAt) return '—'
-  const ms = new Date(endedAt).getTime() - new Date(startedAt).getTime()
-  if (Number.isNaN(ms) || ms < 0) return '—'
-
-  const totalMinutes = Math.round(ms / 60_000)
-  const hours = Math.floor(totalMinutes / 60)
-  const minutes = totalMinutes % 60
-  if (hours > 0) return t('sessions.duration.hours', { h: hours, m: minutes })
-  return t('sessions.duration.minutes', { m: minutes })
 }

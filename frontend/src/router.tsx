@@ -94,6 +94,9 @@ const SetupsPage = lazy(() =>
 const SessionsPage = lazy(() =>
   import('@/pages/app/SessionsPage').then((m) => ({ default: m.SessionsPage })),
 )
+const SessionsDetailPage = lazy(() =>
+  import('@/pages/app/SessionsDetailPage').then((m) => ({ default: m.SessionsDetailPage })),
+)
 
 /** Routes publiques du site vitrine (F04) : en-tête et pied de page partagés. */
 const marketingRoutes: RouteObject[] = [
@@ -184,6 +187,7 @@ const appRoutes: RouteObject[] = [
       { path: 'setups', element: <SetupsPage /> },
       // Séances : liste filtrable + détail à onglets (F10).
       { path: 'sessions', element: <SessionsPage /> },
+      { path: 'sessions/:id', element: <SessionsDetailPage /> },
       // Paramètres du compte (F06) : coque partagée + sections en différé.
       {
         path: 'settings',

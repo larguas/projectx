@@ -1,0 +1,306 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ArrowLeft, BrainCircuit, LineChart, Play, Square, XCircle } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router'
+import { toast } from 'sonner'
+import { useTranslation } from 'react-i18next'
+import { useState } from 'react'
+
+import { ApiError } from '@/api/client'
+import { queryKeys } from '@/api/queryKeys'
+import { authErrorMessage } from '@/features/authentication/authErrors'
+import { athleteDisplayName } from '@/features/athletes/athleteDisplay'
+import { EmptyState } from '@/components/EmptyState'
+import { ErrorState } from '@/components/ErrorState'
+import { StatusBadge } from '@/components/StatusBadge'
+import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+
+import { formatDateTime } from './format'
+import { AnnotationsTab } from './detail/AnnotationsTab'
+import { FeaturePlaceholder } from './detail/FeaturePlaceholder'
+import { IntegrityTab } from './detail/IntegrityTab'
+import { SummaryTab } from './detail/SummaryTab'
+import { cancelSession, completeSession, getSession, startSession } from './sessionApi'
+
+/** Onglets du détail (F10) ; Analyse/Signaux sont des emplacements pour F11/F12. */
+const TABS = ['summary', 'analysis', 'signals', 'annotations', 'integrity'] as const
+type TabId = (typeof TABS)[number]
+
+/** Actions d'état possibles par statut (`created → recording | cancelled`, …). */
+function actionsForStatus(status: string): Array<'start' | 'complete' | 'cancel'> {
+  switch (status) {
+    case 'created':
+      return ['start', 'cancel']
+    case 'recording':
+      return ['complete', 'cancel']
+    default:
+      return []
+  }
+}
+
+/**
+ * Détail d'une séance (F10) : métadonnées, actions d'état avec confirmation,
+ * onglets à chargement différé. Les transitions invalides renvoyées par le
+ * backend (`409`) sont expliquées à l'utilisateur.
+ */
+export function SessionDetailPanel({ sessionId }: { sessionId: string }) {
+  const { t, i18n } = useTranslation()
+  const queryClient = useQueryClient()
+  const locale = i18n.resolvedLanguage ?? 'fr'
+
+  // Onglet synchronisé avec l'URL (`?tab=…`) : partageable.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const rawTab = searchParams.get('tab')
+  const activeTab: TabId = (TABS as readonly string[]).includes(rawTab ?? '')
+    ? (rawTab as TabId)
+    : 'summary'
+  const setTab = (value: TabId) => {
+    const params = new URLSearchParams(searchParams)
+    if (value === 'summary') params.delete('tab')
+    else params.set('tab', value)
+    setSearchParams(params)
+  }
+
+  const [pendingAction, setPendingAction] = useState<'start' | 'complete' | 'cancel' | null>(null)
+
+  const sessionQuery = useQuery({
+    queryKey: queryKeys.sessions.detail(sessionId),
+    queryFn: () => getSession(sessionId),
+  })
+
+  const actionMutation = useMutation({
+    mutationFn: (action: 'start' | 'complete' | 'cancel') => {
+      switch (action) {
+        case 'start':
+          return startSession(sessionId)
+        case 'complete':
+          return completeSession(sessionId)
+        case 'cancel':
+          return cancelSession(sessionId)
+      }
+    },
+    onSuccess: () => {
+      toast(t('sessions.detail.confirm.done'))
+      setPendingAction(null)
+      // Le statut change : la liste (et le détail) sont rafraîchis.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.sessions.all })
+    },
+    onError: (error) => {
+      if (error instanceof ApiError && error.status === 409) {
+        toast.error(t('sessions.detail.errors.conflict'))
+      } else if (error instanceof ApiError && error.status === 403) {
+        toast.error(t('sessions.detail.errors.forbidden'))
+      } else {
+        toast.error(
+          authErrorMessage(error, {
+            network: t('auth.errors.network'),
+            fallback: t('auth.errors.server'),
+          }),
+        )
+      }
+    },
+  })
+
+  if (sessionQuery.isPending) {
+    return (
+      <div className="space-y-6" aria-busy>
+        <Skeleton className="h-5 w-40" />
+        <Skeleton className="h-9 w-72 max-w-full" />
+        <Skeleton className="h-5 w-56" />
+        <Skeleton className="h-10 w-full max-w-xl rounded-full" />
+        <Skeleton className="h-64 w-full rounded-xl" />
+      </div>
+    )
+  }
+
+  if (sessionQuery.isError) {
+    const notFound = sessionQuery.error instanceof ApiError && sessionQuery.error.status === 404
+    return (
+      <div className="space-y-6">
+        <BackLink />
+        {notFound ? (
+          <EmptyState
+            title={t('sessions.detail.notFoundTitle')}
+            message={t('sessions.detail.notFoundMessage')}
+            actionLabel={t('sessions.detail.back')}
+            onAction={() => {
+              window.history.back()
+            }}
+          />
+        ) : (
+          <ErrorState onRetry={() => void sessionQuery.refetch()} />
+        )}
+      </div>
+    )
+  }
+
+  const session = sessionQuery.data
+  const title =
+    session.exercise?.name ??
+    session.workout?.name ??
+    t('sessions.detail.titleFallback', { date: formatDateTime(session.created_at, locale) })
+  const actions = session.editable ? actionsForStatus(session.status) : []
+
+  return (
+    <div className="space-y-6">
+      <BackLink />
+
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0 space-y-2">
+          <h1 className="truncate text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h1>
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+            <StatusBadge kind="session" status={session.status} />
+            <span>{athleteDisplayName(session.athlete)}</span>
+            <span aria-hidden>·</span>
+            <span>{t(`sessions.types.${session.session_type}`)}</span>
+          </p>
+        </div>
+
+        {actions.length > 0 ? (
+          <div className="flex shrink-0 flex-wrap gap-2">
+            {actions.includes('start') ? (
+              <Button onClick={() => setPendingAction('start')}>
+                <Play className="size-4" aria-hidden />
+                {t('sessions.detail.actions.start')}
+              </Button>
+            ) : null}
+            {actions.includes('complete') ? (
+              <Button onClick={() => setPendingAction('complete')}>
+                <Square className="size-4" aria-hidden />
+                {t('sessions.detail.actions.complete')}
+              </Button>
+            ) : null}
+            {actions.includes('cancel') ? (
+              <Button variant="destructive" onClick={() => setPendingAction('cancel')}>
+                <XCircle className="size-4" aria-hidden />
+                {t('sessions.detail.actions.cancel')}
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+
+      <Tabs value={activeTab} onValueChange={(value) => setTab(value as TabId)}>
+        <TabsList aria-label={t('sessions.detail.tabs.ariaLabel')}>
+          {TABS.map((tab) => (
+            <TabsTrigger key={tab} value={tab}>
+              {t(`sessions.detail.tabs.${tab}`)}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+
+        {/* Chargement différé : seul l'onglet actif est monté. */}
+        {activeTab === 'summary' ? (
+          <TabsContent value="summary">
+            <SummaryTab session={session} />
+          </TabsContent>
+        ) : null}
+        {activeTab === 'analysis' ? (
+          <TabsContent value="analysis">
+            <FeaturePlaceholder
+              icon={BrainCircuit}
+              title={t('sessions.placeholders.analysisTitle')}
+              message={t('sessions.placeholders.analysisMessage')}
+            />
+          </TabsContent>
+        ) : null}
+        {activeTab === 'signals' ? (
+          <TabsContent value="signals">
+            <FeaturePlaceholder
+              icon={LineChart}
+              title={t('sessions.placeholders.signalsTitle')}
+              message={t('sessions.placeholders.signalsMessage')}
+            />
+          </TabsContent>
+        ) : null}
+        {activeTab === 'annotations' ? (
+          <TabsContent value="annotations">
+            <AnnotationsTab sessionId={sessionId} session={session} />
+          </TabsContent>
+        ) : null}
+        {activeTab === 'integrity' ? (
+          <TabsContent value="integrity">
+            <IntegrityTab />
+          </TabsContent>
+        ) : null}
+      </Tabs>
+
+      <ActionConfirmationDialog
+        action={pendingAction}
+        isPending={actionMutation.isPending}
+        onCancel={() => setPendingAction(null)}
+        onConfirm={(action) => void actionMutation.mutateAsync(action).catch(() => undefined)}
+      />
+    </div>
+  )
+}
+
+function BackLink() {
+  const { t } = useTranslation()
+  return (
+    <Link
+      to="/app/sessions"
+      className="inline-flex items-center gap-1.5 text-sm text-muted-foreground underline-offset-4 hover:underline hover:text-foreground focus-visible:outline-2"
+    >
+      <ArrowLeft className="size-4" aria-hidden />
+      {t('sessions.detail.back')}
+    </Link>
+  )
+}
+
+interface ActionConfirmationDialogProps {
+  action: 'start' | 'complete' | 'cancel' | null
+  isPending: boolean
+  onCancel: () => void
+  onConfirm: (action: 'start' | 'complete' | 'cancel') => void
+}
+
+/** Confirmation avant chaque action d'état (le backend reste l'autorité). */
+function ActionConfirmationDialog({
+  action,
+  isPending,
+  onCancel,
+  onConfirm,
+}: ActionConfirmationDialogProps) {
+  const { t } = useTranslation()
+  if (!action) return null
+
+  const confirmKey = action === 'start' ? 'start' : action === 'complete' ? 'complete' : 'cancel'
+
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onCancel()
+      }}
+    >
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{t(`sessions.detail.confirm.${confirmKey}Title`)}</DialogTitle>
+          <DialogDescription>{t(`sessions.detail.confirm.${confirmKey}Message`)}</DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button variant="ghost" onClick={onCancel}>
+            {t('common.close')}
+          </Button>
+          <Button
+            variant={action === 'cancel' ? 'destructive' : 'default'}
+            disabled={isPending}
+            onClick={() => onConfirm(action)}
+          >
+            {t(`sessions.detail.actions.${action}`)}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
