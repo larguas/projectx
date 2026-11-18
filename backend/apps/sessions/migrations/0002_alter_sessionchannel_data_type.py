@@ -4,15 +4,25 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('training_sessions', '0001_initial'),
+        ("training_sessions", "0001_initial"),
     ]
 
     operations = [
         migrations.AlterField(
-            model_name='sessionchannel',
-            name='data_type',
-            field=models.CharField(choices=[('emg_raw', 'EMG brut'), ('emg_rectified', 'EMG rectifié'), ('emg_envelope', 'Enveloppe EMG'), ('imu_accel', 'Accéléromètre'), ('imu_gyro', 'Gyroscope')], default='emg_raw', max_length=16, verbose_name='type de donnée'),
+            model_name="sessionchannel",
+            name="data_type",
+            field=models.CharField(
+                choices=[
+                    ("emg_raw", "EMG brut"),
+                    ("emg_rectified", "EMG rectifié"),
+                    ("emg_envelope", "Enveloppe EMG"),
+                    ("imu_accel", "Accéléromètre"),
+                    ("imu_gyro", "Gyroscope"),
+                ],
+                default="emg_raw",
+                max_length=16,
+                verbose_name="type de donnée",
+            ),
         ),
     ]

@@ -59,7 +59,9 @@ def parse_version(value: object) -> tuple[int, int]:
     """
     match = _VERSION_RE.match(str(value).strip())
     if match is None:
-        raise ValueError(f"Version de protocole invalide : {value!r} (format « majeure.minore » attendu).")
+        raise ValueError(
+            f"Version de protocole invalide : {value!r} (format « majeure.minore » attendu)."
+        )
     return int(match.group(1)), int(match.group(2))
 
 

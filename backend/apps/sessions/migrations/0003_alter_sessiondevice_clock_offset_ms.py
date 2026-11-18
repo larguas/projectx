@@ -4,15 +4,19 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('training_sessions', '0002_alter_sessionchannel_data_type'),
+        ("training_sessions", "0002_alter_sessionchannel_data_type"),
     ]
 
     operations = [
         migrations.AlterField(
-            model_name='sessiondevice',
-            name='clock_offset_ms',
-            field=models.IntegerField(blank=True, help_text='Offset estimé horloge appareil → serveur en ms (feature 07) : ``t_serveur ≈ t_appareil + clock_offset_ms``. Médiane de ``received_at - client_sent_at`` des blocs reçus, corrigée de la latence estimée — mis à jour pendant et à la fin de la séance.', null=True, verbose_name="décalage d'horloge (ms)"),
+            model_name="sessiondevice",
+            name="clock_offset_ms",
+            field=models.IntegerField(
+                blank=True,
+                help_text="Offset estimé horloge appareil → serveur en ms (feature 07) : ``t_serveur ≈ t_appareil + clock_offset_ms``. Médiane de ``received_at - client_sent_at`` des blocs reçus, corrigée de la latence estimée — mis à jour pendant et à la fin de la séance.",
+                null=True,
+                verbose_name="décalage d'horloge (ms)",
+            ),
         ),
     ]

@@ -168,9 +168,7 @@ RAW_SEGMENT_MAX_BYTES = env.int("RAW_SEGMENT_MAX_BYTES", default=8_388_608)  # 8
 
 # Taille maximale du corps de requête : le pire cas valide (blocs max × taille
 # max + marge JSON). Au-delà → 413 avant même le parsing.
-DATA_UPLOAD_MAX_MEMORY_SIZE = (
-    INGEST_MAX_BLOCKS_PER_REQUEST * (INGEST_MAX_BLOCK_BYTES + 4096) + 4096
-)
+DATA_UPLOAD_MAX_MEMORY_SIZE = INGEST_MAX_BLOCKS_PER_REQUEST * (INGEST_MAX_BLOCK_BYTES + 4096) + 4096
 
 LANGUAGE_CODE = "en-us"
 TIME_ZONE = "UTC"
