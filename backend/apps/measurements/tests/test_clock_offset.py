@@ -117,13 +117,18 @@ class TestClockOffsetDuringIngestion:
 
         assert SessionDevice.objects.get(session=session, device=device).clock_offset_ms is None
 
-    def test_relative_skew_between_devices(self, client, device):
+    def test_relative_skew_between_devices(self, client, device, settings):
         """Deux appareils dont l'un a une horloge en avance de 4200 ms.
 
         L'offset ABSOLU n'est pas observable (il mélange le décalage et la
         latence unidirectionnelle minimale) ; la DIFFÉRENCE entre les deux
         estimations doit retrouver le décalage relatif.
         """
+        # fsync coupé : l'écart relatif s'ancre sur l'intervalle de traitement
+        # entre les deux premiers blocs entrelacés (≈ 1 écriture fichier +
+        # quelques requêtes SQL). Un stall de fsync sous charge (VM de dev)
+        # ferait dépasser la tolérance sans rien dire de l'estimation d'horloge.
+        settings.RAW_STORE_FSYNC = False
         skewed = imu_device()
         session = setup_session(
             devices_channels={
@@ -162,9 +167,10 @@ class TestClockOffsetDuringIngestion:
         # blocs, donc sur le ``received_at`` du PREMIER bloc traité pour cet
         # appareil. Les deux flux étant entrelacés dans la même requête
         # (A0, B0, A1, …), les deux ancrages sont séparés d'un intervalle de
-        # traitement (≈ 200 ms observé en test) : l'erreur relative est bornée
-        # par cet intervalle. Le point du test est que chaque appareil suit sa
-        # propre horloge et que le décalage relatif de 4,2 s est retrouvé.
+        # traitement (quelques dizaines de ms sans fsync) : l'erreur relative
+        # est bornée par cet intervalle. Le point du test est que chaque
+        # appareil suit sa propre horloge et que le décalage relatif de 4,2 s
+        # est retrouvé.
         assert abs(delta - 4200) < 500, f"décalage relatif attendu ~4200 ms, obtenu {delta}"
 
     def test_reestimated_on_each_request(self, client, owner, device):
