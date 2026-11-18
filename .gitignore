@@ -71,6 +71,9 @@ db.sqlite3-journal
 # Media (photos de placement, images de guides) — écrit par le serveur dev.
 /backend/media/
 
+# Données brutes d'acquisition (segments + fichiers consolidés) — écrites par le serveur dev.
+/backend/raw/
+
 # Flask stuff:
 instance/
 .webassets-cache
