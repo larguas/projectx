@@ -7,6 +7,7 @@ de corps, tolérance de l'en-tête absent, et ``server_time`` sur les réponses
 JSON dictionnaires (y compris les erreurs).
 """
 
+import json
 from datetime import UTC, datetime
 
 import pytest
@@ -185,6 +186,30 @@ class TestServerTime:
 
         assert response.status_code == 400
         assert "server_time" in response.json()
+
+    def test_content_length_resynced_after_injection(self):
+        """Régression : ``CommonMiddleware`` fige ``Content-Length`` AVANT que le
+        middleware protocole n'ajoute ``server_time``. Sans resynchronisation, le
+        serveur tronque la réponse au premier Content-Length et brise le framing
+        keep-alive (httpx ``RemoteProtocolError: illegal status line``)."""
+        from django.http import HttpResponse
+
+        from core.middleware import _inject_into_json_dict
+
+        response = HttpResponse('{"a":1}', content_type="application/json")
+        # Ce que CommonMiddleware fait en amont du middleware protocole.
+        response.headers["Content-Length"] = str(len(response.content))
+        assert _inject_into_json_dict(response, "server_time", "t") is True
+        assert int(response["Content-Length"]) == len(response.content)
+
+    def test_api_response_content_length_matches_body(self, client):
+        """Sur le fil : la longueur annoncée égale la longueur réelle — le corps
+        complet (avec ``server_time``) est transmis, pas un tronçonnage."""
+        response = client.get("/api/v1/protocol/")
+        body = response.content
+        assert int(response["Content-Length"]) == len(body)
+        data = json.loads(body)  # JSON valide de bout en bout
+        assert "server_time" in data
 
     def test_not_injected_into_non_dict_json(self):
         """Liste JSON / corps non-JSON / streaming : le corps reste intact."""

@@ -65,6 +65,12 @@ def _inject_into_json_dict(response, key: str, value) -> bool:
         return False
     body[key] = value
     response.content = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    # ``CommonMiddleware`` (plus bas dans la chaîne) a déjà figé
+    # ``Content-Length`` sur l'ancien corps : on le resynchronise. Sinon le
+    # serveur tronque la réponse au premier Content-Length et brise le framing
+    # keep-alive des clients HTTP/1.1 (le client lit la fin du corps comme une
+    # ligne de statut — cf. httpx ``RemoteProtocolError``).
+    response.headers["Content-Length"] = str(len(response.content))
     return True
 
 
