@@ -74,6 +74,9 @@ db.sqlite3-journal
 # Données brutes d'acquisition (segments + fichiers consolidés) — écrites par le serveur dev.
 /backend/raw/
 
+# Rapport de charge généré par `make loadtest`.
+/scripts/data_simulator/loadtest-report.json
+
 # Flask stuff:
 instance/
 .webassets-cache
