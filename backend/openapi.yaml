@@ -3109,6 +3109,63 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/protocol/:
+    get:
+      operationId: protocol_info
+      description: |-
+        Informations publiques du protocole (``GET /api/v1/protocol/``, sans JWT).
+
+        Versions courante / minimum supporté / dépréciées (+ date de ``Sunset`` et
+        URL de documentation pour la mise à niveau) et limites d'ingestion — un
+        client peut se configurer avant d'envoyer son premier bloc.
+      tags:
+      - protocol
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProtocolInfo'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v1/sessions/:
     get:
       operationId: sessions_list
@@ -4038,6 +4095,85 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/sessions/{id}/data/:
+    post:
+      operationId: sessions_data_ingest
+      description: 'Un bloc ou un tableau de blocs (jusqu''à `settings.INGEST_MAX_BLOCKS_PER_REQUEST`).
+        Idempotent : renvoyer le même bloc renvoie un accusé `duplicates` sans réécriture
+        ; une même séquence avec un contenu différent renvoie 409 (rapport complet
+        en corps). La séance doit être au statut `recording` (sinon 409, pas d''auto-démarrage).'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - sessions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: '#/components/schemas/BlockRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              type: array
+              items:
+                $ref: '#/components/schemas/BlockRequest'
+          multipart/form-data:
+            schema:
+              type: array
+              items:
+                $ref: '#/components/schemas/BlockRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IngestReport'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v1/sessions/{id}/devices/:
     get:
       operationId: sessions_devices_list
@@ -4166,6 +4302,145 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PaginatedSessionDeviceList'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/sessions/{id}/ingestion/:
+    get:
+      operationId: sessions_ingestion_stats
+      description: |-
+        Statistiques d'ingestion de la séance (``GET /sessions/{pk}/ingestion/``).
+
+        Par flux ``(device, data_type)`` : compteurs agrégés (``IngestionStats``),
+        SÉQUENCES MANQUANTES calculées à la lecture depuis les lignes ``DataBlock``
+        (source de vérité, robuste à l'arrivée hors ordre), segments ouverts/scellés
+        et estimation d'horloge courante (``SessionDevice.clock_offset_ms``).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - sessions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IngestionStats'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/sessions/{id}/raw-files/:
+    get:
+      operationId: sessions_raw_files_list
+      description: |-
+        Fichiers bruts consolidés de la séance (``GET /sessions/{pk}/raw-files/``).
+
+        Une ligne par flux ``(device, data_type)`` finalisé : chemin relatif, taille,
+        checksum SHA-256, nombre d'échantillons, fréquence et horodatage de la
+        finalisation. Vide tant que la tâche ``finalize_session_data`` n'a pas tourné.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - sessions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedRawFileList'
           description: ''
         '400':
           description: Erreur de validation.
@@ -6204,6 +6479,90 @@ components:
     BlankEnum:
       enum:
       - ''
+    BlockChannelRequest:
+      type: object
+      description: 'Un canal du bloc (stricte : tout champ inconnu est refusé).'
+      properties:
+        channel_id:
+          type: string
+          minLength: 1
+          maxLength: 64
+        units:
+          type: string
+          minLength: 1
+          maxLength: 32
+        samples:
+          type: array
+          items:
+            type: number
+            format: double
+      required:
+      - channel_id
+      - samples
+      - units
+    BlockRequest:
+      type: object
+      description: |-
+        Validation de la forme d'UN bloc du protocole v1.0 (stricte).
+
+        Une requête porte un bloc OU une liste de blocs : le service valide chaque
+        bloc individuellement avec ce sérialiseur et convertit les erreurs en
+        rejets portant un code stable (``invalid_block``) — les blocs valides d'une
+        même requête continuent d'être acceptés.
+      properties:
+        protocol_version:
+          type: string
+          minLength: 1
+          maxLength: 16
+        session_id:
+          type: string
+          format: uuid
+        device_id:
+          type: string
+          format: uuid
+        sequence_number:
+          type: integer
+          minimum: 0
+        acquisition_timestamp:
+          type: string
+          format: date-time
+        client_sent_at:
+          type: string
+          format: date-time
+        sample_rate:
+          type: number
+          format: double
+        data_type:
+          $ref: '#/components/schemas/DataTypeEnum'
+        channels:
+          type: array
+          items:
+            $ref: '#/components/schemas/BlockChannelRequest'
+          minItems: 1
+        calibration:
+          type: object
+          additionalProperties: {}
+        metadata:
+          type: object
+          additionalProperties: {}
+        sample_timestamps:
+          type: array
+          items:
+            type: number
+            format: double
+        dropped_samples:
+          type: integer
+          minimum: 0
+      required:
+      - acquisition_timestamp
+      - channels
+      - client_sent_at
+      - data_type
+      - device_id
+      - protocol_version
+      - sample_rate
+      - sequence_number
+      - session_id
     Calibration:
       type: object
       description: |-
@@ -6357,12 +6716,14 @@ components:
     DataTypeEnum:
       enum:
       - emg_raw
+      - emg_rectified
       - emg_envelope
       - imu_accel
       - imu_gyro
       type: string
       description: |-
         * `emg_raw` - EMG brut
+        * `emg_rectified` - EMG rectifié
         * `emg_envelope` - Enveloppe EMG
         * `imu_accel` - Accéléromètre
         * `imu_gyro` - Gyroscope
@@ -6847,6 +7208,14 @@ components:
           title: Archivé
       required:
       - name
+    FormatEnum:
+      enum:
+      - npz
+      - parquet
+      type: string
+      description: |-
+        * `npz` - NumPy .npz
+        * `parquet` - Parquet
     GranteeTypeEnum:
       enum:
       - coach
@@ -6881,6 +7250,121 @@ components:
       description: |-
         * `ok` - ok
         * `degraded` - degraded
+    IngestRejected:
+      type: object
+      description: Un bloc rejeté individuellement dans une requête d'ingestion.
+      properties:
+        seq:
+          type: integer
+          nullable: true
+          description: Séquence du bloc refusé (si connue).
+        reason:
+          type: string
+          description: Code stable du rejet (unknown_channel, conflict, …).
+      required:
+      - reason
+      - seq
+    IngestReport:
+      type: object
+      description: Accusé de réception d'une requête ``POST /sessions/{id}/data/``.
+      properties:
+        received:
+          type: array
+          items:
+            type: integer
+          description: Séquences nouvellement écrites.
+        duplicates:
+          type: array
+          items:
+            type: integer
+          description: Séquences déjà présentes (même checksum) — accusé sans réécriture.
+        rejected:
+          type: array
+          items:
+            $ref: '#/components/schemas/IngestRejected'
+        next_expected:
+          description: 'Prochaine séquence attendue : entier si la requête n''identifie
+            qu''un seul flux (device, data_type), sinon objet clé ``"<device_id>__<data_type>"``
+            → entier.'
+        warnings:
+          type: array
+          items:
+            type: string
+          description: Avertissements (trous de séquence détectés, protocole déprécié,
+            …).
+      required:
+      - duplicates
+      - next_expected
+      - received
+      - rejected
+      - warnings
+    IngestionStats:
+      type: object
+      description: Réponse de ``GET /sessions/{id}/ingestion/``.
+      properties:
+        session_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          description: Statut courant de la séance.
+        streams:
+          type: array
+          items:
+            $ref: '#/components/schemas/IngestionStreamStats'
+      required:
+      - session_id
+      - status
+      - streams
+    IngestionStreamStats:
+      type: object
+      description: Statistiques d'un flux ``(device, data_type)`` d'une séance.
+      properties:
+        device_id:
+          type: string
+          format: uuid
+        data_type:
+          type: string
+        blocks_received:
+          type: integer
+          description: Blocs nouveaux reçus (doublons exclus).
+        last_sequence:
+          type: integer
+          nullable: true
+        declared_dropped_samples:
+          type: integer
+          description: Échantillons déclarés perdus par le client (jamais devinés
+            côté serveur).
+        last_received_at:
+          type: string
+          format: date-time
+          nullable: true
+        missing_sequences:
+          type: array
+          items:
+            type: integer
+          description: Séquences manquantes, calculées à la lecture depuis les lignes
+            DataBlock.
+        n_segments:
+          type: integer
+        sealed_segments:
+          type: integer
+        clock_offset_ms:
+          type: integer
+          nullable: true
+          description: Estimation du décalage d'horloge de l'appareil (ms) — None
+            si < 2 blocs.
+      required:
+      - blocks_received
+      - clock_offset_ms
+      - data_type
+      - declared_dropped_samples
+      - device_id
+      - last_received_at
+      - last_sequence
+      - missing_sequences
+      - n_segments
+      - sealed_segments
     InvalidateCalibrationRequest:
       type: object
       description: |-
@@ -7328,6 +7812,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Muscle'
+    PaginatedRawFileList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/RawFile'
     PaginatedSensorSetupList:
       type: object
       required:
@@ -7739,6 +8246,100 @@ components:
       - muscle
       - reference
       - title
+    ProtocolInfo:
+      type: object
+      description: Réponse publique de ``GET /api/v1/protocol/``.
+      properties:
+        current_version:
+          type: string
+        min_supported_version:
+          type: string
+        deprecated_versions:
+          type: array
+          items:
+            type: string
+        sunset:
+          type: string
+          description: Date (ISO) à laquelle les versions dépréciées seront retirées.
+        upgrade_url:
+          type: string
+          format: uri
+        max_block_bytes:
+          type: integer
+        max_samples_per_block:
+          type: integer
+        max_blocks_per_request:
+          type: integer
+      required:
+      - current_version
+      - deprecated_versions
+      - max_block_bytes
+      - max_blocks_per_request
+      - max_samples_per_block
+      - min_supported_version
+      - sunset
+      - upgrade_url
+    RawFile:
+      type: object
+      description: Fichier consolidé produit par la tâche de finalisation (lecture
+        seule).
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        device_id:
+          type: string
+          format: uuid
+          title: Capteur
+          readOnly: true
+        data_type:
+          type: string
+          readOnly: true
+          title: Type de donnée
+        storage_path:
+          type: string
+          readOnly: true
+          title: Clé de stockage (relative)
+        size_bytes:
+          type: integer
+          readOnly: true
+          title: Taille (octets)
+        checksum:
+          type: string
+          readOnly: true
+          title: Checksum SHA-256 du fichier
+        n_samples:
+          type: integer
+          readOnly: true
+          title: Nombre d'échantillons
+          description: Colonnes de la matrice consolidée (par canal).
+        sample_rate:
+          type: number
+          format: double
+          readOnly: true
+          title: Fréquence d'échantillonnage (Hz)
+        format:
+          allOf:
+          - $ref: '#/components/schemas/FormatEnum'
+          readOnly: true
+        finalized_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          title: Finalisé le
+      required:
+      - checksum
+      - data_type
+      - device_id
+      - finalized_at
+      - format
+      - id
+      - n_samples
+      - sample_rate
+      - size_bytes
+      - storage_path
     RefreshRequest:
       type: object
       description: |-
@@ -8140,8 +8741,10 @@ components:
           readOnly: true
           nullable: true
           title: Décalage d'horloge (ms)
-          description: Offset estimé par rapport à l'horloge de l'appareil primaire
-            (feature 07).
+          description: 'Offset estimé horloge appareil → serveur en ms (feature 07)
+            : ``t_serveur ≈ t_appareil + clock_offset_ms``. Médiane de ``received_at
+            - client_sent_at`` des blocs reçus, corrigée de la latence estimée — mis
+            à jour pendant et à la fin de la séance.'
       required:
       - clock_offset_ms
       - device
