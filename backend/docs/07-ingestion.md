@@ -86,24 +86,24 @@ mesuré sera noté ici et dans `PROTOCOL.md`.
 - `GET /api/v1/protocol/` (public) : version courante, minimum supporté, versions dépréciées, limites de taille.
 
 ## Tâches
-- [ ] Écrire/ajuster `shared/protocol/PROTOCOL.md` + `block.schema.json` selon `SENSOR_FINDINGS.md`.
-- [ ] Middleware ou dépendance DRF `ProtocolVersionCheck` : `426`, en-têtes de dépréciation, enregistrement de la version cliente.
-- [ ] Serializer de validation de bloc (cohérence canaux ↔ `SessionChannel`, `sample_rate`, taille, types, appareil de la séance).
-- [ ] `core/storage.py` : `RawStore` + implémentation locale (écriture append sûre, `fsync` configurable).
-- [ ] Service `ingest_block(session, payload, user)` : statut `recording`, droit d'écriture (scope `sessions:write`), appareil, idempotence (même bloc → doublon accepté ; même séquence avec contenu différent → `409`), écriture segment, `DataBlock`, `touch_device`.
-- [ ] Gestion de la concurrence (transaction + contrainte unique).
-- [ ] Détection des trous de séquence en temps réel et à la finalisation.
-- [ ] Estimation de `clock_offset_ms` par appareil.
-- [ ] Tâche Celery `finalize_session_data` déclenchée par `on_session_completed` (feature 06).
-- [ ] Throttling adapté (débit élevé autorisé mais borné), limite de taille du corps de requête.
-- [ ] Séance non `recording` : `409` avec message clair (pas d'auto-démarrage).
-- [ ] **Simulateur** `scripts/data_simulator/` (client Python utilisant uniquement l'API publique) :
+- [x] Écrire/ajuster `shared/protocol/PROTOCOL.md` + `block.schema.json` selon `SENSOR_FINDINGS.md`.
+- [x] Middleware ou dépendance DRF `ProtocolVersionCheck` : `426`, en-têtes de dépréciation, enregistrement de la version cliente.
+- [x] Serializer de validation de bloc (cohérence canaux ↔ `SessionChannel`, `sample_rate`, taille, types, appareil de la séance).
+- [x] `core/storage.py` : `RawStore` + implémentation locale (écriture append sûre, `fsync` configurable).
+- [x] Service `ingest_block(session, payload, user)` : statut `recording`, droit d'écriture (scope `sessions:write`), appareil, idempotence (même bloc → doublon accepté ; même séquence avec contenu différent → `409`), écriture segment, `DataBlock`, `touch_device`.
+- [x] Gestion de la concurrence (transaction + contrainte unique).
+- [x] Détection des trous de séquence en temps réel et à la finalisation.
+- [x] Estimation de `clock_offset_ms` par appareil.
+- [x] Tâche Celery `finalize_session_data` déclenchée par `on_session_completed` (feature 06).
+- [x] Throttling adapté (débit élevé autorisé mais borné), limite de taille du corps de requête.
+- [x] Séance non `recording` : `409` avec message clair (pas d'auto-démarrage).
+- [x] **Simulateur** `scripts/data_simulator/` (client Python utilisant uniquement l'API publique) :
   - EMG synthétique (bruit + bursts d'activation), IMU simulé avec répétitions, plusieurs canaux/appareils ;
   - options : durée, fréquence, nombre de canaux, taux de perte, doublons, blocs hors ordre, encodage gzip/binaire, version de protocole ;
   - s'authentifie par JWT, crée un setup minimal, crée/démarre/termine la séance.
-- [ ] Cibles Makefile : `make simulate` (paramétrable : `make simulate DURATION=30 CHANNELS=4`) et `make loadtest` (plusieurs simulateurs en parallèle ; rapport de débit, latence p50/p95, erreurs).
-- [ ] Mesurer et documenter dans `documentation/` la capacité atteinte (nombre de séances simultanées × canaux × Hz) sur la machine de dev ; fixer des seuils d'alerte pour la CI nocturne éventuelle.
-- [ ] Documentation OpenAPI de l'endpoint avec exemples.
+- [x] Cibles Makefile : `make simulate` (paramétrable : `make simulate DURATION=30 CHANNELS=4`) et `make loadtest` (plusieurs simulateurs en parallèle ; rapport de débit, latence p50/p95, erreurs).
+- [x] Mesurer et documenter dans `documentation/` la capacité atteinte (nombre de séances simultanées × canaux × Hz) sur la machine de dev ; fixer des seuils d'alerte pour la CI nocturne éventuelle.
+- [x] Documentation OpenAPI de l'endpoint avec exemples.
 
 ## Tests
 - Bloc valide, doublon, doublon avec contenu différent, séquence manquante, ordre inversé, bloc trop gros, séance non `recording`, utilisateur non autorisé, canal inconnu.
@@ -118,3 +118,6 @@ mesuré sera noté ici et dans `PROTOCOL.md`.
 - Aucun échantillon stocké en lignes PostgreSQL ; pas de fichier par bloc.
 - `make loadtest` produit un rapport chiffré.
 - `make check` passe.
+
+## Points ouverts
+- **Protocole figé sur hypothèse (pas de capteur physique).** La machine de dev n'expose aucun capteur détectable (spike 06b : seul `/dev/ttyS0`, console PNP0501). `shared/protocol/PROTOCOL.md` (v1.0) et `block.schema.json` ont donc été figés sur l'hypothèse de départ validée par le produit (EMG jusqu'à 8 canaux à 500 Hz, IMU accéléromètre 3 axes 50/100 Hz, canaux `ch_NN`, unités `raw`/`mg`) ; aucun écart n'a pu être constaté face à un matériel réel. Quand le capteur sera disponible, comparer ses caractéristiques réelles au protocole : si décalage (fréquences, nombre de canaux, unités), corriger via la politique de versionnement existante (nouvelle version mineure ou majeure, `426` + durée de support) plutôt qu'en modifiant v1.0.
