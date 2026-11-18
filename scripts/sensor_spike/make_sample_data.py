@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Génère l'échantillon de test synthétique ``backend/tests/data/sample_emg_imu.npz``.
+"""Génère les échantillons de test synthétiques ``backend/tests/data/``.
 
 **Données SYNTHÉTIQUES, déterministes (seed fixée), anonymisées** : aucun identifiant
-de session/appareil/utilisateur n'est présent dans le fichier. Elles servent de
-placeholder utilisable par les features 08/09 tant que la capture réelle du capteur
+de session/appareil/utilisateur n'est présent dans les fichiers. Elles servent de
+placeholder utilisables par les features 08/09 tant que la capture réelle du capteur
 (spike 06b) n'a pas été produite ; elles seront remplacées par un extrait anonyme
 d'une vraie capture dès que celle-ci existera (voir SENSOR_FINDINGS.md).
 
@@ -13,18 +13,26 @@ Contenu (2 s de signal) :
 - ``imu_accel``   : float64 (3 axes × 200 échantillons), 100 Hz — gravité + micro-vibrations ;
 - métadonnées     : ids de canaux, unités, fréquences (aucun identifiant personnel).
 
+Sorties :
+- ``sample_emg_imu.npz`` : les deux signaux + métadonnées (format consolidé f.07) ;
+- ``sample_emg.csv``     : le signal EMG au format CSV de la feature 08
+  (colonne ``timestamp`` en secondes + une colonne par canal), pour l'acceptation
+  ``pipeline.run`` sur un CSV d'exemple.
+
 Usage (depuis scripts/sensor_spike/) :
     uv run make_sample_data.py            # écrit dans le backend/ du repo
 """
 
 from __future__ import annotations
 
+import csv
 from pathlib import Path
 
 import numpy as np
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 OUT_PATH = REPO_ROOT / "backend" / "tests" / "data" / "sample_emg_imu.npz"
+CSV_PATH = REPO_ROOT / "backend" / "tests" / "data" / "sample_emg.csv"
 
 EMG_RATE_HZ = 500.0
 IMU_RATE_HZ = 100.0
@@ -86,11 +94,21 @@ def main() -> int:
         imu_units=np.array("m/s^2"),
         imu_sample_rate=np.array(IMU_RATE_HZ),
     )
+    n_samples = emg.shape[1]
+    channel_ids = [f"ch_{i:02d}" for i in range(1, N_EMG_CHANNELS + 1)]
+    with CSV_PATH.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(["timestamp", *channel_ids])
+        for i in range(n_samples):
+            writer.writerow([f"{i / EMG_RATE_HZ:.6f}", *(f"{v:.6f}" for v in emg[:, i])])
+
     size_kb = OUT_PATH.stat().st_size / 1024.0
+    csv_kb = CSV_PATH.stat().st_size / 1024.0
     print(
         f"écrit {OUT_PATH} ({size_kb:.1f} Ko) — "
         f"emg_raw {emg.shape} @ {EMG_RATE_HZ:.0f} Hz, imu_accel {imu.shape} @ {IMU_RATE_HZ:.0f} Hz"
     )
+    print(f"écrit {CSV_PATH} ({csv_kb:.1f} Ko) — emg_raw {n_samples} lignes + timestamp")
     return 0
 
 

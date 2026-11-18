@@ -3,6 +3,13 @@
 Échantillons utilisables par les tests des features en aval (08 traitement du signal,
 09 analytics).
 
+## `sample_emg.csv`
+
+Même signal EMG que le npz (mêmes échantillons, même seed), au **format CSV de la
+feature 08** (`engine.io.load_csv`) : colonne `timestamp` (secondes, relative) + une
+colonne par canal. Sert au critère d'acceptation « `pipeline.run` sur un CSV
+d'exemple ». Cellules vides = échantillon manquant (NaN).
+
 ## `sample_emg_imu.npz`
 
 **Données SYNTHÉTIQUES, déterministes (seed 20261109), anonymisées** : aucun identifiant
