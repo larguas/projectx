@@ -1,7 +1,7 @@
 """Protection des données seedées de la base de tests partagée (``--reuse-db``).
 
-Les trois migrations de données (devices, exercises, setups) peuplent la base de
-tests une seule fois, à sa création. Les tests marqués ``django_db(transaction=True)``
+Les migrations de données seedées (devices, exercises, setups) peuplent la base
+de tests une seule fois, à sa création. Les tests marqués ``django_db(transaction=True)``
 tournent dans un vrai ``TransactionTestCase`` : Django *flush* l'intégralité de la
 base au teardown, ce qui efface ces données seedées et casse tous les tests
 non-transactionnels suivants de la session (ils s'appuient sur les catalogues
@@ -23,6 +23,16 @@ des migrations ne fait pas (nouveaux UUID). C'est INDISPENSABLE aux tests
 et une ligne seedée au PK d'origine se met à jour silencieusement — alors qu'un
 PK différent violerait l'unicité ``(manufacturer, name)``. Le ré-apply des
 migrations reste en secours si le snapshot est indisponible.
+
+Avec ``--reuse-db``, une session interrompue (Ctrl-C, crash, OOM kill) peut
+laisser la base flushée SANS que la restauration post-test ait eu lieu. Chaque
+session suivante reserialise alors cet état cassé dans
+``_test_serialized_contents`` (Django le capture à chaque ``setup_databases``,
+même en réutilisation), et la restauration comme les setups
+``serialized_rollback=True`` le perpétuent indéfiniment — le secours par
+migrations ne se déclenche jamais, car le snapshot est non vide. La fixture de
+session ``_heal_seeded_test_db`` détecte donc ce cas au démarrage et ré-apply
+les migrations idempotentes + rafraîchit le snapshot en mémoire.
 """
 
 import contextlib
@@ -30,12 +40,34 @@ from collections.abc import Iterator
 
 import pytest
 
-#: Migrations de données seedées, idempotentes (``get_or_create``).
+#: Migrations de données seedées, idempotentes (``get_or_create``). Toute
+#: migration de données ajoutée plus tard doit figurer ici.
 _SEED_MIGRATIONS: tuple[tuple[str, str], ...] = (
     ("devices", "0002_seed_prototype_v1"),
+    ("devices", "0003_seed_imu_model"),
     ("exercises", "0003_seed_library_v1"),
     ("setups", "0003_seed_placement_guides"),
 )
+
+#: Lignes seedées attendues au minimum par table (le ré-apply est idempotent :
+#: un faux positif se contente de ré-appliquer et de rafraîchir le snapshot).
+_SEED_TABLES: tuple[tuple[str, int], ...] = (
+    ("devices_devicemodel", 2),  # prototype_v1 + imu_v1
+    ("exercises_musclegroup", 10),
+    ("setups_placementguide", 15),
+)
+
+
+def _seed_state_ok() -> bool:
+    """Vrai si les lignes seedées sont présentes dans la base courante."""
+    from django.db import connection
+
+    with connection.cursor() as cursor:
+        for table, minimum in _SEED_TABLES:
+            cursor.execute(f'SELECT count(*) FROM "{table}"')
+            if (cursor.fetchone()[0] or 0) < minimum:
+                return False
+    return True
 
 
 def _global_db_blocker(config):
@@ -61,7 +93,7 @@ def _unblocked_db(config) -> Iterator[None]:
 
 
 def _reapply_seed_migrations() -> None:
-    """Ré-exécute les trois migrations de seed sur la base de tests courante."""
+    """Ré-exécute les migrations de seed (``_SEED_MIGRATIONS``) en base de tests."""
     from django.db import connection
     from django.db.migrations.executor import MigrationExecutor
 
@@ -121,3 +153,26 @@ def pytest_runtest_teardown(item, nextitem):  # noqa: ARG001
         if _is_transactional_db_test(item):
             with _unblocked_db(item.config):
                 _restore_seeded_state()
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _heal_seeded_test_db(request: pytest.FixtureRequest, django_db_setup: None) -> None:
+    """Garantit que les données seedées existent en base de tests au démarrage.
+
+    Soigne l'état cassé décrit dans le docstring du module (session précédente
+    interrompue après un flush transactionnel). Le ré-apply des migrations est
+    idempotent, puis le snapshot ``_test_serialized_contents`` est rafraîchi pour
+    que la restauration post-flush et les setups ``serialized_rollback=True``
+    désérialisent un état cohérent (mêmes PKs) pendant toute la session.
+    """
+    from django.db import connection
+
+    # Sans test ``django_db`` dans la session, ``setup_databases`` ne touche pas
+    # l'alias par défaut : NAME pointe encore sur la base de dev — on ne fait rien.
+    if not connection.settings_dict["NAME"].startswith("test_"):
+        return
+    with _unblocked_db(request.config):
+        if _seed_state_ok():
+            return
+        _reapply_seed_migrations()
+        connection._test_serialized_contents = connection.creation.serialize_db_to_string()
