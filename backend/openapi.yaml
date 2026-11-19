@@ -3262,13 +3262,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/PatchedExerciseRequest'
+              $ref: '#/components/schemas/PatchedUpdateExerciseRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/PatchedExerciseRequest'
+              $ref: '#/components/schemas/PatchedUpdateExerciseRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/PatchedExerciseRequest'
+              $ref: '#/components/schemas/PatchedUpdateExerciseRequest'
       security:
       - jwtAuth: []
       responses:
@@ -3977,6 +3977,17 @@ paths:
         required: true
       tags:
       - sessions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedSessionUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedSessionUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedSessionUpdateRequest'
       security:
       - jwtAuth: []
       responses:
@@ -5563,6 +5574,17 @@ paths:
         required: true
       tags:
       - setups
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedUpdateSetupRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedUpdateSetupRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedUpdateSetupRequest'
       security:
       - jwtAuth: []
       responses:
@@ -6956,13 +6978,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/PatchedWorkoutRequest'
+              $ref: '#/components/schemas/PatchedUpdateWorkoutRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/PatchedWorkoutRequest'
+              $ref: '#/components/schemas/PatchedUpdateWorkoutRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/PatchedWorkoutRequest'
+              $ref: '#/components/schemas/PatchedUpdateWorkoutRequest'
       security:
       - jwtAuth: []
       responses:
@@ -9361,27 +9383,19 @@ components:
           maxLength: 50
         calibration_defaults:
           title: Défauts de calibration
-    PatchedExerciseRequest:
+    PatchedSessionUpdateRequest:
       type: object
-      description: Exercice ; ``editable`` est calculé pour l'utilisateur courant.
+      description: |-
+        Mise à jour partielle d'une séance (``PATCH /api/v1/sessions/{id}/``).
+
+        Seuls ``notes`` et ``acquisition_config`` sont modifiables — et uniquement
+        pendant ``created`` (contrôlé en service, ``locked`` 409). Le statut ne
+        passe JAMAIS par un sérialiseur : transitions dédiées
+        (``/start/``, ``/complete/``, ``/cancel/``).
       properties:
-        name:
+        notes:
           type: string
-          minLength: 1
-          title: Nom
-          maxLength: 200
-        description:
-          type: string
-        movement_type:
-          allOf:
-          - $ref: '#/components/schemas/MovementTypeEnum'
-          title: Type de mouvement
-        default_parameters:
-          title: Paramètres par défaut
-          description: 'JSON : reps cibles, séries, tempo… (ex. {"target_reps": 10}).'
-        is_archived:
-          type: boolean
-          title: Archivé
+        acquisition_config: {}
     PatchedTeamRequest:
       type: object
       description: Équipe (vue par ses membres).
@@ -9391,6 +9405,69 @@ components:
           minLength: 1
           title: Nom
           maxLength: 200
+    PatchedUpdateExerciseRequest:
+      type: object
+      description: |-
+        Mise à jour partielle (``PATCH /api/v1/exercises/{id}/``).
+
+        Tous les champs sont optionnels ; la liste ``muscles``, quand elle est
+        fournie, remplace intégralement les liens existants. ``is_global`` et
+        l'identité du créateur ne sont pas modifiables via l'API.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+        movement_type:
+          $ref: '#/components/schemas/MovementTypeEnum'
+        default_parameters: {}
+        is_archived:
+          type: boolean
+        muscles:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExerciseMuscleInputRequest'
+    PatchedUpdateSetupRequest:
+      type: object
+      description: |-
+        Mise à jour partielle d'un setup non utilisé (``PATCH /api/v1/setups/{id}/``).
+
+        Tous les champs sont optionnels. Le rattachement au sportif ne change PAS
+        ici (changer l'athlète créerait un autre setup — à créer explicitement) ;
+        les canaux ne se modifient PAS ici non plus : seul
+        ``PUT /api/v1/setups/{id}/channels/`` remplace la liste. Refusé si le
+        setup est utilisé (``setup_frozen``, 409).
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        notes:
+          type: string
+    PatchedUpdateWorkoutRequest:
+      type: object
+      description: |-
+        Mise à jour partielle (``PATCH /api/v1/workouts/{id}/``).
+
+        Tous les champs sont optionnels. ``athlete`` peut être remis à ``null``
+        pour détacher un plan de son sportif (le plan redevient alors accessible
+        au propriétaire uniquement) ; le changement d'attachement est contrôlé en
+        service par ``core.access`` (scope ``sessions:write`` sur le nouveau
+        sportif). Les exercices du plan ne se modifient PAS ici : seul
+        ``PUT /api/v1/workouts/{id}/exercises/`` remplace la liste ordonnée.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        athlete:
+          type: string
+          format: uuid
+          nullable: true
+        notes:
+          type: string
     PatchedUserRequest:
       type: object
       description: Profil utilisateur (GET/PATCH ``/users/me/``).
@@ -9412,23 +9489,6 @@ components:
           minLength: 1
           title: Fuseau horaire (IANA)
           maxLength: 60
-    PatchedWorkoutRequest:
-      type: object
-      description: |-
-        Plan d'entraînement (lecture) ; ``editable`` est calculé pour le courant.
-
-        ``athlete`` est nullable côté modèle (un plan sans sportif n'est accessible
-        qu'à son propriétaire) : ``allow_null=True`` rend le champ ``nullable`` dans
-        le schéma OpenAPI — sinon la valeur ``null`` renvoyée à l'exécution casse le
-        client frontend généré.
-      properties:
-        name:
-          type: string
-          minLength: 1
-          title: Nom
-          maxLength: 200
-        notes:
-          type: string
     PlacementGuide:
       type: object
       description: |-

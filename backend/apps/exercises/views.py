@@ -141,7 +141,11 @@ class ExerciseDetailView(generics.RetrieveUpdateDestroyAPIView):
             raise exceptions.NotFound("Exercice introuvable.")
         return exercise
 
-    def partial_update(self, request, *args, **kwargs):
+    # drf-spectacular inspecte la méthode HTTP (`patch`) et non l'override
+    # `partial_update` des vues génériques : le décorateur doit donc être porté
+    # par `patch` pour que le ``requestBody`` soit émis dans le schéma.
+    @extend_schema(request=serializers.UpdateExerciseSerializer)
+    def patch(self, request, *args, **kwargs):
         instance = self.get_object()
         serializer = serializers.UpdateExerciseSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
