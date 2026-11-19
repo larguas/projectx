@@ -13,12 +13,14 @@ L'email n'est jamais exposé (donnée personnelle).
 
 import django_filters
 from django.shortcuts import get_object_or_404
+from drf_spectacular.utils import extend_schema
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 
 from apps.coaches import serializers, services
 from apps.coaches.models import CoachProfile
 from core.exceptions import error_response
+from core.pagination import apply_sorting, sorting_query_parameters
 
 _ERROR_STATUS = {
     "forbidden": status.HTTP_403_FORBIDDEN,
@@ -48,9 +50,20 @@ class CoachListView(generics.ListCreateAPIView):
     permission_classes = [permissions.IsAuthenticated]
     serializer_class = serializers.CoachProfileSerializer
     filterset_class = CoachFilter
+    # Champs triables de la liste (``sort_by``) : ``is_owner`` est calculé par
+    # le sérialiseur et n'est donc pas triable.
+    SORTABLE_FIELDS = {
+        "organization_name": "organization_name",
+        "created_at": "created_at",
+    }
+
+    @extend_schema(parameters=sorting_query_parameters(SORTABLE_FIELDS))
+    def get(self, request, *args, **kwargs):
+        return super().get(request, *args, **kwargs)
 
     def get_queryset(self):
-        return CoachProfile.objects.select_related("user").all()
+        queryset = CoachProfile.objects.select_related("user").all()
+        return apply_sorting(queryset, self.request, self.SORTABLE_FIELDS)
 
     def create(self, request, *args, **kwargs):
         serializer = serializers.CreateCoachSerializer(data=request.data)

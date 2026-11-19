@@ -15,6 +15,7 @@ Audit : toute lecture par un non-propriétaire (coach ou membre d'équipe)
 compteurs, aucune donnée personnelle.
 """
 
+from drf_spectacular.utils import extend_schema
 from rest_framework import exceptions, generics, permissions, status
 from rest_framework.response import Response
 
@@ -22,6 +23,7 @@ from apps.athletes import serializers, services
 from apps.audit.services import record_event
 from core import access
 from core.exceptions import error_response
+from core.pagination import apply_sorting, sorting_query_parameters
 
 _ERROR_STATUS = {
     "forbidden": status.HTTP_403_FORBIDDEN,
@@ -39,9 +41,25 @@ class AthleteListView(generics.ListCreateAPIView):
     permission_classes = [permissions.IsAuthenticated]
     serializer_class = serializers.AthleteProfileSerializer
     filterset_fields = ("sport", "sex")
+    # Champs triables de la liste (``sort_by``) : ``display_name`` est dérivé
+    # du compte utilisateur (nom, prénom) — d'où le chemin sur deux colonnes ;
+    # les valeurs NULL sont toujours en fin de liste (cf.
+    # ``core.pagination.apply_sorting``).
+    SORTABLE_FIELDS = {
+        "display_name": ("user__last_name", "user__first_name"),
+        "sport": "sport",
+        "created_at": "created_at",
+    }
+
+    @extend_schema(parameters=sorting_query_parameters(SORTABLE_FIELDS))
+    def get(self, request, *args, **kwargs):
+        return super().get(request, *args, **kwargs)
 
     def get_queryset(self):
-        return access.granted_athletes(self.request.user)
+        # ``select_related("user")`` : le sérialiseur lit le compte (email, nom
+        # d'affichage) et le tri par ``display_name`` joint la table users.
+        queryset = access.granted_athletes(self.request.user).select_related("user")
+        return apply_sorting(queryset, self.request, self.SORTABLE_FIELDS)
 
     def list(self, request, *args, **kwargs):
         queryset = self.filter_queryset(self.get_queryset())

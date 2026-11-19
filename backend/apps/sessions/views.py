@@ -37,6 +37,7 @@ from apps.audit.services import record_event
 from apps.sessions import selectors, serializers, services
 from apps.sessions.models import Session, SessionAnnotation, SessionChannel, SessionDevice
 from core.exceptions import error_response
+from core.pagination import apply_sorting, sorting_query_parameters
 
 _ERROR_STATUS = {
     "forbidden": status.HTTP_403_FORBIDDEN,
@@ -142,11 +143,27 @@ class SessionListView(generics.ListCreateAPIView):
     permission_classes = [permissions.IsAuthenticated]
     serializer_class = serializers.SessionListSerializer
     filterset_class = SessionFilter
+    # Champs triables de la liste (``sort_by``) : colonnes du modèle visibles
+    # dans ``SessionListSerializer`` ; les valeurs NULL sont toujours en fin
+    # de liste (cf. ``core.pagination.apply_sorting``).
+    SORTABLE_FIELDS = {
+        "created_at": "created_at",
+        "started_at": "started_at",
+        "ended_at": "ended_at",
+        "status": "status",
+        "session_type": "session_type",
+        "source": "source",
+    }
+
+    @extend_schema(parameters=sorting_query_parameters(SORTABLE_FIELDS))
+    def get(self, request, *args, **kwargs):
+        return super().get(request, *args, **kwargs)
 
     def get_queryset(self):
-        return selectors.visible_sessions(self.request.user).select_related(
+        queryset = selectors.visible_sessions(self.request.user).select_related(
             "athlete", "setup", "exercise", "workout"
         )
+        return apply_sorting(queryset, self.request, self.SORTABLE_FIELDS)
 
     def list(self, request, *args, **kwargs):
         queryset = self.filter_queryset(self.get_queryset())

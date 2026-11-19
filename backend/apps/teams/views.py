@@ -24,6 +24,7 @@ réponses HTTP.
 
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
+from drf_spectacular.utils import extend_schema
 from rest_framework import exceptions, generics, permissions, status
 from rest_framework.response import Response
 
@@ -32,6 +33,7 @@ from apps.accounts.permissions import IsEmailVerified
 from apps.teams import serializers, services
 from apps.teams.models import AccessGrant, Team, TeamMembership
 from core.exceptions import error_response
+from core.pagination import apply_sorting, sorting_query_parameters
 
 _ERROR_STATUS = {
     "not_found": status.HTTP_404_NOT_FOUND,
@@ -125,14 +127,26 @@ class MemberListView(generics.ListCreateAPIView):
     queryset = TeamMembership.objects.none()
     serializer_class = serializers.TeamMembershipSerializer
     filterset_fields = ("role", "status")
+    # Champs triables de la liste (``sort_by``) : l'email est visible mais pas
+    # triable (champ dérivé du compte utilisateur).
+    SORTABLE_FIELDS = {
+        "role": "role",
+        "status": "status",
+        "created_at": "created_at",
+    }
+
+    @extend_schema(parameters=sorting_query_parameters(SORTABLE_FIELDS))
+    def get(self, request, *args, **kwargs):
+        return super().get(request, *args, **kwargs)
 
     def get_queryset(self):
         team = _get_team_or_404(self.kwargs, self.request.user)
-        return (
+        queryset = (
             TeamMembership.objects.filter(team=team)
             .exclude(status=TeamMembership.Status.REMOVED)
             .select_related("user")
         )
+        return apply_sorting(queryset, self.request, self.SORTABLE_FIELDS)
 
     def create(self, request, *args, **kwargs):
         team = _get_team_or_404(kwargs, request.user)
@@ -180,15 +194,30 @@ class AccessGrantListView(generics.ListCreateAPIView):
     queryset = AccessGrant.objects.none()
     serializer_class = serializers.AccessGrantSerializer
     filterset_fields = ("status", "grantee_type")
+    # Champs triables de la liste (``sort_by``) : ``granted_at`` / ``expires_at``
+    # sont nuls selon le cycle de vie du grant — les NULL restent en fin de
+    # liste quel que soit le sens.
+    SORTABLE_FIELDS = {
+        "status": "status",
+        "grantee_type": "grantee_type",
+        "granted_at": "granted_at",
+        "expires_at": "expires_at",
+        "created_at": "created_at",
+    }
+
+    @extend_schema(parameters=sorting_query_parameters(SORTABLE_FIELDS))
+    def get(self, request, *args, **kwargs):
+        return super().get(request, *args, **kwargs)
 
     def get_queryset(self):
-        return (
+        queryset = (
             AccessGrant.objects.filter(
                 Q(granted_by=self.request.user) | Q(grantee_coach__user=self.request.user)
             )
             .distinct()
             .select_related("athlete", "grantee_coach", "grantee_team")
         )
+        return apply_sorting(queryset, self.request, self.SORTABLE_FIELDS)
 
     def create(self, request, *args, **kwargs):
         from apps.athletes.models import AthleteProfile
