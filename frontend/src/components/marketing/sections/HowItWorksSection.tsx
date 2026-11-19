@@ -36,20 +36,23 @@ export function HowItWorksSection() {
         {STEPS.map((step, index) => (
           <li key={step.titleKey} className="h-full">
             <Reveal delay={index * 100}>
-              <div className="flex h-full flex-col gap-3 rounded-(--radius-lg) border border-border/60 bg-card p-6">
-                <div className="flex items-center justify-between">
+              <div className="group relative flex h-full flex-col gap-3 overflow-hidden rounded-(--radius-lg) border border-border/60 bg-card p-6 shadow-soft transition-transform duration-(--duration-base) ease-(--ease-soft) hover:-translate-y-1">
+                {/* Numéro fantôme : repère visuel, le sens est dans le texte. */}
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -top-5 right-3 text-8xl font-bold tracking-tighter text-muted-foreground/10 transition-colors duration-(--duration-base) group-hover:text-primary/15"
+                >
+                  {String(index + 1).padStart(2, '0')}
+                </span>
+                <div className="relative">
                   <span className="flex size-11 items-center justify-center rounded-full bg-primary/10 text-primary">
                     <step.icon aria-hidden="true" />
                   </span>
-                  <span
-                    className="text-sm font-medium tabular-nums text-muted-foreground"
-                    aria-hidden="true"
-                  >
-                    {index + 1}
-                  </span>
                 </div>
-                <h3 className="text-lg font-semibold">{t(step.titleKey)}</h3>
-                <p className="text-sm leading-relaxed text-muted-foreground">{t(step.textKey)}</p>
+                <h3 className="relative text-lg font-semibold">{t(step.titleKey)}</h3>
+                <p className="relative text-sm leading-relaxed text-muted-foreground">
+                  {t(step.textKey)}
+                </p>
               </div>
             </Reveal>
           </li>
