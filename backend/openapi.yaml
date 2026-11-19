@@ -3901,11 +3901,15 @@ paths:
     get:
       operationId: sessions_retrieve
       description: |-
-        Détail d'une séance visible + mise à jour pendant ``created``.
+        Détail d'une séance visible + mise à jour pendant ``created`` + suppression.
 
         PATCH limité à ``notes`` / ``acquisition_config`` (contrôlé en service —
         ``locked``, 409 hors ``created``) ; le statut ne passe JAMAIS par un
-        sérialiseur (transitions dédiées ci-dessous).
+        sérialiseur (transitions dédiées ci-dessous). DELETE supprime la séance et
+        son environnement (contrôlé en service — ``has_analysis_runs``, 409 si des
+        runs d'analyse sont rattachés) ; la suppression est tracée pour TOUS les
+        acteurs (``session.deleted``, mutation sensible — même convention que les
+        transitions).
       parameters:
       - in: path
         name: id
@@ -3963,11 +3967,15 @@ paths:
     patch:
       operationId: sessions_partial_update
       description: |-
-        Détail d'une séance visible + mise à jour pendant ``created``.
+        Détail d'une séance visible + mise à jour pendant ``created`` + suppression.
 
         PATCH limité à ``notes`` / ``acquisition_config`` (contrôlé en service —
         ``locked``, 409 hors ``created``) ; le statut ne passe JAMAIS par un
-        sérialiseur (transitions dédiées ci-dessous).
+        sérialiseur (transitions dédiées ci-dessous). DELETE supprime la séance et
+        son environnement (contrôlé en service — ``has_analysis_runs``, 409 si des
+        runs d'analyse sont rattachés) ; la suppression est tracée pour TOUS les
+        acteurs (``session.deleted``, mutation sensible — même convention que les
+        transitions).
       parameters:
       - in: path
         name: id
@@ -3997,6 +4005,68 @@ paths:
               schema:
                 $ref: '#/components/schemas/SessionDetail'
           description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      operationId: sessions_destroy
+      description: |-
+        Détail d'une séance visible + mise à jour pendant ``created`` + suppression.
+
+        PATCH limité à ``notes`` / ``acquisition_config`` (contrôlé en service —
+        ``locked``, 409 hors ``created``) ; le statut ne passe JAMAIS par un
+        sérialiseur (transitions dédiées ci-dessous). DELETE supprime la séance et
+        son environnement (contrôlé en service — ``has_analysis_runs``, 409 si des
+        runs d'analyse sont rattachés) ; la suppression est tracée pour TOUS les
+        acteurs (``session.deleted``, mutation sensible — même convention que les
+        transitions).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - sessions
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
         '400':
           description: Erreur de validation.
           content:

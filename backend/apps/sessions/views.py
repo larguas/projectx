@@ -4,10 +4,13 @@
   ``apps.sessions.selectors.visible_sessions``) avec filtres (sportif, statut,
   dates, exercice, appareil, type de séance, placement déclaré) et création
   pour un sportif rattaché (contrôlé en service, scope ``sessions:write``) ;
-- ``GET/PATCH /api/v1/sessions/{id}/`` : détail visible selon
+- ``GET/PATCH/DELETE /api/v1/sessions/{id}/`` : détail visible selon
   ``selectors.can_read_session`` (404 sinon — l'existence n'est pas révélée,
   même convention que les features 03/04/05) ; PATCH limité à ``notes`` /
-  ``acquisition_config`` pendant ``created`` (``locked``, 409) ;
+  ``acquisition_config`` pendant ``created`` (``locked``, 409) ; DELETE supprime
+  la séance (CASCADE + nettoyage des signaux bruts + défige du setup si plus
+  aucune autre séance ne le référence), refusé si elle porte des runs d'analyse
+  (``has_analysis_runs``, 409) ;
 - ``POST /api/v1/sessions/{id}/start|complete|cancel/`` : transitions de la
   machine à états, EXCLUSIVEMENT via les services dédiés (verrouillage
   ``select_for_update``) — le statut ne passe jamais par un sérialiseur ;
@@ -49,6 +52,7 @@ _ERROR_STATUS = {
     "locked": status.HTTP_409_CONFLICT,
     "device_not_in_session": status.HTTP_409_CONFLICT,
     "channels_reference_device": status.HTTP_409_CONFLICT,
+    "has_analysis_runs": status.HTTP_409_CONFLICT,
 }
 
 
@@ -196,17 +200,21 @@ class SessionListView(generics.ListCreateAPIView):
         return Response(output, status=status.HTTP_201_CREATED)
 
 
-class SessionDetailView(generics.RetrieveUpdateAPIView):
-    """Détail d'une séance visible + mise à jour pendant ``created``.
+class SessionDetailView(generics.RetrieveUpdateDestroyAPIView):
+    """Détail d'une séance visible + mise à jour pendant ``created`` + suppression.
 
     PATCH limité à ``notes`` / ``acquisition_config`` (contrôlé en service —
     ``locked``, 409 hors ``created``) ; le statut ne passe JAMAIS par un
-    sérialiseur (transitions dédiées ci-dessous).
+    sérialiseur (transitions dédiées ci-dessous). DELETE supprime la séance et
+    son environnement (contrôlé en service — ``has_analysis_runs``, 409 si des
+    runs d'analyse sont rattachés) ; la suppression est tracée pour TOUS les
+    acteurs (``session.deleted``, mutation sensible — même convention que les
+    transitions).
     """
 
     permission_classes = [permissions.IsAuthenticated]
     serializer_class = serializers.SessionDetailSerializer
-    http_method_names = ["get", "patch"]  # pas de PUT/DELETE : périmètre API
+    http_method_names = ["get", "patch", "delete"]  # pas de PUT : périmètre API
 
     def get_object(self):
         return _get_visible_session(self.request.user, self.kwargs["pk"])
@@ -237,6 +245,18 @@ class SessionDetailView(generics.RetrieveUpdateAPIView):
             return _service_error(exc)
         output = serializers.SessionDetailSerializer(session, context={"request": request})
         return Response(output.data)
+
+    @extend_schema(responses={status.HTTP_204_NO_CONTENT: None})
+    def destroy(self, request, *args, **kwargs):
+        instance = self.get_object()
+        try:
+            services.delete_session(request.user, instance.pk)
+        except services.SessionsServiceError as exc:
+            return _service_error(exc)
+        record_event(
+            request.user, "session.deleted", instance, athlete=instance.athlete, request=request
+        )
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class SessionStartView(generics.GenericAPIView):

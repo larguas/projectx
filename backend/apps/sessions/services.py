@@ -23,13 +23,19 @@ Règles :
   409) ;
 - canaux et appareils d'une séance ne sont modifiables QUE pendant ``created``
   (``locked``, 409) : une fois l'enregistrement démarré, le jeu de canaux est
-  figé car les données ingérées (feature 07) s'y rattachent.
+  figé car les données ingérées (feature 07) s'y rattachent ;
+- la suppression (``delete_session``) refuse une séance portant au moins un
+  run d'analyse (``has_analysis_runs``, 409 — ``AnalysisRun.session`` est en
+  PROTECT), nettoie les signaux bruts via ``RawStore``, supprime la séance
+  (CASCADE sur canaux / appareils / annotations / blocs) et DÉFIGE le setup
+  rattaché si plus aucune autre séance ne le référence (mise à jour en base
+  ciblée — jamais de ``save()``).
 
 Les erreurs lèvent ``SessionsServiceError`` avec un code stable mappé en HTTP
 par les vues (``forbidden`` -> 403 ; ``not_found`` -> 404 ;
 ``invalid_transition`` / ``capability_exceeded`` / ``annotation_blocked`` /
 ``setup_incomplete`` / ``locked`` / ``device_not_in_session`` /
-``channels_reference_device`` -> 409).
+``channels_reference_device`` / ``has_analysis_runs`` -> 409).
 
 Hook : ``on_session_completed(session)`` est appelé APRÈS le commit de la
 transition vers ``completed`` — vide en feature 06, branché en features 07 et
@@ -501,6 +507,57 @@ def fail_session(user, session_pk: str) -> Session:
     from apps.sessions.models import Session
 
     return _transition(user, session_pk, Session.Status.FAILED, ended_at=timezone.now())
+
+
+def delete_session(user, session_pk: str) -> None:
+    """Supprime une séance et son environnement (``DELETE /sessions/{id}/``).
+
+    Contrôlés sous verrouillage ``select_for_update`` (même convention que les
+    transitions) :
+
+    - droit d'écriture du demandeur sur le sportif (scope ``sessions:write`` —
+      ``forbidden``, 403) ;
+    - AU MOINS un run d'analyse rattaché → refus propre (``has_analysis_runs``,
+      409) : ``AnalysisRun.session`` est en PROTECT, sans ce précontrôle la
+      collecte de suppressions lèverait ``ProtectedError`` (500) au lieu d'un
+      code stable. Le verrou ligne rend le précontrôle fiable — une création de
+      run concurrente sur cette séance est bloquée par la contrainte FK
+      (KEY SHARE) tant que le verrou est tenu ;
+    - nettoyage des signaux bruts (segments + fichiers consolidés) via
+      ``RawStore.delete`` AVANT la suppression DB : un échec disque propage et
+      annule toute l'opération ;
+    - ``session.delete()`` : CASCADE sur canaux / appareils / annotations,
+      segments / blocs / fichiers bruts / stats d'ingestion (SET_NULL sur
+      ``Calibration.source_session``) ;
+    - DÉFIGE du setup rattaché si AUCUNE autre séance ne le référence : mise à
+      jour EN BASE ciblée (jamais de ``save()`` — un setup figé refuse d'être
+      sauvegardé au niveau modèle, cf. doc 05b). Le setup reste figé tant qu'une
+      autre séance l'utilise.
+    """
+    from apps.analytics.models import AnalysisRun
+    from apps.sessions.models import Session
+    from apps.setups.models import SensorSetup
+    from core.storage import get_raw_store
+
+    with transaction.atomic():
+        locked = Session.objects.select_for_update().filter(pk=session_pk).first()
+        if locked is None:
+            raise SessionsServiceError("not_found", "Séance introuvable.")
+        _assert_write_access(user, locked.athlete)
+        if AnalysisRun.objects.filter(session=locked).exists():
+            raise SessionsServiceError(
+                "has_analysis_runs",
+                "Cette séance porte des runs d'analyse et ne peut pas être supprimée ; "
+                "supprimez d'abord les runs concernés.",
+            )
+        setup_pk = locked.setup_id
+        get_raw_store().delete(str(locked.pk))
+        locked.delete()
+        if (
+            setup_pk is not None
+            and not Session.objects.exclude(pk=session_pk).filter(setup_id=setup_pk).exists()
+        ):
+            SensorSetup.objects.filter(pk=setup_pk, used_at__isnull=False).update(used_at=None)
 
 
 def on_session_completed(session) -> None:
