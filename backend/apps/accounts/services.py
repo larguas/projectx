@@ -35,6 +35,7 @@ from django.contrib.auth.tokens import PasswordResetTokenGenerator
 from django.core import signing
 from django.core.mail import EmailMessage
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
@@ -397,3 +398,25 @@ def is_device_authorization_active(authorization_id: str) -> bool:
     """Le client peut-il (re)nouveler ses jetons ? (approuvée ou consommée, non révoquée)."""
     authorization = DeviceAuthorization.objects.filter(id=authorization_id).first()
     return authorization is not None and authorization.is_active_authorization
+
+
+# --- Recherche d'utilisateurs (invitations d'équipe, feature 03) ------------------------
+
+USER_SEARCH_MAX_RESULTS = 20
+
+
+def search_users(query: str) -> list[User]:
+    """Recherche d'utilisateurs par prénom, nom ou email (insensible à la casse).
+
+    Sert aux invitations d'équipe ; le terme est validé en amont par la vue
+    (obligatoire, minimum 2 caractères après ``strip``). Résultats ordonnés par
+    nom et plafonnés à ``USER_SEARCH_MAX_RESULTS``. L'email sert uniquement au
+    filtrage : il n'est jamais renvoyé (cf. ``UserSearchResultSerializer``).
+    """
+    return list(
+        User.objects.filter(
+            Q(first_name__icontains=query)
+            | Q(last_name__icontains=query)
+            | Q(email__icontains=query)
+        ).order_by("last_name", "first_name")[:USER_SEARCH_MAX_RESULTS]
+    )

@@ -53,6 +53,26 @@ class UserSerializer(serializers.ModelSerializer):
         read_only_fields = ("id", "email", "is_active", "date_joined", "email_verified_at")
 
 
+class UserSearchResultSerializer(serializers.ModelSerializer):
+    """Résultat de recherche d'utilisateur (invitations, feature 03).
+
+    L'email sert au filtrage mais n'est **jamais** renvoyé : seul l'identifiant
+    et le nom affiché (« Prénom Nom ») sont exposés.
+    """
+
+    display_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = User
+        fields = ("id", "display_name")
+        read_only_fields = ("id", "display_name")
+
+    def get_display_name(self, obj: User) -> str | None:
+        """« Prénom Nom » (espaces réduits) ; ``None`` si les deux sont vides."""
+        name = " ".join(f"{obj.first_name} {obj.last_name}".split())
+        return name or None
+
+
 class RegisterSerializer(serializers.Serializer):
     """Inscription : email unique (insensible à la casse) + mot de passe politique."""
 

@@ -8,7 +8,7 @@ Conventions :
 
 from django.conf import settings
 from django.utils import timezone
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiParameter, OpenApiTypes, extend_schema
 from rest_framework import exceptions, generics, permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -35,6 +35,7 @@ from apps.accounts.serializers import (
     RefreshSerializer,
     RegisterSerializer,
     TokenPairSerializer,
+    UserSearchResultSerializer,
     UserSerializer,
 )
 from core.exceptions import error_response
@@ -223,6 +224,41 @@ class MeView(generics.RetrieveUpdateAPIView):
     def put(self, request, *args, **kwargs):
         # Seul le PATCH est documenté (spécification) ; PUT -> 405.
         raise exceptions.MethodNotAllowed("PUT")
+
+
+class UserSearchView(APIView):
+    """Recherche d'utilisateurs pour les invitations (authentifié).
+
+    ``q`` est obligatoire (minimum 2 caractères) ; la recherche porte sur le
+    prénom, le nom et l'email (insensible à la casse). L'email n'est jamais
+    renvoyé. Liste plate plafonnée à 20 résultats, ordonnée par nom.
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    @extend_schema(
+        operation_id="users_search",
+        parameters=[
+            OpenApiParameter(
+                "q",
+                OpenApiTypes.STR,
+                location=OpenApiParameter.QUERY,
+                required=True,
+                description=("Terme de recherche (prénom, nom ou email), minimum 2 caractères."),
+            )
+        ],
+        responses={status.HTTP_200_OK: UserSearchResultSerializer(many=True)},
+    )
+    def get(self, request):
+        query = (request.query_params.get("q") or "").strip()
+        if len(query) < 2:
+            return error_response(
+                status.HTTP_400_BAD_REQUEST,
+                code="invalid_query",
+                message="Le paramètre « q » est obligatoire et doit contenir au moins "
+                "2 caractères.",
+            )
+        return Response(UserSearchResultSerializer(services.search_users(query), many=True).data)
 
 
 # --- Vérification d'email ----------------------------------------------------------------
