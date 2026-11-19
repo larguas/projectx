@@ -10,6 +10,7 @@ l'app ``measurements``, l'hôte est ``sessions`` (la route publique
 
 from django.urls import path
 
+from apps.analytics import views as analytics_views
 from apps.measurements import views as measurements_views
 from apps.sessions import views
 
@@ -55,5 +56,23 @@ urlpatterns = [
         "<uuid:pk>/raw-files/",
         measurements_views.SessionRawFilesView.as_view(),
         name="sessions_raw_files",
+    ),
+    # Feature 09 : analyse (vues de l'app ``analytics``, même convention de
+    # routes imbriquées que les features 05b/06/07).
+    path(
+        "<uuid:pk>/analytics/",
+        analytics_views.SessionAnalyticsView.as_view(),
+        name="sessions_analytics",
+    ),
+    # GET : liste des runs ; POST : relance avec paramètres (même URL, une vue).
+    path(
+        "<uuid:pk>/analytics/runs/",
+        analytics_views.SessionAnalyticsRunsView.as_view(),
+        name="sessions_analytics_runs",
+    ),
+    path(
+        "<uuid:pk>/signals/",
+        analytics_views.SessionSignalsView.as_view(),
+        name="sessions_signals",
     ),
 ]

@@ -8,7 +8,7 @@ RUNS ?= 4
 DURATION ?= 30
 
 .PHONY: help install run migrate makemigrations worker test test-cov lint format \
-        check shell superuser seed schema schema-check simulate loadtest up down
+        check shell superuser seed schema schema-check simulate loadtest reprocess up down
 
 help: ## Affiche cette aide
 	@awk 'BEGIN {FS = ":.*##"} /^[a-zA-Z0-9_-]+:.*?##/ {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -75,6 +75,9 @@ simulate: ## Simulateur de données (feature 07) — ex : make simulate ARGS="--
 
 loadtest: ## Test de charge : N simulateurs parallèles + rapport numérique (feature 07) — ex : make loadtest RUNS=4 DURATION=30 EXTRA="--encoding gzip"
 	cd $(SIMDIR) && $(UV) run python -m simulator.aggregate --runs $(RUNS) --duration $(DURATION) $(EXTRA)
+
+reprocess: ## Retraitement en masse (feature 09) — ex : make reprocess ARGS="--algorithm-version-below 1.2.0"
+	$(UV) run python manage.py reprocess $(ARGS)
 
 up: ## Démarre Postgres + Redis (docker compose, racine du repo)
 	$(DOCKER) compose -f $(COMPOSE_FILE) up -d --wait

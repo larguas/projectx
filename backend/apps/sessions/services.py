@@ -511,8 +511,11 @@ def on_session_completed(session) -> None:
     séquences manquantes, recalcul final de l'horloge). L'identifiant de
     requête est propagé dans les headers de tâche pour la corrélation des logs.
 
-    Feature 09 (à brancher) : pour une séance ``session_type = calibration``,
-    création de la calibration correspondante via ``Calibration.source_session``.
+    Feature 09 : chaînage Celery (finalisation → ``dispatch_analysis_after_
+    finalize``) — la finalisation réussie crée le run d'analyse automatique
+    (toutes séances confondues ; une séance ``calibration`` y crée ses
+    ``setups.Calibration`` via ``Calibration.source_session``). Si la
+    finalisation échoue, la chaîne s'arrête : aucun run sans fichiers bruts.
 
     Un échec du hook ne doit JAMAIS casser l'état de la séance : le point
     d'appel logge et continue ; un simple échec d'ENVOI (broker indisponible)
@@ -520,15 +523,23 @@ def on_session_completed(session) -> None:
     idempotente).
     """
     import structlog
+    from celery import chain
 
+    from apps.analytics.tasks import dispatch_analysis_after_finalize
     from apps.measurements.tasks import finalize_session_data
 
     context = structlog.contextvars.get_contextvars()
     headers = {"request_id": context["request_id"]} if context.get("request_id") else None
     try:
-        # ``apply_async`` (et non ``delay``) : seuls les headers de tâche
-        # (corrélation des logs) sont optionnels ; l'argument est positionnel.
-        finalize_session_data.apply_async([str(session.pk)], headers=headers)
+        # Chaînage Celery : la tâche de finalisation est suivie du dispatch du
+        # run automatique. Le second maillon reçoit en argument positionnel le
+        # RÉSULTAT du premier (dict avec ``session_id``) ; les headers
+        # (corrélation des logs) se propagent sur toute la chaîne.
+        workflow = chain(
+            finalize_session_data.s(str(session.pk)),
+            dispatch_analysis_after_finalize.s(),
+        )
+        workflow.apply_async(headers=headers)
     except Exception:  # noqa: BLE001 — l'envoi est un best-effort observé, jamais bloquant
         logger.exception("session.completed_finalize_dispatch_failed", session_id=session.pk)
 

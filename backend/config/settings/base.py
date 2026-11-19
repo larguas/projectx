@@ -47,6 +47,7 @@ INSTALLED_APPS = [
     "apps.workouts",
     "apps.sessions",
     "apps.measurements",
+    "apps.analytics",
     "apps.audit",
 ]
 
@@ -123,6 +124,19 @@ CELERY_RESULT_BACKEND = env("CELERY_RESULT_BACKEND", default="redis://localhost:
 CELERY_TASK_ALWAYS_EAGER = env.bool("CELERY_TASK_ALWAYS_EAGER", default=False)
 CELERY_TASK_EAGER_PROPAGATES = True
 
+# Feature 09 : queues séparées — le traitement de signal (lourd, long) ne doit
+# pas saturer la file des tâches courtes. ``acks_late`` + prefetch 1 : une tâche
+# en cours n'est accusée qu'après exécution, donc un worker qui tombe relance
+# le run (les runs sont idempotents — jamais de double résultat).
+CELERY_TASK_DEFAULT_QUEUE = "default"
+CELERY_TASK_QUEUES = ["default", "processing"]
+CELERY_TASK_ROUTES = {"analytics.*": {"queue": "processing"}}
+CELERY_TASK_ACKS_LATE = True
+CELERY_WORKER_PREFETCH_MULTIPLIER = 1
+# Timeouts de tâche (les runs d'analyse peuvent être longs sur de gros signaux).
+CELERY_TASK_TIME_LIMIT = env.int("CELERY_TASK_TIME_LIMIT", default=600)
+CELERY_TASK_SOFT_TIME_LIMIT = env.int("CELERY_TASK_SOFT_TIME_LIMIT", default=540)
+
 # --- Observabilité --------------------------------------------------------------
 LOG_LEVEL = env("LOG_LEVEL", default="INFO")
 SENTRY_DSN = env("SENTRY_DSN", default="")
@@ -162,6 +176,24 @@ INGEST_MAX_BLOCKS_PER_REQUEST = env.int("INGEST_MAX_BLOCKS_PER_REQUEST", default
 RAW_STORAGE_ROOT = Path(env("RAW_STORAGE_ROOT", default=str(BASE_DIR / "raw")))
 # fsync à chaque append : durabilité maximale ; couper pour le débit (loadtest).
 RAW_STORE_FSYNC = env.bool("RAW_STORE_FSYNC", default=True)
+
+# --- Feature 09 : analyse ---------------------------------------------------------
+# Retraitement en masse : taille de lot par défaut (runs expédiés par batch —
+# la limitation du débit entre deux lots est gérée par l'expéditeur).
+ANALYTICS_REPROCESS_BATCH_SIZE = env.int("ANALYTICS_REPROCESS_BATCH_SIZE", default=50)
+# Débit maximal d'expédition des runs de retraitement en masse (rate limit
+# Celery, ex. "30/m") : un lot entier ne part pas plus vite que ça.
+ANALYTICS_REPROCESS_RATE_LIMIT = env("ANALYTICS_REPROCESS_RATE_LIMIT", default="30/m")
+# Signaux décimés : nombre de buckets par défaut et plafond (le frontend ne
+# doit jamais recevoir des millions de points — min/max par bucket).
+ANALYTICS_DECIMATE_DEFAULT_POINTS = env.int("ANALYTICS_DECIMATE_DEFAULT_POINTS", default=500)
+ANALYTICS_DECIMATE_MAX_POINTS_LIMIT = env.int("ANALYTICS_DECIMATE_MAX_POINTS_LIMIT", default=5000)
+# Séries par fenêtre : au-delà de ce nombre de points, la série ne reste pas
+# en JSON (colonne ``result``) et passe en fichier ``ProcessedFile``.
+ANALYTICS_INLINE_SERIES_MAX_POINTS = env.int("ANALYTICS_INLINE_SERIES_MAX_POINTS", default=2000)
+# Tâche ``analytics.run_analysis`` : retries sur erreurs transitoires
+# (base de données momentanément indisponible) avec backoff exponentiel.
+ANALYTICS_RUN_MAX_RETRIES = env.int("ANALYTICS_RUN_MAX_RETRIES", default=3)
 # Fermeture d'un segment tous les N blocs OU à une taille limite.
 RAW_SEGMENT_MAX_BLOCKS = env.int("RAW_SEGMENT_MAX_BLOCKS", default=100)
 RAW_SEGMENT_MAX_BYTES = env.int("RAW_SEGMENT_MAX_BYTES", default=8_388_608)  # 8 Mo
@@ -254,8 +286,13 @@ SPECTACULAR_SETTINGS = {
     "ENUM_NAME_OVERRIDES": {
         "HealthCheckState": ["ok", "error"],
         "SessionStatusEnum": "apps.sessions.models.Session.Status",
+        "SessionTypeEnum": "apps.sessions.models.Session.SessionType",
         "SessionDeviceRoleEnum": "apps.sessions.models.SessionDevice.Role",
         "CalibrationTypeEnum": "apps.setups.models.Calibration.Type",
+        # Feature 09 (analytics) : mêmes ensembles dans liste + détail de run.
+        "AnalysisRunStatusEnum": "apps.analytics.models.AnalysisRun.Status",
+        "TriggeredByEnum": "apps.analytics.models.AnalysisRun.TriggeredBy",
+        "ScopeEnum": "apps.analytics.models.AnalyticsResult.Scope",
     },
 }
 

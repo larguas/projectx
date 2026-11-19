@@ -1,0 +1,1133 @@
+"""Services de la feature 09 (app ``analytics``).
+
+Trois responsabilités :
+
+- **exécution** : ``execute_run(run)`` — pipeline moteur sur les fichiers bruts
+  consolidés, calibrations de séance, persistance traçable des indicateurs
+  (idempotent : un run réussi n'est jamais rejoué ; la relance d'un run
+  ré-écrit SES résultats, jamais ceux d'un autre run) ;
+- **lecture** : dernier run affiché (respect de l'épingle), liste des runs,
+  création manuelle d'un run (retraitement à la demande), signaux décimés ;
+- **comparabilité / retraitement en masse** : service ``compare_sessions``
+  (utilisé par l'endpoint et, plus tard, la feature 12) et sélection /
+  dispatch / reprise des jobs de retraitement.
+
+Les erreurs métier lèvent :class:`AnalyticsServiceError` (code stable +
+message) — la vue les traduit en réponses HTTP (``core.exceptions``).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+
+import structlog
+from django.db import transaction
+from django.utils import timezone
+
+from apps.analytics.calibration import (
+    DEFAULT_MVC_WINDOW_S,
+    CalibrationServiceError,
+    assess_channel,
+    check_mvc_quality,
+    check_rest_quality,
+)
+from apps.analytics.models import AnalysisRun, AnalyticsResult, ProcessedFile, ReprocessJob
+from apps.analytics.pipeline_adapter import (
+    decimate_minmax,
+    effective_offsets,
+    load_streams,
+    manual_reps,
+    shift_signal,
+    time_axis,
+)
+from apps.signal_processing.engine import pipeline as engine_pipeline
+from apps.signal_processing.engine.types import ALGORITHM_VERSION, ProcessingParams, SignalError
+from core.storage import get_raw_store
+
+logger = structlog.get_logger(__name__)
+
+
+class AnalyticsServiceError(Exception):
+    """Erreur métier de la feature 09 (code stable + message lisible)."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+def _split_params(raw: dict) -> tuple[dict, dict]:
+    """Sépare les champs moteur des réglages d'analyse (clé ``calibration``).
+
+    Retourne ``(params_moteur, calibration_cfg)`` — la clé ``calibration``
+    (fenêtre MVC...) n'est PAS un champ de ``ProcessingParams`` et doit être
+    retirée avant validation.
+    """
+    data = dict(raw or {})
+    cal_cfg = data.pop("calibration", None)
+    if cal_cfg is not None and not isinstance(cal_cfg, dict):
+        raise AnalyticsServiceError("invalid_params", "Le bloc « calibration » doit être un objet.")
+    return data, (cal_cfg or {})
+
+
+def _mark_running(run: AnalysisRun) -> None:
+    run.status = AnalysisRun.Status.RUNNING
+    run.started_at = timezone.now()
+    run.error = ""
+    run.save(update_fields=("status", "started_at", "error", "updated_at"))
+
+
+def _mark_failed(run: AnalysisRun, message: str) -> None:
+    run.status = AnalysisRun.Status.FAILED
+    run.finished_at = timezone.now()
+    run.error = message[:2000]
+    run.save(update_fields=("status", "finished_at", "error", "updated_at"))
+    logger.warning("analytics.run_failed", run_id=run.pk, session_id=run.session_id, error=message)
+
+
+def execute_run(run: AnalysisRun) -> None:
+    """Exécute le pipeline d'analyse d'un run (appelé par la tâche Celery).
+
+    Idempotent : un run ``succeeded`` n'est jamais rejoué. En cas de relance
+    après crash (``acks_late``), les résultats du run sont ré-écrits (suppression
+    des anciens AVANT écriture, dans la même transaction) — jamais de doublon.
+
+    Les erreurs moteur / calibration / I/O marquent le run ``failed`` avec un
+    message explicite (propagées à la tâche uniquement pour les pannes
+    transitoires de base de données, qui déclenchent ses retries).
+    """
+    from apps.sessions.models import Session
+
+    if run.status == AnalysisRun.Status.SUCCEEDED:
+        return
+    session = run.session
+    _mark_running(run)
+
+    try:
+        streams = load_streams(session)
+        if not streams:
+            raise AnalyticsServiceError(
+                "no_raw_files",
+                "Aucun fichier brut consolidé pour cette séance (finalisation inconnue ou vide).",
+            )
+        params_data, cal_cfg = _split_params(run.params or {})
+        base_params = ProcessingParams.from_dict(params_data)
+        offsets = effective_offsets(session)
+        caveats: list[str] = []
+        if not session.setup_declared:
+            caveats.append("setup_not_declared")
+
+        # --- Séance de calibration : calibrations calculées AVANT le pipeline
+        # (porte de qualité — si un canal est refusé, rien n'est persisté).
+        new_calibrations = []
+        if session.session_type == Session.SessionType.CALIBRATION:
+            new_calibrations = _assess_session_calibrations(session, streams, cal_cfg)
+
+        # --- Normalisation %MVC : calibration applicable par canal (les séances
+        # de calibration traitent leurs propres signaux en valeurs brutes).
+        mvc_by_channel = {}
+        if session.setup is not None and session.session_type != Session.SessionType.CALIBRATION:
+            mvc_by_channel = _applicable_mvc_by_channel(session)
+
+        manual_reps_ = manual_reps(session)
+        results, files = [], []
+        for stream in streams:
+            offset_ms = offsets.get(stream.device_id, {}).get("applied_offset_ms", 0) or 0
+            aligned = shift_signal(stream.signal, offset_ms)
+            if stream.data_type.startswith("emg_"):
+                _process_emg_stream(
+                    run,
+                    session,
+                    stream,
+                    aligned,
+                    base_params,
+                    mvc_by_channel,
+                    caveats,
+                    results,
+                    files,
+                )
+            else:
+                _process_imu_stream(
+                    run, session, stream, aligned, base_params, manual_reps_, results, files
+                )
+
+        input_summary = {
+            "sample_rates": {s.data_type: s.signal.sample_rate for s in streams},
+            "device_models": [
+                f"{sd.device.name} ({sd.device.device_model.name})" for sd in session.devices.all()
+            ],
+            "protocol_version": session.protocol_version,
+            "alignment": offsets,
+            "caveats": caveats,
+            "calibration": {
+                str(ch): {"id": str(cal.pk), "mvc_rms": cal.values.get("mvc_rms")}
+                for ch, cal in mvc_by_channel.items()
+            }
+            or None,
+            "manual_reps": len(manual_reps_),
+            "n_streams": len(streams),
+        }
+
+        with transaction.atomic():
+            _persist_calibrations(run.session, new_calibrations)
+            # Idempotence : on ré-écrit les résultats de CE run (et uniquement les siens).
+            ProcessedFile.objects.filter(run=run).delete()
+            AnalyticsResult.objects.filter(run=run).delete()
+            for pf in files:
+                pf.save()
+            AnalyticsResult.objects.bulk_create(results)
+            run.input_summary = input_summary
+            run.status = AnalysisRun.Status.SUCCEEDED
+            run.finished_at = timezone.now()
+            run.error = ""
+            run.save(
+                update_fields=("input_summary", "status", "finished_at", "error", "updated_at")
+            )
+    except (AnalyticsServiceError, CalibrationServiceError, SignalError, OSError) as exc:
+        message = getattr(exc, "message", None) or str(exc)
+        _mark_failed(run, message)
+    logger.info("analytics.run_finished", run_id=run.pk, status=run.status)
+
+
+def _assess_session_calibrations(session, streams, cal_cfg: dict):
+    """Valeurs de calibration par canal EMG d'une séance ``calibration``.
+
+    Lève :class:`CalibrationServiceError` si un canal est saturé ou l'effort
+    trop faible (aucune calibration n'est alors créée — run ``failed``).
+    Retourne une liste de dicts prêts à persister (un par canal EMG ayant un
+    ``setup_channel`` rattaché).
+    """
+    from apps.sessions.models import SessionChannel
+
+    window_s = float(cal_cfg.get("window_s", DEFAULT_MVC_WINDOW_S))
+    is_mvc = session.calibration_type == "mvc"
+    check = check_mvc_quality if is_mvc else check_rest_quality
+    channel_ids = list(
+        SessionChannel.objects.filter(session=session)
+        .order_by("device_id", "channel_id")
+        .values_list("device_id", "channel_id", "setup_channel_id")
+    )
+    wanted = {(str(d), n): sc for d, n, sc in channel_ids}
+    out = []
+    for stream in streams:
+        if not stream.data_type.startswith("emg_"):
+            continue
+        for index, number in enumerate(stream.channel_numbers):
+            cal = assess_channel(stream.signal, index, number, window_s=window_s)
+            error = check(cal)
+            if error is not None:
+                raise CalibrationServiceError(error)
+            setup_channel_id = wanted.get((str(stream.device_id), number))
+            if setup_channel_id is None:
+                continue  # canal sans rattachement de placement : rien à calibrer
+            values = {"window_s": window_s, "rest_rms": cal.rest_rms}
+            if is_mvc:
+                values["mvc_rms"] = cal.mvc_rms
+            out.append(
+                {
+                    "channel_number": number,
+                    "setup_channel_id": setup_channel_id,
+                    "type": session.calibration_type,
+                    "values": values,
+                }
+            )
+    if not out:
+        raise CalibrationServiceError(
+            "Aucun canal EMG rattaché à un placement de setup : calibration impossible."
+        )
+    return out
+
+
+def _persist_calibrations(session, new_calibrations) -> None:
+    """Crée les calibrations d'une séance et remplace les anciennes.
+
+    Remplacement : pour le même ``(setup, canal, type)``, l'ancienne calibration
+    non invalidée reçoit ``valid_until`` (elle reste consultable, jamais
+    supprimée). À appeler DANS la transaction du run.
+    """
+    from apps.setups.models import Calibration, SetupChannel
+
+    if not new_calibrations:
+        return
+    now = timezone.now()
+    channels = {
+        sc.pk: sc
+        for sc in SetupChannel.objects.filter(
+            pk__in=[c["setup_channel_id"] for c in new_calibrations]
+        )
+    }
+    for item in new_calibrations:
+        setup_channel = channels[item["setup_channel_id"]]
+        old = Calibration.objects.filter(
+            setup=setup_channel.setup,
+            setup_channel=setup_channel,
+            type=item["type"],
+            invalidated_at__isnull=True,
+        )
+        for calibration in old:
+            calibration.valid_until = now
+            calibration.save(update_fields=("valid_until", "updated_at"))
+        Calibration.objects.create(
+            athlete=session.athlete,
+            setup=setup_channel.setup,
+            setup_channel=setup_channel,
+            source_session=session,
+            type=item["type"],
+            values=item["values"],
+            algorithm_version=ALGORITHM_VERSION,
+            valid_from=now,
+        )
+
+
+def _applicable_mvc_by_channel(session) -> dict[int, object]:
+    """Calibrations MVC applicables au setup de la séance, par numéro de canal.
+
+    Le pont entre le placement et la séance passe par
+    ``SessionChannel.setup_channel`` (canal figé depuis le placement).
+    """
+    from apps.sessions.models import SessionChannel
+    from apps.setups.models import Calibration
+    from apps.setups.services import applicable_calibrations
+
+    by_setup_channel = {
+        c.setup_channel_id: c
+        for c in applicable_calibrations(session.setup)
+        if c.type == Calibration.Type.MVC
+    }
+    out: dict[int, object] = {}
+    for sc in SessionChannel.objects.filter(session=session).select_related("setup_channel"):
+        if sc.setup_channel_id is None or sc.setup_channel_id not in by_setup_channel:
+            continue
+        calibration = by_setup_channel[sc.setup_channel_id]
+        mvc_rms = (calibration.values or {}).get("mvc_rms")
+        if isinstance(mvc_rms, (int, float)) and mvc_rms > 0:
+            out[sc.channel_id] = calibration
+    return out
+
+
+def _json_series(values) -> list[float | None]:
+    """Série → liste JSON-safe (NaN/infini → ``null``, jamais de ``NaN`` en jsonb)."""
+    import math
+
+    return [None if v is None or not math.isfinite(v) else float(v) for v in values]
+
+
+def _nanmean(values) -> float | None:
+    """Moyenne NaN-safe (``None`` si la série est vide ou toute nulle)."""
+    import numpy as np
+
+    arr = np.asarray(values, dtype=np.float64)
+    if arr.size == 0 or not np.isfinite(arr).any():
+        return None
+    return float(np.nanmean(arr))
+
+
+def _save_processed_file(run: AnalysisRun, session, kind: str, feature_result) -> ProcessedFile:
+    """Série volumineuse → fichier ``processed/{session}/{run}/{kind}.npz``.
+
+    Le format est celui de ``FeatureResult.save_npz`` (relecture via
+    ``FeatureResult.load_npz`` — cf. docstring du modèle).
+    """
+    store = get_raw_store()
+    key = f"processed/{session.pk}/{run.pk}/{kind}.npz"
+    path = store.root / key
+    path.parent.mkdir(parents=True, exist_ok=True)
+    feature_result.save_npz(path)
+    return ProcessedFile(run=run, kind=kind, storage_path=key, size_bytes=path.stat().st_size)
+
+
+def _process_emg_stream(
+    run, session, stream, aligned, base_params, mvc_by_channel, caveats, results, files
+):
+    """Pipeline EMG : UNE exécution par canal (normalisation %MVC propre à chacun).
+
+    Chaque canal est traité comme un signal mono-canal : la calibration MVC
+    applicable à CE canal (si elle existe) normalise ses features d'amplitude ;
+    sinon valeurs brutes + caveat ``no_applicable_calibration`` (doc 09).
+    """
+    from dataclasses import replace
+
+    from django.conf import settings
+
+    from apps.analytics.calibration import EMG_SATURATION_RANGE
+    from apps.signal_processing.engine.features_emg import FEATURE_NAMES
+    from apps.signal_processing.engine.types import Signal
+
+    for index, number in enumerate(stream.channel_numbers):
+        row_ids = (aligned.channel_ids[index],) if aligned.channel_ids else None
+        sig = Signal(
+            samples=aligned.samples[index : index + 1],
+            sample_rate=aligned.sample_rate,
+            data_type=stream.data_type,
+            units=aligned.units,
+            channel_ids=row_ids,
+            timestamps=aligned.timestamps,
+        )
+        calibration = mvc_by_channel.get(number)
+        kwargs: dict = {}
+        if stream.data_type == "emg_raw":
+            # Pleine échelle ADC : le rapport de qualité signale la saturation.
+            kwargs["saturation_range"] = EMG_SATURATION_RANGE
+        if calibration is not None:
+            mvc_rms = (calibration.values or {}).get("mvc_rms")
+            if isinstance(mvc_rms, (int, float)) and mvc_rms > 0:
+                kwargs["mvc_value"] = float(mvc_rms)
+        else:
+            if "no_applicable_calibration" not in caveats:
+                caveats.append("no_applicable_calibration")
+        params = replace(base_params, **kwargs) if kwargs else base_params
+
+        pr = engine_pipeline.run(sig, params)
+        quality_dict = pr.quality.to_dict()
+        quality_dict["device_id"] = stream.device_id
+        quality_dict["data_type"] = stream.data_type
+        results.append(
+            AnalyticsResult(
+                run=run,
+                channel_id=number,
+                metric="quality_score",
+                scope=AnalyticsResult.Scope.SESSION,
+                value=float(pr.quality.score),
+                result=quality_dict,
+            )
+        )
+
+        fr = pr.results["emg_features"]
+        times = [float(t) for t in fr.times] if fr.times is not None else []
+        n_windows = len(times)
+        span = {
+            "window_start": times[0] if times else None,
+            "window_end": times[-1] if times else None,
+        }
+        if n_windows > settings.ANALYTICS_INLINE_SERIES_MAX_POINTS:
+            pf = _save_processed_file(run, session, f"emg_features_ch_{number:02d}", fr)
+            files.append(pf)
+            ref = {"file": str(pf.pk), "kind": pf.kind}
+            for feature in FEATURE_NAMES:
+                results.append(
+                    AnalyticsResult(
+                        run=run,
+                        channel_id=number,
+                        metric=feature,
+                        scope=AnalyticsResult.Scope.WINDOW,
+                        value=_nanmean(fr.values[feature][0]),
+                        result={**ref, "feature": feature},
+                        **span,
+                    )
+                )
+        else:
+            for feature in FEATURE_NAMES:
+                results.append(
+                    AnalyticsResult(
+                        run=run,
+                        channel_id=number,
+                        metric=feature,
+                        scope=AnalyticsResult.Scope.WINDOW,
+                        value=_nanmean(fr.values[feature][0]),
+                        result={"series": _json_series(fr.values[feature][0]), "times": times},
+                        **span,
+                    )
+                )
+
+        envelope = pr.intermediates.get("emg_envelope")
+        if envelope is not None:
+            env_values = envelope.samples[0]
+            env_times = [float(t) for t in envelope.time_axis()]
+            if len(env_values) > settings.ANALYTICS_INLINE_SERIES_MAX_POINTS:
+                from apps.signal_processing.engine.types import FeatureResult
+
+                pf = _save_processed_file(
+                    run,
+                    session,
+                    f"emg_envelope_ch_{number:02d}",
+                    FeatureResult(
+                        name="emg_envelope", values=envelope.samples, times=envelope.time_axis()
+                    ),
+                )
+                files.append(pf)
+                env_payload = {"file": str(pf.pk), "kind": pf.kind}
+            else:
+                env_payload = {"series": _json_series(env_values), "times": env_times}
+            results.append(
+                AnalyticsResult(
+                    run=run,
+                    channel_id=number,
+                    metric="envelope",
+                    scope=AnalyticsResult.Scope.WINDOW,
+                    value=_nanmean(env_values),
+                    result=env_payload,
+                    window_start=env_times[0] if env_times else None,
+                    window_end=env_times[-1] if env_times else None,
+                )
+            )
+
+        activation = pr.results.get("emg_activation")
+        if activation is not None:
+            label = row_ids[0] if row_ids else "channel_0"
+            results.append(
+                AnalyticsResult(
+                    run=run,
+                    channel_id=number,
+                    metric="activation",
+                    scope=AnalyticsResult.Scope.SESSION,
+                    value=None,
+                    result=dict(activation.values[label]),
+                )
+            )
+
+
+def _json_safe(obj):
+    """Conversion récursive JSON-safe (ndarrays → listes, non fini → ``null``)."""
+    import math
+
+    import numpy as np
+
+    if isinstance(obj, np.ndarray):
+        return [_json_safe(v) for v in obj.tolist()]
+    if isinstance(obj, Mapping):
+        return {str(k): _json_safe(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_json_safe(v) for v in obj]
+    if isinstance(obj, float) and not math.isfinite(obj):
+        return None
+    if isinstance(obj, (np.floating,)):
+        value = float(obj)
+        return value if math.isfinite(value) else None
+    if isinstance(obj, (np.integer,)):
+        return int(obj)
+    return obj
+
+
+def _imu_series_result(run, session, kind, fr, metric, results, files):
+    """Série IMU 1D (norme d'accélération / vitesse angulaire) → résultat fenêtre."""
+    import numpy as np
+    from django.conf import settings
+
+    from apps.signal_processing.engine.types import FeatureResult
+
+    values = np.asarray(fr.values, dtype=np.float64).ravel()
+    times = [float(t) for t in fr.times] if fr.times is not None else []
+    if values.size > settings.ANALYTICS_INLINE_SERIES_MAX_POINTS:
+        pf = _save_processed_file(
+            run, session, kind, FeatureResult(name=kind, values=values, times=np.asarray(times))
+        )
+        files.append(pf)
+        payload = {"file": str(pf.pk), "kind": pf.kind}
+    else:
+        payload = {"series": _json_series(values), "times": times}
+    results.append(
+        AnalyticsResult(
+            run=run,
+            channel_id=None,
+            metric=metric,
+            scope=AnalyticsResult.Scope.WINDOW,
+            value=_nanmean(values),
+            result=payload,
+            window_start=times[0] if times else None,
+            window_end=times[-1] if times else None,
+        )
+    )
+
+
+def _process_imu_stream(run, session, stream, aligned, base_params, manual_reps_, results, files):
+    """Pipeline IMU : normes + orientation (si fournie) + répétitions.
+
+    Les annotations manuelles ``rep_start``/``rep_end`` sont la référence
+    PRIORITAIRE : si elles existent, les répétitions automatiques du moteur ne
+    sont pas stockées (le résultat porte ``source = manual_annotations``).
+    """
+    import numpy as np
+    from django.conf import settings
+
+    from apps.signal_processing.engine.types import FeatureResult
+
+    pr = engine_pipeline.run(aligned, base_params)
+    quality_dict = pr.quality.to_dict()
+    quality_dict["device_id"] = stream.device_id
+    quality_dict["data_type"] = stream.data_type
+    results.append(
+        AnalyticsResult(
+            run=run,
+            channel_id=None,
+            metric="quality_score",
+            scope=AnalyticsResult.Scope.SESSION,
+            value=float(pr.quality.score),
+            result=quality_dict,
+        )
+    )
+
+    for name, metric in (("imu_accel_norm", "accel_norm"), ("imu_angular_speed", "angular_speed")):
+        if name in pr.results:
+            _imu_series_result(run, session, name, pr.results[name], metric, results, files)
+
+    orientation = pr.results.get("imu_orientation_euler")
+    if orientation is not None:
+        euler = np.asarray(orientation.values, dtype=np.float64)  # (3, n)
+        times = [float(t) for t in orientation.times] if orientation.times is not None else []
+        if euler.shape[1] > settings.ANALYTICS_INLINE_SERIES_MAX_POINTS:
+            pf = _save_processed_file(
+                run,
+                session,
+                "imu_orientation_euler",
+                FeatureResult(name="imu_orientation_euler", values=euler, times=np.asarray(times)),
+            )
+            files.append(pf)
+            payload = {"file": str(pf.pk), "kind": pf.kind}
+        else:
+            payload = {"series": _json_series(euler.T), "times": times}
+        results.append(
+            AnalyticsResult(
+                run=run,
+                channel_id=None,
+                metric="orientation_euler",
+                scope=AnalyticsResult.Scope.WINDOW,
+                value=None,
+                result=payload,
+                window_start=times[0] if times else None,
+                window_end=times[-1] if times else None,
+            )
+        )
+
+    repetitions = pr.results.get("imu_repetitions")
+    if manual_reps_:
+        results.append(
+            AnalyticsResult(
+                run=run,
+                channel_id=None,
+                metric="repetition_count",
+                scope=AnalyticsResult.Scope.SESSION,
+                value=float(len(manual_reps_)),
+                result={
+                    "source": "manual_annotations",
+                    "reps": [{"start_s": rep.start_s, "end_s": rep.end_s} for rep in manual_reps_],
+                },
+            )
+        )
+    elif repetitions is not None:
+        values = _json_safe(dict(repetitions.values))
+        n_reps = values.get("n_repetitions")
+        results.append(
+            AnalyticsResult(
+                run=run,
+                channel_id=None,
+                metric="repetition_count",
+                scope=AnalyticsResult.Scope.SESSION,
+                value=float(n_reps) if isinstance(n_reps, (int, float)) else None,
+                result={"source": "auto_detection", **values},
+            )
+        )
+
+
+# --- Lecture API -----------------------------------------------------------------
+
+
+def _get_readable_session(user, session_pk):
+    """Séance visible pour ``user`` au scope ``analytics:read`` (404 sinon —
+    l'existence n'est pas révélée, convention des features 03/04/05/06)."""
+    from apps.sessions.models import Session
+    from core.access import can_access_athlete
+    from core.scopes import ANALYTICS_READ
+
+    session = Session.objects.filter(pk=session_pk).select_related("athlete").first()
+    if session is None or not can_access_athlete(user, session.athlete, ANALYTICS_READ.name):
+        raise AnalyticsServiceError("not_found", "Ressource introuvable.")
+    return session
+
+
+def get_session_analytics(user, session_pk, run_pk: str | None = None) -> dict:
+    """Dernier run affiché de la séance (ou un run précis via ``run_pk``).
+
+    « Dernier run » : le run réussi le plus récent — SANS compter si un run est
+    épinglé (``is_pinned``) : l'épingle reste le run affiché tant qu'aucune
+    action explicite ne la change (les retraitements en masse n'altèrent pas
+    des résultats déjà communiqués).
+    """
+    session = _get_readable_session(user, session_pk)
+    if run_pk is not None:
+        run = AnalysisRun.objects.filter(pk=run_pk, session=session).first()
+        if run is None:
+            raise AnalyticsServiceError("not_found", "Ressource introuvable.")
+    else:
+        succeeded = session.analysis_runs.filter(status=AnalysisRun.Status.SUCCEEDED)
+        pinned = succeeded.filter(is_pinned=True).order_by("-created_at").first()
+        run = pinned or succeeded.order_by("-created_at").first()
+        if run is None:
+            raise AnalyticsServiceError("no_run", "Aucun run réussi pour cette séance.")
+    return {
+        "run": run,
+        "results": list(run.results.all()),
+        "caveats": (run.input_summary or {}).get("caveats", []),
+    }
+
+
+def list_runs(user, session_pk) -> list[AnalysisRun]:
+    """Tous les runs de la séance (les plus récents d'abord)."""
+    session = _get_readable_session(user, session_pk)
+    return list(session.analysis_runs.all())
+
+
+def create_run(user, session_pk: str, params: dict) -> AnalysisRun:
+    """Crée un run manuel (retraitement à la demande) et l'expédie.
+
+    La séance doit être ``completed`` (les fichiers consolidés n'existent qu'après
+    finalisation) ; les paramètres sont validés contre le moteur AVANT création
+    (un paramètre inconnu ou invalide ne crée pas de run).
+    """
+    from apps.sessions.models import Session
+
+    session = _get_readable_session(user, session_pk)
+    if session.status != Session.Status.COMPLETED:
+        raise AnalyticsServiceError(
+            "session_not_completed", "L'analyse n'est disponible que sur une séance terminée."
+        )
+    data, cal_cfg = _split_params(params or {})
+    ProcessingParams.from_dict(data)  # lève SignalError → invalid_params (vue)
+    run = AnalysisRun.objects.create(
+        session=session,
+        status=AnalysisRun.Status.PENDING,
+        algorithm_version=ALGORITHM_VERSION,
+        params=params or {},
+        triggered_by=AnalysisRun.TriggeredBy.USER,
+    )
+    _dispatch_run(run)
+    return run
+
+
+def pin_run(user, session_pk: str, run_pk: str) -> AnalysisRun:
+    """Épingle un run réussi : il reste le « dernier run » affiché."""
+    from apps.analytics.models import AnalysisRun as _AR  # noqa: F401 — clarté du type
+
+    session = _get_readable_session(user, session_pk)
+    run = AnalysisRun.objects.filter(pk=run_pk, session=session).first()
+    if run is None:
+        raise AnalyticsServiceError("not_found", "Ressource introuvable.")
+    if run.status != AnalysisRun.Status.SUCCEEDED:
+        raise AnalyticsServiceError("run_not_succeeded", "Seul un run réussi peut être épinglé.")
+    # Une seule épingle par séance : on dé-épingle les autres.
+    session.analysis_runs.filter(is_pinned=True).exclude(pk=run.pk).update(is_pinned=False)
+    run.is_pinned = True
+    run.save(update_fields=("is_pinned", "updated_at"))
+    return run
+
+
+def _dispatch_run(run: AnalysisRun) -> None:
+    """Expédie ``run_analysis`` pour un run (best-effort observé)."""
+    import structlog
+
+    from apps.analytics.tasks import run_analysis
+
+    context = structlog.contextvars.get_contextvars()
+    headers = {"request_id": context["request_id"]} if context.get("request_id") else None
+    try:
+        run_analysis.apply_async([str(run.pk)], headers=headers)
+    except Exception:  # noqa: BLE001 — l'envoi est observé, jamais bloquant (run restant pending)
+        logger.exception("analytics.dispatch_failed", run_id=run.pk)
+
+
+def create_auto_run(session_pk: str) -> AnalysisRun:
+    """Run automatique créé par la chaîne de fin de séance.
+
+    Deuxième maillon du chaînage Celery ``finalize_session_data | dispatch`` :
+    les fichiers consolidés existent (finalisation réussie) — sans quoi la
+    chaîne ne serait pas arrivée ici.
+    """
+    from apps.sessions.models import Session
+
+    session = Session.objects.filter(pk=session_pk).first()
+    if session is None or session.status != Session.Status.COMPLETED:
+        raise AnalyticsServiceError("not_found", "Séance introuvable ou non terminée.")
+    run = AnalysisRun.objects.create(
+        session=session,
+        status=AnalysisRun.Status.PENDING,
+        algorithm_version=ALGORITHM_VERSION,
+        params={},
+        triggered_by=AnalysisRun.TriggeredBy.AUTO,
+    )
+    _dispatch_run(run)
+    return run
+
+
+# --- Signaux décimés (visualisation frontend) ------------------------------------
+
+
+def get_session_signals(
+    user,
+    session_pk: str,
+    *,
+    channel: int | None = None,
+    start: float | None = None,
+    end: float | None = None,
+    max_points: int | None = None,
+) -> dict:
+    """Séries décimées (min/max par bucket) pour la visualisation.
+
+    Le frontend ne reçoit jamais des millions de points : chaque canal est
+    résumé en ``max_points`` buckets portant le minimum et le maximum —
+    l'enveloppe de la forme d'onde reste visible. ``channel`` filtre sur un
+    numéro de canal de séance (les flux IMU, sans numéro, sont exclus dans ce
+    cas) ; ``start``/``end`` bornent la plage en secondes.
+    """
+    import numpy as np
+    from django.conf import settings
+
+    from apps.sessions.models import Session
+
+    session = _get_readable_session(user, session_pk)
+    if session.status != Session.Status.COMPLETED:
+        raise AnalyticsServiceError(
+            "session_not_completed", "Les signaux ne sont disponibles que sur une séance terminée."
+        )
+    if max_points is None:
+        max_points = settings.ANALYTICS_DECIMATE_DEFAULT_POINTS
+    max_points = max(1, min(int(max_points), settings.ANALYTICS_DECIMATE_MAX_POINTS_LIMIT))
+
+    streams_out = []
+    for stream in load_streams(session):
+        channels_out = []
+        labels = stream.signal.channel_ids or tuple(
+            f"channel_{i}" for i in range(stream.signal.n_channels)
+        )
+        for index, number in enumerate(stream.channel_numbers):
+            if channel is not None and number != channel:
+                continue
+            values = np.asarray(stream.signal.samples[index], dtype=np.float64)
+            times = time_axis(stream.signal)
+            mask = np.ones(times.size, dtype=bool)
+            if start is not None:
+                mask &= times >= float(start)
+            if end is not None:
+                mask &= times <= float(end)
+            t_slice, v_slice = times[mask], values[mask]
+            bucket_t, mins, maxs = decimate_minmax(t_slice, v_slice, max_points)
+            channels_out.append(
+                {
+                    "channel": number if number is not None else None,
+                    "label": str(labels[index]) if index < len(labels) else f"channel_{index}",
+                    "start_s": float(t_slice[0]) if t_slice.size else None,
+                    "end_s": float(t_slice[-1]) if t_slice.size else None,
+                    "n_points": len(bucket_t),
+                    "times": bucket_t,
+                    "min": mins,
+                    "max": maxs,
+                }
+            )
+        if channels_out:
+            streams_out.append(
+                {
+                    "device_id": stream.device_id,
+                    "data_type": stream.data_type,
+                    "sample_rate": stream.signal.sample_rate,
+                    "units": stream.signal.units,
+                    "channels": channels_out,
+                }
+            )
+    return {"session_id": str(session.pk), "streams": streams_out}
+
+
+# --- Comparabilité entre séances ---------------------------------------------------
+
+
+def _calibration_summary(session) -> list[dict]:
+    """Calibrations applicables au setup de la séance (par canal de séance).
+
+    Le pont calibration → canal de séance passe par ``SessionChannel.setup_channel``
+    (le canal figé depuis le placement) : une calibration ne normalise que les
+    canaux de LA séance qui correspondent à son canal de setup.
+    """
+    from apps.sessions.models import SessionChannel
+    from apps.setups.services import applicable_calibrations
+
+    if session.setup is None:
+        return []
+    cals = list(applicable_calibrations(session.setup))
+    if not cals:
+        return []
+    channel_map = dict(
+        SessionChannel.objects.filter(
+            session=session, setup_channel_id__in=[c.setup_channel_id for c in cals]
+        ).values_list("setup_channel_id", "channel_id")
+    )
+    out = [
+        {
+            "type": cal.type,
+            "channel_id": channel_map.get(cal.setup_channel_id),
+            "calibration_id": str(cal.pk),
+        }
+        for cal in cals
+    ]
+    return sorted(out, key=lambda item: (item["channel_id"] or 0, item["type"]))
+
+
+def compare_sessions(user, athlete_pk, session_a_pk, session_b_pk) -> dict:
+    """Comparabilité de deux séances d'un même sportif (doc 09 — revue).
+
+    Renvoie : le niveau de comparabilité des setups (``compare_setups``, cinq
+    niveaux), le statut des calibrations applicables de chaque séance, la
+    correspondance des modèles d'appareils, et une liste de ``caveats`` stables.
+    Les endpoints de comparaison/progression (feature 12) passent par ce service.
+
+    Règles de visibilité : les deux séances doivent appartenir au sportif ET être
+    lisibles au scope ``analytics:read`` — sinon 404 (l'existence n'est pas révélée).
+    """
+    from apps.sessions.models import Session
+    from apps.setups.services import compare_setups
+    from core.access import can_access_athlete
+    from core.scopes import ANALYTICS_READ
+
+    def _readable(session_pk: str):
+        session = (
+            Session.objects.filter(pk=session_pk, athlete_id=athlete_pk)
+            .select_related("athlete", "setup")
+            .first()
+        )
+        if session is None or not can_access_athlete(user, session.athlete, ANALYTICS_READ.name):
+            raise AnalyticsServiceError("not_found", "Ressource introuvable.")
+        return session
+
+    a = _readable(session_a_pk)
+    b = _readable(session_b_pk)
+
+    setup_comparison = compare_setups(a.setup, b.setup)
+    calibrations = {"a": _calibration_summary(a), "b": _calibration_summary(b)}
+
+    def _device_models(session):
+        return {
+            sd.device.device_model.name
+            for sd in session.devices.select_related("device__device_model")
+        }
+
+    models_a, models_b = _device_models(a), _device_models(b)
+    device_model_match = bool(models_a) and models_a == models_b
+
+    caveats: list[str] = []
+    if a.setup is None:
+        caveats.append("setup_not_declared_a")
+    if b.setup is None:
+        caveats.append("setup_not_declared_b")
+    if a.setup is not None and not calibrations["a"]:
+        caveats.append("no_applicable_calibration_a")
+    if b.setup is not None and not calibrations["b"]:
+        caveats.append("no_applicable_calibration_b")
+    if not device_model_match:
+        caveats.append("device_model_mismatch")
+
+    return {
+        "sessions": {"a": str(a.pk), "b": str(b.pk)},
+        "setup_comparison": setup_comparison,
+        "calibrations": calibrations,
+        "device_model_match": device_model_match,
+        "caveats": caveats,
+    }
+
+
+# --- Retraitement en masse ---------------------------------------------------------
+
+
+def _version_key(version: str) -> tuple[int, ...]:
+    """Version « X.Y.Z » → tuple numérique comparable (les parties manquantes = 0)."""
+    parts = []
+    for part in str(version or "").split("."):
+        digits = "".join(ch for ch in part if ch.isdigit())
+        parts.append(int(digits) if digits else 0)
+    return tuple(parts) or (0,)
+
+
+def _parse_period_bound(value, *, is_end: bool):
+    """Borne de période : datetime ISO ou date ISO (→ début/fin de journée UTC)."""
+    from datetime import datetime, time
+
+    from django.utils import dateparse, timezone
+
+    parsed = dateparse.parse_datetime(str(value))
+    if parsed is not None:
+        return timezone.make_aware(parsed) if timezone.is_naive(parsed) else parsed
+    day = dateparse.parse_date(str(value))
+    if day is None:
+        raise AnalyticsServiceError("invalid_criteria", f"Période invalide : {value!r}.")
+    bound = datetime.combine(day, time.max if is_end else time.min)
+    return timezone.make_aware(bound)
+
+
+def select_reprocess_sessions(criteria: dict):
+    """Sélection des séances à retraiter (doc 09 — revue de roadmap).
+
+    Critères cumulatifs : ``athlete``, ``session_type``, ``since``/``until``
+    (période sur ``created_at``), ``algorithm_version_below`` (version du DERNIER
+    run de la séance — une séance sans run est à « version 0 », donc retenue).
+    Seules les séances ``completed`` sont sélectionnables.
+    """
+    from apps.sessions.models import Session
+
+    qs = Session.objects.filter(status=Session.Status.COMPLETED)
+    if criteria.get("athlete"):
+        qs = qs.filter(athlete_id=criteria["athlete"])
+    if criteria.get("session_type"):
+        qs = qs.filter(session_type=criteria["session_type"])
+    if criteria.get("since"):
+        qs = qs.filter(created_at__gte=_parse_period_bound(criteria["since"], is_end=False))
+    if criteria.get("until"):
+        qs = qs.filter(created_at__lte=_parse_period_bound(criteria["until"], is_end=True))
+
+    below = criteria.get("algorithm_version_below")
+    if not below:
+        return qs
+    target = _version_key(below)
+    sessions = list(qs)
+    latest_version: dict[str, str] = {}
+    for row in (
+        AnalysisRun.objects.filter(session__in=sessions)
+        .order_by("-created_at")
+        .values("session_id", "algorithm_version")
+    ):
+        latest_version.setdefault(str(row["session_id"]), row["algorithm_version"])
+    selected = [s.pk for s in sessions if _version_key(latest_version.get(str(s.pk), "")) < target]
+    return Session.objects.filter(pk__in=selected)
+
+
+def create_reprocess_job(user, criteria: dict) -> ReprocessJob:
+    """Crée un job de retraitement en masse et expédie ses lots.
+
+    Les runs sont créés ``pending`` puis expédiés par lots (``batch_size``,
+    rate limit Celery ``ANALYTICS_REPROCESS_RATE_LIMIT``) — la tâche est
+    idempotente, l'expédition est best-effort observée : un échec de broker ne
+    bloque pas la création du job (les runs restent reprisables).
+    """
+    from django.conf import settings
+
+    session_ids = [s.pk for s in select_reprocess_sessions(criteria or {})]
+    job = ReprocessJob.objects.create(
+        created_by=user,
+        criteria=dict(criteria or {}),
+        total=len(session_ids),
+        batch_size=settings.ANALYTICS_REPROCESS_BATCH_SIZE,
+    )
+    _dispatch_job_runs(job, session_ids)
+    return job
+
+
+def _dispatch_job_runs(job: ReprocessJob, session_ids: list) -> None:
+    """Crée les runs manquants d'un lot de séances et les expédie (rate limit)."""
+    from django.conf import settings
+    from django.db.models import F
+
+    from apps.analytics.tasks import run_analysis
+
+    context = structlog.contextvars.get_contextvars()
+    headers = {"request_id": context["request_id"]} if context.get("request_id") else None
+    existing = set(
+        AnalysisRun.objects.filter(reprocess_job=job, session_id__in=session_ids).values_list(
+            "session_id", flat=True
+        )
+    )
+    to_create = [sid for sid in session_ids if sid not in existing]
+    created: list[AnalysisRun] = []
+    for i in range(0, len(to_create), max(1, job.batch_size)):
+        for sid in to_create[i : i + max(1, job.batch_size)]:
+            run = AnalysisRun.objects.create(
+                session_id=sid,
+                status=AnalysisRun.Status.PENDING,
+                algorithm_version=ALGORITHM_VERSION,
+                params={},
+                triggered_by=AnalysisRun.TriggeredBy.USER,
+                reprocess_job=job,
+            )
+            created.append(run)
+    for run in created:
+        try:
+            run_analysis.apply_async(
+                [str(run.pk)], headers=headers, rate_limit=settings.ANALYTICS_REPROCESS_RATE_LIMIT
+            )
+        except Exception:  # noqa: BLE001 — best-effort observé (reprise possible)
+            logger.exception("analytics.reprocess_dispatch_failed", run_id=run.pk)
+    if created:
+        ReprocessJob.objects.filter(pk=job.pk).update(dispatched=F("dispatched") + len(created))
+
+
+def resume_reprocess_job(job_pk: str) -> dict:
+    """Reprise d'un job interrompu : re-sélection, runs manquants, redispatch.
+
+    - les séances de la sélection sans run pour le job obtiennent un run ;
+    - les runs encore ``pending``/``running`` (zombies après crash, ``acks_late``)
+      sont ré-expédiés — la tâche est idempotente, aucun doublon de résultats ;
+    - ``total`` est re-synchronisé sur la sélection courante.
+
+    Retourne le rapport du job à chaud.
+    """
+
+    from apps.analytics.tasks import run_analysis
+
+    job = ReprocessJob.objects.filter(pk=job_pk).first()
+    if job is None:
+        raise AnalyticsServiceError("not_found", "Ressource introuvable.")
+    session_ids = [s.pk for s in select_reprocess_sessions(job.criteria or {})]
+    _dispatch_job_runs(job, session_ids)
+
+    context = structlog.contextvars.get_contextvars()
+    headers = {"request_id": context["request_id"]} if context.get("request_id") else None
+    redispatched = 0
+    for run in AnalysisRun.objects.filter(
+        reprocess_job=job, status__in=[AnalysisRun.Status.PENDING, AnalysisRun.Status.RUNNING]
+    ):
+        try:
+            run_analysis.apply_async([str(run.pk)], headers=headers)
+            redispatched += 1
+        except Exception:  # noqa: BLE001 — best-effort observé
+            logger.exception("analytics.reprocess_redispatch_failed", run_id=run.pk)
+
+    ReprocessJob.objects.filter(pk=job.pk).update(total=len(session_ids))
+    job.refresh_from_db()
+    report = reprocess_report(job_pk)
+    report["redispatched"] = redispatched
+    return report
+
+
+def reprocess_report(job_pk: str) -> dict:
+    """Rapport d'un job : compteurs succès/échecs + critères (doc 09)."""
+    job = ReprocessJob.objects.filter(pk=job_pk).first()
+    if job is None:
+        raise AnalyticsServiceError("not_found", "Ressource introuvable.")
+    job.refresh_from_db()
+    return {
+        "id": str(job.pk),
+        "status": job.status,
+        "criteria": job.criteria,
+        "total": job.total,
+        "dispatched": job.dispatched,
+        "succeeded": job.succeeded,
+        "failed": job.failed,
+        "batch_size": job.batch_size,
+    }
+
+
+def record_run_completion(run: AnalysisRun) -> None:
+    """Compteurs du job de retraitement après fin d'un run (appelé par la tâche).
+
+    Incrémente ``succeeded``/``failed`` atomiquement ; quand PLUS AUCUN run du
+    job n'est en cours, le job passe en état terminal : ``completed`` si aucun
+    échec, ``failed`` sinon. Les runs restent tous consultables (les anciens ne
+    sont jamais supprimés).
+    """
+    if run.reprocess_job_id is None or not run.is_terminal:
+        return
+    from django.db.models import F
+
+    with transaction.atomic():
+        job = ReprocessJob.objects.select_for_update().filter(pk=run.reprocess_job_id).first()
+        if job is None:
+            return
+        field = "succeeded" if run.status == AnalysisRun.Status.SUCCEEDED else "failed"
+        setattr(job, field, F(field) + 1)
+        job.save(update_fields=(field, "updated_at"))
+        still_active = (
+            AnalysisRun.objects.filter(reprocess_job=job)
+            .exclude(status__in=[AnalysisRun.Status.SUCCEEDED, AnalysisRun.Status.FAILED])
+            .exists()
+        )
+        if not still_active:
+            failed_count = AnalysisRun.objects.filter(
+                reprocess_job=job, status=AnalysisRun.Status.FAILED
+            ).count()
+            job.status = (
+                ReprocessJob.Status.COMPLETED if failed_count == 0 else ReprocessJob.Status.FAILED
+            )
+            job.save(update_fields=("status", "updated_at"))

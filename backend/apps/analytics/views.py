@@ -1,0 +1,306 @@
+"""Vues de la feature 09 (app ``analytics``).
+
+Routes imbriquées sous ``/api/v1/sessions/{pk}/`` (hôte : ``apps.sessions.urls``)
+et ``/api/v1/athletes/{pk}/comparability/`` (hôte : ``apps.athletes.urls``),
+plus deux routes montées dans ``config.urls`` :
+
+- ``GET /api/v1/analytics/{id}/`` : un run par son identifiant (route du spec) ;
+- ``POST /api/v1/admin/reprocess/`` : retraitement en masse (admin).
+
+Conventions partagées : une séance inconnue OU non lisible au scope
+``analytics:read`` renvoie 404 sans révéler son existence ; les lectures de
+données d'un sportif par un NON propriétaire sont tracées (``record_event``,
+jamais bloquantes) ; les erreurs métier des services se traduisent en réponses
+au format d'erreur unique via ``core.exceptions.error_response``.
+"""
+
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, extend_schema
+from rest_framework import exceptions, generics, permissions, status
+from rest_framework.response import Response
+
+from apps.analytics import serializers, services
+from apps.analytics.models import AnalysisRun
+from core.exceptions import error_response
+
+_ERROR_STATUS = {
+    "not_found": status.HTTP_404_NOT_FOUND,
+    "no_run": status.HTTP_404_NOT_FOUND,
+    "session_not_completed": status.HTTP_409_CONFLICT,
+    "run_not_succeeded": status.HTTP_409_CONFLICT,
+    "invalid_params": status.HTTP_400_BAD_REQUEST,
+    "invalid_criteria": status.HTTP_400_BAD_REQUEST,
+}
+
+
+def _service_error(exc: services.AnalyticsServiceError) -> Response:
+    return error_response(_ERROR_STATUS[exc.code], code=exc.code, message=exc.message)
+
+
+class SessionAnalyticsView(generics.GenericAPIView):
+    """Dernier run affiché de la séance (``GET /sessions/{pk}/analytics/``).
+
+    « Dernier run » : le run réussi le plus récent — ou le run ÉPINGLÉ tant
+    qu'aucune action explicite ne change d'épingle (les retraitements en masse
+    n'altèrent pas des résultats déjà communiqués). ``?run=<id>`` renvoie un
+    run précis de la séance. Les caveats du run (``setup_not_declared``,
+    ``no_applicable_calibration``…) sont remontés à racine.
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+    queryset = AnalysisRun.objects.none()  # pour drf-spectacular (inférence modèle)
+    serializer_class = serializers.AnalysisRunSerializer
+    http_method_names = ["get"]
+
+    @extend_schema(
+        operation_id="sessions_analytics_latest",
+        parameters=[
+            OpenApiParameter("run", OpenApiTypes.UUID, description="Run précis de la séance."),
+        ],
+        responses={status.HTTP_200_OK: serializers.AnalysisRunSerializer},
+    )
+    def get(self, request, *args, **kwargs):
+        from apps.audit.services import record_event
+
+        user = request.user
+        session_pk = self.kwargs["pk"]
+        try:
+            data = services.get_session_analytics(
+                user, session_pk, run_pk=request.query_params.get("run")
+            )
+        except services.AnalyticsServiceError as exc:
+            return _service_error(exc)
+        # Traçage des lectures par un non propriétaire (jamais bloquant).
+        if user.pk != str(data["run"].session.athlete.user_id):
+            record_event(
+                user,
+                "session.analytics_viewed",
+                data["run"],
+                athlete=data["run"].session.athlete,
+                request=request,
+            )
+        run = data["run"]
+        body = self.get_serializer(run).data
+        body["caveats"] = data["caveats"]
+        return Response(body)
+
+
+class SessionAnalyticsRunsView(generics.GenericAPIView):
+    """Runs de la séance (``GET`` liste ; ``POST`` relance avec paramètres).
+
+    Le POST crée un NOUVEAU run ``pending`` (les anciens sont conservés, jamais
+    supprimés) et l'expédie sur la queue ``processing``. La séance doit être
+    ``completed`` ; les paramètres sont validés contre le moteur AVANT création.
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+    queryset = AnalysisRun.objects.none()  # pour drf-spectacular (inférence modèle)
+    serializer_class = serializers.AnalysisRunSerializer
+    http_method_names = ["get", "post"]
+
+    @extend_schema(
+        operation_id="sessions_analytics_runs_list",
+        responses={status.HTTP_200_OK: serializers.AnalysisRunSerializer(many=True)},
+    )
+    def get(self, request, *args, **kwargs):
+        try:
+            runs = services.list_runs(request.user, self.kwargs["pk"])
+        except services.AnalyticsServiceError as exc:
+            return _service_error(exc)
+        return Response(self.get_serializer(runs, many=True).data)
+
+    @extend_schema(
+        operation_id="sessions_analytics_runs_create",
+        request=serializers.RunCreateSerializer,
+        responses={status.HTTP_201_CREATED: serializers.AnalysisRunSerializer},
+    )
+    def post(self, request, *args, **kwargs):
+        payload = serializers.RunCreateSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        try:
+            run = services.create_run(
+                request.user, self.kwargs["pk"], payload.validated_data.get("params", {})
+            )
+        except services.AnalyticsServiceError as exc:
+            return _service_error(exc)
+        except Exception as exc:  # noqa: BLE001 — SignalError du moteur (params invalides)
+            return error_response(
+                status.HTTP_400_BAD_REQUEST, code="invalid_params", message=str(exc)
+            )
+        return Response(self.get_serializer(run).data, status=status.HTTP_201_CREATED)
+
+
+class SessionSignalsView(generics.GenericAPIView):
+    """Séries décimées pour la visualisation (``GET /sessions/{pk}/signals/``).
+
+    Min/max par bucket : le frontend ne reçoit jamais des millions de points.
+    Paramètres : ``channel`` (numéro de canal de séance), ``start``/``end``
+    (bornes en secondes), ``max_points`` (buckets, plafonné par les settings).
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+    queryset = AnalysisRun.objects.none()  # pour drf-spectacular (inférence modèle)
+    http_method_names = ["get"]
+
+    def _float_param(self, name):
+        raw = self.request.query_params.get(name)
+        if raw is None:
+            return None
+        try:
+            return float(raw)
+        except ValueError:
+            raise exceptions.ValidationError({name: ["Valeur numérique attendue."]}) from None
+
+    @extend_schema(
+        operation_id="sessions_signals_decimated",
+        parameters=[
+            OpenApiParameter("channel", OpenApiTypes.INT, description="Numéro de canal de séance."),
+            OpenApiParameter("start", OpenApiTypes.NUMBER, description="Borne basse (secondes)."),
+            OpenApiParameter("end", OpenApiTypes.NUMBER, description="Borne haute (secondes)."),
+            OpenApiParameter(
+                "max_points", OpenApiTypes.INT, description="Nombre de buckets (plafonné)."
+            ),
+        ],
+        responses={status.HTTP_200_OK: OpenApiTypes.OBJECT},
+    )
+    def get(self, request, *args, **kwargs):
+        try:
+            channel = self.request.query_params.get("channel")
+            return Response(
+                services.get_session_signals(
+                    request.user,
+                    self.kwargs["pk"],
+                    channel=int(channel) if channel is not None else None,
+                    start=self._float_param("start"),
+                    end=self._float_param("end"),
+                    max_points=(
+                        int(self.request.query_params["max_points"])
+                        if self.request.query_params.get("max_points")
+                        else None
+                    ),
+                )
+            )
+        except services.AnalyticsServiceError as exc:
+            return _service_error(exc)
+
+
+class AthleteComparabilityView(generics.GenericAPIView):
+    """Comparabilité de deux séances (``GET /athletes/{pk}/comparability/?a=&b=``).
+
+    Niveau de comparabilité des setups (cinq niveaux de ``compare_setups``),
+    statut des calibrations applicables de chaque séance, correspondance des
+    modèles d'appareils et liste de caveats. Service unique de comparaison —
+    les endpoints de progression (feature 12) passeront par lui.
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+    queryset = AnalysisRun.objects.none()  # pour drf-spectacular (inférence modèle)
+    http_method_names = ["get"]
+
+    @extend_schema(
+        operation_id="athletes_comparability",
+        parameters=[
+            OpenApiParameter("a", OpenApiTypes.UUID, required=True, description="Première séance."),
+            OpenApiParameter("b", OpenApiTypes.UUID, required=True, description="Seconde séance."),
+        ],
+        responses={status.HTTP_200_OK: serializers.ComparabilitySerializer},
+    )
+    def get(self, request, *args, **kwargs):
+        a = request.query_params.get("a")
+        b = request.query_params.get("b")
+        if not a or not b:
+            raise exceptions.ValidationError({"a": ["Obligatoire."], "b": ["Obligatoire."]})
+        try:
+            return Response(
+                services.compare_sessions(request.user, self.kwargs["athlete_pk"], a, b)
+            )
+        except services.AnalyticsServiceError as exc:
+            return _service_error(exc)
+
+
+class AnalysisRunDetailView(generics.GenericAPIView):
+    """Un run par son identifiant (``GET /api/v1/analytics/{id}/``, route du spec).
+
+    La séance du run doit être lisible au scope ``analytics:read`` — sinon 404.
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+    queryset = AnalysisRun.objects.none()  # pour drf-spectacular (inférence modèle)
+    serializer_class = serializers.AnalysisRunSerializer
+    http_method_names = ["get"]
+
+    @extend_schema(
+        operation_id="analytics_run_detail",
+        responses={status.HTTP_200_OK: serializers.AnalysisRunSerializer},
+    )
+    def get(self, request, *args, **kwargs):
+        from apps.audit.services import record_event
+
+        run = (
+            AnalysisRun.objects.select_related("session__athlete")
+            .filter(pk=self.kwargs["pk"])
+            .first()
+        )
+        if run is None:
+            raise exceptions.NotFound("Ressource introuvable.")
+        from core.access import can_access_athlete
+        from core.scopes import ANALYTICS_READ
+
+        if not can_access_athlete(request.user, run.session.athlete, ANALYTICS_READ.name):
+            raise exceptions.NotFound("Ressource introuvable.")
+        if request.user.pk != str(run.session.athlete.user_id):
+            record_event(
+                request.user,
+                "session.analytics_viewed",
+                run,
+                athlete=run.session.athlete,
+                request=request,
+            )
+        return Response(self.get_serializer(run).data)
+
+
+class AdminReprocessCreateView(generics.GenericAPIView):
+    """Retraitement en masse (``POST /api/v1/admin/reprocess/``, admin).
+
+    Sélection par version d'algorithme, période, athlète, type de séance ;
+    dispatch par lots avec rate limit. La réponse immédiate est le rapport du
+    job (souvent ``status=running``) ; l'état final se consulte via
+    ``GET /api/v1/admin/reprocess/{id}/``.
+    """
+
+    permission_classes = [permissions.IsAdminUser]
+    queryset = AnalysisRun.objects.none()  # pour drf-spectacular (inférence modèle)
+    http_method_names = ["post"]
+
+    @extend_schema(
+        operation_id="admin_reprocess_create",
+        request=serializers.ReprocessCreateSerializer,
+        responses={status.HTTP_201_CREATED: serializers.ReprocessReportSerializer},
+    )
+    def post(self, request, *args, **kwargs):
+        payload = serializers.ReprocessCreateSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        criteria = {k: v for k, v in payload.validated_data.items() if v is not None}
+        try:
+            job = services.create_reprocess_job(request.user, criteria)
+        except services.AnalyticsServiceError as exc:
+            return _service_error(exc)
+        return Response(services.reprocess_report(str(job.pk)), status=status.HTTP_201_CREATED)
+
+
+class AdminReprocessReportView(generics.GenericAPIView):
+    """Rapport d'un job de retraitement (``GET /api/v1/admin/reprocess/{id}/``, admin)."""
+
+    permission_classes = [permissions.IsAdminUser]
+    queryset = AnalysisRun.objects.none()  # pour drf-spectacular (inférence modèle)
+    http_method_names = ["get"]
+
+    @extend_schema(
+        operation_id="admin_reprocess_report",
+        responses={status.HTTP_200_OK: serializers.ReprocessReportSerializer},
+    )
+    def get(self, request, *args, **kwargs):
+        try:
+            return Response(services.reprocess_report(self.kwargs["pk"]))
+        except services.AnalyticsServiceError as exc:
+            return _service_error(exc)

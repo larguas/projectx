@@ -3,6 +3,7 @@ from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from rest_framework.permissions import AllowAny
 
+from apps.analytics import views as analytics_views
 from apps.measurements import views as measurements_views
 from core import views
 
@@ -40,6 +41,23 @@ urlpatterns = [
         "api/v1/protocol/",
         measurements_views.ProtocolInfoView.as_view(),
         name="protocol_info",
+    ),
+    # Feature 09 : analyse — un run par identifiant (route du spec) et
+    # retraitement en masse (admin : POST création, GET rapport).
+    path(
+        "api/v1/analytics/<uuid:pk>/",
+        analytics_views.AnalysisRunDetailView.as_view(),
+        name="analytics_run_detail",
+    ),
+    path(
+        "api/v1/admin/reprocess/",
+        analytics_views.AdminReprocessCreateView.as_view(),
+        name="admin_reprocess_create",
+    ),
+    path(
+        "api/v1/admin/reprocess/<uuid:pk>/",
+        analytics_views.AdminReprocessReportView.as_view(),
+        name="admin_reprocess_report",
     ),
     # Contrat OpenAPI versionné dans le repo (décision n°14) : `make schema`.
     path(

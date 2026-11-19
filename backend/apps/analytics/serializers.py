@@ -1,0 +1,109 @@
+"""Sérialiseurs de la feature 09 (app ``analytics``).
+
+Sortie : les runs et leurs indicateurs (lecture seule — l'écriture passe par
+les services, jamais par un sérialiseur). Entrée : création d'un run manuel
+(``params``, strict) et critères du retraitement en masse.
+"""
+
+from rest_framework import serializers
+
+from apps.analytics.models import AnalysisRun, AnalyticsResult
+from apps.sessions.models import Session
+
+
+class AnalyticsResultSerializer(serializers.ModelSerializer):
+    """Un indicateur produit par un run (séries dans ``result``)."""
+
+    class Meta:
+        model = AnalyticsResult
+        fields = (
+            "id",
+            "channel_id",
+            "metric",
+            "scope",
+            "value",
+            "result",
+            "window_start",
+            "window_end",
+        )
+
+
+class AnalysisRunSerializer(serializers.ModelSerializer):
+    """Un passage du pipeline (statut, paramètres, résumé des entrées, erreur)."""
+
+    results = AnalyticsResultSerializer(many=True, read_only=True)
+    session_id = serializers.UUIDField(source="session.pk", read_only=True)
+
+    class Meta:
+        model = AnalysisRun
+        fields = (
+            "id",
+            "session_id",
+            "status",
+            "algorithm_version",
+            "params",
+            "input_summary",
+            "started_at",
+            "finished_at",
+            "error",
+            "triggered_by",
+            "is_pinned",
+            "created_at",
+            "results",
+        )
+
+
+class RunCreateSerializer(serializers.Serializer):
+    """Corps de ``POST /sessions/{pk}/analytics/runs/`` (retraitement à la demande).
+
+    ``params`` : champs du moteur (``ProcessingParams.from_dict``) + clé
+    optionnelle ``calibration`` (ex. ``{"window_s": 0.5}``). Tout champ inconnu
+    est refusé AVANT création de run (validation stricte en service).
+    """
+
+    params = serializers.DictField(child=serializers.JSONField(), required=False, default=dict)
+
+
+class ReprocessCreateSerializer(serializers.Serializer):
+    """Corps de ``POST /api/v1/admin/reprocess/`` : critères de sélection.
+
+    Tous les critères sont optionnels et cumulatifs ; sans critère, le job
+    recouvre TOUTES les séances terminées (utilisé pour un premier traitement
+    complet).
+    """
+
+    athlete = serializers.UUIDField(required=False, allow_null=True)
+    session_type = serializers.ChoiceField(
+        choices=Session.SessionType.choices, required=False, allow_null=True
+    )
+    since = serializers.CharField(required=False, allow_null=True)
+    until = serializers.CharField(required=False, allow_null=True)
+    algorithm_version_below = serializers.CharField(required=False, allow_null=True)
+
+
+class ComparabilitySerializer(serializers.Serializer):
+    """Réponse de ``GET /athletes/{id}/comparability/`` (doc 09).
+
+    Les ``caveats`` sont des chaînes stables (``setup_not_declared_a``,
+    ``no_applicable_calibration_b``, ``device_model_mismatch``…) réutilisables
+    telles quelles par le frontend et l'IA.
+    """
+
+    sessions = serializers.DictField(child=serializers.UUIDField())
+    setup_comparison = serializers.DictField()
+    calibrations = serializers.DictField(child=serializers.ListField(child=serializers.DictField()))
+    device_model_match = serializers.BooleanField()
+    caveats = serializers.ListField(child=serializers.CharField())
+
+
+class ReprocessReportSerializer(serializers.Serializer):
+    """Rapport d'un job de retraitement en masse (``status`` + compteurs)."""
+
+    id = serializers.UUIDField()
+    status = serializers.ChoiceField(choices=["running", "completed", "failed"])
+    criteria = serializers.DictField(child=serializers.JSONField())
+    total = serializers.IntegerField()
+    dispatched = serializers.IntegerField()
+    succeeded = serializers.IntegerField()
+    failed = serializers.IntegerField()
+    batch_size = serializers.IntegerField()

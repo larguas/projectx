@@ -7,6 +7,7 @@ pointent vers les vues de l'app ``setups`` — qui possède la ressource ;
 
 from django.urls import path
 
+from apps.analytics import views as analytics_views
 from apps.athletes import views
 from apps.sessions import views as sessions_views
 from apps.setups import views as setups_views
@@ -28,5 +29,11 @@ urlpatterns = [
         "<uuid:athlete_pk>/sessions/suggested-setup/",
         sessions_views.AthleteSuggestedSetupView.as_view(),
         name="athletes_sessions_suggested_setup",
+    ),
+    # Feature 09 : comparabilité de deux séances (vue de l'app ``analytics``).
+    path(
+        "<uuid:athlete_pk>/comparability/",
+        analytics_views.AthleteComparabilityView.as_view(),
+        name="athletes_comparability",
     ),
 ]

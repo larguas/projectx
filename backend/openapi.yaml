@@ -269,6 +269,194 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/admin/reprocess/:
+    post:
+      operationId: admin_reprocess_create
+      description: |-
+        Retraitement en masse (``POST /api/v1/admin/reprocess/``, admin).
+
+        Sélection par version d'algorithme, période, athlète, type de séance ;
+        dispatch par lots avec rate limit. La réponse immédiate est le rapport du
+        job (souvent ``status=running``) ; l'état final se consulte via
+        ``GET /api/v1/admin/reprocess/{id}/``.
+      tags:
+      - admin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReprocessCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReprocessCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReprocessCreateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReprocessReport'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/admin/reprocess/{id}/:
+    get:
+      operationId: admin_reprocess_report
+      description: Rapport d'un job de retraitement (``GET /api/v1/admin/reprocess/{id}/``,
+        admin).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - admin
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReprocessReport'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/analytics/{id}/:
+    get:
+      operationId: analytics_run_detail
+      description: |-
+        Un run par son identifiant (``GET /api/v1/analytics/{id}/``, route du spec).
+
+        La séance du run doit être lisible au scope ``analytics:read`` — sinon 404.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - analytics
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalysisRun'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v1/athletes/:
     get:
       operationId: athletes_list
@@ -454,6 +642,84 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PaginatedCalibrationList'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/athletes/{athlete_pk}/comparability/:
+    get:
+      operationId: athletes_comparability
+      description: |-
+        Comparabilité de deux séances (``GET /athletes/{pk}/comparability/?a=&b=``).
+
+        Niveau de comparabilité des setups (cinq niveaux de ``compare_setups``),
+        statut des calibrations applicables de chaque séance, correspondance des
+        modèles d'appareils et liste de caveats. Service unique de comparaison —
+        les endpoints de progression (feature 12) passeront par lui.
+      parameters:
+      - in: query
+        name: a
+        schema:
+          type: string
+          format: uuid
+        description: Première séance.
+        required: true
+      - in: path
+        name: athlete_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: b
+        schema:
+          type: string
+          format: uuid
+        description: Seconde séance.
+        required: true
+      tags:
+      - athletes
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Comparability'
           description: ''
         '400':
           description: Erreur de validation.
@@ -3464,6 +3730,225 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/sessions/{id}/analytics/:
+    get:
+      operationId: sessions_analytics_latest
+      description: |-
+        Dernier run affiché de la séance (``GET /sessions/{pk}/analytics/``).
+
+        « Dernier run » : le run réussi le plus récent — ou le run ÉPINGLÉ tant
+        qu'aucune action explicite ne change d'épingle (les retraitements en masse
+        n'altèrent pas des résultats déjà communiqués). ``?run=<id>`` renvoie un
+        run précis de la séance. Les caveats du run (``setup_not_declared``,
+        ``no_applicable_calibration``…) sont remontés à racine.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: run
+        schema:
+          type: string
+          format: uuid
+        description: Run précis de la séance.
+      tags:
+      - sessions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalysisRun'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/sessions/{id}/analytics/runs/:
+    get:
+      operationId: sessions_analytics_runs_list
+      description: |-
+        Runs de la séance (``GET`` liste ; ``POST`` relance avec paramètres).
+
+        Le POST crée un NOUVEAU run ``pending`` (les anciens sont conservés, jamais
+        supprimés) et l'expédie sur la queue ``processing``. La séance doit être
+        ``completed`` ; les paramètres sont validés contre le moteur AVANT création.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - sessions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAnalysisRunList'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      operationId: sessions_analytics_runs_create
+      description: |-
+        Runs de la séance (``GET`` liste ; ``POST`` relance avec paramètres).
+
+        Le POST crée un NOUVEAU run ``pending`` (les anciens sont conservés, jamais
+        supprimés) et l'expédie sur la queue ``processing``. La séance doit être
+        ``completed`` ; les paramètres sont validés contre le moteur AVANT création.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - sessions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RunCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RunCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RunCreateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalysisRun'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v1/sessions/{id}/annotations/:
     get:
       operationId: sessions_annotations_list
@@ -4441,6 +4926,90 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PaginatedRawFileList'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/sessions/{id}/signals/:
+    get:
+      operationId: sessions_signals_decimated
+      description: |-
+        Séries décimées pour la visualisation (``GET /sessions/{pk}/signals/``).
+
+        Min/max par bucket : le frontend ne reçoit jamais des millions de points.
+        Paramètres : ``channel`` (numéro de canal de séance), ``start``/``end``
+        (bornes en secondes), ``max_points`` (buckets, plafonné par les settings).
+      parameters:
+      - in: query
+        name: channel
+        schema:
+          type: integer
+        description: Numéro de canal de séance.
+      - in: query
+        name: end
+        schema:
+          type: number
+        description: Borne haute (secondes).
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: max_points
+        schema:
+          type: integer
+        description: Nombre de buckets (plafonné).
+      - in: query
+        name: start
+        schema:
+          type: number
+        description: Borne basse (secondes).
+      tags:
+      - sessions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
           description: ''
         '400':
           description: Erreur de validation.
@@ -6326,6 +6895,132 @@ components:
         * `active` - Actif
         * `revoked` - Révoqué
         * `expired` - Expiré
+    AnalysisRun:
+      type: object
+      description: Un passage du pipeline (statut, paramètres, résumé des entrées,
+        erreur).
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        session_id:
+          type: string
+          format: uuid
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/AnalysisRunStatusEnum'
+          title: Statut
+        algorithm_version:
+          type: string
+          title: Version d'algorithme
+          maxLength: 50
+        params:
+          title: Paramètres de traitement
+          description: 'JSON : champs du moteur (ProcessingParams) + clé optionnelle
+            `calibration` (fenêtre MVC).'
+        input_summary:
+          title: Résumé des entrées
+          description: 'JSON : sample_rate par type, modèles de capteurs, calibration
+            appliquée, version du protocole, alignement multi-appareils, caveats.'
+        started_at:
+          type: string
+          format: date-time
+          nullable: true
+          title: Démarré le
+        finished_at:
+          type: string
+          format: date-time
+          nullable: true
+          title: Terminé le
+        error:
+          type: string
+          title: Erreur
+        triggered_by:
+          allOf:
+          - $ref: '#/components/schemas/TriggeredByEnum'
+          title: Déclenchement
+        is_pinned:
+          type: boolean
+          title: Épinglé
+          description: Le run épinglé reste le « dernier run » affiché par l'API tant
+            qu'aucune action explicite ne change d'épingle.
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnalyticsResult'
+          readOnly: true
+      required:
+      - algorithm_version
+      - created_at
+      - id
+      - results
+      - session_id
+    AnalysisRunStatusEnum:
+      enum:
+      - pending
+      - running
+      - succeeded
+      - failed
+      type: string
+      description: |-
+        * `pending` - En attente
+        * `running` - En cours
+        * `succeeded` - Réussi
+        * `failed` - Échoué
+    AnalyticsResult:
+      type: object
+      description: Un indicateur produit par un run (séries dans ``result``).
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        channel_id:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
+          title: Canal du capteur
+        metric:
+          type: string
+          title: Métrique
+          description: Ex. rms, median_freq, repetition_count, quality_score.
+          maxLength: 64
+        scope:
+          allOf:
+          - $ref: '#/components/schemas/ScopeEnum'
+          title: Portée
+        value:
+          type: number
+          format: double
+          nullable: true
+          title: Valeur (scalaire)
+          description: Moyenne NaN-safe de la série pour ``scope=window`` ; NULL si
+            non applicable.
+        result:
+          title: Résultat (séries/structures)
+          description: 'JSON : séries par fenêtre, structures du moteur, références
+            de fichiers.'
+        window_start:
+          type: number
+          format: double
+          nullable: true
+          title: Début de fenêtre (s)
+        window_end:
+          type: number
+          format: double
+          nullable: true
+          title: Fin de fenêtre (s)
+      required:
+      - id
+      - metric
+      - scope
     Annotation:
       type: object
       description: |-
@@ -6713,6 +7408,42 @@ components:
           maxLength: 200
         bio:
           type: string
+    Comparability:
+      type: object
+      description: |-
+        Réponse de ``GET /athletes/{id}/comparability/`` (doc 09).
+
+        Les ``caveats`` sont des chaînes stables (``setup_not_declared_a``,
+        ``no_applicable_calibration_b``, ``device_model_mismatch``…) réutilisables
+        telles quelles par le frontend et l'IA.
+      properties:
+        sessions:
+          type: object
+          additionalProperties:
+            type: string
+            format: uuid
+        setup_comparison:
+          type: object
+          additionalProperties: {}
+        calibrations:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: object
+              additionalProperties: {}
+        device_model_match:
+          type: boolean
+        caveats:
+          type: array
+          items:
+            type: string
+      required:
+      - calibrations
+      - caveats
+      - device_model_match
+      - sessions
+      - setup_comparison
     DataTypeEnum:
       enum:
       - emg_raw
@@ -7582,6 +8313,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AccessGrant'
+    PaginatedAnalysisRunList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnalysisRun'
     PaginatedAnnotationList:
       type: object
       required:
@@ -8419,6 +9173,99 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/WorkoutExerciseInputRequest'
+    ReprocessCreateRequest:
+      type: object
+      description: |-
+        Corps de ``POST /api/v1/admin/reprocess/`` : critères de sélection.
+
+        Tous les critères sont optionnels et cumulatifs ; sans critère, le job
+        recouvre TOUTES les séances terminées (utilisé pour un premier traitement
+        complet).
+      properties:
+        athlete:
+          type: string
+          format: uuid
+          nullable: true
+        session_type:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/SessionTypeEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        since:
+          type: string
+          nullable: true
+          minLength: 1
+        until:
+          type: string
+          nullable: true
+          minLength: 1
+        algorithm_version_below:
+          type: string
+          nullable: true
+          minLength: 1
+    ReprocessReport:
+      type: object
+      description: Rapport d'un job de retraitement en masse (``status`` + compteurs).
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/ReprocessReportStatusEnum'
+        criteria:
+          type: object
+          additionalProperties: {}
+        total:
+          type: integer
+        dispatched:
+          type: integer
+        succeeded:
+          type: integer
+        failed:
+          type: integer
+        batch_size:
+          type: integer
+      required:
+      - batch_size
+      - criteria
+      - dispatched
+      - failed
+      - id
+      - status
+      - succeeded
+      - total
+    ReprocessReportStatusEnum:
+      enum:
+      - running
+      - completed
+      - failed
+      type: string
+      description: |-
+        * `running` - running
+        * `completed` - completed
+        * `failed` - failed
+    RunCreateRequest:
+      type: object
+      description: |-
+        Corps de ``POST /sessions/{pk}/analytics/runs/`` (retraitement à la demande).
+
+        ``params`` : champs du moteur (``ProcessingParams.from_dict``) + clé
+        optionnelle ``calibration`` (ex. ``{"window_s": 0.5}``). Tout champ inconnu
+        est refusé AVANT création de run (validation stricte en service).
+      properties:
+        params:
+          type: object
+          additionalProperties: {}
+    ScopeEnum:
+      enum:
+      - session
+      - window
+      - repetition
+      type: string
+      description: |-
+        * `session` - Séance (agrégat global)
+        * `window` - Fenêtre (série temporelle)
+        * `repetition` - Répétition
     SensorSetup:
       type: object
       description: |-
@@ -9395,6 +10242,14 @@ components:
       required:
       - access
       - refresh
+    TriggeredByEnum:
+      enum:
+      - auto
+      - user
+      type: string
+      description: |-
+        * `auto` - Automatique (fin de séance)
+        * `user` - Manuel (API / retraitement en masse)
     User:
       type: object
       description: Profil utilisateur (GET/PATCH ``/users/me/``).
