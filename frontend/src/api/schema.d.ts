@@ -49,6 +49,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/access-grants/{id}/deny/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Le coach bénéficiaire refuse un grant ``pending`` (email vérifié requis). */
+        post: operations["access_grants_deny_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/access-grants/{id}/revoke/": {
         parameters: {
             query?: never;
@@ -60,6 +77,68 @@ export interface paths {
         put?: never;
         /** @description Le propriétaire du profil révoque un grant (effet immédiat). */
         post: operations["access_grants_revoke_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reprocess/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Retraitement en masse (``POST /api/v1/admin/reprocess/``, admin).
+         *
+         *     Sélection par version d'algorithme, période, athlète, type de séance ;
+         *     dispatch par lots avec rate limit. La réponse immédiate est le rapport du
+         *     job (souvent ``status=running``) ; l'état final se consulte via
+         *     ``GET /api/v1/admin/reprocess/{id}/``.
+         */
+        post: operations["admin_reprocess_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reprocess/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Rapport d'un job de retraitement (``GET /api/v1/admin/reprocess/{id}/``, admin). */
+        get: operations["admin_reprocess_report"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Un run par son identifiant (``GET /api/v1/analytics/{id}/``, route du spec).
+         *
+         *     La séance du run doit être lisible au scope ``analytics:read`` — sinon 404.
+         */
+        get: operations["analytics_run_detail"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -103,6 +182,30 @@ export interface paths {
          *     non-propriétaire est tracée (``calibration.listed``).
          */
         get: operations["athletes_calibrations_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/athletes/{athlete_pk}/comparability/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Comparabilité de deux séances (``GET /athletes/{pk}/comparability/?a=&b=``).
+         *
+         *     Niveau de comparabilité des setups (cinq niveaux de ``compare_setups``),
+         *     statut des calibrations applicables de chaque séance, correspondance des
+         *     modèles d'appareils et liste de caveats. Service unique de comparaison —
+         *     les endpoints de progression (feature 12) passeront par lui.
+         */
+        get: operations["athletes_comparability"];
         put?: never;
         post?: never;
         delete?: never;
@@ -209,6 +312,29 @@ export interface paths {
         post?: never;
         /** @description Révocation d'un client (statut → ``denied``) : plus de refresh possible. */
         delete: operations["auth_clients_revoke"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/device/{user_code}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Infos du client avant approbation (publique, throttlé) — page ``/activate``.
+         *
+         *     Réponse 404 générique (code stable ``invalid_request``, message neutre)
+         *     pour un code inconnu, expiré ou déjà traité : l'existence d'un code n'est
+         *     jamais révélée ni son état distingué.
+         */
+        get: operations["auth_device_client_info"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -501,6 +627,28 @@ export interface paths {
         patch: operations["coaches_partial_update"];
         trace?: never;
     };
+    "/api/v1/coaches/me/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Profil coach de l'utilisateur connecté (``GET /api/v1/coaches/me/``).
+         *
+         *     Permet au frontend de repérer « soi » sans persister d'identifiant en
+         *     local ; 404 si l'utilisateur n'a pas encore activé son profil coach.
+         */
+        get: operations["coaches_me_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/device-models/": {
         parameters: {
             query?: never;
@@ -671,6 +819,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/protocol/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Informations publiques du protocole (``GET /api/v1/protocol/``, sans JWT).
+         *
+         *     Versions courante / minimum supporté / dépréciées (+ date de ``Sunset`` et
+         *     URL de documentation pour la mise à niveau) et limites d'ingestion — un
+         *     client peut se configurer avant d'envoyer son premier bloc.
+         */
+        get: operations["protocol_info"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sessions/": {
         parameters: {
             query?: never;
@@ -697,26 +868,100 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * @description Détail d'une séance visible + mise à jour pendant ``created``.
+         * @description Détail d'une séance visible + mise à jour pendant ``created`` + suppression.
          *
          *     PATCH limité à ``notes`` / ``acquisition_config`` (contrôlé en service —
          *     ``locked``, 409 hors ``created``) ; le statut ne passe JAMAIS par un
-         *     sérialiseur (transitions dédiées ci-dessous).
+         *     sérialiseur (transitions dédiées ci-dessous). DELETE supprime la séance et
+         *     son environnement (contrôlé en service — ``has_analysis_runs``, 409 si des
+         *     runs d'analyse sont rattachés) ; la suppression est tracée pour TOUS les
+         *     acteurs (``session.deleted``, mutation sensible — même convention que les
+         *     transitions).
          */
         get: operations["sessions_retrieve"];
+        put?: never;
+        post?: never;
+        /**
+         * @description Détail d'une séance visible + mise à jour pendant ``created`` + suppression.
+         *
+         *     PATCH limité à ``notes`` / ``acquisition_config`` (contrôlé en service —
+         *     ``locked``, 409 hors ``created``) ; le statut ne passe JAMAIS par un
+         *     sérialiseur (transitions dédiées ci-dessous). DELETE supprime la séance et
+         *     son environnement (contrôlé en service — ``has_analysis_runs``, 409 si des
+         *     runs d'analyse sont rattachés) ; la suppression est tracée pour TOUS les
+         *     acteurs (``session.deleted``, mutation sensible — même convention que les
+         *     transitions).
+         */
+        delete: operations["sessions_destroy"];
+        options?: never;
+        head?: never;
+        /**
+         * @description Détail d'une séance visible + mise à jour pendant ``created`` + suppression.
+         *
+         *     PATCH limité à ``notes`` / ``acquisition_config`` (contrôlé en service —
+         *     ``locked``, 409 hors ``created``) ; le statut ne passe JAMAIS par un
+         *     sérialiseur (transitions dédiées ci-dessous). DELETE supprime la séance et
+         *     son environnement (contrôlé en service — ``has_analysis_runs``, 409 si des
+         *     runs d'analyse sont rattachés) ; la suppression est tracée pour TOUS les
+         *     acteurs (``session.deleted``, mutation sensible — même convention que les
+         *     transitions).
+         */
+        patch: operations["sessions_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/sessions/{id}/analytics/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Dernier run affiché de la séance (``GET /sessions/{pk}/analytics/``).
+         *
+         *     « Dernier run » : le run réussi le plus récent — ou le run ÉPINGLÉ tant
+         *     qu'aucune action explicite ne change d'épingle (les retraitements en masse
+         *     n'altèrent pas des résultats déjà communiqués). ``?run=<id>`` renvoie un
+         *     run précis de la séance. Les caveats du run (``setup_not_declared``,
+         *     ``no_applicable_calibration``…) sont remontés à racine.
+         */
+        get: operations["sessions_analytics_latest"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sessions/{id}/analytics/runs/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
         /**
-         * @description Détail d'une séance visible + mise à jour pendant ``created``.
+         * @description Runs de la séance (``GET`` liste ; ``POST`` relance avec paramètres).
          *
-         *     PATCH limité à ``notes`` / ``acquisition_config`` (contrôlé en service —
-         *     ``locked``, 409 hors ``created``) ; le statut ne passe JAMAIS par un
-         *     sérialiseur (transitions dédiées ci-dessous).
+         *     Le POST crée un NOUVEAU run ``pending`` (les anciens sont conservés, jamais
+         *     supprimés) et l'expédie sur la queue ``processing``. La séance doit être
+         *     ``completed`` ; les paramètres sont validés contre le moteur AVANT création.
          */
-        patch: operations["sessions_partial_update"];
+        get: operations["sessions_analytics_runs_list"];
+        put?: never;
+        /**
+         * @description Runs de la séance (``GET`` liste ; ``POST`` relance avec paramètres).
+         *
+         *     Le POST crée un NOUVEAU run ``pending`` (les anciens sont conservés, jamais
+         *     supprimés) et l'expédie sur la queue ``processing``. La séance doit être
+         *     ``completed`` ; les paramètres sont validés contre le moteur AVANT création.
+         */
+        post: operations["sessions_analytics_runs_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/sessions/{id}/annotations/": {
@@ -866,6 +1111,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sessions/{id}/data/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Un bloc ou un tableau de blocs (jusqu'à `settings.INGEST_MAX_BLOCKS_PER_REQUEST`). Idempotent : renvoyer le même bloc renvoie un accusé `duplicates` sans réécriture ; une même séquence avec un contenu différent renvoie 409 (rapport complet en corps). La séance doit être au statut `recording` (sinon 409, pas d'auto-démarrage). */
+        post: operations["sessions_data_ingest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sessions/{id}/devices/": {
         parameters: {
             query?: never;
@@ -893,6 +1155,76 @@ export interface paths {
          *     par un non-propriétaire est tracée (``session.viewed``).
          */
         put: operations["sessions_devices_replace"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sessions/{id}/ingestion/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Statistiques d'ingestion de la séance (``GET /sessions/{pk}/ingestion/``).
+         *
+         *     Par flux ``(device, data_type)`` : compteurs agrégés (``IngestionStats``),
+         *     SÉQUENCES MANQUANTES calculées à la lecture depuis les lignes ``DataBlock``
+         *     (source de vérité, robuste à l'arrivée hors ordre), segments ouverts/scellés
+         *     et estimation d'horloge courante (``SessionDevice.clock_offset_ms``).
+         */
+        get: operations["sessions_ingestion_stats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sessions/{id}/raw-files/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Fichiers bruts consolidés de la séance (``GET /sessions/{pk}/raw-files/``).
+         *
+         *     Une ligne par flux ``(device, data_type)`` finalisé : chemin relatif, taille,
+         *     checksum SHA-256, nombre d'échantillons, fréquence et horodatage de la
+         *     finalisation. Vide tant que la tâche ``finalize_session_data`` n'a pas tourné.
+         */
+        get: operations["sessions_raw_files_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sessions/{id}/signals/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Séries décimées pour la visualisation (``GET /sessions/{pk}/signals/``).
+         *
+         *     Min/max par bucket : le frontend ne reçoit jamais des millions de points.
+         *     Paramètres : ``channel`` (numéro de canal de séance), ``start``/``end``
+         *     (bornes en secondes), ``max_points`` (buckets, plafonné par les settings).
+         */
+        get: operations["sessions_signals_decimated"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -1148,6 +1480,29 @@ export interface paths {
         patch: operations["users_me_update"];
         trace?: never;
     };
+    "/api/v1/users/search/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Recherche d'utilisateurs pour les invitations (authentifié).
+         *
+         *     ``q`` est obligatoire (minimum 2 caractères) ; la recherche porte sur le
+         *     prénom, le nom et l'email (insensible à la casse). L'email n'est jamais
+         *     renvoyé. Liste plate plafonnée à 20 résultats, ordonnée par nom.
+         */
+        get: operations["users_search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workouts/": {
         parameters: {
             query?: never;
@@ -1213,7 +1568,15 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** @description Autorisation de partage (vue côté sportif et côté coach bénéficiaire). */
+        /**
+         * @description Autorisation de partage (vue côté sportif et côté coach bénéficiaire).
+         *
+         *     L'identité du sportif est imbriquée (``athlete_id`` + ``athlete_display_name``)
+         *     : tant que le grant est ``pending``, ``GET /athletes/{id}/`` renvoie 404 par
+         *     conception, c'est donc ici que le coach découvre QUI l'invite. JAMAIS
+         *     l'email du sportif dans ce sérialiseur (donnée personnelle, règle « données
+         *     privées par défaut » documentée en tête de ``apps/athletes/serializers.py``).
+         */
         AccessGrant: {
             /** Format: uuid */
             readonly id: string;
@@ -1222,6 +1585,13 @@ export interface components {
              * Format: uuid
              */
             readonly athlete_id: string;
+            /**
+             * @description « Prénom Nom » du sportif (strip, UNE espace) ; ``None`` si les deux vides.
+             *
+             *     MÊME règle que le champ équivalent de l'app ``athletes`` : dérivée ici
+             *     localement (pas d'import croisé entre apps).
+             */
+            readonly athlete_display_name: string | null;
             /**
              * Accordé par
              * Format: uuid
@@ -1259,9 +1629,96 @@ export interface components {
          *     * `active` - Actif
          *     * `revoked` - Révoqué
          *     * `expired` - Expiré
+         *     * `denied` - Refusé
          * @enum {string}
          */
-        AccessGrantStatusEnum: "pending" | "active" | "revoked" | "expired";
+        AccessGrantStatusEnum: "pending" | "active" | "revoked" | "expired" | "denied";
+        /** @description Un passage du pipeline (statut, paramètres, résumé des entrées, erreur). */
+        AnalysisRun: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly session_id: string;
+            /** Statut */
+            status?: components["schemas"]["AnalysisRunStatusEnum"];
+            /** Version d'algorithme */
+            algorithm_version: string;
+            /**
+             * Paramètres de traitement
+             * @description JSON : champs du moteur (ProcessingParams) + clé optionnelle `calibration` (fenêtre MVC).
+             */
+            params?: unknown;
+            /**
+             * Résumé des entrées
+             * @description JSON : sample_rate par type, modèles de capteurs, calibration appliquée, version du protocole, alignement multi-appareils, caveats.
+             */
+            input_summary?: unknown;
+            /**
+             * Démarré le
+             * Format: date-time
+             */
+            started_at?: string | null;
+            /**
+             * Terminé le
+             * Format: date-time
+             */
+            finished_at?: string | null;
+            /** Erreur */
+            error?: string;
+            /** Déclenchement */
+            triggered_by?: components["schemas"]["TriggeredByEnum"];
+            /**
+             * Épinglé
+             * @description Le run épinglé reste le « dernier run » affiché par l'API tant qu'aucune action explicite ne change d'épingle.
+             */
+            is_pinned?: boolean;
+            /** Format: date-time */
+            readonly created_at: string;
+            readonly results: components["schemas"]["AnalyticsResult"][];
+        };
+        /**
+         * @description * `pending` - En attente
+         *     * `running` - En cours
+         *     * `succeeded` - Réussi
+         *     * `failed` - Échoué
+         * @enum {string}
+         */
+        AnalysisRunStatusEnum: "pending" | "running" | "succeeded" | "failed";
+        /** @description Un indicateur produit par un run (séries dans ``result``). */
+        AnalyticsResult: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Canal du capteur */
+            channel_id?: number | null;
+            /**
+             * Métrique
+             * @description Ex. rms, median_freq, repetition_count, quality_score.
+             */
+            metric: string;
+            /** Portée */
+            scope: components["schemas"]["ScopeEnum"];
+            /**
+             * Valeur (scalaire)
+             * Format: double
+             * @description Moyenne NaN-safe de la série pour ``scope=window`` ; NULL si non applicable.
+             */
+            value?: number | null;
+            /**
+             * Résultat (séries/structures)
+             * @description JSON : séries par fenêtre, structures du moteur, références de fichiers.
+             */
+            result?: unknown;
+            /**
+             * Début de fenêtre (s)
+             * Format: double
+             */
+            window_start?: number | null;
+            /**
+             * Fin de fenêtre (s)
+             * Format: double
+             */
+            window_end?: number | null;
+        };
         /**
          * @description Lecture d'une annotation (tri par ``offset_ms``, puis ``created_at``).
          *
@@ -1282,11 +1739,26 @@ export interface components {
             /** Format: date-time */
             readonly created_at: string;
         };
-        /** @description Profil sportif ; ``email`` est uniquement renseigné pour le propriétaire. */
+        /**
+         * @description Profil sportif.
+         *
+         *     ``email`` est uniquement renseigné pour le propriétaire (jamais exposé via
+         *     un grant). ``display_name`` — « Prénom Nom » dérivé du compte utilisateur —
+         *     est en revanche visible par tous ceux qui peuvent voir le profil : donnée
+         *     moins sensible que l'email, elle sert de libellé d'affichage aux profils
+         *     partagés (le frontend ne doit plus retomber sur le sport ou l'ID tronqué).
+         */
         AthleteProfile: {
             /** Format: uuid */
             readonly id: string;
             readonly email: string | null;
+            /**
+             * @description « Prénom Nom » du propriétaire (strip, une espace) ; ``None`` si vide.
+             *
+             *     Visible par tous ceux qui voient le profil (propriétaire ET coach ou
+             *     équipe via grant actif) : champ moins sensible que l'email.
+             */
+            readonly display_name: string | null;
             /**
              * Date de naissance
              * Format: date
@@ -1308,7 +1780,15 @@ export interface components {
             /** Format: date-time */
             readonly updated_at: string;
         };
-        /** @description Profil sportif ; ``email`` est uniquement renseigné pour le propriétaire. */
+        /**
+         * @description Profil sportif.
+         *
+         *     ``email`` est uniquement renseigné pour le propriétaire (jamais exposé via
+         *     un grant). ``display_name`` — « Prénom Nom » dérivé du compte utilisateur —
+         *     est en revanche visible par tous ceux qui peuvent voir le profil : donnée
+         *     moins sensible que l'email, elle sert de libellé d'affichage aux profils
+         *     partagés (le frontend ne doit plus retomber sur le sport ou l'ID tronqué).
+         */
         AthleteProfileRequest: {
             /**
              * Date de naissance
@@ -1336,6 +1816,44 @@ export interface components {
         };
         /** @enum {unknown} */
         BlankEnum: "";
+        /** @description Un canal du bloc (stricte : tout champ inconnu est refusé). */
+        BlockChannelRequest: {
+            channel_id: string;
+            units: string;
+            samples: number[];
+        };
+        /**
+         * @description Validation de la forme d'UN bloc du protocole v1.0 (stricte).
+         *
+         *     Une requête porte un bloc OU une liste de blocs : le service valide chaque
+         *     bloc individuellement avec ce sérialiseur et convertit les erreurs en
+         *     rejets portant un code stable (``invalid_block``) — les blocs valides d'une
+         *     même requête continuent d'être acceptés.
+         */
+        BlockRequest: {
+            protocol_version: string;
+            /** Format: uuid */
+            session_id: string;
+            /** Format: uuid */
+            device_id: string;
+            sequence_number: number;
+            /** Format: date-time */
+            acquisition_timestamp: string;
+            /** Format: date-time */
+            client_sent_at: string;
+            /** Format: double */
+            sample_rate: number;
+            data_type: components["schemas"]["DataTypeEnum"];
+            channels: components["schemas"]["BlockChannelRequest"][];
+            calibration?: {
+                [key: string]: unknown;
+            };
+            metadata?: {
+                [key: string]: unknown;
+            };
+            sample_timestamps?: number[];
+            dropped_samples?: number;
+        };
         /**
          * @description Calibration (lecture) ; ``applicable`` est calculé pour le moment courant.
          *
@@ -1397,7 +1915,13 @@ export interface components {
          * @enum {string}
          */
         ClientTypeEnum: "pc_agent" | "mobile";
-        /** @description Profil coach (annuaire + détail). */
+        /**
+         * @description Profil coach (annuaire + détail).
+         *
+         *     ``is_owner`` indique si le profil appartient à l'utilisateur de la
+         *     requête : c'est ce qui permet au frontend de repérer « soi » dans
+         *     l'annuaire sans stocker d'identifiant localement.
+         */
         CoachProfile: {
             /** Format: uuid */
             readonly id: string;
@@ -1408,21 +1932,130 @@ export interface components {
             readonly created_at: string;
             /** Format: date-time */
             readonly updated_at: string;
+            /** @description Vrai si ce profil appartient à l'utilisateur de la requête. */
+            readonly is_owner: boolean;
         };
-        /** @description Profil coach (annuaire + détail). */
+        /**
+         * @description Profil coach (annuaire + détail).
+         *
+         *     ``is_owner`` indique si le profil appartient à l'utilisateur de la
+         *     requête : c'est ce qui permet au frontend de repérer « soi » dans
+         *     l'annuaire sans stocker d'identifiant localement.
+         */
         CoachProfileRequest: {
             /** Structure / organisation */
             organization_name?: string;
             bio?: string;
         };
         /**
+         * @description Réponse de ``GET /athletes/{id}/comparability/`` (doc 09).
+         *
+         *     Les ``caveats`` sont des chaînes stables (``setup_not_declared_a``,
+         *     ``no_applicable_calibration_b``, ``device_model_mismatch``…) réutilisables
+         *     telles quelles par le frontend et l'IA.
+         */
+        Comparability: {
+            sessions: {
+                [key: string]: string;
+            };
+            setup_comparison: {
+                [key: string]: unknown;
+            };
+            calibrations: {
+                [key: string]: {
+                    [key: string]: unknown;
+                }[];
+            };
+            device_model_match: boolean;
+            caveats: string[];
+        };
+        /** @description Création d'un capteur pour l'utilisateur connecté. */
+        CreateDeviceRequest: {
+            /** Format: uuid */
+            device_model: string;
+            serial_number: string;
+            /** @default  */
+            name: string;
+            /** @default  */
+            firmware_version: string;
+            calibration_defaults?: unknown;
+        };
+        /**
+         * @description Création d'un exercice (``POST /api/v1/exercises/``).
+         *
+         *     ``is_global`` n'est PAS un champ d'entrée : il est déduit du statut staff
+         *     de l'utilisateur à la création (staff → bibliothèque globale, sinon
+         *     personnel) puis gelé. Un utilisateur non staff ne peut donc créer que des
+         *     exercices personnels ; le staff alimente la bibliothèque partagée.
+         */
+        CreateExerciseRequest: {
+            name: string;
+            /** @default  */
+            description: string;
+            /** @default compound */
+            movement_type: components["schemas"]["MovementTypeEnum"];
+            default_parameters?: unknown;
+            muscles?: components["schemas"]["ExerciseMuscleInputRequest"][];
+        };
+        /**
+         * @description Création d'un grant par le propriétaire du profil sportif.
+         *
+         *     ``scopes`` : liste non vide de scopes connus (``core.scopes``) ; les
+         *     inconnus sont refusés. ``grantee_id`` : identifiant du coach ou de l'équipe
+         *     selon ``grantee_type``.
+         */
+        CreateGrantRequest: {
+            /** Format: uuid */
+            athlete: string;
+            grantee_type: components["schemas"]["GranteeTypeEnum"];
+            /** Format: uuid */
+            grantee_id: string;
+            scopes: string[];
+            /** Format: date-time */
+            expires_at?: string | null;
+        };
+        /**
+         * @description Création d'un setup (``POST /api/v1/setups/``).
+         *
+         *     ``athlete`` est requis : un setup n'existe que pour un sportif (pas de
+         *     « orphelin »). L'attachement est contrôlé en service par ``core.access``
+         *     avec le scope ``setups:write`` — on ne peut pas « injecter » un setup dans
+         *     la vue d'un coach tiers. Le nom doit être libre pour ce sportif
+         *     (``name_taken``, 409 sinon) : l'identité d'un setup est ``(athlete, name,
+         *     version)``.
+         */
+        CreateSetupRequest: {
+            name: string;
+            /** Format: uuid */
+            athlete: string;
+            /** @default  */
+            notes: string;
+        };
+        /**
+         * @description Création d'un plan (``POST /api/v1/workouts/``).
+         *
+         *     ``athlete`` est optionnel : un plan sans sportif reste accessible à son
+         *     propriétaire uniquement. Quand il est fourni, l'attachement est contrôlé
+         *     en service par ``core.access`` avec le scope ``sessions:write`` (un plan
+         *     rattaché à un sportif est une donnée d'entraînement de ce sportif — on ne
+         *     peut pas « injecter » un plan dans la vue d'un coach tiers).
+         */
+        CreateWorkoutRequest: {
+            name: string;
+            /** Format: uuid */
+            athlete?: string | null;
+            /** @default  */
+            notes: string;
+        };
+        /**
          * @description * `emg_raw` - EMG brut
+         *     * `emg_rectified` - EMG rectifié
          *     * `emg_envelope` - Enveloppe EMG
          *     * `imu_accel` - Accéléromètre
          *     * `imu_gyro` - Gyroscope
          * @enum {string}
          */
-        DataTypeEnum: "emg_raw" | "emg_envelope" | "imu_accel" | "imu_gyro";
+        DataTypeEnum: "emg_raw" | "emg_rectified" | "emg_envelope" | "imu_accel" | "imu_gyro";
         /**
          * @description * `simple` - Simple
          *     * `detailed` - Détaillé
@@ -1504,6 +2137,19 @@ export interface components {
          * @enum {string}
          */
         DeviceAuthorizationStatusEnum: "pending" | "approved" | "denied" | "expired" | "consumed";
+        /**
+         * @description Identité du client avant approbation (page d'activation, F06).
+         *
+         *     Lecture seule : nom, type et version du client qui demande l'accès.
+         */
+        DeviceClientInfo: {
+            /** Nom du client */
+            readonly client_name: string;
+            /** Type de client */
+            readonly client_type: components["schemas"]["ClientTypeEnum"];
+            /** Version du client */
+            readonly client_version: string;
+        };
         /** @description Demande d'un code d'autorisation pour un client de bureau / mobile. */
         DeviceCodeRequestRequest: {
             client_type: components["schemas"]["ClientTypeEnum"];
@@ -1555,15 +2201,6 @@ export interface components {
             /** Nom */
             readonly name: string;
             readonly device_model: components["schemas"]["DeviceModelReference"];
-        };
-        /** @description Capteur ; ``owner_email`` est uniquement renseigné pour le propriétaire. */
-        DeviceRequest: {
-            /** Nom */
-            name?: string;
-            /** Version du firmware */
-            firmware_version?: string;
-            /** Défauts de calibration */
-            calibration_defaults?: unknown;
         };
         /**
          * @description * `active` - Actif
@@ -1633,6 +2270,13 @@ export interface components {
             /** Rôle */
             readonly role: components["schemas"]["ExerciseMuscleRoleEnum"];
         };
+        /** @description Une entrée de la liste ``muscles`` d'une création/mise à jour. */
+        ExerciseMuscleInputRequest: {
+            /** Format: uuid */
+            muscle: string;
+            /** @default primary */
+            role: components["schemas"]["ExerciseMuscleRoleEnum"];
+        };
         /**
          * @description * `primary` - Principal
          *     * `secondary` - Secondaire
@@ -1655,21 +2299,12 @@ export interface components {
             /** Type de mouvement */
             readonly movement_type: components["schemas"]["MovementTypeEnum"];
         };
-        /** @description Exercice ; ``editable`` est calculé pour l'utilisateur courant. */
-        ExerciseRequest: {
-            /** Nom */
-            name: string;
-            description?: string;
-            /** Type de mouvement */
-            movement_type?: components["schemas"]["MovementTypeEnum"];
-            /**
-             * Paramètres par défaut
-             * @description JSON : reps cibles, séries, tempo… (ex. {"target_reps": 10}).
-             */
-            default_parameters?: unknown;
-            /** Archivé */
-            is_archived?: boolean;
-        };
+        /**
+         * @description * `npz` - NumPy .npz
+         *     * `parquet` - Parquet
+         * @enum {string}
+         */
+        FormatEnum: "npz" | "parquet";
         /**
          * @description * `coach` - Coach
          *     * `team` - Équipe
@@ -1692,6 +2327,52 @@ export interface components {
          * @enum {string}
          */
         HealthResponseStatusEnum: "ok" | "degraded";
+        /** @description Un bloc rejeté individuellement dans une requête d'ingestion. */
+        IngestRejected: {
+            /** @description Séquence du bloc refusé (si connue). */
+            seq: number | null;
+            /** @description Code stable du rejet (unknown_channel, conflict, …). */
+            reason: string;
+        };
+        /** @description Accusé de réception d'une requête ``POST /sessions/{id}/data/``. */
+        IngestReport: {
+            /** @description Séquences nouvellement écrites. */
+            received: number[];
+            /** @description Séquences déjà présentes (même checksum) — accusé sans réécriture. */
+            duplicates: number[];
+            rejected: components["schemas"]["IngestRejected"][];
+            /** @description Prochaine séquence attendue : entier si la requête n'identifie qu'un seul flux (device, data_type), sinon objet clé ``"<device_id>__<data_type>"`` → entier. */
+            next_expected: unknown;
+            /** @description Avertissements (trous de séquence détectés, protocole déprécié, …). */
+            warnings: string[];
+        };
+        /** @description Réponse de ``GET /sessions/{id}/ingestion/``. */
+        IngestionStats: {
+            /** Format: uuid */
+            session_id: string;
+            /** @description Statut courant de la séance. */
+            status: string;
+            streams: components["schemas"]["IngestionStreamStats"][];
+        };
+        /** @description Statistiques d'un flux ``(device, data_type)`` d'une séance. */
+        IngestionStreamStats: {
+            /** Format: uuid */
+            device_id: string;
+            data_type: string;
+            /** @description Blocs nouveaux reçus (doublons exclus). */
+            blocks_received: number;
+            last_sequence: number | null;
+            /** @description Échantillons déclarés perdus par le client (jamais devinés côté serveur). */
+            declared_dropped_samples: number;
+            /** Format: date-time */
+            last_received_at: string | null;
+            /** @description Séquences manquantes, calculées à la lecture depuis les lignes DataBlock. */
+            missing_sequences: number[];
+            n_segments: number;
+            sealed_segments: number;
+            /** @description Estimation du décalage d'horloge de l'appareil (ms) — None si < 2 blocs. */
+            clock_offset_ms: number | null;
+        };
         /**
          * @description Invalidation d'une calibration (``POST /calibrations/{id}/invalidate/``).
          *
@@ -1702,6 +2383,18 @@ export interface components {
             /** @default  */
             reason: string;
         };
+        /** @description Invitation d'un membre par le propriétaire (rôle coach ou athlete). */
+        InviteMemberRequest: {
+            /** Format: uuid */
+            user_id: string;
+            role: components["schemas"]["InviteMemberRoleEnum"];
+        };
+        /**
+         * @description * `coach` - coach
+         *     * `athlete` - athlete
+         * @enum {string}
+         */
+        InviteMemberRoleEnum: "coach" | "athlete";
         /**
          * @description * `set_start` - Début de série
          *     * `set_end` - Fin de série
@@ -1963,6 +2656,21 @@ export interface components {
             previous?: string | null;
             results: components["schemas"]["Muscle"][];
         };
+        PaginatedRawFileList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["RawFile"][];
+        };
         PaginatedSensorSetupList: {
             /** @example 123 */
             count: number;
@@ -1978,36 +2686,6 @@ export interface components {
             previous?: string | null;
             results: components["schemas"]["SensorSetup"][];
         };
-        PaginatedSessionChannelList: {
-            /** @example 123 */
-            count: number;
-            /**
-             * Format: uri
-             * @example http://api.example.org/accounts/?page=4
-             */
-            next?: string | null;
-            /**
-             * Format: uri
-             * @example http://api.example.org/accounts/?page=2
-             */
-            previous?: string | null;
-            results: components["schemas"]["SessionChannel"][];
-        };
-        PaginatedSessionDeviceList: {
-            /** @example 123 */
-            count: number;
-            /**
-             * Format: uri
-             * @example http://api.example.org/accounts/?page=4
-             */
-            next?: string | null;
-            /**
-             * Format: uri
-             * @example http://api.example.org/accounts/?page=2
-             */
-            previous?: string | null;
-            results: components["schemas"]["SessionDevice"][];
-        };
         PaginatedSessionListList: {
             /** @example 123 */
             count: number;
@@ -2022,21 +2700,6 @@ export interface components {
              */
             previous?: string | null;
             results: components["schemas"]["SessionList"][];
-        };
-        PaginatedSetupChannelList: {
-            /** @example 123 */
-            count: number;
-            /**
-             * Format: uri
-             * @example http://api.example.org/accounts/?page=4
-             */
-            next?: string | null;
-            /**
-             * Format: uri
-             * @example http://api.example.org/accounts/?page=2
-             */
-            previous?: string | null;
-            results: components["schemas"]["SetupChannel"][];
         };
         PaginatedTeamList: {
             /** @example 123 */
@@ -2067,21 +2730,6 @@ export interface components {
              */
             previous?: string | null;
             results: components["schemas"]["TeamMembership"][];
-        };
-        PaginatedWorkoutExerciseList: {
-            /** @example 123 */
-            count: number;
-            /**
-             * Format: uri
-             * @example http://api.example.org/accounts/?page=4
-             */
-            next?: string | null;
-            /**
-             * Format: uri
-             * @example http://api.example.org/accounts/?page=2
-             */
-            previous?: string | null;
-            results: components["schemas"]["WorkoutExercise"][];
         };
         PaginatedWorkoutList: {
             /** @example 123 */
@@ -2114,7 +2762,15 @@ export interface components {
             token: string;
             new_password: string;
         };
-        /** @description Profil sportif ; ``email`` est uniquement renseigné pour le propriétaire. */
+        /**
+         * @description Profil sportif.
+         *
+         *     ``email`` est uniquement renseigné pour le propriétaire (jamais exposé via
+         *     un grant). ``display_name`` — « Prénom Nom » dérivé du compte utilisateur —
+         *     est en revanche visible par tous ceux qui peuvent voir le profil : donnée
+         *     moins sensible que l'email, elle sert de libellé d'affichage aux profils
+         *     partagés (le frontend ne doit plus retomber sur le sport ou l'ID tronqué).
+         */
         PatchedAthleteProfileRequest: {
             /**
              * Date de naissance
@@ -2133,7 +2789,13 @@ export interface components {
             sport?: string;
             notes?: string;
         };
-        /** @description Profil coach (annuaire + détail). */
+        /**
+         * @description Profil coach (annuaire + détail).
+         *
+         *     ``is_owner`` indique si le profil appartient à l'utilisateur de la
+         *     requête : c'est ce qui permet au frontend de repérer « soi » dans
+         *     l'annuaire sans stocker d'identifiant localement.
+         */
         PatchedCoachProfileRequest: {
             /** Structure / organisation */
             organization_name?: string;
@@ -2148,25 +2810,66 @@ export interface components {
             /** Défauts de calibration */
             calibration_defaults?: unknown;
         };
-        /** @description Exercice ; ``editable`` est calculé pour l'utilisateur courant. */
-        PatchedExerciseRequest: {
-            /** Nom */
-            name?: string;
-            description?: string;
-            /** Type de mouvement */
-            movement_type?: components["schemas"]["MovementTypeEnum"];
-            /**
-             * Paramètres par défaut
-             * @description JSON : reps cibles, séries, tempo… (ex. {"target_reps": 10}).
-             */
-            default_parameters?: unknown;
-            /** Archivé */
-            is_archived?: boolean;
+        /**
+         * @description Mise à jour partielle d'une séance (``PATCH /api/v1/sessions/{id}/``).
+         *
+         *     Seuls ``notes`` et ``acquisition_config`` sont modifiables — et uniquement
+         *     pendant ``created`` (contrôlé en service, ``locked`` 409). Le statut ne
+         *     passe JAMAIS par un sérialiseur : transitions dédiées
+         *     (``/start/``, ``/complete/``, ``/cancel/``).
+         */
+        PatchedSessionUpdateRequest: {
+            notes?: string;
+            acquisition_config?: unknown;
         };
         /** @description Équipe (vue par ses membres). */
         PatchedTeamRequest: {
             /** Nom */
             name?: string;
+        };
+        /**
+         * @description Mise à jour partielle (``PATCH /api/v1/exercises/{id}/``).
+         *
+         *     Tous les champs sont optionnels ; la liste ``muscles``, quand elle est
+         *     fournie, remplace intégralement les liens existants. ``is_global`` et
+         *     l'identité du créateur ne sont pas modifiables via l'API.
+         */
+        PatchedUpdateExerciseRequest: {
+            name?: string;
+            description?: string;
+            movement_type?: components["schemas"]["MovementTypeEnum"];
+            default_parameters?: unknown;
+            is_archived?: boolean;
+            muscles?: components["schemas"]["ExerciseMuscleInputRequest"][];
+        };
+        /**
+         * @description Mise à jour partielle d'un setup non utilisé (``PATCH /api/v1/setups/{id}/``).
+         *
+         *     Tous les champs sont optionnels. Le rattachement au sportif ne change PAS
+         *     ici (changer l'athlète créerait un autre setup — à créer explicitement) ;
+         *     les canaux ne se modifient PAS ici non plus : seul
+         *     ``PUT /api/v1/setups/{id}/channels/`` remplace la liste. Refusé si le
+         *     setup est utilisé (``setup_frozen``, 409).
+         */
+        PatchedUpdateSetupRequest: {
+            name?: string;
+            notes?: string;
+        };
+        /**
+         * @description Mise à jour partielle (``PATCH /api/v1/workouts/{id}/``).
+         *
+         *     Tous les champs sont optionnels. ``athlete`` peut être remis à ``null``
+         *     pour détacher un plan de son sportif (le plan redevient alors accessible
+         *     au propriétaire uniquement) ; le changement d'attachement est contrôlé en
+         *     service par ``core.access`` (scope ``sessions:write`` sur le nouveau
+         *     sportif). Les exercices du plan ne se modifient PAS ici : seul
+         *     ``PUT /api/v1/workouts/{id}/exercises/`` remplace la liste ordonnée.
+         */
+        PatchedUpdateWorkoutRequest: {
+            name?: string;
+            /** Format: uuid */
+            athlete?: string | null;
+            notes?: string;
         };
         /** @description Profil utilisateur (GET/PATCH ``/users/me/``). */
         PatchedUserRequest: {
@@ -2177,12 +2880,6 @@ export interface components {
             locale?: string;
             /** Fuseau horaire (IANA) */
             timezone?: string;
-        };
-        /** @description Plan d'entraînement (lecture) ; ``editable`` est calculé pour le courant. */
-        PatchedWorkoutRequest: {
-            /** Nom */
-            name?: string;
-            notes?: string;
         };
         /**
          * @description Guide de placement d'un muscle (lecture) ; l'image est servie en URL
@@ -2201,6 +2898,53 @@ export interface components {
              */
             readonly reference: string;
             readonly image: string | null;
+        };
+        /** @description Réponse publique de ``GET /api/v1/protocol/``. */
+        ProtocolInfo: {
+            current_version: string;
+            min_supported_version: string;
+            deprecated_versions: string[];
+            /** @description Date (ISO) à laquelle les versions dépréciées seront retirées. */
+            sunset: string;
+            /** Format: uri */
+            upgrade_url: string;
+            max_block_bytes: number;
+            max_samples_per_block: number;
+            max_blocks_per_request: number;
+        };
+        /** @description Fichier consolidé produit par la tâche de finalisation (lecture seule). */
+        RawFile: {
+            /** Format: uuid */
+            readonly id: string;
+            /**
+             * Capteur
+             * Format: uuid
+             */
+            readonly device_id: string;
+            /** Type de donnée */
+            readonly data_type: string;
+            /** Clé de stockage (relative) */
+            readonly storage_path: string;
+            /** Taille (octets) */
+            readonly size_bytes: number;
+            /** Checksum SHA-256 du fichier */
+            readonly checksum: string;
+            /**
+             * Nombre d'échantillons
+             * @description Colonnes de la matrice consolidée (par canal).
+             */
+            readonly n_samples: number;
+            /**
+             * Fréquence d'échantillonnage (Hz)
+             * Format: double
+             */
+            readonly sample_rate: number;
+            readonly format: components["schemas"]["FormatEnum"];
+            /**
+             * Finalisé le
+             * Format: date-time
+             */
+            readonly finalized_at: string | null;
         };
         /**
          * @description Renouvellement avec rotation : l'ancien refresh est blacklisté.
@@ -2251,12 +2995,71 @@ export interface components {
             exercises?: components["schemas"]["WorkoutExerciseInputRequest"][];
         };
         /**
+         * @description Corps de ``POST /api/v1/admin/reprocess/`` : critères de sélection.
+         *
+         *     Tous les critères sont optionnels et cumulatifs ; sans critère, le job
+         *     recouvre TOUTES les séances terminées (utilisé pour un premier traitement
+         *     complet).
+         */
+        ReprocessCreateRequest: {
+            /** Format: uuid */
+            athlete?: string | null;
+            session_type?: (components["schemas"]["SessionTypeEnum"] | components["schemas"]["NullEnum"]) | null;
+            since?: string | null;
+            until?: string | null;
+            algorithm_version_below?: string | null;
+        };
+        /** @description Rapport d'un job de retraitement en masse (``status`` + compteurs). */
+        ReprocessReport: {
+            /** Format: uuid */
+            id: string;
+            status: components["schemas"]["ReprocessReportStatusEnum"];
+            criteria: {
+                [key: string]: unknown;
+            };
+            total: number;
+            dispatched: number;
+            succeeded: number;
+            failed: number;
+            batch_size: number;
+        };
+        /**
+         * @description * `running` - running
+         *     * `completed` - completed
+         *     * `failed` - failed
+         * @enum {string}
+         */
+        ReprocessReportStatusEnum: "running" | "completed" | "failed";
+        /**
+         * @description Corps de ``POST /sessions/{pk}/analytics/runs/`` (retraitement à la demande).
+         *
+         *     ``params`` : champs du moteur (``ProcessingParams.from_dict``) + clé
+         *     optionnelle ``calibration`` (ex. ``{"window_s": 0.5}``). Tout champ inconnu
+         *     est refusé AVANT création de run (validation stricte en service).
+         */
+        RunCreateRequest: {
+            params?: {
+                [key: string]: unknown;
+            };
+        };
+        /**
+         * @description * `session` - Séance (agrégat global)
+         *     * `window` - Fenêtre (série temporelle)
+         *     * `repetition` - Répétition
+         * @enum {string}
+         */
+        ScopeEnum: "session" | "window" | "repetition";
+        /**
          * @description Setup de placement (lecture) ; ``editable`` est calculé pour le courant.
          *
          *     ``created_by`` n'est JAMAIS exposé (donnée d'audit — l'accès au setup est
-         *     l'accès au sportif rattaché). ``is_used`` expose l'état figé (point
-         *     d'extension unique de la feature 06) sans exposer le marqueur interne
-         *     ``used_at``.
+         *     l'accès au sportif rattaché). ``is_used`` expose l'état figé et
+         *     ``used_at`` son instantané (première utilisation par une séance, feature 06) :
+         *     le marqueur n'est plus un détail interne mais fait partie du contrat de
+         *     lecture. ``editable`` est cohérent avec le gel : un setup utilisé renvoie
+         *     ``False`` même pour un acteur qui porte l'écriture (le seul chemin de
+         *     modification d'un setup figé reste ``new-version``, que le frontend pilote
+         *     séparément via ``is_used``).
          */
         SensorSetup: {
             /** Format: uuid */
@@ -2267,7 +3070,7 @@ export interface components {
             /** @default 1 */
             readonly version: number;
             /** Format: uuid */
-            readonly parent: string;
+            readonly parent: string | null;
             /**
              * Placement hérité de la version précédente
              * @description True si cette version a été créée avec ``placement_unchanged=True`` : le placement est physiquement identique à la version parente. Base du niveau ``identical`` du service de comparaison.
@@ -2278,6 +3081,12 @@ export interface components {
             /** Version courante */
             readonly is_current: boolean;
             readonly is_used: boolean;
+            /**
+             * Utilisé le
+             * Format: date-time
+             * @description Première utilisation par une séance (feature 06). Un setup utilisé est figé : toute modification passe par une nouvelle version.
+             */
+            readonly used_at: string | null;
             readonly notes: string;
             readonly channels: components["schemas"]["SetupChannel"][];
             readonly editable: boolean;
@@ -2327,11 +3136,44 @@ export interface components {
             units: string;
         };
         /**
+         * @description Création d'une séance (``POST /api/v1/sessions/``).
+         *
+         *     - ``athlete`` requis : le droit du créateur sur ce sportif (scope
+         *       ``sessions:write``) est contrôlé en service par ``core.access`` ;
+         *     - avec ``setup`` : les canaux sont copiés depuis lui — la déclaration
+         *       manuelle de ``channels`` est REFUSÉE (400) si un setup est fourni ;
+         *     - sans ``setup`` : ``setup_declared = False``, avertissement
+         *       ``setup_not_declared``, canaux déclarables à la main (ou absents) ;
+         *     - validation croisée : une séance ``calibration`` exige ``setup`` ET
+         *       ``calibration_type`` (400 sinon — une calibration sans placement connu
+         *       n'est pas exploitable).
+         */
+        SessionCreateRequest: {
+            /** Format: uuid */
+            athlete: string;
+            session_type: components["schemas"]["SessionTypeEnum"];
+            /** Format: uuid */
+            setup?: string | null;
+            calibration_type?: (components["schemas"]["CalibrationTypeEnum"] | components["schemas"]["NullEnum"]) | null;
+            /** Format: uuid */
+            exercise?: string | null;
+            /** Format: uuid */
+            workout?: string | null;
+            /** @default mobile */
+            source: components["schemas"]["SourceEnum"];
+            /** @default 1 */
+            protocol_version: number;
+            /** @default  */
+            notes: string;
+            acquisition_config?: unknown;
+            channels?: components["schemas"]["SessionChannelInputRequest"][];
+        };
+        /**
          * @description Détail d'une séance : + canaux, appareils, annotations et ``editable``.
          *
          *     ``warnings`` reprend la même règle que la liste (et que la réponse de
          *     création) — spec 06 : l'avertissement ``setup_not_declared`` est renvoyé
-         *     « dans la réponse ET le détail ».
+         *     « dans la réponse ET le détail ». ``notes`` est hérité de la liste.
          */
         SessionDetail: {
             /** Format: uuid */
@@ -2339,14 +3181,14 @@ export interface components {
             readonly athlete: components["schemas"]["SessionsAthleteReference"];
             /** Type de séance */
             readonly session_type: components["schemas"]["SessionTypeEnum"];
-            readonly setup: components["schemas"]["SessionsSetupReference"];
+            readonly setup: components["schemas"]["SessionsSetupReference"] | null;
             /**
              * Placement déclaré
              * @description False si la séance a été créée sans setup : l'API renvoie alors un avertissement ``setup_not_declared`` (réponse et détail).
              */
             readonly setup_declared: boolean;
-            readonly exercise: components["schemas"]["SessionsExerciseReference"];
-            readonly workout: components["schemas"]["SessionsWorkoutReference"];
+            readonly exercise: components["schemas"]["SessionsExerciseReference"] | null;
+            readonly workout: components["schemas"]["SessionsWorkoutReference"] | null;
             /** Statut */
             readonly status: components["schemas"]["SessionStatusEnum"];
             readonly source: components["schemas"]["SourceEnum"];
@@ -2395,7 +3237,7 @@ export interface components {
             readonly role: components["schemas"]["SessionDeviceRoleEnum"];
             /**
              * Décalage d'horloge (ms)
-             * @description Offset estimé par rapport à l'horloge de l'appareil primaire (feature 07).
+             * @description Offset estimé horloge appareil → serveur en ms (feature 07) : ``t_serveur ≈ t_appareil + clock_offset_ms``. Médiane de ``received_at - client_sent_at`` des blocs reçus, corrigée de la latence estimée — mis à jour pendant et à la fin de la séance.
              */
             readonly clock_offset_ms: number | null;
         };
@@ -2418,6 +3260,15 @@ export interface components {
          *     ``warnings`` est calculé ici aussi (et pas seulement dans le détail) : un
          *     client qui ne fait que lister sait déjà qu'une séance a été créée sans
          *     placement déclaré.
+         *
+         *     ``notes`` est exposé en liste comme en détail (champ non nullable du
+         *     modèle — ``TextField(blank=True)``, valeur au plus la chaîne vide).
+         *
+         *     ``setup``, ``exercise`` et ``workout`` sont nullables côté modèle (une
+         *     séance peut être créée sans placement, sans exercice ni plan) :
+         *     ``allow_null=True`` rend ces champs ``nullable`` dans le schéma OpenAPI —
+         *     sinon les valeurs ``null`` renvoyées à l'exécution cassent le client
+         *     frontend généré.
          */
         SessionList: {
             /** Format: uuid */
@@ -2425,14 +3276,14 @@ export interface components {
             readonly athlete: components["schemas"]["SessionsAthleteReference"];
             /** Type de séance */
             readonly session_type: components["schemas"]["SessionTypeEnum"];
-            readonly setup: components["schemas"]["SessionsSetupReference"];
+            readonly setup: components["schemas"]["SessionsSetupReference"] | null;
             /**
              * Placement déclaré
              * @description False si la séance a été créée sans setup : l'API renvoie alors un avertissement ``setup_not_declared`` (réponse et détail).
              */
             readonly setup_declared: boolean;
-            readonly exercise: components["schemas"]["SessionsExerciseReference"];
-            readonly workout: components["schemas"]["SessionsWorkoutReference"];
+            readonly exercise: components["schemas"]["SessionsExerciseReference"] | null;
+            readonly workout: components["schemas"]["SessionsWorkoutReference"] | null;
             /** Statut */
             readonly status: components["schemas"]["SessionStatusEnum"];
             readonly source: components["schemas"]["SourceEnum"];
@@ -2459,6 +3310,7 @@ export interface components {
             /** Format: date-time */
             readonly created_at: string;
             readonly warnings: string[];
+            readonly notes: string;
         };
         /**
          * @description * `created` - Créée
@@ -2553,11 +3405,16 @@ export interface components {
          *
          *     La photo est servie en URL relative via ``default_storage`` (jamais de
          *     bytes bruts dans la réponse).
+         *
+         *     ``device`` est nullable côté modèle (un canal peut être déclaré sans
+         *     capteur précis — placement générique) : ``allow_null=True`` rend le champ
+         *     ``nullable`` dans le schéma OpenAPI — sinon la valeur ``null`` renvoyée à
+         *     l'exécution casse le client frontend généré.
          */
         SetupChannel: {
             /** Format: uuid */
             readonly id: string;
-            readonly device: components["schemas"]["DeviceReference"];
+            readonly device: components["schemas"]["DeviceReference"] | null;
             /** Canal du capteur */
             readonly channel_id: number;
             readonly muscle: components["schemas"]["MuscleReference"];
@@ -2736,6 +3593,12 @@ export interface components {
             access: string;
             refresh: string;
         };
+        /**
+         * @description * `auto` - Automatique (fin de séance)
+         *     * `user` - Manuel (API / retraitement en masse)
+         * @enum {string}
+         */
+        TriggeredByEnum: "auto" | "user";
         /** @description Profil utilisateur (GET/PATCH ``/users/me/``). */
         User: {
             /** Format: uuid */
@@ -2768,13 +3631,32 @@ export interface components {
             /** Fuseau horaire (IANA) */
             timezone?: string;
         };
-        /** @description Plan d'entraînement (lecture) ; ``editable`` est calculé pour le courant. */
+        /**
+         * @description Résultat de recherche d'utilisateur (invitations, feature 03).
+         *
+         *     L'email sert au filtrage mais n'est **jamais** renvoyé : seul l'identifiant
+         *     et le nom affiché (« Prénom Nom ») sont exposés.
+         */
+        UserSearchResult: {
+            /** Format: uuid */
+            readonly id: string;
+            /** @description « Prénom Nom » (espaces réduits) ; ``None`` si les deux sont vides. */
+            readonly display_name: string | null;
+        };
+        /**
+         * @description Plan d'entraînement (lecture) ; ``editable`` est calculé pour le courant.
+         *
+         *     ``athlete`` est nullable côté modèle (un plan sans sportif n'est accessible
+         *     qu'à son propriétaire) : ``allow_null=True`` rend le champ ``nullable`` dans
+         *     le schéma OpenAPI — sinon la valeur ``null`` renvoyée à l'exécution casse le
+         *     client frontend généré.
+         */
         Workout: {
             /** Format: uuid */
             readonly id: string;
             /** Nom */
             name: string;
-            readonly athlete: components["schemas"]["AthleteReference"];
+            readonly athlete: components["schemas"]["AthleteReference"] | null;
             notes?: string;
             readonly exercises: components["schemas"]["WorkoutExercise"][];
             readonly editable: boolean;
@@ -2818,12 +3700,6 @@ export interface components {
             target_reps: number;
             parameters?: unknown;
         };
-        /** @description Plan d'entraînement (lecture) ; ``editable`` est calculé pour le courant. */
-        WorkoutRequest: {
-            /** Nom */
-            name: string;
-            notes?: string;
-        };
     };
     responses: never;
     parameters: never;
@@ -2841,17 +3717,22 @@ export interface operations {
                  *     * `team` - Équipe
                  */
                 grantee_type?: "coach" | "team";
+                /** @description Sens du tri : « asc » (croissant, défaut) ou « desc » (décroissant). Sans effet si « sort_by » est absent ; les valeurs NULL sont toujours triées en fin de liste. */
+                order?: "asc" | "desc";
                 /** @description A page number within the paginated result set. */
                 page?: number;
                 /** @description Number of results to return per page. */
                 page_size?: number;
+                /** @description Champ de tri (valeurs autorisées ci-dessous). Sans ce paramètre, l'ordre par défaut de la liste est conservé. */
+                sort_by?: "created_at" | "expires_at" | "granted_at" | "grantee_type" | "status";
                 /**
                  * @description * `pending` - En attente d'acceptation
                  *     * `active` - Actif
                  *     * `revoked` - Révoqué
                  *     * `expired` - Expiré
+                 *     * `denied` - Refusé
                  */
-                status?: "active" | "expired" | "pending" | "revoked";
+                status?: "active" | "denied" | "expired" | "pending" | "revoked";
             };
             header?: never;
             path?: never;
@@ -2930,7 +3811,13 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateGrantRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["CreateGrantRequest"];
+                "multipart/form-data": components["schemas"]["CreateGrantRequest"];
+            };
+        };
         responses: {
             201: {
                 headers: {
@@ -2997,6 +3884,81 @@ export interface operations {
         };
     };
     access_grants_accept_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessGrant"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    access_grants_deny_create: {
         parameters: {
             query?: never;
             header?: never;
@@ -3146,9 +4108,240 @@ export interface operations {
             };
         };
     };
+    admin_reprocess_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ReprocessCreateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ReprocessCreateRequest"];
+                "multipart/form-data": components["schemas"]["ReprocessCreateRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReprocessReport"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    admin_reprocess_report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReprocessReport"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    analytics_run_detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalysisRun"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     athletes_list: {
         parameters: {
             query?: {
+                /** @description Sens du tri : « asc » (croissant, défaut) ou « desc » (décroissant). Sans effet si « sort_by » est absent ; les valeurs NULL sont toujours triées en fin de liste. */
+                order?: "asc" | "desc";
                 /** @description A page number within the paginated result set. */
                 page?: number;
                 /** @description Number of results to return per page. */
@@ -3159,6 +4352,8 @@ export interface operations {
                  *     * `non_binary` - Non binaire
                  */
                 sex?: "female" | "male" | "non_binary";
+                /** @description Champ de tri (valeurs autorisées ci-dessous). Sans ce paramètre, l'ordre par défaut de la liste est conservé. */
+                sort_by?: "created_at" | "display_name" | "sport";
                 sport?: string;
             };
             header?: never;
@@ -3332,6 +4527,86 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaginatedCalibrationList"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    athletes_comparability: {
+        parameters: {
+            query: {
+                /** @description Première séance. */
+                a: string;
+                /** @description Seconde séance. */
+                b: string;
+            };
+            header?: never;
+            path: {
+                athlete_pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Comparability"];
                 };
             };
             /** @description Erreur de validation. */
@@ -3877,6 +5152,81 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    auth_device_client_info: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceClientInfo"];
+                };
             };
             /** @description Erreur de validation. */
             400: {
@@ -4965,11 +6315,15 @@ export interface operations {
     coaches_list: {
         parameters: {
             query?: {
+                /** @description Sens du tri : « asc » (croissant, défaut) ou « desc » (décroissant). Sans effet si « sort_by » est absent ; les valeurs NULL sont toujours triées en fin de liste. */
+                order?: "asc" | "desc";
                 organization_name?: string;
                 /** @description A page number within the paginated result set. */
                 page?: number;
                 /** @description Number of results to return per page. */
                 page_size?: number;
+                /** @description Champ de tri (valeurs autorisées ci-dessous). Sans ce paramètre, l'ordre par défaut de la liste est conservé. */
+                sort_by?: "created_at" | "organization_name";
             };
             header?: never;
             path?: never;
@@ -5357,6 +6711,79 @@ export interface operations {
             };
         };
     };
+    coaches_me_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoachProfile"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     device_models_list: {
         parameters: {
             query?: {
@@ -5527,11 +6954,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": components["schemas"]["DeviceRequest"];
-                "application/x-www-form-urlencoded": components["schemas"]["DeviceRequest"];
-                "multipart/form-data": components["schemas"]["DeviceRequest"];
+                "application/json": components["schemas"]["CreateDeviceRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["CreateDeviceRequest"];
+                "multipart/form-data": components["schemas"]["CreateDeviceRequest"];
             };
         };
         responses: {
@@ -5840,6 +7267,7 @@ export interface operations {
                  *     * `isometric` - Isométrique
                  */
                 movement_type?: "compound" | "isolation" | "isometric";
+                muscle?: string;
                 muscles__muscle_group?: string;
                 /** @description A page number within the paginated result set. */
                 page?: number;
@@ -5927,9 +7355,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ExerciseRequest"];
-                "application/x-www-form-urlencoded": components["schemas"]["ExerciseRequest"];
-                "multipart/form-data": components["schemas"]["ExerciseRequest"];
+                "application/json": components["schemas"]["CreateExerciseRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["CreateExerciseRequest"];
+                "multipart/form-data": components["schemas"]["CreateExerciseRequest"];
             };
         };
         responses: {
@@ -6157,9 +7585,9 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": components["schemas"]["PatchedExerciseRequest"];
-                "application/x-www-form-urlencoded": components["schemas"]["PatchedExerciseRequest"];
-                "multipart/form-data": components["schemas"]["PatchedExerciseRequest"];
+                "application/json": components["schemas"]["PatchedUpdateExerciseRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedUpdateExerciseRequest"];
+                "multipart/form-data": components["schemas"]["PatchedUpdateExerciseRequest"];
             };
         };
         responses: {
@@ -6542,6 +7970,79 @@ export interface operations {
             };
         };
     };
+    protocol_info: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProtocolInfo"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     sessions_list: {
         parameters: {
             query?: {
@@ -6550,6 +8051,8 @@ export interface operations {
                 created_at_to?: string;
                 device?: string;
                 exercise?: string;
+                /** @description Sens du tri : « asc » (croissant, défaut) ou « desc » (décroissant). Sans effet si « sort_by » est absent ; les valeurs NULL sont toujours triées en fin de liste. */
+                order?: "asc" | "desc";
                 /** @description A page number within the paginated result set. */
                 page?: number;
                 /** @description Number of results to return per page. */
@@ -6561,6 +8064,8 @@ export interface operations {
                  */
                 session_type?: "calibration" | "test" | "training";
                 setup_declared?: boolean;
+                /** @description Champ de tri (valeurs autorisées ci-dessous). Sans ce paramètre, l'ordre par défaut de la liste est conservé. */
+                sort_by?: "created_at" | "ended_at" | "session_type" | "source" | "started_at" | "status";
                 /**
                  * @description * `created` - Créée
                  *     * `recording` - Enregistrement
@@ -6647,7 +8152,13 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionCreateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["SessionCreateRequest"];
+                "multipart/form-data": components["schemas"]["SessionCreateRequest"];
+            };
+        };
         responses: {
             201: {
                 headers: {
@@ -6788,7 +8299,240 @@ export interface operations {
             };
         };
     };
+    sessions_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     sessions_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedSessionUpdateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedSessionUpdateRequest"];
+                "multipart/form-data": components["schemas"]["PatchedSessionUpdateRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionDetail"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    sessions_analytics_latest: {
+        parameters: {
+            query?: {
+                /** @description Run précis de la séance. */
+                run?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalysisRun"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    sessions_analytics_runs_list: {
         parameters: {
             query?: never;
             header?: never;
@@ -6804,7 +8548,88 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SessionDetail"];
+                    "application/json": components["schemas"]["AnalysisRun"][];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    sessions_analytics_runs_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RunCreateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["RunCreateRequest"];
+                "multipart/form-data": components["schemas"]["RunCreateRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalysisRun"];
                 };
             };
             /** @description Erreur de validation. */
@@ -7322,12 +9147,7 @@ export interface operations {
     };
     sessions_channels_list: {
         parameters: {
-            query?: {
-                /** @description A page number within the paginated result set. */
-                page?: number;
-                /** @description Number of results to return per page. */
-                page_size?: number;
-            };
+            query?: never;
             header?: never;
             path: {
                 id: string;
@@ -7341,7 +9161,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PaginatedSessionChannelList"];
+                    "application/json": components["schemas"]["SessionChannel"][];
                 };
             };
             /** @description Erreur de validation. */
@@ -7402,12 +9222,7 @@ export interface operations {
     };
     sessions_channels_replace: {
         parameters: {
-            query?: {
-                /** @description A page number within the paginated result set. */
-                page?: number;
-                /** @description Number of results to return per page. */
-                page_size?: number;
-            };
+            query?: never;
             header?: never;
             path: {
                 id: string;
@@ -7427,7 +9242,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PaginatedSessionChannelList"];
+                    "application/json": components["schemas"]["SessionChannel"][];
                 };
             };
             /** @description Erreur de validation. */
@@ -7561,14 +9376,90 @@ export interface operations {
             };
         };
     };
+    sessions_data_ingest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlockRequest"][];
+                "application/x-www-form-urlencoded": components["schemas"]["BlockRequest"][];
+                "multipart/form-data": components["schemas"]["BlockRequest"][];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IngestReport"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     sessions_devices_list: {
         parameters: {
-            query?: {
-                /** @description A page number within the paginated result set. */
-                page?: number;
-                /** @description Number of results to return per page. */
-                page_size?: number;
-            };
+            query?: never;
             header?: never;
             path: {
                 id: string;
@@ -7582,7 +9473,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PaginatedSessionDeviceList"];
+                    "application/json": components["schemas"]["SessionDevice"][];
                 };
             };
             /** @description Erreur de validation. */
@@ -7643,12 +9534,7 @@ export interface operations {
     };
     sessions_devices_replace: {
         parameters: {
-            query?: {
-                /** @description A page number within the paginated result set. */
-                page?: number;
-                /** @description Number of results to return per page. */
-                page_size?: number;
-            };
+            query?: never;
             header?: never;
             path: {
                 id: string;
@@ -7668,7 +9554,248 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PaginatedSessionDeviceList"];
+                    "application/json": components["schemas"]["SessionDevice"][];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    sessions_ingestion_stats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IngestionStats"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    sessions_raw_files_list: {
+        parameters: {
+            query?: {
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedRawFileList"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    sessions_signals_decimated: {
+        parameters: {
+            query?: {
+                /** @description Numéro de canal de séance. */
+                channel?: number;
+                /** @description Borne haute (secondes). */
+                end?: number;
+                /** @description Nombre de buckets (plafonné). */
+                max_points?: number;
+                /** @description Borne basse (secondes). */
+                start?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             /** @description Erreur de validation. */
@@ -7887,7 +10014,13 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSetupRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["CreateSetupRequest"];
+                "multipart/form-data": components["schemas"]["CreateSetupRequest"];
+            };
+        };
         responses: {
             201: {
                 headers: {
@@ -8111,7 +10244,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedUpdateSetupRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedUpdateSetupRequest"];
+                "multipart/form-data": components["schemas"]["PatchedUpdateSetupRequest"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -8179,12 +10318,7 @@ export interface operations {
     };
     setups_channels_list: {
         parameters: {
-            query?: {
-                /** @description A page number within the paginated result set. */
-                page?: number;
-                /** @description Number of results to return per page. */
-                page_size?: number;
-            };
+            query?: never;
             header?: never;
             path: {
                 id: string;
@@ -8198,7 +10332,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PaginatedSetupChannelList"];
+                    "application/json": components["schemas"]["SetupChannel"][];
                 };
             };
             /** @description Erreur de validation. */
@@ -8259,12 +10393,7 @@ export interface operations {
     };
     setups_channels_replace: {
         parameters: {
-            query?: {
-                /** @description A page number within the paginated result set. */
-                page?: number;
-                /** @description Number of results to return per page. */
-                page_size?: number;
-            };
+            query?: never;
             header?: never;
             path: {
                 id: string;
@@ -8284,7 +10413,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PaginatedSetupChannelList"];
+                    "application/json": components["schemas"]["SetupChannel"][];
                 };
             };
             /** @description Erreur de validation. */
@@ -8973,6 +11102,8 @@ export interface operations {
     teams_members_list: {
         parameters: {
             query?: {
+                /** @description Sens du tri : « asc » (croissant, défaut) ou « desc » (décroissant). Sans effet si « sort_by » est absent ; les valeurs NULL sont toujours triées en fin de liste. */
+                order?: "asc" | "desc";
                 /** @description A page number within the paginated result set. */
                 page?: number;
                 /** @description Number of results to return per page. */
@@ -8983,6 +11114,8 @@ export interface operations {
                  *     * `athlete` - Sportif
                  */
                 role?: "athlete" | "coach" | "owner";
+                /** @description Champ de tri (valeurs autorisées ci-dessous). Sans ce paramètre, l'ordre par défaut de la liste est conservé. */
+                sort_by?: "created_at" | "role" | "status";
                 /**
                  * @description * `pending` - En attente
                  *     * `active` - Actif
@@ -9071,7 +11204,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteMemberRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["InviteMemberRequest"];
+                "multipart/form-data": components["schemas"]["InviteMemberRequest"];
+            };
+        };
         responses: {
             201: {
                 headers: {
@@ -9364,6 +11503,82 @@ export interface operations {
             };
         };
     };
+    users_search: {
+        parameters: {
+            query: {
+                /** @description Terme de recherche (prénom, nom ou email), minimum 2 caractères. */
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserSearchResult"][];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     workouts_list: {
         parameters: {
             query?: {
@@ -9451,9 +11666,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["WorkoutRequest"];
-                "application/x-www-form-urlencoded": components["schemas"]["WorkoutRequest"];
-                "multipart/form-data": components["schemas"]["WorkoutRequest"];
+                "application/json": components["schemas"]["CreateWorkoutRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["CreateWorkoutRequest"];
+                "multipart/form-data": components["schemas"]["CreateWorkoutRequest"];
             };
         };
         responses: {
@@ -9681,9 +11896,9 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": components["schemas"]["PatchedWorkoutRequest"];
-                "application/x-www-form-urlencoded": components["schemas"]["PatchedWorkoutRequest"];
-                "multipart/form-data": components["schemas"]["PatchedWorkoutRequest"];
+                "application/json": components["schemas"]["PatchedUpdateWorkoutRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedUpdateWorkoutRequest"];
+                "multipart/form-data": components["schemas"]["PatchedUpdateWorkoutRequest"];
             };
         };
         responses: {
@@ -9753,12 +11968,7 @@ export interface operations {
     };
     workouts_exercises_replace: {
         parameters: {
-            query?: {
-                /** @description A page number within the paginated result set. */
-                page?: number;
-                /** @description Number of results to return per page. */
-                page_size?: number;
-            };
+            query?: never;
             header?: never;
             path: {
                 id: string;
@@ -9778,7 +11988,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PaginatedWorkoutExerciseList"];
+                    "application/json": components["schemas"]["WorkoutExercise"][];
                 };
             };
             /** @description Erreur de validation. */

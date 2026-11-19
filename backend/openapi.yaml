@@ -4190,18 +4190,6 @@ paths:
           type: string
           format: uuid
         required: true
-      - name: page
-        required: false
-        in: query
-        description: A page number within the paginated result set.
-        schema:
-          type: integer
-      - name: page_size
-        required: false
-        in: query
-        description: Number of results to return per page.
-        schema:
-          type: integer
       tags:
       - sessions
       security:
@@ -4211,7 +4199,9 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PaginatedAnalysisRunList'
+                type: array
+                items:
+                  $ref: '#/components/schemas/AnalysisRun'
           description: ''
         '400':
           description: Erreur de validation.
@@ -8946,29 +8936,6 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AccessGrant'
-    PaginatedAnalysisRunList:
-      type: object
-      required:
-      - count
-      - results
-      properties:
-        count:
-          type: integer
-          example: 123
-        next:
-          type: string
-          nullable: true
-          format: uri
-          example: http://api.example.org/accounts/?page=4
-        previous:
-          type: string
-          nullable: true
-          format: uri
-          example: http://api.example.org/accounts/?page=2
-        results:
-          type: array
-          items:
-            $ref: '#/components/schemas/AnalysisRun'
     PaginatedAnnotationList:
       type: object
       required:

@@ -97,6 +97,11 @@ class SessionAnalyticsRunsView(generics.GenericAPIView):
     queryset = AnalysisRun.objects.none()  # pour drf-spectacular (inférence modèle)
     serializer_class = serializers.AnalysisRunSerializer
     http_method_names = ["get", "post"]
+    # Tableau simple (jamais de ``paginate_queryset``) : sans cette ligne,
+    # drf-spectacular inférerait la pagination par défaut des settings et
+    # documenterait une enveloppe paginée que le runtime ne produit jamais
+    # (même motif que la correction 13).
+    pagination_class = None
 
     @extend_schema(
         operation_id="sessions_analytics_runs_list",

@@ -81,6 +81,24 @@ class TestManualRun:
         assert response.status_code == 400, response.data
         assert session.analysis_runs.count() == 1
 
+    def test_runs_are_plain_array_not_paginated(self, client):
+        """Contrat verrouillé : la liste des runs est un tableau simple.
+
+        ``GenericAPIView`` sans ``paginate_queryset`` — le schéma ne doit pas
+        documenter d'enveloppe paginée (correction 13, même motif).
+        """
+        from apps.accounts.tests.helpers import auth_headers
+
+        user, session = completed_emg_session(client)
+
+        response = client.get(
+            f"/api/v1/sessions/{session.pk}/analytics/runs/", **auth_headers(user)
+        )
+        assert response.status_code == 200, response.data
+        assert isinstance(response.data, list), (
+            "La liste des runs doit être un tableau simple, jamais une enveloppe paginée."
+        )
+
     def test_create_run_on_uncompleted_session_rejected(self, client):
         """Séance en cours d'enregistrement : 409 (pas de fichiers consolidés)."""
         from apps.accounts.tests.helpers import auth_headers
