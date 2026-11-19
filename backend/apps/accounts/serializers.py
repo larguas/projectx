@@ -217,6 +217,18 @@ class DeviceCodeResponseSerializer(serializers.Serializer):
     interval = serializers.IntegerField()
 
 
+class DeviceClientInfoSerializer(serializers.ModelSerializer):
+    """Identité du client avant approbation (page d'activation, F06).
+
+    Lecture seule : nom, type et version du client qui demande l'accès.
+    """
+
+    class Meta:
+        model = DeviceAuthorization
+        fields = ("client_name", "client_type", "client_version")
+        read_only_fields = fields
+
+
 class DeviceTokenRequestSerializer(serializers.Serializer):
     """Demande de jetons du client (polling avec le ``device_code``)."""
 

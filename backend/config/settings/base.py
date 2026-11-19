@@ -241,6 +241,9 @@ REST_FRAMEWORK = {
         "email_resend": env("THROTTLE_EMAIL_RESEND", default="3/min"),
         "device_code": env("THROTTLE_DEVICE_CODE", default="5/min"),
         "device_approve": env("THROTTLE_DEVICE_APPROVE", default="10/min"),
+        # Infos client avant approbation (page /activate) : lecture seule,
+        # un peu plus lâche que l'émission de codes.
+        "device_code_info": env("THROTTLE_DEVICE_CODE_INFO", default="20/min"),
         # Ingestion (feature 07) : débit ÉLEVÉ autorisé mais borné — chaque
         # requête porte jusqu'à ``INGEST_MAX_BLOCKS_PER_REQUEST`` blocs, donc
         # quelques dizaines de req/s par utilisateur couvrent l'acquisition.

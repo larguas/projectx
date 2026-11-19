@@ -20,6 +20,7 @@ from apps.accounts.serializers import (
     DeviceApproveResponse,
     DeviceApproveSerializer,
     DeviceAuthorizationSerializer,
+    DeviceClientInfoSerializer,
     DeviceCodeRequestSerializer,
     DeviceCodeResponseSerializer,
     DeviceTokenRequestSerializer,
@@ -324,6 +325,33 @@ class DeviceCodeView(APIView):
             }
         )
         return Response(response.data, status=status.HTTP_201_CREATED)
+
+
+class DeviceClientInfoView(APIView):
+    """Infos du client avant approbation (publique, throttlé) — page ``/activate``.
+
+    Réponse 404 générique (code stable ``invalid_request``, message neutre)
+    pour un code inconnu, expiré ou déjà traité : l'existence d'un code n'est
+    jamais révélée ni son état distingué.
+    """
+
+    authentication_classes = []
+    permission_classes = [permissions.AllowAny]
+    throttle_scope = "device_code_info"
+
+    @extend_schema(
+        operation_id="auth_device_client_info",
+        responses={status.HTTP_200_OK: DeviceClientInfoSerializer},
+    )
+    def get(self, request, user_code):
+        authorization = services.get_device_client_info(user_code)
+        if authorization is None:
+            return error_response(
+                status.HTTP_404_NOT_FOUND,
+                code="invalid_request",
+                message="Ce code d'activation est inconnu ou n'est plus valide.",
+            )
+        return Response(DeviceClientInfoSerializer(authorization).data)
 
 
 class DeviceTokenView(APIView):

@@ -211,6 +211,30 @@ def create_device_authorization(
     )
 
 
+def get_device_client_info(user_code: str) -> DeviceAuthorization | None:
+    """Identité du client demandant l'autorisation, avant approbation.
+
+    Lookup pur (aucune mutation) : renvoie l'autorisation uniquement si elle
+    existe, a le statut ``pending`` et n'est pas expirée ; ``None`` sinon.
+
+    Politique de non-divulgation : le code est normalisé comme à
+    l'approbation (``strip().upper()``) puis recherché par son haché, mais les
+    cas « inconnu », « expiré » et « déjà traité » sont volontairement
+    indistincts — l'appelant renvoie une erreur générique identique pour ne
+    jamais révéler l'existence d'un code ni son état. L'expiration au vol
+    (statut → ``expired``) reste du ressort du polling et de l'approbation.
+    """
+    normalized_code = user_code.strip().upper()
+    authorization = DeviceAuthorization.objects.filter(
+        user_code_hash=hash_code(normalized_code)
+    ).first()
+    if authorization is None or authorization.status != DeviceAuthorization.Status.PENDING:
+        return None
+    if authorization.expires_at <= timezone.now():
+        return None
+    return authorization
+
+
 @dataclass(frozen=True)
 class DevicePollResult:
     """Résultat d'une demande de jetons par le client.

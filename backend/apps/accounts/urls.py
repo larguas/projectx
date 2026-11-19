@@ -17,6 +17,13 @@ urlpatterns = [
     path("device/code/", views.DeviceCodeView.as_view(), name="auth_device_code"),
     path("device/token/", views.DeviceTokenView.as_view(), name="auth_device_token"),
     path("device/approve/", views.DeviceApproveView.as_view(), name="auth_device_approve"),
+    # Après les routes fixes ``device/...`` : ``<str:user_code>`` ne doit pas
+    # masquer ``code/``, ``token/`` ni ``approve/`` (l'ordre est significatif).
+    path(
+        "device/<str:user_code>/",
+        views.DeviceClientInfoView.as_view(),
+        name="auth_device_client_info",
+    ),
     path("clients/", views.DeviceClientListView.as_view(), name="auth_clients_list"),
     path(
         "clients/<uuid:authorization_id>/",
