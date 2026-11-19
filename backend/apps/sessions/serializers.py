@@ -141,6 +141,9 @@ class SessionListSerializer(serializers.ModelSerializer):
     client qui ne fait que lister sait déjà qu'une séance a été créée sans
     placement déclaré.
 
+    ``notes`` est exposé en liste comme en détail (champ non nullable du
+    modèle — ``TextField(blank=True)``, valeur au plus la chaîne vide).
+
     ``setup``, ``exercise`` et ``workout`` sont nullables côté modèle (une
     séance peut être créée sans placement, sans exercice ni plan) :
     ``allow_null=True`` rend ces champs ``nullable`` dans le schéma OpenAPI —
@@ -172,6 +175,8 @@ class SessionListSerializer(serializers.ModelSerializer):
             "calibration_type",
             "created_at",
             "warnings",
+            # En fin de liste : le détail (qui hérite) conserve son ordre de clés.
+            "notes",
         )
         read_only_fields = fields
 
@@ -184,7 +189,7 @@ class SessionDetailSerializer(SessionListSerializer):
 
     ``warnings`` reprend la même règle que la liste (et que la réponse de
     création) — spec 06 : l'avertissement ``setup_not_declared`` est renvoyé
-    « dans la réponse ET le détail ».
+    « dans la réponse ET le détail ». ``notes`` est hérité de la liste.
     """
 
     channels = SessionChannelSerializer(many=True, read_only=True)
@@ -194,7 +199,6 @@ class SessionDetailSerializer(SessionListSerializer):
 
     class Meta(SessionListSerializer.Meta):
         fields = SessionListSerializer.Meta.fields + (
-            "notes",
             "acquisition_config",
             "channels",
             "devices",

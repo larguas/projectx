@@ -99,6 +99,22 @@ class TestSessionListShape:
         assert "annotations" not in body
         assert "created_by" not in body  # identité du créateur jamais exposée
 
+    def test_list_item_includes_notes(self, client):
+        """``notes`` est exposé en liste (doc 17) : toujours présent, jamais null.
+
+        Champ non nullable du modèle (``TextField(blank=True)``) : une séance
+        sans notes renvoie la chaîne vide, pas ``null`` ni une clé absente.
+        """
+        owner = UserFactory()
+        profile = AthleteProfileFactory(user=owner)
+        with_notes = make_session(athlete=profile, notes="séance de test")
+        without_notes = make_session(athlete=profile)
+        response = client.get(LIST_URL, **auth_headers(owner))
+        assert response.status_code == 200
+        by_id = {s["id"]: s for s in response.json()["results"]}
+        assert by_id[str(with_notes.pk)]["notes"] == "séance de test"
+        assert by_id[str(without_notes.pk)]["notes"] == ""
+
 
 class TestSessionListFilters:
     """Filtres testés avec un superutilisateur (toutes les séances visibles)."""
