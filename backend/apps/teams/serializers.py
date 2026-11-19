@@ -46,16 +46,25 @@ class InviteMemberSerializer(serializers.Serializer):
 
 
 class AccessGrantSerializer(serializers.ModelSerializer):
-    """Autorisation de partage (vue côté sportif et côté coach bénéficiaire)."""
+    """Autorisation de partage (vue côté sportif et côté coach bénéficiaire).
+
+    L'identité du sportif est imbriquée (``athlete_id`` + ``athlete_display_name``)
+    : tant que le grant est ``pending``, ``GET /athletes/{id}/`` renvoie 404 par
+    conception, c'est donc ici que le coach découvre QUI l'invite. JAMAIS
+    l'email du sportif dans ce sérialiseur (donnée personnelle, règle « données
+    privées par défaut » documentée en tête de ``apps/athletes/serializers.py``).
+    """
 
     grantee_coach_id = serializers.UUIDField(read_only=True)
     grantee_team_id = serializers.UUIDField(read_only=True)
+    athlete_display_name = serializers.SerializerMethodField()
 
     class Meta:
         model = AccessGrant
         fields = (
             "id",
             "athlete_id",
+            "athlete_display_name",
             "granted_by_id",
             "grantee_type",
             "grantee_coach_id",
@@ -68,6 +77,17 @@ class AccessGrantSerializer(serializers.ModelSerializer):
             "created_at",
         )
         read_only_fields = fields
+
+    def get_athlete_display_name(self, obj) -> str | None:
+        """« Prénom Nom » du sportif (strip, UNE espace) ; ``None`` si les deux vides.
+
+        MÊME règle que le champ équivalent de l'app ``athletes`` : dérivée ici
+        localement (pas d'import croisé entre apps).
+        """
+        user = obj.athlete.user
+        parts = [part.strip() for part in (user.first_name, user.last_name)]
+        display = " ".join(part for part in parts if part)
+        return display or None
 
 
 class CreateGrantSerializer(serializers.Serializer):
