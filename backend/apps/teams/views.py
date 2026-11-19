@@ -150,7 +150,11 @@ class MemberListView(generics.ListCreateAPIView):
         )
         return apply_sorting(queryset, self.request, self.SORTABLE_FIELDS)
 
-    def create(self, request, *args, **kwargs):
+    # drf-spectacular inspecte la méthode HTTP (`post`) et non l'override
+    # `create` des vues génériques : le décorateur doit donc être porté par
+    # `post` pour que le ``requestBody`` soit émis dans le schéma.
+    @extend_schema(request=serializers.InviteMemberSerializer)
+    def post(self, request, *args, **kwargs):
         team = _get_team_or_404(kwargs, request.user)
         serializer = serializers.InviteMemberSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -221,7 +225,11 @@ class AccessGrantListView(generics.ListCreateAPIView):
         )
         return apply_sorting(queryset, self.request, self.SORTABLE_FIELDS)
 
-    def create(self, request, *args, **kwargs):
+    # drf-spectacular inspecte la méthode HTTP (`post`) et non l'override
+    # `create` des vues génériques : le décorateur doit donc être porté par
+    # `post` pour que le ``requestBody`` soit émis dans le schéma.
+    @extend_schema(request=serializers.CreateGrantSerializer)
+    def post(self, request, *args, **kwargs):
         from apps.athletes.models import AthleteProfile
 
         serializer = serializers.CreateGrantSerializer(data=request.data)

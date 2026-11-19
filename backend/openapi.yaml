@@ -24,6 +24,16 @@ paths:
         description: |-
           * `coach` - Coach
           * `team` - Équipe
+      - in: query
+        name: order
+        schema:
+          type: string
+          enum:
+          - asc
+          - desc
+        description: 'Sens du tri : « asc » (croissant, défaut) ou « desc » (décroissant).
+          Sans effet si « sort_by » est absent ; les valeurs NULL sont toujours triées
+          en fin de liste.'
       - name: page
         required: false
         in: query
@@ -37,12 +47,25 @@ paths:
         schema:
           type: integer
       - in: query
+        name: sort_by
+        schema:
+          type: string
+          enum:
+          - created_at
+          - expires_at
+          - granted_at
+          - grantee_type
+          - status
+        description: Champ de tri (valeurs autorisées ci-dessous). Sans ce paramètre,
+          l'ordre par défaut de la liste est conservé.
+      - in: query
         name: status
         schema:
           type: string
           title: Statut
           enum:
           - active
+          - denied
           - expired
           - pending
           - revoked
@@ -51,6 +74,7 @@ paths:
           * `active` - Actif
           * `revoked` - Révoqué
           * `expired` - Expiré
+          * `denied` - Refusé
       tags:
       - access-grants
       security:
@@ -107,6 +131,18 @@ paths:
         exige un email vérifié (``IsEmailVerified``, feature 02).
       tags:
       - access-grants
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateGrantRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CreateGrantRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CreateGrantRequest'
+        required: true
       security:
       - jwtAuth: []
       responses:
@@ -156,6 +192,65 @@ paths:
     post:
       operationId: access_grants_accept_create
       description: Le coach bénéficiaire accepte un grant ``pending`` (email vérifié
+        requis).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - access-grants
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessGrant'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/access-grants/{id}/deny/:
+    post:
+      operationId: access_grants_deny_create
+      description: Le coach bénéficiaire refuse un grant ``pending`` (email vérifié
         requis).
       parameters:
       - in: path
@@ -462,6 +557,16 @@ paths:
       operationId: athletes_list
       description: Liste des sportifs visibles + création du propre profil.
       parameters:
+      - in: query
+        name: order
+        schema:
+          type: string
+          enum:
+          - asc
+          - desc
+        description: 'Sens du tri : « asc » (croissant, défaut) ou « desc » (décroissant).
+          Sans effet si « sort_by » est absent ; les valeurs NULL sont toujours triées
+          en fin de liste.'
       - name: page
         required: false
         in: query
@@ -487,6 +592,16 @@ paths:
           * `female` - Femme
           * `male` - Homme
           * `non_binary` - Non binaire
+      - in: query
+        name: sort_by
+        schema:
+          type: string
+          enum:
+          - created_at
+          - display_name
+          - sport
+        description: Champ de tri (valeurs autorisées ci-dessous). Sans ce paramètre,
+          l'ordre par défaut de la liste est conservé.
       - in: query
         name: sport
         schema:
@@ -1177,6 +1292,68 @@ paths:
       responses:
         '204':
           description: No response body
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/auth/device/{user_code}/:
+    get:
+      operationId: auth_device_client_info
+      description: |-
+        Infos du client avant approbation (publique, throttlé) — page ``/activate``.
+
+        Réponse 404 générique (code stable ``invalid_request``, message neutre)
+        pour un code inconnu, expiré ou déjà traité : l'existence d'un code n'est
+        jamais révélée ni son état distingué.
+      parameters:
+      - in: path
+        name: user_code
+        schema:
+          type: string
+        required: true
+      tags:
+      - auth
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeviceClientInfo'
+          description: ''
         '400':
           description: Erreur de validation.
           content:
@@ -2066,6 +2243,16 @@ paths:
       description: Annuaire des coachs + création du propre profil coach.
       parameters:
       - in: query
+        name: order
+        schema:
+          type: string
+          enum:
+          - asc
+          - desc
+        description: 'Sens du tri : « asc » (croissant, défaut) ou « desc » (décroissant).
+          Sans effet si « sort_by » est absent ; les valeurs NULL sont toujours triées
+          en fin de liste.'
+      - in: query
         name: organization_name
         schema:
           type: string
@@ -2081,6 +2268,15 @@ paths:
         description: Number of results to return per page.
         schema:
           type: integer
+      - in: query
+        name: sort_by
+        schema:
+          type: string
+          enum:
+          - created_at
+          - organization_name
+        description: Champ de tri (valeurs autorisées ci-dessous). Sans ce paramètre,
+          l'ordre par défaut de la liste est conservé.
       tags:
       - coaches
       security:
@@ -2338,6 +2534,61 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/PatchedCoachProfileRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoachProfile'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/coaches/me/:
+    get:
+      operationId: coaches_me_retrieve
+      description: |-
+        Profil coach de l'utilisateur connecté (``GET /api/v1/coaches/me/``).
+
+        Permet au frontend de repérer « soi » sans persister d'identifiant en
+        local ; 404 si l'utilisateur n'a pas encore activé son profil coach.
+      tags:
+      - coaches
       security:
       - jwtAuth: []
       responses:
@@ -3462,6 +3713,16 @@ paths:
         schema:
           type: string
           format: uuid
+      - in: query
+        name: order
+        schema:
+          type: string
+          enum:
+          - asc
+          - desc
+        description: 'Sens du tri : « asc » (croissant, défaut) ou « desc » (décroissant).
+          Sans effet si « sort_by » est absent ; les valeurs NULL sont toujours triées
+          en fin de liste.'
       - name: page
         required: false
         in: query
@@ -3491,6 +3752,19 @@ paths:
         name: setup_declared
         schema:
           type: boolean
+      - in: query
+        name: sort_by
+        schema:
+          type: string
+          enum:
+          - created_at
+          - ended_at
+          - session_type
+          - source
+          - started_at
+          - status
+        description: Champ de tri (valeurs autorisées ci-dessous). Sans ce paramètre,
+          l'ordre par défaut de la liste est conservé.
       - in: query
         name: status
         schema:
@@ -6093,6 +6367,16 @@ paths:
       operationId: teams_members_list
       description: Membres d'une équipe + invitation (propriétaire uniquement).
       parameters:
+      - in: query
+        name: order
+        schema:
+          type: string
+          enum:
+          - asc
+          - desc
+        description: 'Sens du tri : « asc » (croissant, défaut) ou « desc » (décroissant).
+          Sans effet si « sort_by » est absent ; les valeurs NULL sont toujours triées
+          en fin de liste.'
       - name: page
         required: false
         in: query
@@ -6118,6 +6402,16 @@ paths:
           * `owner` - Propriétaire
           * `coach` - Coach
           * `athlete` - Sportif
+      - in: query
+        name: sort_by
+        schema:
+          type: string
+          enum:
+          - created_at
+          - role
+          - status
+        description: Champ de tri (valeurs autorisées ci-dessous). Sans ce paramètre,
+          l'ordre par défaut de la liste est conservé.
       - in: query
         name: status
         schema:
@@ -6196,6 +6490,18 @@ paths:
         required: true
       tags:
       - teams
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InviteMemberRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/InviteMemberRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InviteMemberRequest'
+        required: true
       security:
       - jwtAuth: []
       responses:
@@ -6376,6 +6682,71 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/User'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/users/search/:
+    get:
+      operationId: users_search
+      description: |-
+        Recherche d'utilisateurs pour les invitations (authentifié).
+
+        ``q`` est obligatoire (minimum 2 caractères) ; la recherche porte sur le
+        prénom, le nom et l'email (insensible à la casse). L'email n'est jamais
+        renvoyé. Liste plate plafonnée à 20 résultats, ordonnée par nom.
+      parameters:
+      - in: query
+        name: q
+        schema:
+          type: string
+        description: Terme de recherche (prénom, nom ou email), minimum 2 caractères.
+        required: true
+      tags:
+      - users
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UserSearchResult'
           description: ''
         '400':
           description: Erreur de validation.
@@ -6812,7 +7183,14 @@ components:
   schemas:
     AccessGrant:
       type: object
-      description: Autorisation de partage (vue côté sportif et côté coach bénéficiaire).
+      description: |-
+        Autorisation de partage (vue côté sportif et côté coach bénéficiaire).
+
+        L'identité du sportif est imbriquée (``athlete_id`` + ``athlete_display_name``)
+        : tant que le grant est ``pending``, ``GET /athletes/{id}/`` renvoie 404 par
+        conception, c'est donc ici que le coach découvre QUI l'invite. JAMAIS
+        l'email du sportif dans ce sérialiseur (donnée personnelle, règle « données
+        privées par défaut » documentée en tête de ``apps/athletes/serializers.py``).
       properties:
         id:
           type: string
@@ -6822,6 +7200,15 @@ components:
           type: string
           format: uuid
           title: Sportif
+          readOnly: true
+        athlete_display_name:
+          type: string
+          nullable: true
+          description: |-
+            « Prénom Nom » du sportif (strip, UNE espace) ; ``None`` si les deux vides.
+
+            MÊME règle que le champ équivalent de l'app ``athletes`` : dérivée ici
+            localement (pas d'import croisé entre apps).
           readOnly: true
         granted_by_id:
           type: string
@@ -6871,6 +7258,7 @@ components:
           format: date-time
           readOnly: true
       required:
+      - athlete_display_name
       - athlete_id
       - created_at
       - expires_at
@@ -6889,12 +7277,14 @@ components:
       - active
       - revoked
       - expired
+      - denied
       type: string
       description: |-
         * `pending` - En attente d'acceptation
         * `active` - Actif
         * `revoked` - Révoqué
         * `expired` - Expiré
+        * `denied` - Refusé
     AnalysisRun:
       type: object
       description: Un passage du pipeline (statut, paramètres, résumé des entrées,
@@ -7062,7 +7452,14 @@ components:
       - text
     AthleteProfile:
       type: object
-      description: Profil sportif ; ``email`` est uniquement renseigné pour le propriétaire.
+      description: |-
+        Profil sportif.
+
+        ``email`` est uniquement renseigné pour le propriétaire (jamais exposé via
+        un grant). ``display_name`` — « Prénom Nom » dérivé du compte utilisateur —
+        est en revanche visible par tous ceux qui peuvent voir le profil : donnée
+        moins sensible que l'email, elle sert de libellé d'affichage aux profils
+        partagés (le frontend ne doit plus retomber sur le sport ou l'ID tronqué).
       properties:
         id:
           type: string
@@ -7071,6 +7468,15 @@ components:
         email:
           type: string
           nullable: true
+          readOnly: true
+        display_name:
+          type: string
+          nullable: true
+          description: |-
+            « Prénom Nom » du propriétaire (strip, une espace) ; ``None`` si vide.
+
+            Visible par tous ceux qui voient le profil (propriétaire ET coach ou
+            équipe via grant actif) : champ moins sensible que l'email.
           readOnly: true
         date_of_birth:
           type: string
@@ -7115,12 +7521,20 @@ components:
       required:
       - created_at
       - date_of_birth
+      - display_name
       - email
       - id
       - updated_at
     AthleteProfileRequest:
       type: object
-      description: Profil sportif ; ``email`` est uniquement renseigné pour le propriétaire.
+      description: |-
+        Profil sportif.
+
+        ``email`` est uniquement renseigné pour le propriétaire (jamais exposé via
+        un grant). ``display_name`` — « Prénom Nom » dérivé du compte utilisateur —
+        est en revanche visible par tous ceux qui peuvent voir le profil : donnée
+        moins sensible que l'email, elle sert de libellé d'affichage aux profils
+        partagés (le frontend ne doit plus retomber sur le sport ou l'ID tronqué).
       properties:
         date_of_birth:
           type: string
@@ -7374,7 +7788,12 @@ components:
         * `mobile` - Mobile
     CoachProfile:
       type: object
-      description: Profil coach (annuaire + détail).
+      description: |-
+        Profil coach (annuaire + détail).
+
+        ``is_owner`` indique si le profil appartient à l'utilisateur de la
+        requête : c'est ce qui permet au frontend de repérer « soi » dans
+        l'annuaire sans stocker d'identifiant localement.
       properties:
         id:
           type: string
@@ -7394,13 +7813,23 @@ components:
           type: string
           format: date-time
           readOnly: true
+        is_owner:
+          type: boolean
+          description: Vrai si ce profil appartient à l'utilisateur de la requête.
+          readOnly: true
       required:
       - created_at
       - id
+      - is_owner
       - updated_at
     CoachProfileRequest:
       type: object
-      description: Profil coach (annuaire + détail).
+      description: |-
+        Profil coach (annuaire + détail).
+
+        ``is_owner`` indique si le profil appartient à l'utilisateur de la
+        requête : c'est ce qui permet au frontend de repérer « soi » dans
+        l'annuaire sans stocker d'identifiant localement.
       properties:
         organization_name:
           type: string
@@ -7444,6 +7873,38 @@ components:
       - device_model_match
       - sessions
       - setup_comparison
+    CreateGrantRequest:
+      type: object
+      description: |-
+        Création d'un grant par le propriétaire du profil sportif.
+
+        ``scopes`` : liste non vide de scopes connus (``core.scopes``) ; les
+        inconnus sont refusés. ``grantee_id`` : identifiant du coach ou de l'équipe
+        selon ``grantee_type``.
+      properties:
+        athlete:
+          type: string
+          format: uuid
+        grantee_type:
+          $ref: '#/components/schemas/GranteeTypeEnum'
+        grantee_id:
+          type: string
+          format: uuid
+        scopes:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          minItems: 1
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - athlete
+      - grantee_id
+      - grantee_type
+      - scopes
     DataTypeEnum:
       enum:
       - emg_raw
@@ -7617,6 +8078,30 @@ components:
         * `denied` - Refusé ou révoqué
         * `expired` - Expiré
         * `consumed` - Échangé contre des jetons
+    DeviceClientInfo:
+      type: object
+      description: |-
+        Identité du client avant approbation (page d'activation, F06).
+
+        Lecture seule : nom, type et version du client qui demande l'accès.
+      properties:
+        client_name:
+          type: string
+          readOnly: true
+          title: Nom du client
+        client_type:
+          allOf:
+          - $ref: '#/components/schemas/ClientTypeEnum'
+          readOnly: true
+          title: Type de client
+        client_version:
+          type: string
+          readOnly: true
+          title: Version du client
+      required:
+      - client_name
+      - client_type
+      - client_version
     DeviceCodeRequestRequest:
       type: object
       description: Demande d'un code d'autorisation pour un client de bureau / mobile.
@@ -8108,6 +8593,26 @@ components:
           type: string
           default: ''
           maxLength: 300
+    InviteMemberRequest:
+      type: object
+      description: Invitation d'un membre par le propriétaire (rôle coach ou athlete).
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        role:
+          $ref: '#/components/schemas/InviteMemberRoleEnum'
+      required:
+      - role
+      - user_id
+    InviteMemberRoleEnum:
+      enum:
+      - coach
+      - athlete
+      type: string
+      description: |-
+        * `coach` - coach
+        * `athlete` - athlete
     KindEnum:
       enum:
       - set_start
@@ -8842,7 +9347,14 @@ components:
       - uid
     PatchedAthleteProfileRequest:
       type: object
-      description: Profil sportif ; ``email`` est uniquement renseigné pour le propriétaire.
+      description: |-
+        Profil sportif.
+
+        ``email`` est uniquement renseigné pour le propriétaire (jamais exposé via
+        un grant). ``display_name`` — « Prénom Nom » dérivé du compte utilisateur —
+        est en revanche visible par tous ceux qui peuvent voir le profil : donnée
+        moins sensible que l'email, elle sert de libellé d'affichage aux profils
+        partagés (le frontend ne doit plus retomber sur le sport ou l'ID tronqué).
       properties:
         date_of_birth:
           type: string
@@ -8878,7 +9390,12 @@ components:
           type: string
     PatchedCoachProfileRequest:
       type: object
-      description: Profil coach (annuaire + détail).
+      description: |-
+        Profil coach (annuaire + détail).
+
+        ``is_owner`` indique si le profil appartient à l'utilisateur de la
+        requête : c'est ce qui permet au frontend de repérer « soi » dans
+        l'annuaire sans stocker d'identifiant localement.
       properties:
         organization_name:
           type: string
@@ -10301,6 +10818,27 @@ components:
       - email_verified_at
       - id
       - is_active
+    UserSearchResult:
+      type: object
+      description: |-
+        Résultat de recherche d'utilisateur (invitations, feature 03).
+
+        L'email sert au filtrage mais n'est **jamais** renvoyé : seul l'identifiant
+        et le nom affiché (« Prénom Nom ») sont exposés.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        display_name:
+          type: string
+          nullable: true
+          description: « Prénom Nom » (espaces réduits) ; ``None`` si les deux sont
+            vides.
+          readOnly: true
+      required:
+      - display_name
+      - id
     Workout:
       type: object
       description: Plan d'entraînement (lecture) ; ``editable`` est calculé pour le
