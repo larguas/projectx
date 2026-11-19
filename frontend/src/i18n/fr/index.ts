@@ -491,9 +491,12 @@ export const fr = {
         toggleDark: 'Activer le thème sombre',
       },
       hero: {
-        title: 'L’effort musculaire, enfin visible.',
+        eyebrow: 'Capteur EMG + IMU',
+        // Le titre est scindé : le mot-clé final porte le dégradé (vitrine).
+        titleStart: 'L’effort musculaire, enfin',
+        titleAccent: 'visible.',
         subtitle:
-          '{{app}} relie un capteur léger à votre ordinateur : activité des muscles, mouvement, analyses en ligne. Des repères objectifs pour chaque séance.',
+          '{{app}} relie un capteur léger à votre Mac : l’activité de vos muscles et la dynamique de vos mouvements, analysées en ligne. Des repères objectifs pour chaque séance.',
         ctaStart: 'Commencer',
         ctaLogin: 'Se connecter',
       },

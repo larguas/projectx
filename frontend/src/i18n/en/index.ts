@@ -483,9 +483,12 @@ export const en: { translation: Translation } = {
         toggleDark: 'Switch to dark mode',
       },
       hero: {
-        title: 'Muscular effort, finally visible.',
+        eyebrow: 'EMG + IMU sensor',
+        // Title split: the final keyword carries the gradient (marketing site).
+        titleStart: 'Muscular effort, finally',
+        titleAccent: 'visible.',
         subtitle:
-          '{{app}} connects a lightweight sensor to your computer: muscle activity, movement, online analysis. Objective reference points for every session.',
+          '{{app}} connects a lightweight sensor to your Mac: muscle activity and movement dynamics, analyzed online. Objective reference points for every session.',
         ctaStart: 'Get started',
         ctaLogin: 'Log in',
       },

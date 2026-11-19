@@ -12,6 +12,8 @@ interface EmgCurveProps {
   /** Graine déterministe : même signal à chaque rendu (pas d'aléatoire visible au re-render). */
   seed?: number
   className?: string
+  /** Classe de couleur du tracé (défaut : l'accent ; sections sombres : `stroke-inverse-accent`). */
+  strokeClassName?: string
 }
 
 /** PRNG déterministe (mulberry32) : la courbe est stable entre les rendus. */
@@ -75,7 +77,11 @@ function buildSignal(seed: number): { line: string; area: string } {
  * par les textes de la page. `prefers-reduced-motion` : tracé statique
  * (l'animation est neutralisée dans globals.css).
  */
-export function EmgCurve({ seed = 7, className }: EmgCurveProps) {
+export function EmgCurve({
+  seed = 7,
+  className,
+  strokeClassName = 'stroke-primary',
+}: EmgCurveProps) {
   const { line, area } = useMemo(() => buildSignal(seed), [seed])
 
   return (
@@ -89,7 +95,7 @@ export function EmgCurve({ seed = 7, className }: EmgCurveProps) {
       <path
         d={line}
         pathLength={1}
-        className="emg-curve-line fill-none stroke-primary"
+        className={cn('emg-curve-line fill-none', strokeClassName)}
         strokeWidth={2.5}
         strokeLinecap="round"
         strokeLinejoin="round"
