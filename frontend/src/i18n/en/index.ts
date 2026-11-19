@@ -933,6 +933,7 @@ export const en: { translation: Translation } = {
         active: 'Active',
         revoked: 'Revoked',
         expired: 'Expired',
+        denied: 'Denied',
       },
       granteeTypes: {
         coach: 'Coach',

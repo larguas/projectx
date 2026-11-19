@@ -19,6 +19,7 @@ const STATUS_VARIANTS: Record<
   active: 'success',
   revoked: 'secondary',
   expired: 'destructive',
+  denied: 'destructive',
 }
 
 /** Badge de statut du partage. */

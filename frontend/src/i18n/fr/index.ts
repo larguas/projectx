@@ -950,6 +950,7 @@ export const fr = {
         active: 'Actif',
         revoked: 'Révoqué',
         expired: 'Expiré',
+        denied: 'Refusé',
       },
       granteeTypes: {
         coach: 'Coach',

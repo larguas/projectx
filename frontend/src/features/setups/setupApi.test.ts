@@ -175,7 +175,8 @@ describe('setupApi (F09)', () => {
     server.use(
       http.put(`${O}/api/v1/setups/:id/channels/`, async ({ request }) => {
         seenBody = await request.json()
-        return HttpResponse.json(paginated([SETUP_V1.channels[0]]))
+        // Contrat réel du backend : tableau simple, jamais paginé.
+        return HttpResponse.json([SETUP_V1.channels[0]])
       }),
     )
 
@@ -242,7 +243,7 @@ describe('setupApi (F09)', () => {
     expect(form.has('channels[1][photo]')).toBe(false)
   })
 
-  it('replaceChannels avec photo : PUT multipart, réponse paginée', async () => {
+  it('replaceChannels avec photo : PUT multipart, réponse en tableau simple', async () => {
     let seenContentType = ''
     server.use(
       http.put(`${O}/api/v1/setups/:id/channels/`, ({ request }) => {
@@ -250,7 +251,8 @@ describe('setupApi (F09)', () => {
         // MSW/Node (undici). Le contrat du formulaire est couvert par
         // `buildChannelsForm` ; on vérifie seulement le format de transport.
         seenContentType = request.headers.get('content-type') ?? ''
-        return HttpResponse.json(paginated([SETUP_V1.channels[0]]))
+        // Contrat réel du backend : tableau simple, jamais paginé.
+        return HttpResponse.json([SETUP_V1.channels[0]])
       }),
     )
 

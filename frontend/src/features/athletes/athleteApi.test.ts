@@ -17,6 +17,8 @@ const O = TEST_API_ORIGIN
 const OWN_PROFILE: AthleteProfile = {
   id: 'aa7e4d13-e2e3-4120-b839-9f19863cb8d8',
   email: 'athlete@demo.local',
+  // Compte de démo sans prénom/nom : le sérialiseur renvoie `None`.
+  display_name: null,
   date_of_birth: '1992-05-14',
   sex: 'male',
   height_cm: 178,
@@ -28,7 +30,7 @@ const OWN_PROFILE: AthleteProfile = {
   updated_at: '2026-11-15T08:56:09.251702Z',
 }
 
-/** Même profil vu par un coach bénéficiaire : `email` à null, aucun champ nom. */
+/** Même profil vu par un coach bénéficiaire : `email` à null. */
 const SHARED_PROFILE = { ...OWN_PROFILE, email: null }
 
 describe('athleteApi (F07)', () => {

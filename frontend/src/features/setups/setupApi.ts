@@ -2,7 +2,6 @@ import { api, ApiError, toApiError } from '@/api/client'
 import type { components } from '@/api/schema'
 
 type RawPaginatedSensorSetupList = components['schemas']['PaginatedSensorSetupList']
-type RawPaginatedSetupChannelList = components['schemas']['PaginatedSetupChannelList']
 
 export type SensorSetup = components['schemas']['SensorSetup']
 export type SetupChannel = components['schemas']['SetupChannel']
@@ -138,8 +137,8 @@ export function buildChannelsForm(channels: SetupChannelInput[]): FormData {
  * Remplacement ATOMIQUE de la liste complète des canaux (`PUT /setups/{id}/channels/`).
  *
  * Deux formats d'envoi, convergents côté backend : JSON quand aucun canal ne
- * porte de photo, sinon multipart via `buildChannelsForm`. La réponse est
- * paginée ; on renvoie la liste des canaux.
+ * porte de photo, sinon multipart via `buildChannelsForm`. La réponse est la
+ * liste complète des canaux (non paginée).
  */
 export async function replaceChannels(
   id: string,
@@ -148,7 +147,7 @@ export async function replaceChannels(
   const hasPhoto = channels.some((channel) => channel.photo instanceof File)
 
   if (!hasPhoto) {
-    const page = await call(() =>
+    return call(() =>
       api.PUT('/api/v1/setups/{id}/channels/', {
         params: { path: { id } },
         body: {
@@ -164,10 +163,9 @@ export async function replaceChannels(
         },
       }),
     )
-    return page.results
   }
 
-  const page = await call<RawPaginatedSetupChannelList>(() =>
+  return call<SetupChannel[]>(() =>
     // Le schéma OpenAPI ne modélise pas le multipart (à corriger côté backend) :
     // openapi-fetch transmet tel quel un `FormData` en `multipart/form-data`.
     api.PUT('/api/v1/setups/{id}/channels/', {
@@ -175,7 +173,6 @@ export async function replaceChannels(
       body: buildChannelsForm(channels) as never,
     }),
   )
-  return page.results
 }
 
 /**
