@@ -6,8 +6,8 @@
   recherche texte), lecture seule ;
 - ``GET/POST /api/v1/exercises/`` : liste des exercices visibles (sélecteur
   ``apps.exercises.selectors.visible_exercises`` — globaux + personnels du
-  connecté) avec filtres (groupe musculaire, global/personnel, archivé, type
-  de mouvement) et recherche texte ; la création est réservée à l'utilisateur
+  connecté) avec filtres (muscle, groupe musculaire, global/personnel, archivé,
+  type de mouvement) et recherche texte ; la création est réservée à l'utilisateur
   connecté : staff → exercice global (bibliothèque), sinon personnel ;
 - ``GET/PATCH/DELETE /api/v1/exercises/{id}/`` : détail visible selon
   ``selectors.can_read_exercise`` (404 sinon — l'existence n'est pas révélée,
@@ -21,12 +21,14 @@ tracer. Les lectures de workouts rattachés à un sportif sont auditées dans
 l'app ``workouts``.
 """
 
+import django_filters
 from django_filters import rest_framework as filters
 from rest_framework import exceptions, generics, permissions, status
 from rest_framework.filters import SearchFilter
 from rest_framework.response import Response
 
 from apps.exercises import selectors, serializers, services
+from apps.exercises.models import Exercise, Muscle, MuscleGroup
 from core.exceptions import error_response
 
 _ERROR_STATUS = {
@@ -45,8 +47,6 @@ class MuscleGroupListView(generics.ListAPIView):
     serializer_class = serializers.MuscleGroupSerializer
 
     def get_queryset(self):
-        from apps.exercises.models import MuscleGroup
-
         return MuscleGroup.objects.all()
 
 
@@ -60,9 +60,40 @@ class MuscleListView(generics.ListAPIView):
     search_fields = ("name", "latin_name", "code")
 
     def get_queryset(self):
-        from apps.exercises.models import Muscle
-
         return Muscle.objects.select_related("muscle_group").all()
+
+
+class ExerciseFilter(django_filters.FilterSet):
+    """Filtres de la liste des exercices.
+
+    - ``muscle`` : uuid du muscle — renvoie les exercices qui le possèdent,
+      TOUS RÔLES confondus (``primary`` / ``secondary`` / ``stabilizer``) ; le
+      rôle est porté par la table intermédiaire ``ExerciseMuscle`` et n'est pas
+      un critère de filtrage ici ;
+    - ``muscles__muscle_group`` : uuid du groupe musculaire ;
+    - ``is_global`` / ``is_archived`` : booléens ; ``movement_type`` : valeurs
+      des choices du modèle.
+
+    Les références à des objets du catalogue (muscle, groupe) sont des UUID —
+    même convention de valeur que le reste de l'API (les muscles y sont
+    référencés par leur pk, jamais par leur ``code``).
+    """
+
+    muscle = django_filters.ModelChoiceFilter(
+        field_name="muscles",
+        queryset=Muscle.objects.all(),
+    )
+    is_global = django_filters.BooleanFilter()
+    is_archived = django_filters.BooleanFilter()
+    movement_type = django_filters.ChoiceFilter(choices=Exercise.MovementType.choices)
+    muscles__muscle_group = django_filters.ModelChoiceFilter(
+        field_name="muscles__muscle_group",
+        queryset=MuscleGroup.objects.all(),
+    )
+
+    class Meta:
+        model = Exercise
+        fields = ("muscle", "is_global", "is_archived", "movement_type", "muscles__muscle_group")
 
 
 class ExerciseListView(generics.ListCreateAPIView):
@@ -70,7 +101,7 @@ class ExerciseListView(generics.ListCreateAPIView):
 
     permission_classes = [permissions.IsAuthenticated]
     serializer_class = serializers.ExerciseSerializer
-    filterset_fields = ("is_global", "is_archived", "movement_type", "muscles__muscle_group")
+    filterset_class = ExerciseFilter
     filter_backends = [filters.DjangoFilterBackend, SearchFilter]
     search_fields = ("name", "description")
 
@@ -100,8 +131,6 @@ class ExerciseDetailView(generics.RetrieveUpdateDestroyAPIView):
     http_method_names = ["get", "patch", "delete"]  # pas de PUT : périmètre API
 
     def get_object(self):
-        from apps.exercises.models import Exercise
-
         exercise = Exercise.objects.filter(pk=self.kwargs["pk"]).first()
         if exercise is None or not selectors.can_read_exercise(self.request.user, exercise):
             raise exceptions.NotFound("Exercice introuvable.")

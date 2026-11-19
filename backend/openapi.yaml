@@ -3049,6 +3049,11 @@ paths:
           * `isolation` - Monoarticulaire
           * `isometric` - Isométrique
       - in: query
+        name: muscle
+        schema:
+          type: string
+          format: uuid
+      - in: query
         name: muscles__muscle_group
         schema:
           type: string

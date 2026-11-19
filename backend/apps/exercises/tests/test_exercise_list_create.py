@@ -7,9 +7,11 @@ Matrice global × personnel × rôles (spec feature 05) :
 - la création déduit ``is_global`` du statut « staff » (``is_staff`` ou
   superuser → bibliothèque globale, sinon personnel) puis le gèle :
   ``is_global`` n'est jamais un champ d'entrée ;
-- filtres : global/personnel, archivé, type de mouvement, groupe musculaire ;
-  recherche texte sur nom et description.
+- filtres : muscle (tous rôles confondus), groupe musculaire, global/personnel,
+  archivé, type de mouvement ; recherche texte sur nom et description.
 """
+
+import uuid
 
 from apps.accounts.tests.factories import UserFactory
 from apps.accounts.tests.helpers import auth_headers, post_json
@@ -114,6 +116,27 @@ class TestExerciseList:
         assert ids == {str(pk) for pk in expected}
         assert str(linked.pk) in ids
         assert str(other.pk) not in ids
+
+    def test_filter_by_muscle_any_role(self, client):
+        """``muscle`` (uuid) : exercices qui le possèdent, TOUS rôles confondus."""
+        user = UserFactory()
+        muscle = MuscleFactory()
+        primary = ExerciseFactory(created_by=user)
+        stabilizer = ExerciseFactory(created_by=user)
+        unrelated = ExerciseFactory(created_by=user)  # sans lien avec le muscle
+        ExerciseMuscleFactory(exercise=primary, muscle=muscle, role="primary")
+        ExerciseMuscleFactory(exercise=stabilizer, muscle=muscle, role="stabilizer")
+        response = client.get(f"/api/v1/exercises/?muscle={muscle.pk}", **auth_headers(user))
+        assert response.status_code == 200
+        ids = {e["id"] for e in response.json()["results"]}
+        assert ids == {str(primary.pk), str(stabilizer.pk)}
+        assert str(unrelated.pk) not in ids
+
+    def test_filter_by_muscle_unknown_id_400(self, client):
+        """Un uuid de muscle inconnu est une erreur de requête (400)."""
+        user = UserFactory()
+        response = client.get(f"/api/v1/exercises/?muscle={uuid.uuid4()}", **auth_headers(user))
+        assert response.status_code == 400
 
     def test_text_search_on_name_and_description(self, client):
         user = UserFactory()
