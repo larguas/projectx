@@ -316,9 +316,9 @@ class DeviceCodeView(APIView):
             {
                 "device_code": issuance.device_code,
                 "user_code": issuance.user_code,
-                "verification_uri": (
-                    f"{settings.FRONTEND_URL}/auth/device?user_code={issuance.user_code}"
-                ),
+                # Contrat frontend (F06) : page d'activation ``/activate`` avec
+                # le code en paramètre ``code``.
+                "verification_uri": f"{settings.FRONTEND_URL}/activate?code={issuance.user_code}",
                 "expires_in": int(DeviceAuthorization.CODE_TTL.total_seconds()),
                 "interval": DeviceAuthorization.POLL_INTERVAL_SECONDS,
             }

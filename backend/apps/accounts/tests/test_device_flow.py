@@ -3,6 +3,7 @@
 import re
 from datetime import timedelta
 
+from django.conf import settings
 from django.utils import timezone
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -56,7 +57,10 @@ class TestDeviceCodeIssuance:
         assert USER_CODE_RE.fullmatch(data["user_code"])
         assert data["expires_in"] == int(DeviceAuthorization.CODE_TTL.total_seconds())
         assert data["interval"] == DeviceAuthorization.POLL_INTERVAL_SECONDS
-        assert f"user_code={data['user_code']}" in data["verification_uri"]
+        # Contrat frontend (F06) : page ``/activate`` avec le code en ``code``.
+        assert (
+            data["verification_uri"] == f"{settings.FRONTEND_URL}/activate?code={data['user_code']}"
+        )
 
     def test_codes_are_stored_hashed(self, client):
         data, authorization = issue(client)
