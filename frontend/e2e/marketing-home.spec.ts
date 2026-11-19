@@ -67,6 +67,25 @@ for (const viewport of VIEWPORTS) {
         await page.goto(route.path)
         await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
 
+        // Déterminisme de la capture fullPage : les photos hors écran sont
+        // `loading="lazy"` et se décodent en asynchrone — sans attendre,
+        // Chromium peut capturer des panneaux vides. On défille pour déclencher
+        // le chargement, on attend le décodage complet, puis on revient en haut.
+        const images = page.locator('img')
+        const imageCount = await images.count()
+        for (let i = 0; i < imageCount; i += 1) {
+          await images.nth(i).scrollIntoViewIfNeeded()
+        }
+        await expect
+          .poll(() =>
+            page.evaluate(() => [...document.images].every((img) => img.naturalWidth > 0)),
+          )
+          .toBe(true)
+        await page.evaluate(async () => {
+          await Promise.all([...document.images].map((img) => img.decode().catch(() => undefined)))
+        })
+        await page.evaluate(() => window.scrollTo(0, 0))
+
         mkdirSync(OUT_DIR, { recursive: true })
         const file = join(OUT_DIR, `marketing-${route.name}-${viewport.name}-${colorScheme}.png`)
         await page.screenshot({ path: file, fullPage: true })
