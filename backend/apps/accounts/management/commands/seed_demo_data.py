@@ -9,7 +9,10 @@ Crée un jeu de comptes réalistes pour alimenter le frontend :
   coachs et l'équipe ;
 - des plans d'entraînement (``Workout`` + lignes issues de la bibliothèque
   globale d'exercices) ;
-- des séances terminées / annulées avec quelques annotations.
+- des séances terminées / annulées avec quelques annotations ;
+- dont UNE séance de démonstration ANALYSÉE (capteur + canaux déclarés, blocs
+  du protocole v1.0 ingérés, finalisation et run d'analyse réussi — la séance
+  analysée exigée par le critère E2E de la feature 11).
 
 Idempotent : relancer la commande ne duplique rien (recherche sur les clés
 métier avant création). Le mot de passe est ``larguas`` pour TOUS les comptes
@@ -19,17 +22,22 @@ environnement de test, jamais en production.
 Lancement : ``make seed`` ou ``uv run python manage.py seed_demo_data``.
 """
 
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 from django.contrib.auth import get_user_model
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
+from apps.analytics.models import AnalysisRun
+from apps.analytics.services import execute_run, record_run_completion
 from apps.athletes.models import AthleteProfile
 from apps.coaches.models import CoachProfile
-from apps.exercises.models import Exercise
-from apps.sessions.models import Session, SessionAnnotation
+from apps.devices.models import Device, DeviceModel
+from apps.exercises.models import Exercise, Muscle
+from apps.measurements.services import finalize_session, ingest_block
+from apps.sessions.models import Session, SessionAnnotation, SessionChannel, SessionDevice
+from apps.signal_processing.engine.types import ALGORITHM_VERSION
 from apps.teams.models import AccessGrant, Team, TeamMembership
 from apps.workouts.models import Workout, WorkoutExercise
 
@@ -288,9 +296,80 @@ ANNOTATIONS = {
     ],
 }
 
+# --- Séance de démonstration analysée -------------------------------------------------
+# La séance Bench Press de Camille est rejouée sur le VRAI pipeline d'acquisition :
+# capteur + canaux déclarés, blocs du protocole v1.0 ingérés via ``ingest_block``,
+# finalisation (fichiers bruts consolidés) et run d'analyse réussi — la séance de
+# démo analysée exigée par le critère E2E de la feature 11.
+ANALYZED_SESSION = ("camille.dubois@example.com", "Bench Press")
+
+#: Blocs du protocole v1.0 : 5 000 échantillons à 500 Hz (10 s) par bloc, 12 blocs
+#: → 120 s d'acquisition couvrant les annotations de la séance (séries 0–45 s et
+#: 60–105 s). 5 000 = ``INGEST_MAX_SAMPLES_PER_BLOCK`` ; 12 ≤ 20 blocs/requête.
+DEMO_SAMPLE_RATE = 500.0
+DEMO_SAMPLES_PER_BLOCK = 5_000
+DEMO_N_BLOCKS = 12
+
+# (numéro de canal, code du muscle — bibliothèque seedée, côté) : bench press →
+# grand pectoral bilatéral (muscle latéralisé).
+DEMO_CHANNELS = (
+    (1, "pectoralis_major", SessionChannel.Side.RIGHT),
+    (2, "pectoralis_major", SessionChannel.Side.LEFT),
+)
+
+
+def _iso(value: datetime) -> str:
+    """Instant → ISO-8601 UTC à la milliseconde (format des blocs du protocole)."""
+    return value.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+
+
+def _bench_press_envelope(t: float, channel_id: int) -> float:
+    """Enveloppe d'activation : séries [0–45 s] et [60–105 s], transitions 1 s.
+
+    Alignée sur les annotations de la séance (``ANNOTATIONS``). Le canal gauche
+    (2) est ~15 % plus faible que le droit (côté dominant de Camille).
+    """
+
+    def burst(start: float, end: float) -> float:
+        if t < start or t > end:
+            return 0.0
+        if t < start + 1.0:
+            return t - start
+        if t > end - 1.0:
+            return end - t
+        return 1.0
+
+    value = max(burst(0.0, 45.0), burst(60.0, 105.0))
+    return value * (0.85 if channel_id == 2 else 1.0)
+
+
+def _demo_emg_samples(seq: int, channel_id: int) -> list[float]:
+    """Signal EMG DÉTERMINISTE du bloc ``seq`` (10 s à 500 Hz).
+
+    Bruit LCG filtré passe-bas du premier ordre (forme d'un EMG de surface) :
+    repos bas (~±120 unités brutes) et bursts pendant les séries (~±4 800 —
+    loin de la pleine échelle ADC ±32 768, donc pas de saturation). Mêmes
+    entrées → mêmes échantillons → même checksum (idempotence du re-seed).
+    """
+    t0 = seq * (DEMO_SAMPLES_PER_BLOCK / DEMO_SAMPLE_RATE)
+    state = (0x9E3779B9 + 7919 * seq + 104729 * channel_id) % 2**32
+    filtered = 0.0
+    samples = []
+    for i in range(DEMO_SAMPLES_PER_BLOCK):
+        t = t0 + i / DEMO_SAMPLE_RATE
+        state = (state * 1664525 + 1013904223) % 2**32
+        noise = (state & 0x7FFFFFFF) / 2**30 - 1.0
+        filtered += 0.25 * (noise - filtered)
+        amplitude = 120.0 + _bench_press_envelope(t, channel_id) * 4800.0
+        samples.append(round(amplitude * filtered, 3))
+    return samples
+
 
 class Command(BaseCommand):
-    help = "Seed de données démo : utilisateurs, profils, équipe, partages, plans et séances."
+    help = (
+        "Seed de données démo : utilisateurs, profils, équipe, partages, plans et séances, "
+        "dont une séance analysée (ingestion → finalisation → run d'analyse)."
+    )
 
     @transaction.atomic
     def handle(self, *args, **options) -> None:  # noqa: ARG002 - signature Django
@@ -366,6 +445,10 @@ class Command(BaseCommand):
                 source,
                 notes,
             )
+
+        # Séance de démo analysée : à exécuter APRÈS le seed des séances (elle
+        # reprend la séance Bench Press créée ci-dessus).
+        self._ensure_analyzed_session(users, athletes, now)
 
         self._print_summary(users, athletes, coaches, team)
 
@@ -537,6 +620,160 @@ class Command(BaseCommand):
                 for kind, offset_ms, text in markers
             )
 
+    def _ensure_analyzed_session(self, users: dict[str, User], athletes, now) -> None:
+        """Rejoue la séance démo sur le vrai pipeline : ingestion → finalisation → analyse.
+
+        Idempotent : si un run réussi existe déjà, rien n'est refait (un seed
+        partiel — blocs ingérés sans run, run en échec… — est complété).
+
+        Les transitions de statut passent par des mises à jour ciblées (le seed
+        ne passe pas par les endpoints) ; l'ingestion, la finalisation et
+        l'exécution du run utilisent les SERVICES RÉELS — mêmes règles qu'en
+        production — exécutés SYNCHRONEMENT pour que les données de démo ne
+        dépendent pas d'un worker Celery en marche (en production, le hook
+        ``on_session_completed`` chaîne finalisation → run automatique via
+        Celery).
+        """
+        email, exercise_name = ANALYZED_SESSION
+        session = Session.objects.filter(
+            athlete=athletes[email], exercise__name=exercise_name
+        ).first()
+        if session is None:
+            self.stderr.write(
+                self.style.WARNING(
+                    f"Séance « {exercise_name} » de {email} introuvable — analyse démo ignorée."
+                )
+            )
+            return
+        if AnalysisRun.objects.filter(
+            session=session, status=AnalysisRun.Status.SUCCEEDED
+        ).exists():
+            return
+
+        device = self._ensure_demo_device(users[email])
+
+        if not session.data_blocks.exists():
+            # Appareil + canaux déclarés (invariant « appareils == canaux »).
+            SessionDevice.objects.get_or_create(
+                session=session, device=device, defaults={"role": SessionDevice.Role.PRIMARY}
+            )
+            muscles = {
+                m.code: m for m in Muscle.objects.filter(code__in=[c for _, c, _ in DEMO_CHANNELS])
+            }
+            missing = [code for _, code, _ in DEMO_CHANNELS if code not in muscles]
+            if missing:
+                raise CommandError(
+                    f"Muscles « {', '.join(missing)} » absents de la bibliothèque "
+                    "seedée (migration exercises 0003) — analyse démo impossible."
+                )
+            for channel_id, muscle_code, side in DEMO_CHANNELS:
+                SessionChannel.objects.get_or_create(
+                    session=session,
+                    device=device,
+                    channel_id=channel_id,
+                    defaults={
+                        "data_type": SessionChannel.DataType.EMG_RAW,
+                        "muscle": muscles[muscle_code],
+                        "side": side,
+                    },
+                )
+            # L'ingestion exige le statut « recording » (pas d'auto-démarrage —
+            # même règle que l'API) ; la séance seedée est créée terminée, on la
+            # ramène donc en enregistrement pour rejouer l'acquisition.
+            if session.status != Session.Status.RECORDING:
+                Session.objects.filter(pk=session.pk).update(status=Session.Status.RECORDING)
+                session.refresh_from_db()
+            report = ingest_block(session, self._demo_blocks(session, device, now), users[email])
+            if report["rejected"]:
+                raise CommandError(f"Ingestion démo rejetée : {report['rejected']}")
+
+        # Retour au statut « completed » (en production : POST /complete/ + chaîne
+        # Celery — rejouée ci-dessous en synchrone). ``ended_at`` est déjà posé
+        # par ``_ensure_session`` ; on le recalcule seulement s'il est manquant.
+        if session.status != Session.Status.COMPLETED:
+            ended_at = session.ended_at or (session.started_at + timedelta(minutes=50))
+            Session.objects.filter(pk=session.pk).update(
+                status=Session.Status.COMPLETED, ended_at=ended_at
+            )
+            session.refresh_from_db()
+
+        # Finalisation + run automatique : mêmes services que la tâche Celery.
+        finalize_session(session)
+        run = AnalysisRun.objects.create(
+            session=session,
+            status=AnalysisRun.Status.PENDING,
+            algorithm_version=ALGORITHM_VERSION,
+            params={},
+            triggered_by=AnalysisRun.TriggeredBy.AUTO,
+        )
+        execute_run(run)
+        record_run_completion(run)
+        if run.status != AnalysisRun.Status.SUCCEEDED:
+            raise CommandError(f"Analyse démo en échec sur la séance {session.pk} : {run.error}")
+
+    def _ensure_demo_device(self, owner: User) -> Device:
+        """Capteur démo : modèle du catalogue (capacités EMG) + numéro de série stable."""
+        model, _created = DeviceModel.objects.get_or_create(
+            manufacturer="EMG Labs",
+            name="FlexiPatch 8",
+            defaults={
+                "protocol_version": 1,
+                "connection_types": ["ble"],
+                "capabilities": {
+                    "emg_channels_max": 8,
+                    "imu": False,
+                    "sample_rates": [250, 500, 1000],
+                    "resolution_bits": 16,
+                },
+            },
+        )
+        device, _created = Device.objects.get_or_create(
+            device_model=model,
+            serial_number="FP8-000142",
+            defaults={
+                "owner": owner,
+                "name": "FlexiPatch Camille",
+                "firmware_version": "1.4.2",
+            },
+        )
+        return device
+
+    def _demo_blocks(self, session: Session, device: Device, now) -> list[dict]:
+        """Blocs du protocole v1.0 DÉTERMINISTES (mêmes entrées → même checksum).
+
+        ``acquisition_timestamp`` suit le démarrage de la séance (les annotations
+        sont indexées sur ce repère) ; ``client_sent_at`` est l'instant du seed —
+        le seed joue le rôle d'un client qui rejoue une ancienne séance, et
+        l'estimation du décalage d'horloge en sort avec une valeur réaliste.
+        """
+        started_at = session.started_at or now
+        blocks = []
+        for seq in range(DEMO_N_BLOCKS):
+            blocks.append(
+                {
+                    "protocol_version": "1.0",
+                    "session_id": str(session.pk),
+                    "device_id": str(device.pk),
+                    "sequence_number": seq,
+                    "acquisition_timestamp": _iso(
+                        started_at
+                        + timedelta(seconds=seq * DEMO_SAMPLES_PER_BLOCK / DEMO_SAMPLE_RATE)
+                    ),
+                    "client_sent_at": _iso(now),
+                    "sample_rate": DEMO_SAMPLE_RATE,
+                    "data_type": SessionChannel.DataType.EMG_RAW,
+                    "channels": [
+                        {
+                            "channel_id": f"ch_{channel_id:02d}",
+                            "units": "raw",
+                            "samples": _demo_emg_samples(seq, channel_id),
+                        }
+                        for channel_id, _code, _side in DEMO_CHANNELS
+                    ],
+                }
+            )
+        return blocks
+
     # --- Résumé -----------------------------------------------------------------------
 
     def _print_summary(
@@ -572,4 +809,8 @@ class Command(BaseCommand):
         out(
             f"Partages actifs : {AccessGrant.objects.filter(status='active').count()} | "
             f"Plans d'entraînement : {Workout.objects.count()} | Séances : {Session.objects.count()}"
+        )
+        out(
+            "Séances analysées : "
+            f"{AnalysisRun.objects.filter(status=AnalysisRun.Status.SUCCEEDED).count()}"
         )
