@@ -5,6 +5,8 @@
   l'accès) — filtrable par organisation ;
 - ``POST /api/v1/coaches/`` : création à la demande du profil coach de
   l'utilisateur connecté (pas de nouveau compte) ;
+- ``GET /api/v1/coaches/me/`` : propre profil coach de l'utilisateur
+  connecté (404 s'il n'en a pas) ;
 - ``GET/PATCH /api/v1/coaches/{id}/`` : détail + mise à jour par le
   propriétaire.
 
@@ -74,6 +76,20 @@ class CoachListView(generics.ListCreateAPIView):
             return _service_error(exc)
         output = serializers.CoachProfileSerializer(profile, context={"request": request})
         return Response(output.data, status=status.HTTP_201_CREATED)
+
+
+class CoachMeView(generics.RetrieveAPIView):
+    """Profil coach de l'utilisateur connecté (``GET /api/v1/coaches/me/``).
+
+    Permet au frontend de repérer « soi » sans persister d'identifiant en
+    local ; 404 si l'utilisateur n'a pas encore activé son profil coach.
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+    serializer_class = serializers.CoachProfileSerializer
+
+    def get_object(self) -> CoachProfile:
+        return get_object_or_404(CoachProfile, user=self.request.user)
 
 
 class CoachDetailView(generics.RetrieveUpdateAPIView):

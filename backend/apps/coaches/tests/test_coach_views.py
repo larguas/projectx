@@ -1,7 +1,8 @@
-"""Tests de l'API coachs : annuaire, création à la demande, détail/mise à jour.
+"""Tests de l'API coachs : annuaire, création à la demande, ``/me/``, détail/mise à jour.
 
 L'annuaire est ouvert à tout utilisateur authentifié (pas de grant requis) ;
-l'email n'est jamais exposé.
+l'email n'est jamais exposé. Le champ ``is_owner`` permet de repérer « soi »
+dans l'annuaire et le détail sans stocker d'identifiant côté client.
 """
 
 import json
@@ -59,6 +60,60 @@ class TestCreateCoachProfile:
     def test_anonymous_cannot_create(self, client):
         response = post_json(client, "/api/v1/coaches/", {})
         assert response.status_code == 401
+
+
+class TestCoachMe:
+    """``GET /api/v1/coaches/me/`` : propre profil coach de l'utilisateur."""
+
+    def test_returns_own_profile(self, client):
+        owner = UserFactory()
+        profile = CoachProfileFactory(user=owner, organization_name="Club Alpin", bio="10 ans")
+        response = client.get("/api/v1/coaches/me/", **auth_headers(owner))
+        assert response.status_code == 200
+        body = response.json()
+        assert body["id"] == str(profile.pk)
+        assert body["organization_name"] == "Club Alpin"
+        assert body["bio"] == "10 ans"
+        assert body["is_owner"] is True
+        assert "email" not in body
+
+    def test_without_profile_404(self, client):
+        user = UserFactory()
+        response = client.get("/api/v1/coaches/me/", **auth_headers(user))
+        assert response.status_code == 404
+        assert response.json()["error"]["code"] == "not_found"
+
+    def test_anonymous_refused(self, client):
+        response = client.get("/api/v1/coaches/me/")
+        assert response.status_code == 401
+
+
+class TestIsOwner:
+    """Champ ``is_owner`` : vrai sur son propre profil, faux ailleurs."""
+
+    def test_directory_flags_own_profile(self, client):
+        owner = UserFactory()
+        own = CoachProfileFactory(user=owner)
+        other = CoachProfileFactory()
+        response = client.get("/api/v1/coaches/", **auth_headers(owner))
+        assert response.status_code == 200
+        by_id = {c["id"]: c for c in response.json()["results"]}
+        assert by_id[str(own.pk)]["is_owner"] is True
+        assert by_id[str(other.pk)]["is_owner"] is False
+
+    def test_own_detail_is_owner_true(self, client):
+        owner = UserFactory()
+        profile = CoachProfileFactory(user=owner)
+        response = client.get(f"/api/v1/coaches/{profile.pk}/", **auth_headers(owner))
+        assert response.status_code == 200
+        assert response.json()["is_owner"] is True
+
+    def test_other_detail_is_owner_false(self, client):
+        profile = CoachProfileFactory()
+        stranger = UserFactory()
+        response = client.get(f"/api/v1/coaches/{profile.pk}/", **auth_headers(stranger))
+        assert response.status_code == 200
+        assert response.json()["is_owner"] is False
 
 
 class TestCoachDetail:

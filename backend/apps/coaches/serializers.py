@@ -12,12 +12,25 @@ from apps.coaches.models import CoachProfile
 
 
 class CoachProfileSerializer(serializers.ModelSerializer):
-    """Profil coach (annuaire + détail)."""
+    """Profil coach (annuaire + détail).
+
+    ``is_owner`` indique si le profil appartient à l'utilisateur de la
+    requête : c'est ce qui permet au frontend de repérer « soi » dans
+    l'annuaire sans stocker d'identifiant localement.
+    """
+
+    is_owner = serializers.SerializerMethodField()
 
     class Meta:
         model = CoachProfile
-        fields = ("id", "organization_name", "bio", "created_at", "updated_at")
+        fields = ("id", "organization_name", "bio", "created_at", "updated_at", "is_owner")
         read_only_fields = ("id", "created_at", "updated_at")
+
+    def get_is_owner(self, obj) -> bool:
+        """Vrai si ce profil appartient à l'utilisateur de la requête."""
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        return bool(user is not None and user.is_authenticated and obj.user_id == user.pk)
 
 
 class CreateCoachSerializer(serializers.Serializer):
