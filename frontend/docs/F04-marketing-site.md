@@ -15,7 +15,7 @@ Prérendu serveur (F21), tarifs dynamiques (F19), formulaire de contact avec col
 ## Contraintes de contenu
 - Aucune allégation médicale, aucune promesse de performance non justifiée ; fatigue = indicateur indirect (voir `AGENTS.md`).
 - Textes provisoires marqués `TODO(copy)` dans les fichiers de traduction ; nom du produit via `VITE_APP_NAME`.
-- Pas d'images protégées : visuels générés par le code (courbe EMG animée en SVG, maquettes de l'application construites avec les vrais composants et des données fictives), à remplacer par de vraies photos plus tard.
+- Pas d'images protégées : photos libres de droits (Pexels) auto-hébergées dans `public/photos/` (aucune requête tierce au runtime ; crédits et règles de remplacement dans `docs/photo-credits.md`, mention au pied de page). Les visuels techniques restent générés par le code (courbe EMG animée en SVG, maquettes de l'application construites avec les vrais composants et des données fictives) — le matériel n'existe pas encore.
 
 ## Pages et sections
 - **`/`** (défilement vertical) :
@@ -39,7 +39,7 @@ Prérendu serveur (F21), tarifs dynamiques (F19), formulaire de contact avec col
 - [x] i18n fr + en pour tous les textes.
 - [x] SEO de base : `title`, `description`, Open Graph/Twitter (composant `Seo` maison, équivalent de react-helmet-async), `lang`, `robots.txt`, `sitemap.xml`, favicon, image de partage générée.
 - [ ] Chargement différé du code de l'application (la vitrine ne charge pas les écrans de l'app). — Reporté : aucune route d'application n'existe encore (F05+) ; à traiter avec `React.lazy` dès l'arrivée des routes app.
-- [x] Images en formats modernes, `loading="lazy"`, dimensions réservées (pas de décalage de mise en page). — Aucune image raster dans les pages (SVG inline + og-image.png pour le partage) ; polices auto-hébergées.
+- [x] Images en formats modernes, `loading="lazy"`, dimensions réservées (pas de décalage de mise en page). — Photos WebP auto-hébergées (`public/photos/`) + SVG inline + og-image.png pour le partage ; polices auto-hébergées.
 - [x] Captures Playwright (desktop, mobile, clair, sombre) de chaque section pour revue. — `e2e/marketing-home.spec.ts` : home + 3 pages légales × desktop/mobile × clair/sombre + axe.
 
 ## Tests
