@@ -619,6 +619,7 @@ export const fr = {
         contactEmail: 'contact@emg.example',
         rights: '© {{year}} {{app}}. Tous droits réservés.',
         provisional: 'Site en préparation — contenus et tarifs provisoires.',
+        photoCredit: 'Photos : Pexels (licence libre).',
       },
       legal: {
         updated: 'Dernière mise à jour : {{date}}',

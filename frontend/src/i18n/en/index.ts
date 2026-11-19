@@ -604,6 +604,7 @@ export const en: { translation: Translation } = {
         contactEmail: 'contact@emg.example',
         rights: '© {{year}} {{app}}. All rights reserved.',
         provisional: 'Site under preparation — content and pricing are provisional.',
+        photoCredit: 'Photos: Pexels (free license).',
       },
       legal: {
         updated: 'Last updated: {{date}}',

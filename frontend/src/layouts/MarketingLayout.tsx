@@ -256,6 +256,8 @@ export function MarketingLayout() {
               {t('marketing.footer.rights', { year: new Date().getFullYear(), app: env.appName })}
             </p>
             <p>{t('marketing.footer.provisional')}</p>
+            {/* Crédit des photos auto-hébergées (licence libre, cf. docs/photo-credits.md). */}
+            <p>{t('marketing.footer.photoCredit')}</p>
           </div>
         </div>
       </footer>
