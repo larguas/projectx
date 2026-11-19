@@ -207,8 +207,55 @@ class TestSetupDetailRead:
         assert response.status_code == 200
         body = response.json()
         assert body["name"] == setup.name
+        assert body["is_used"] is False
         assert body["editable"] is True
+        assert body["used_at"] is None
         assert not AuditEvent.objects.filter(action="setup.viewed").exists()
+
+    def test_owner_reads_used_setup_not_editable_with_used_at(self, client):
+        """Setup utilisé (figé) : ``editable`` est False et ``used_at`` rempli.
+
+        Cohérence gel/édition : le propriétaire ne peut plus PATCH ce setup
+        (409 ``setup_frozen`` au service) — le drapeau doit le refléter, et
+        l'instant de fige est désormais exposé en lecture seule.
+        """
+        owner = UserFactory()
+        profile = AthleteProfileFactory(user=owner)
+        setup = mark_used(SensorSetupFactory(athlete=profile))
+        response = client.get(f"/api/v1/setups/{setup.pk}/", **auth_headers(owner))
+        assert response.status_code == 200
+        body = response.json()
+        assert body["is_used"] is True
+        assert body["editable"] is False
+        assert body["used_at"] is not None
+
+    def test_write_grant_on_used_setup_not_editable(self, client):
+        """Le gel prime sur le scope : un grant ``setups:write`` n'ouvre pas l'édition."""
+        coach_user = UserFactory()
+        coach = CoachProfileFactory(user=coach_user)
+        profile = AthleteProfileFactory()
+        setup = mark_used(SensorSetupFactory(athlete=profile))
+        AccessGrantFactory(athlete=profile, grantee_coach=coach, scopes=[SCOPE_READ, SCOPE_WRITE])
+        response = client.get(f"/api/v1/setups/{setup.pk}/", **auth_headers(coach_user))
+        assert response.status_code == 200
+        body = response.json()
+        assert body["is_used"] is True
+        assert body["editable"] is False
+        assert body["used_at"] is not None
+
+    def test_list_exposes_editable_coherent_with_freeze(self, client):
+        """La liste porte la même cohérence : figé → ``editable`` False."""
+        owner = UserFactory()
+        profile = AthleteProfileFactory(user=owner)
+        frozen = mark_used(SensorSetupFactory(athlete=profile, name="Gel"))
+        fresh = SensorSetupFactory(athlete=profile, name="Neuf")
+        response = client.get("/api/v1/setups/", **auth_headers(owner))
+        assert response.status_code == 200
+        by_id = {s["id"]: s for s in response.json()["results"]}
+        assert by_id[str(frozen.pk)]["editable"] is False
+        assert by_id[str(frozen.pk)]["used_at"] is not None
+        assert by_id[str(fresh.pk)]["editable"] is True
+        assert by_id[str(fresh.pk)]["used_at"] is None
 
     def test_coach_reads_with_read_grant_and_viewed_audit(self, client):
         coach_user = UserFactory()

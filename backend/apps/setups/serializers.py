@@ -149,9 +149,13 @@ class SensorSetupSerializer(serializers.ModelSerializer):
     """Setup de placement (lecture) ; ``editable`` est calculé pour le courant.
 
     ``created_by`` n'est JAMAIS exposé (donnée d'audit — l'accès au setup est
-    l'accès au sportif rattaché). ``is_used`` expose l'état figé (point
-    d'extension unique de la feature 06) sans exposer le marqueur interne
-    ``used_at``.
+    l'accès au sportif rattaché). ``is_used`` expose l'état figé et
+    ``used_at`` son instantané (première utilisation par une séance, feature 06) :
+    le marqueur n'est plus un détail interne mais fait partie du contrat de
+    lecture. ``editable`` est cohérent avec le gel : un setup utilisé renvoie
+    ``False`` même pour un acteur qui porte l'écriture (le seul chemin de
+    modification d'un setup figé reste ``new-version``, que le frontend pilote
+    séparément via ``is_used``).
     """
 
     athlete = AthleteReferenceSerializer(read_only=True)
@@ -176,6 +180,7 @@ class SensorSetupSerializer(serializers.ModelSerializer):
             "detail_level",
             "is_current",
             "is_used",
+            "used_at",
             "notes",
             "channels",
             "editable",
@@ -187,6 +192,12 @@ class SensorSetupSerializer(serializers.ModelSerializer):
     def get_editable(self, obj) -> bool:
         from apps.setups import selectors
 
+        # Le gel prime sur les droits : un setup utilisé n'est plus éditable
+        # par personne (les mutations passent en 409 ``setup_frozen`` au
+        # service ; seul ``new-version`` reste ouvert). Exposer ``True`` ici
+        # serait incohérent avec le refus effectif.
+        if obj.is_used:
+            return False
         request = self.context.get("request")
         user = getattr(request, "user", None) if request is not None else None
         return selectors.can_write_setup(user, obj)
