@@ -18,6 +18,7 @@ auditée (``device.retired``, « suppression » sensible). La metadata ne contie
 que des compteurs, aucune donnée personnelle.
 """
 
+from drf_spectacular.utils import extend_schema
 from rest_framework import exceptions, generics, permissions, status
 from rest_framework.response import Response
 
@@ -65,7 +66,11 @@ class DeviceListView(generics.ListCreateAPIView):
             )
         return super().list(request, *args, **kwargs)
 
-    def create(self, request, *args, **kwargs):
+    # drf-spectacular inspecte la méthode HTTP (`post`) et non l'override
+    # `create` des vues génériques : le décorateur doit donc être porté par
+    # `post` pour que le ``requestBody`` soit émis dans le schéma.
+    @extend_schema(request=serializers.CreateDeviceSerializer)
+    def post(self, request, *args, **kwargs):
         serializer = serializers.CreateDeviceSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:

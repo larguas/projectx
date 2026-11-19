@@ -178,7 +178,11 @@ class SessionListView(generics.ListCreateAPIView):
             )
         return super().list(request, *args, **kwargs)
 
-    def create(self, request, *args, **kwargs):
+    # drf-spectacular inspecte la méthode HTTP (`post`) et non l'override
+    # `create` des vues génériques : le décorateur doit donc être porté par
+    # `post` pour que le ``requestBody`` soit émis dans le schéma.
+    @extend_schema(request=serializers.SessionCreateSerializer)
+    def post(self, request, *args, **kwargs):
         serializer = serializers.SessionCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:

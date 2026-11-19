@@ -291,6 +291,10 @@ SPECTACULAR_SETTINGS = {
         "SessionStatusEnum": "apps.sessions.models.Session.Status",
         "SessionTypeEnum": "apps.sessions.models.Session.SessionType",
         "SessionDeviceRoleEnum": "apps.sessions.models.SessionDevice.Role",
+        # Correction 10 : le sérialiseur d'entrée ``ExerciseMuscleInputSerializer``
+        # (champ ``role``, sans contexte modèle) partage l'ensemble de choix du
+        # modèle — sans override, drf-spectacular retombe sur un nom haché.
+        "ExerciseMuscleRoleEnum": "apps.exercises.models.ExerciseMuscle.Role",
         "CalibrationTypeEnum": "apps.setups.models.Calibration.Type",
         # Feature 09 (analytics) : mêmes ensembles dans liste + détail de run.
         "AnalysisRunStatusEnum": "apps.analytics.models.AnalysisRun.Status",

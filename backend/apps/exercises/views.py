@@ -23,6 +23,7 @@ l'app ``workouts``.
 
 import django_filters
 from django_filters import rest_framework as filters
+from drf_spectacular.utils import extend_schema
 from rest_framework import exceptions, generics, permissions, status
 from rest_framework.filters import SearchFilter
 from rest_framework.response import Response
@@ -112,7 +113,11 @@ class ExerciseListView(generics.ListCreateAPIView):
             .select_related("created_by")
         )
 
-    def create(self, request, *args, **kwargs):
+    # drf-spectacular inspecte la méthode HTTP (`post`) et non l'override
+    # `create` des vues génériques : le décorateur doit donc être porté par
+    # `post` pour que le ``requestBody`` soit émis dans le schéma.
+    @extend_schema(request=serializers.CreateExerciseSerializer)
+    def post(self, request, *args, **kwargs):
         serializer = serializers.CreateExerciseSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:

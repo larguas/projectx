@@ -2791,13 +2791,14 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/DeviceRequest'
+              $ref: '#/components/schemas/CreateDeviceRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/DeviceRequest'
+              $ref: '#/components/schemas/CreateDeviceRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/DeviceRequest'
+              $ref: '#/components/schemas/CreateDeviceRequest'
+        required: true
       security:
       - jwtAuth: []
       responses:
@@ -3132,13 +3133,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ExerciseRequest'
+              $ref: '#/components/schemas/CreateExerciseRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/ExerciseRequest'
+              $ref: '#/components/schemas/CreateExerciseRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/ExerciseRequest'
+              $ref: '#/components/schemas/CreateExerciseRequest'
         required: true
       security:
       - jwtAuth: []
@@ -3839,6 +3840,18 @@ paths:
       description: Liste des séances visibles + création d'une séance pour un sportif.
       tags:
       - sessions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SessionCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SessionCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SessionCreateRequest'
+        required: true
       security:
       - jwtAuth: []
       responses:
@@ -5413,6 +5426,18 @@ paths:
       description: Liste des setups visibles + création d'un setup pour un sportif.
       tags:
       - setups
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSetupRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CreateSetupRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CreateSetupRequest'
+        required: true
       security:
       - jwtAuth: []
       responses:
@@ -6802,13 +6827,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/WorkoutRequest'
+              $ref: '#/components/schemas/CreateWorkoutRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/WorkoutRequest'
+              $ref: '#/components/schemas/CreateWorkoutRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/WorkoutRequest'
+              $ref: '#/components/schemas/CreateWorkoutRequest'
         required: true
       security:
       - jwtAuth: []
@@ -7808,6 +7833,57 @@ components:
       - device_model_match
       - sessions
       - setup_comparison
+    CreateDeviceRequest:
+      type: object
+      description: Création d'un capteur pour l'utilisateur connecté.
+      properties:
+        device_model:
+          type: string
+          format: uuid
+        serial_number:
+          type: string
+          minLength: 1
+          maxLength: 100
+        name:
+          type: string
+          default: ''
+          maxLength: 200
+        firmware_version:
+          type: string
+          default: ''
+          maxLength: 50
+        calibration_defaults: {}
+      required:
+      - device_model
+      - serial_number
+    CreateExerciseRequest:
+      type: object
+      description: |-
+        Création d'un exercice (``POST /api/v1/exercises/``).
+
+        ``is_global`` n'est PAS un champ d'entrée : il est déduit du statut staff
+        de l'utilisateur à la création (staff → bibliothèque globale, sinon
+        personnel) puis gelé. Un utilisateur non staff ne peut donc créer que des
+        exercices personnels ; le staff alimente la bibliothèque partagée.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          default: ''
+        movement_type:
+          allOf:
+          - $ref: '#/components/schemas/MovementTypeEnum'
+          default: compound
+        default_parameters: {}
+        muscles:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExerciseMuscleInputRequest'
+      required:
+      - name
     CreateGrantRequest:
       type: object
       description: |-
@@ -7840,6 +7916,55 @@ components:
       - grantee_id
       - grantee_type
       - scopes
+    CreateSetupRequest:
+      type: object
+      description: |-
+        Création d'un setup (``POST /api/v1/setups/``).
+
+        ``athlete`` est requis : un setup n'existe que pour un sportif (pas de
+        « orphelin »). L'attachement est contrôlé en service par ``core.access``
+        avec le scope ``setups:write`` — on ne peut pas « injecter » un setup dans
+        la vue d'un coach tiers. Le nom doit être libre pour ce sportif
+        (``name_taken``, 409 sinon) : l'identité d'un setup est ``(athlete, name,
+        version)``.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        athlete:
+          type: string
+          format: uuid
+        notes:
+          type: string
+          default: ''
+      required:
+      - athlete
+      - name
+    CreateWorkoutRequest:
+      type: object
+      description: |-
+        Création d'un plan (``POST /api/v1/workouts/``).
+
+        ``athlete`` est optionnel : un plan sans sportif reste accessible à son
+        propriétaire uniquement. Quand il est fourni, l'attachement est contrôlé
+        en service par ``core.access`` avec le scope ``sessions:write`` (un plan
+        rattaché à un sportif est une donnée d'entraînement de ce sportif — on ne
+        peut pas « injecter » un plan dans la vue d'un coach tiers).
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        athlete:
+          type: string
+          format: uuid
+          nullable: true
+        notes:
+          type: string
+          default: ''
+      required:
+      - name
     DataTypeEnum:
       enum:
       - emg_raw
@@ -8148,20 +8273,6 @@ components:
       - device_model
       - id
       - name
-    DeviceRequest:
-      type: object
-      description: Capteur ; ``owner_email`` est uniquement renseigné pour le propriétaire.
-      properties:
-        name:
-          type: string
-          title: Nom
-          maxLength: 200
-        firmware_version:
-          type: string
-          title: Version du firmware
-          maxLength: 50
-        calibration_defaults:
-          title: Défauts de calibration
     DeviceStatusEnum:
       enum:
       - active
@@ -8300,6 +8411,19 @@ components:
       - id
       - muscle
       - role
+    ExerciseMuscleInputRequest:
+      type: object
+      description: Une entrée de la liste ``muscles`` d'une création/mise à jour.
+      properties:
+        muscle:
+          type: string
+          format: uuid
+        role:
+          allOf:
+          - $ref: '#/components/schemas/ExerciseMuscleRoleEnum'
+          default: primary
+      required:
+      - muscle
     ExerciseMuscleRoleEnum:
       enum:
       - primary
@@ -8335,29 +8459,6 @@ components:
       required:
       - id
       - movement_type
-      - name
-    ExerciseRequest:
-      type: object
-      description: Exercice ; ``editable`` est calculé pour l'utilisateur courant.
-      properties:
-        name:
-          type: string
-          minLength: 1
-          title: Nom
-          maxLength: 200
-        description:
-          type: string
-        movement_type:
-          allOf:
-          - $ref: '#/components/schemas/MovementTypeEnum'
-          title: Type de mouvement
-        default_parameters:
-          title: Paramètres par défaut
-          description: 'JSON : reps cibles, séries, tempo… (ex. {"target_reps": 10}).'
-        is_archived:
-          type: boolean
-          title: Archivé
-      required:
       - name
     FormatEnum:
       enum:
@@ -9797,6 +9898,62 @@ components:
       - channel_id
       - device
       - muscle
+    SessionCreateRequest:
+      type: object
+      description: |-
+        Création d'une séance (``POST /api/v1/sessions/``).
+
+        - ``athlete`` requis : le droit du créateur sur ce sportif (scope
+          ``sessions:write``) est contrôlé en service par ``core.access`` ;
+        - avec ``setup`` : les canaux sont copiés depuis lui — la déclaration
+          manuelle de ``channels`` est REFUSÉE (400) si un setup est fourni ;
+        - sans ``setup`` : ``setup_declared = False``, avertissement
+          ``setup_not_declared``, canaux déclarables à la main (ou absents) ;
+        - validation croisée : une séance ``calibration`` exige ``setup`` ET
+          ``calibration_type`` (400 sinon — une calibration sans placement connu
+          n'est pas exploitable).
+      properties:
+        athlete:
+          type: string
+          format: uuid
+        session_type:
+          $ref: '#/components/schemas/SessionTypeEnum'
+        setup:
+          type: string
+          format: uuid
+          nullable: true
+        calibration_type:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/CalibrationTypeEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        exercise:
+          type: string
+          format: uuid
+          nullable: true
+        workout:
+          type: string
+          format: uuid
+          nullable: true
+        source:
+          allOf:
+          - $ref: '#/components/schemas/SourceEnum'
+          default: mobile
+        protocol_version:
+          type: integer
+          minimum: 1
+          default: 1
+        notes:
+          type: string
+          default: ''
+        acquisition_config: {}
+        channels:
+          type: array
+          items:
+            $ref: '#/components/schemas/SessionChannelInputRequest'
+      required:
+      - athlete
+      - session_type
     SessionDetail:
       type: object
       description: |-
@@ -10822,25 +10979,6 @@ components:
       - exercise
       - target_reps
       - target_sets
-    WorkoutRequest:
-      type: object
-      description: |-
-        Plan d'entraînement (lecture) ; ``editable`` est calculé pour le courant.
-
-        ``athlete`` est nullable côté modèle (un plan sans sportif n'est accessible
-        qu'à son propriétaire) : ``allow_null=True`` rend le champ ``nullable`` dans
-        le schéma OpenAPI — sinon la valeur ``null`` renvoyée à l'exécution casse le
-        client frontend généré.
-      properties:
-        name:
-          type: string
-          minLength: 1
-          title: Nom
-          maxLength: 200
-        notes:
-          type: string
-      required:
-      - name
   securitySchemes:
     jwtAuth:
       type: http
