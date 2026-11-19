@@ -118,9 +118,14 @@ class SetupChannelSerializer(serializers.ModelSerializer):
 
     La photo est servie en URL relative via ``default_storage`` (jamais de
     bytes bruts dans la réponse).
+
+    ``device`` est nullable côté modèle (un canal peut être déclaré sans
+    capteur précis — placement générique) : ``allow_null=True`` rend le champ
+    ``nullable`` dans le schéma OpenAPI — sinon la valeur ``null`` renvoyée à
+    l'exécution casse le client frontend généré.
     """
 
-    device = DeviceReferenceSerializer(read_only=True)
+    device = DeviceReferenceSerializer(read_only=True, allow_null=True)
     muscle = MuscleReferenceSerializer(read_only=True)
     photo = serializers.FileField(read_only=True, use_url=False)
 
@@ -150,7 +155,11 @@ class SensorSetupSerializer(serializers.ModelSerializer):
     """
 
     athlete = AthleteReferenceSerializer(read_only=True)
-    parent = serializers.PrimaryKeyRelatedField(read_only=True)
+    # ``parent`` est nullable (la première version d'un setup n'en a pas) :
+    # ``allow_null=True`` rend le champ ``nullable`` dans le schéma OpenAPI —
+    # sinon la valeur ``null`` renvoyée à l'exécution casse le client frontend
+    # généré.
+    parent = serializers.PrimaryKeyRelatedField(read_only=True, allow_null=True)
     channels = SetupChannelSerializer(many=True, read_only=True)
     is_used = serializers.BooleanField(read_only=True)
     editable = serializers.SerializerMethodField()

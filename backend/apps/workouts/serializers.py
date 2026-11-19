@@ -66,9 +66,15 @@ class WorkoutExerciseSerializer(serializers.ModelSerializer):
 
 
 class WorkoutSerializer(serializers.ModelSerializer):
-    """Plan d'entraînement (lecture) ; ``editable`` est calculé pour le courant."""
+    """Plan d'entraînement (lecture) ; ``editable`` est calculé pour le courant.
 
-    athlete = AthleteReferenceSerializer(read_only=True)
+    ``athlete`` est nullable côté modèle (un plan sans sportif n'est accessible
+    qu'à son propriétaire) : ``allow_null=True`` rend le champ ``nullable`` dans
+    le schéma OpenAPI — sinon la valeur ``null`` renvoyée à l'exécution casse le
+    client frontend généré.
+    """
+
+    athlete = AthleteReferenceSerializer(read_only=True, allow_null=True)
     exercises = WorkoutExerciseSerializer(many=True, read_only=True)
     editable = serializers.SerializerMethodField()
 

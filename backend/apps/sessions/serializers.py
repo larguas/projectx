@@ -140,12 +140,18 @@ class SessionListSerializer(serializers.ModelSerializer):
     ``warnings`` est calculé ici aussi (et pas seulement dans le détail) : un
     client qui ne fait que lister sait déjà qu'une séance a été créée sans
     placement déclaré.
+
+    ``setup``, ``exercise`` et ``workout`` sont nullables côté modèle (une
+    séance peut être créée sans placement, sans exercice ni plan) :
+    ``allow_null=True`` rend ces champs ``nullable`` dans le schéma OpenAPI —
+    sinon les valeurs ``null`` renvoyées à l'exécution cassent le client
+    frontend généré.
     """
 
     athlete = SessionsAthleteReferenceSerializer(read_only=True)
-    setup = SessionsSetupReferenceSerializer(read_only=True)
-    exercise = SessionsExerciseReferenceSerializer(read_only=True)
-    workout = SessionsWorkoutReferenceSerializer(read_only=True)
+    setup = SessionsSetupReferenceSerializer(read_only=True, allow_null=True)
+    exercise = SessionsExerciseReferenceSerializer(read_only=True, allow_null=True)
+    workout = SessionsWorkoutReferenceSerializer(read_only=True, allow_null=True)
     warnings = serializers.SerializerMethodField()
 
     class Meta:

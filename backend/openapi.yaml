@@ -9313,8 +9313,13 @@ components:
           maxLength: 60
     PatchedWorkoutRequest:
       type: object
-      description: Plan d'entraînement (lecture) ; ``editable`` est calculé pour le
-        courant.
+      description: |-
+        Plan d'entraînement (lecture) ; ``editable`` est calculé pour le courant.
+
+        ``athlete`` est nullable côté modèle (un plan sans sportif n'est accessible
+        qu'à son propriétaire) : ``allow_null=True`` rend le champ ``nullable`` dans
+        le schéma OpenAPI — sinon la valeur ``null`` renvoyée à l'exécution casse le
+        client frontend généré.
       properties:
         name:
           type: string
@@ -9656,6 +9661,7 @@ components:
           type: string
           format: uuid
           readOnly: true
+          nullable: true
         placement_inherited_from_parent:
           type: boolean
           readOnly: true
@@ -9817,6 +9823,7 @@ components:
           allOf:
           - $ref: '#/components/schemas/SessionsSetupReference'
           readOnly: true
+          nullable: true
         setup_declared:
           type: boolean
           readOnly: true
@@ -9827,10 +9834,12 @@ components:
           allOf:
           - $ref: '#/components/schemas/SessionsExerciseReference'
           readOnly: true
+          nullable: true
         workout:
           allOf:
           - $ref: '#/components/schemas/SessionsWorkoutReference'
           readOnly: true
+          nullable: true
         status:
           allOf:
           - $ref: '#/components/schemas/SessionStatusEnum'
@@ -9986,6 +9995,12 @@ components:
         ``warnings`` est calculé ici aussi (et pas seulement dans le détail) : un
         client qui ne fait que lister sait déjà qu'une séance a été créée sans
         placement déclaré.
+
+        ``setup``, ``exercise`` et ``workout`` sont nullables côté modèle (une
+        séance peut être créée sans placement, sans exercice ni plan) :
+        ``allow_null=True`` rend ces champs ``nullable`` dans le schéma OpenAPI —
+        sinon les valeurs ``null`` renvoyées à l'exécution cassent le client
+        frontend généré.
       properties:
         id:
           type: string
@@ -10004,6 +10019,7 @@ components:
           allOf:
           - $ref: '#/components/schemas/SessionsSetupReference'
           readOnly: true
+          nullable: true
         setup_declared:
           type: boolean
           readOnly: true
@@ -10014,10 +10030,12 @@ components:
           allOf:
           - $ref: '#/components/schemas/SessionsExerciseReference'
           readOnly: true
+          nullable: true
         workout:
           allOf:
           - $ref: '#/components/schemas/SessionsWorkoutReference'
           readOnly: true
+          nullable: true
         status:
           allOf:
           - $ref: '#/components/schemas/SessionStatusEnum'
@@ -10258,6 +10276,11 @@ components:
 
         La photo est servie en URL relative via ``default_storage`` (jamais de
         bytes bruts dans la réponse).
+
+        ``device`` est nullable côté modèle (un canal peut être déclaré sans
+        capteur précis — placement générique) : ``allow_null=True`` rend le champ
+        ``nullable`` dans le schéma OpenAPI — sinon la valeur ``null`` renvoyée à
+        l'exécution casse le client frontend généré.
       properties:
         id:
           type: string
@@ -10267,6 +10290,7 @@ components:
           allOf:
           - $ref: '#/components/schemas/DeviceReference'
           readOnly: true
+          nullable: true
         channel_id:
           type: integer
           readOnly: true
@@ -10684,8 +10708,13 @@ components:
       - id
     Workout:
       type: object
-      description: Plan d'entraînement (lecture) ; ``editable`` est calculé pour le
-        courant.
+      description: |-
+        Plan d'entraînement (lecture) ; ``editable`` est calculé pour le courant.
+
+        ``athlete`` est nullable côté modèle (un plan sans sportif n'est accessible
+        qu'à son propriétaire) : ``allow_null=True`` rend le champ ``nullable`` dans
+        le schéma OpenAPI — sinon la valeur ``null`` renvoyée à l'exécution casse le
+        client frontend généré.
       properties:
         id:
           type: string
@@ -10699,6 +10728,7 @@ components:
           allOf:
           - $ref: '#/components/schemas/AthleteReference'
           readOnly: true
+          nullable: true
         notes:
           type: string
         exercises:
@@ -10787,8 +10817,13 @@ components:
       - target_sets
     WorkoutRequest:
       type: object
-      description: Plan d'entraînement (lecture) ; ``editable`` est calculé pour le
-        courant.
+      description: |-
+        Plan d'entraînement (lecture) ; ``editable`` est calculé pour le courant.
+
+        ``athlete`` est nullable côté modèle (un plan sans sportif n'est accessible
+        qu'à son propriétaire) : ``allow_null=True`` rend le champ ``nullable`` dans
+        le schéma OpenAPI — sinon la valeur ``null`` renvoyée à l'exécution casse le
+        client frontend généré.
       properties:
         name:
           type: string
