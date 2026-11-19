@@ -36,6 +36,12 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-overlay: var(--overlay);
+  --color-inverse-surface: var(--inverse-surface);
+  --color-inverse-tile: var(--inverse-tile);
+  --color-inverse-foreground: var(--inverse-foreground);
+  --color-inverse-muted: var(--inverse-muted);
+  --color-inverse-accent: var(--inverse-accent);
+  --color-inverse-border: var(--inverse-border);
 
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
@@ -88,6 +94,14 @@
     }
     50% {
       opacity: 0.35;
+    }
+  }
+
+  /* Orbite lente du point « mouvement IMU » (bento vitrine). */
+  --animate-orbit: orbit 9s linear infinite;
+  @keyframes orbit {
+    to {
+      transform: rotate(360deg);
     }
   }
 }
@@ -184,6 +198,48 @@
     }
   }
 
+  /* Mot-clé en dégradé du hero (vitrine) : le sens reste dans le texte,
+     le dégradé est purement décoratif. Axe ne peut pas calculer le contraste
+     d'un texte `background-clip: text` → il le classe « incomplet », jamais
+     en violation ; la lisibilité réelle est portée par le voile sombre. */
+  .text-hero-gradient {
+    background-image: var(--hero-gradient);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* Barres du bento « graphiques » : croissance échelonnée au chargement.
+     `both` + délais : sous `prefers-reduced-motion`, la durée forcée à ~0
+     ramène directement à l'état final (barres complètes). */
+  .bento-bar {
+    transform-origin: bottom;
+    animation: bento-bar-grow 1.1s var(--ease-soft) both;
+  }
+
+  @keyframes bento-bar-grow {
+    from {
+      transform: scaleY(0.18);
+    }
+    to {
+      transform: scaleY(1);
+    }
+  }
+
+  /* Tracé progressif générique (courbe de progression du bento) : même
+     technique que .emg-curve-line (pathLength=1 + dasharray 1). */
+  .bento-draw {
+    stroke-dasharray: 1;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    /* Pas de délai : sous `prefers-reduced-motion`, la durée forcée à ~0
+       doit ramener instantanément au tracé complet. */
+    .bento-draw {
+      animation: emg-draw 2.2s var(--ease-soft) both;
+    }
+  }
+
   /* Mouvement réduit : tout est désactivé ou ramené à l'instantané. */
   @media (prefers-reduced-motion: reduce) {
     html {
@@ -195,6 +251,8 @@
     *::after {
       animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
+      /* Les délais de stagger ne doivent pas retarder l'état final non plus. */
+      animation-delay: 0s !important;
       transition-duration: 0.01ms !important;
     }
 

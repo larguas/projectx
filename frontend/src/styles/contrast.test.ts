@@ -142,3 +142,22 @@ describe('contrastes AA — thème sombre', () => {
     })
   }
 })
+
+describe('contrastes AA — sections inversées de la vitrine (F04)', () => {
+  // Les tokens « inverse » sont constants (mêmes valeurs dans les deux thèmes,
+  // cf. bloc :root de tokens.css) : on les vérifie une seule fois.
+  const pairs: Array<[string, string]> = [
+    ['inverse-foreground', 'inverse-surface'],
+    ['inverse-foreground', 'inverse-tile'],
+    ['inverse-muted', 'inverse-tile'],
+    ['inverse-accent', 'inverse-tile'],
+    ['inverse-accent', 'inverse-surface'],
+  ]
+
+  for (const [fg, bg] of pairs) {
+    it(`${fg} sur ${bg} ≥ ${AA_TEXT}:1`, () => {
+      const ratio = contrast(token(light, fg), token(light, bg))
+      expect(ratio, `${fg}/${bg} = ${ratio.toFixed(2)}`).toBeGreaterThanOrEqual(AA_TEXT)
+    })
+  }
+})

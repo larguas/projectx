@@ -39,6 +39,20 @@
   --ring: #0071e3;
   --overlay: rgb(0 0 0 / 40%);
 
+  /* ——— Sections inversées de la vitrine (F04) : panneaux sombres constants,
+        indépendants du thème. Le hero photo, le bento et l'appel final restent
+        sombres en thème clair comme en sombre (rythme cinématique de la page).
+        Contrastes vérifiés par contrast.test.ts. ——— */
+  --inverse-surface: #1d1d1f;
+  --inverse-tile: #2c2c2e;
+  --inverse-foreground: #f5f5f7;
+  --inverse-muted: #a1a1a6;
+  --inverse-accent: #6ab3f9;
+  --inverse-border: rgb(255 255 255 / 10%);
+
+  /* Dégradé du mot-clé du hero : texte posé sur photo sombre (tous thèmes). */
+  --hero-gradient: linear-gradient(96deg, #6ab3f9 0%, #5eead4 100%);
+
   /* ——— Rayons (12 / 18 / 28 px) ——— */
   --radius-xs: 8px;
   --radius-sm: 12px;
