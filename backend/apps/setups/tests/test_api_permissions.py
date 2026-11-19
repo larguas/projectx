@@ -421,6 +421,17 @@ class TestSetupChannels:
         assert len(response.json()) == 1
         assert not AuditEvent.objects.filter(action="setup.viewed").exists()
 
+    def test_channels_are_plain_array_not_paginated(self, client):
+        """Contrat frontend : TABLEAU SIMPLE, jamais d'enveloppe paginée."""
+        owner = UserFactory()
+        profile = AthleteProfileFactory(user=owner)
+        setup = SensorSetupFactory(athlete=profile)
+        SetupChannelFactory(setup=setup)
+        response = client.get(f"/api/v1/setups/{setup.pk}/channels/", **auth_headers(owner))
+        assert response.status_code == 200
+        body = response.json()
+        assert isinstance(body, list)
+
     def test_coach_reads_channels_with_viewed_audit(self, client):
         """La lecture des canaux par un non-propriétaire est tracée comme le détail."""
         coach_user = UserFactory()

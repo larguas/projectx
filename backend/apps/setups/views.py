@@ -258,6 +258,10 @@ class SetupChannelsView(generics.GenericAPIView):
 
     permission_classes = [permissions.IsAuthenticated]
     queryset = SensorSetup.objects.none()  # pour drf-spectacular (inférence modèle)
+    # Tableau simple en réponse : jamais de ``paginate_queryset`` — la pagination
+    # par défaut des settings doit être désactivée, sinon le schéma OpenAPI
+    # décrirait un objet paginé (cf. docs/corrections/13).
+    pagination_class = None
     http_method_names = ["get", "put"]
 
     def get_object(self):

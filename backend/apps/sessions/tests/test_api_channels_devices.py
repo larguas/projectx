@@ -75,6 +75,17 @@ class TestChannelsList:
         session = make_session()
         assert client.get(_channels_url(session), **auth_headers(coach_user)).status_code == 404
 
+    def test_channels_are_plain_array_not_paginated(self, client):
+        """Contrat frontend : TABLEAU SIMPLE, jamais d'enveloppe paginée."""
+        owner = UserFactory()
+        profile = AthleteProfileFactory(user=owner)
+        device = DeviceFactory(owner=owner)
+        session = make_session(athlete=profile, channels=[(device, 1), (device, 2)])
+        response = client.get(_channels_url(session), **auth_headers(owner))
+        assert response.status_code == 200
+        body = response.json()
+        assert isinstance(body, list)
+
 
 class TestChannelsReplace:
     def test_put_replaces_and_derives_devices(self, client):
@@ -146,6 +157,18 @@ class TestDevicesList:
         assert response.status_code == 200
         roles = {d["device"]["id"]: d["role"] for d in response.json()}
         assert roles == {str(device_a.pk): "primary", str(device_b.pk): "secondary"}
+
+    def test_devices_are_plain_array_not_paginated(self, client):
+        """Contrat frontend : TABLEAU SIMPLE, jamais d'enveloppe paginée."""
+        owner = UserFactory()
+        profile = AthleteProfileFactory(user=owner)
+        device_a = DeviceFactory(owner=owner)
+        device_b = DeviceFactory(owner=owner)
+        session = make_session(athlete=profile, channels=[(device_a, 1), (device_b, 1)])
+        response = client.get(_devices_url(session), **auth_headers(owner))
+        assert response.status_code == 200
+        body = response.json()
+        assert isinstance(body, list)
 
 
 class TestDevicesReplace:

@@ -136,6 +136,10 @@ class WorkoutExercisesReplaceView(generics.GenericAPIView):
     permission_classes = [permissions.IsAuthenticated]
     # Pour drf-spectacular (inférence du modèle) ; l'objet est chargé par ``get_object``.
     queryset = Workout.objects.none()
+    # Tableau simple en réponse : jamais de ``paginate_queryset`` — la pagination
+    # par défaut des settings doit être désactivée, sinon le schéma OpenAPI
+    # décrirait un objet paginé (cf. docs/corrections/13).
+    pagination_class = None
     http_method_names = ["put"]
 
     def get_object(self):

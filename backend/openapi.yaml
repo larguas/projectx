@@ -4644,18 +4644,6 @@ paths:
           type: string
           format: uuid
         required: true
-      - name: page
-        required: false
-        in: query
-        description: A page number within the paginated result set.
-        schema:
-          type: integer
-      - name: page_size
-        required: false
-        in: query
-        description: Number of results to return per page.
-        schema:
-          type: integer
       tags:
       - sessions
       security:
@@ -4665,7 +4653,9 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PaginatedSessionChannelList'
+                type: array
+                items:
+                  $ref: '#/components/schemas/SessionChannel'
           description: ''
         '400':
           description: Erreur de validation.
@@ -4721,18 +4711,6 @@ paths:
           type: string
           format: uuid
         required: true
-      - name: page
-        required: false
-        in: query
-        description: A page number within the paginated result set.
-        schema:
-          type: integer
-      - name: page_size
-        required: false
-        in: query
-        description: Number of results to return per page.
-        schema:
-          type: integer
       tags:
       - sessions
       requestBody:
@@ -4754,7 +4732,9 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PaginatedSessionChannelList'
+                type: array
+                items:
+                  $ref: '#/components/schemas/SessionChannel'
           description: ''
         '400':
           description: Erreur de validation.
@@ -4951,18 +4931,6 @@ paths:
           type: string
           format: uuid
         required: true
-      - name: page
-        required: false
-        in: query
-        description: A page number within the paginated result set.
-        schema:
-          type: integer
-      - name: page_size
-        required: false
-        in: query
-        description: Number of results to return per page.
-        schema:
-          type: integer
       tags:
       - sessions
       security:
@@ -4972,7 +4940,9 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PaginatedSessionDeviceList'
+                type: array
+                items:
+                  $ref: '#/components/schemas/SessionDevice'
           description: ''
         '400':
           description: Erreur de validation.
@@ -5027,18 +4997,6 @@ paths:
           type: string
           format: uuid
         required: true
-      - name: page
-        required: false
-        in: query
-        description: A page number within the paginated result set.
-        schema:
-          type: integer
-      - name: page_size
-        required: false
-        in: query
-        description: Number of results to return per page.
-        schema:
-          type: integer
       tags:
       - sessions
       requestBody:
@@ -5060,7 +5018,9 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PaginatedSessionDeviceList'
+                type: array
+                items:
+                  $ref: '#/components/schemas/SessionDevice'
           description: ''
         '400':
           description: Erreur de validation.
@@ -5696,18 +5656,6 @@ paths:
           type: string
           format: uuid
         required: true
-      - name: page
-        required: false
-        in: query
-        description: A page number within the paginated result set.
-        schema:
-          type: integer
-      - name: page_size
-        required: false
-        in: query
-        description: Number of results to return per page.
-        schema:
-          type: integer
       tags:
       - setups
       security:
@@ -5717,7 +5665,9 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PaginatedSetupChannelList'
+                type: array
+                items:
+                  $ref: '#/components/schemas/SetupChannel'
           description: ''
         '400':
           description: Erreur de validation.
@@ -5774,18 +5724,6 @@ paths:
           type: string
           format: uuid
         required: true
-      - name: page
-        required: false
-        in: query
-        description: A page number within the paginated result set.
-        schema:
-          type: integer
-      - name: page_size
-        required: false
-        in: query
-        description: Number of results to return per page.
-        schema:
-          type: integer
       tags:
       - setups
       requestBody:
@@ -5806,7 +5744,9 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PaginatedSetupChannelList'
+                type: array
+                items:
+                  $ref: '#/components/schemas/SetupChannel'
           description: ''
         '400':
           description: Erreur de validation.
@@ -7109,18 +7049,6 @@ paths:
           type: string
           format: uuid
         required: true
-      - name: page
-        required: false
-        in: query
-        description: A page number within the paginated result set.
-        schema:
-          type: integer
-      - name: page_size
-        required: false
-        in: query
-        description: Number of results to return per page.
-        schema:
-          type: integer
       tags:
       - workouts
       requestBody:
@@ -7141,7 +7069,9 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PaginatedWorkoutExerciseList'
+                type: array
+                items:
+                  $ref: '#/components/schemas/WorkoutExercise'
           description: ''
         '400':
           description: Erreur de validation.
@@ -9117,52 +9047,6 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SensorSetup'
-    PaginatedSessionChannelList:
-      type: object
-      required:
-      - count
-      - results
-      properties:
-        count:
-          type: integer
-          example: 123
-        next:
-          type: string
-          nullable: true
-          format: uri
-          example: http://api.example.org/accounts/?page=4
-        previous:
-          type: string
-          nullable: true
-          format: uri
-          example: http://api.example.org/accounts/?page=2
-        results:
-          type: array
-          items:
-            $ref: '#/components/schemas/SessionChannel'
-    PaginatedSessionDeviceList:
-      type: object
-      required:
-      - count
-      - results
-      properties:
-        count:
-          type: integer
-          example: 123
-        next:
-          type: string
-          nullable: true
-          format: uri
-          example: http://api.example.org/accounts/?page=4
-        previous:
-          type: string
-          nullable: true
-          format: uri
-          example: http://api.example.org/accounts/?page=2
-        results:
-          type: array
-          items:
-            $ref: '#/components/schemas/SessionDevice'
     PaginatedSessionListList:
       type: object
       required:
@@ -9186,29 +9070,6 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SessionList'
-    PaginatedSetupChannelList:
-      type: object
-      required:
-      - count
-      - results
-      properties:
-        count:
-          type: integer
-          example: 123
-        next:
-          type: string
-          nullable: true
-          format: uri
-          example: http://api.example.org/accounts/?page=4
-        previous:
-          type: string
-          nullable: true
-          format: uri
-          example: http://api.example.org/accounts/?page=2
-        results:
-          type: array
-          items:
-            $ref: '#/components/schemas/SetupChannel'
     PaginatedTeamList:
       type: object
       required:
@@ -9255,29 +9116,6 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/TeamMembership'
-    PaginatedWorkoutExerciseList:
-      type: object
-      required:
-      - count
-      - results
-      properties:
-        count:
-          type: integer
-          example: 123
-        next:
-          type: string
-          nullable: true
-          format: uri
-          example: http://api.example.org/accounts/?page=4
-        previous:
-          type: string
-          nullable: true
-          format: uri
-          example: http://api.example.org/accounts/?page=2
-        results:
-          type: array
-          items:
-            $ref: '#/components/schemas/WorkoutExercise'
     PaginatedWorkoutList:
       type: object
       required:

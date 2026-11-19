@@ -129,6 +129,15 @@ class TestReplaceSuccess:
         assert response.json() == []
         assert not workout.exercises.exists()
 
+    def test_response_is_plain_array_not_paginated(self, client):
+        """Contrat frontend : TABLEAU SIMPLE, jamais d'enveloppe paginée."""
+        owner = UserFactory()
+        workout = WorkoutFactory(owner=owner)
+        response = _put(client, owner, workout.pk, [_entry(_seeded("Bicep Curl"))])
+        assert response.status_code == 200, response.data
+        body = response.json()
+        assert isinstance(body, list)
+
     def test_missing_exercises_key_means_empty_list(self, client):
         """Corps ``{}`` : ``exercises`` est optionnel (default=list)."""
         owner = UserFactory()
