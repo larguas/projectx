@@ -31,11 +31,19 @@ Fichiers touchés :
   réponse sérialisée par `AccessGrantSerializer`) ;
 - `apps/teams/grant_urls.py` : route nommée `access_grant_deny`.
 
-Conséquence connue à connaître : un grant `denied` est terminal et ne peut pas
-être révoqué (la révocation ne s'applique qu'aux statuts `pending` / `active`).
-Il bloque donc la recréation d'un grant pour le même `(sportif, bénéficiaire)`
-(`POST /access-grants/` → 409 `conflict`) tant qu'il existe — point ouvert si on
-veut autoriser une ré-invitation après un refus.
+Conséquences connues :
+
+- un grant `denied` est terminal et ne peut pas être révoqué (la révocation ne
+  s'applique qu'aux statuts `pending` / `active`) ;
+- **ré-invitation après refus : AUTORISÉE** (point d'architecture levé). Le
+  contrôle de conflit de `grant_access` n'exclut que les grants EN COURS — un
+  grant `denied` (comme un `revoked`) ne bloque plus la recréation pour le même
+  `(sportif, bénéficiaire)` : le propriétaire relance simplement
+  `POST /access-grants/`, ce qui crée un NOUVEAU grant `pending` ; l'ancien
+  grant refusé reste en base comme historique d'audit. C'est cohérent avec la
+  règle des memberships (un membre retiré peut être réinvité sans dupliquer
+  l'historique). Le coach voit alors à nouveau une invitation à traiter dans sa
+  liste (`GET /access-grants/` côté bénéficiaire liste les grants `pending`).
 
 ## Contrat API
 
@@ -70,12 +78,19 @@ veut autoriser une ré-invitation après un refus.
 - un grant `denied` n'ouvre AUCUN accès : le coach refusant ne voit plus le
   sportif dans `GET /athletes/`, et `core.access.can_see_athlete` /
   `can_access_athlete` / `visible_athletes` sont tous faux (niveau service) ;
-- `is_active()` est faux pour le statut `denied`.
+- `is_active()` est faux pour le statut `denied` ;
+- ré-invitation après refus : `test_grant_creation.py::TestGrantAccess::test_recreate_after_denial_allowed`
+  (service) et `test_grant_views.py::TestGrantCreate::test_reinvite_after_denial_allowed`
+  (API complète : création → refus du coach → recréation 201 `pending`, l'ancien
+  grant restant `denied` en base).
 
 ## À savoir côté frontend
 
 - Relancer `make api-client` (nouvelle opération `access_grant_deny`).
 - Le bouton « Refuser » peut appeler `POST /api/v1/access-grants/{id}/deny/` ;
   après succès, invalider la liste des grants (le statut passe à `denied`).
+- Après un refus, le propriétaire peut réinviter le même bénéficiaire (nouveau
+  `POST /access-grants/`) : aucun nettoyage n'est nécessaire côté API, la
+  nouvelle invitation apparaît comme `pending` dans la liste du coach.
 - Mapping des erreurs stables : 409 → invitation déjà traitée, 410 → expirée,
   404 → invitation inconnue.

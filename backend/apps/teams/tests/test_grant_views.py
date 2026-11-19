@@ -189,6 +189,38 @@ class TestGrantCreate:
         assert response.status_code == 409
         assert response.json()["error"]["code"] == "conflict"
 
+    def test_reinvite_after_denial_allowed(self, client):
+        """Un refus du coach n'empêche pas le propriétaire de réinviter."""
+        owner = verified_user()
+        athlete = AthleteProfileFactory(user=owner)
+        coach_user = verified_user()
+        coach = CoachProfileFactory(user=coach_user)
+        payload = {
+            "athlete": str(athlete.pk),
+            "grantee_type": "coach",
+            "grantee_id": str(coach.pk),
+            "scopes": [SCOPE],
+        }
+        first_body = post_json(client, self.URL, payload, **auth_headers(owner)).json()
+        # Le coach refuse la première invitation.
+        response = post_json(
+            client,
+            f"/api/v1/access-grants/{first_body['id']}/deny/",
+            {},
+            **auth_headers(coach_user),
+        )
+        assert response.status_code == 200
+        # Le propriétaire réinvite le même coach : nouveau grant ``pending``.
+        payload["scopes"] = [SCOPE, "reports:read"]
+        response = post_json(client, self.URL, payload, **auth_headers(owner))
+        assert response.status_code == 201, response.data
+        body = response.json()
+        assert body["status"] == AccessGrant.Status.PENDING
+        assert body["scopes"] == [SCOPE, "reports:read"]
+        # L'ancien grant refusé est conservé comme historique.
+        first = AccessGrant.objects.get(pk=first_body["id"])
+        assert first.status == AccessGrant.Status.DENIED
+
 
 class TestGrantAccept:
     def test_anonymous_refused(self, client):

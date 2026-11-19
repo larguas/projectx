@@ -2,7 +2,8 @@
 
 Règles critiques : création par le propriétaire uniquement, validation des
 scopes centralisés, statuts pending (coach) / active (équipe), un seul grant
-non révoqué par bénéficiaire.
+en cours par bénéficiaire (les statuts terminaux ``denied`` / ``revoked``
+n'empêchent pas une nouvelle invitation).
 """
 
 import pytest
@@ -127,3 +128,16 @@ class TestGrantAccess:
         second = services.grant_access(athlete.user, athlete, "coach", coach.pk, ["reports:read"])
         assert second.status == AccessGrant.Status.PENDING
         assert second.scopes == ["reports:read"]
+
+    def test_recreate_after_denial_allowed(self):
+        """Un refus (``denied``) ne bloque pas la ré-invitation du même bénéficiaire."""
+        athlete = AthleteProfileFactory()
+        coach = CoachProfileFactory()
+        first = services.grant_access(athlete.user, athlete, "coach", coach.pk, [SCOPE])
+        services.deny_grant(coach.user, first.pk)
+        second = services.grant_access(athlete.user, athlete, "coach", coach.pk, ["reports:read"])
+        assert second.status == AccessGrant.Status.PENDING
+        assert second.scopes == ["reports:read"]
+        # L'ancien grant refusé est conservé comme historique.
+        first.refresh_from_db()
+        assert first.status == AccessGrant.Status.DENIED

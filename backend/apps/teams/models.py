@@ -17,7 +17,9 @@ Règles :
 - le bénéficiaire peut refuser une invitation ``pending`` : statut terminal
   ``denied``, distinct de ``revoked`` (la révocation est l'action du
   PROPRIÉTAIRE, le refus celle du BÉNÉFICIAIRE) ; un grant ``denied`` n'ouvre
-  aucun accès ;
+  aucun accès et ne bloque PAS la ré-invitation : le propriétaire peut créer
+  un nouveau grant pour le même bénéficiaire (l'ancien reste en base comme
+  historique, cf. ``apps.teams.services.grant_access``) ;
 - exactement un seul de ``grantee_coach`` / ``grantee_team`` est rempli et doit
   correspondre à ``grantee_type`` (``CheckConstraint`` en base) ;
 - une invitation est un grant ou un membership ``pending`` (statut simple en

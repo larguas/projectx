@@ -17,9 +17,12 @@ Décisions documentées :
   structure choisie explicitement par le sportif) ; l'accès en découle pour
   ses membres actifs ;
 - le coach bénéficiaire peut REFUSER un grant ``pending`` : statut terminal
-  ``denied`` (distinct de ``revoked``, action du propriétaire) ;
-- un seul grant non révoqué par ``(athlete, bénéficiaire)`` : pour modifier
-  les scopes, révoquer puis recréer (les droits restent révocables à tout
+  ``denied`` (distinct de ``revoked``, action du propriétaire) ; un refus ne
+  bloque PAS la ré-invitation — le propriétaire peut recréer un grant pour le
+  même bénéficiaire, l'ancien restant en base comme historique ;
+- un seul grant EN COURS par ``(athlete, bénéficiaire)`` (les statuts terminaux
+  ``denied`` / ``revoked`` n'en font pas partie) : pour modifier les scopes d'un
+  grant actif, révoquer puis recréer (les droits restent révocables à tout
   moment, effet immédiat) ;
 - ``granted_at`` est posé à la création du grant.
 """
@@ -218,7 +221,9 @@ def grant_access(
       refusés) ;
     - bénéficiaire coach -> statut ``pending`` (acceptation requise) ;
       bénéficiaire équipe -> statut ``active`` immédiat ;
-    - un seul grant non révoqué par ``(athlete, bénéficiaire)``.
+    - un seul grant en cours par ``(athlete, bénéficiaire)`` : les statuts
+      terminaux ``denied`` et ``revoked`` n'empêchent pas une nouvelle
+      invitation (ré-invitation après refus ou révocation).
     """
     if athlete.user_id != athlete_owner.pk:
         raise TeamsServiceError(
@@ -238,9 +243,11 @@ def grant_access(
             base_filter["grantee_coach"] = grantee
         else:
             base_filter["grantee_team"] = grantee
+        # Les statuts terminaux ``denied`` / ``revoked`` n'empêchent pas une
+        # nouvelle invitation : on ne compte que les grants encore en cours.
         existing = (
             AccessGrant.objects.filter(**base_filter)
-            .exclude(status=AccessGrant.Status.REVOKED)
+            .exclude(status__in=[AccessGrant.Status.REVOKED, AccessGrant.Status.DENIED])
             .first()
         )
         if existing is not None:
