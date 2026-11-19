@@ -14,6 +14,10 @@ Règles :
 - un grant n'ouvre l'accès que s'il est ``active`` ET non expiré ; cet
   invariant est vérifié au niveau des sélecteurs (``core.access``), pas
   seulement dans les vues ;
+- le bénéficiaire peut refuser une invitation ``pending`` : statut terminal
+  ``denied``, distinct de ``revoked`` (la révocation est l'action du
+  PROPRIÉTAIRE, le refus celle du BÉNÉFICIAIRE) ; un grant ``denied`` n'ouvre
+  aucun accès ;
 - exactement un seul de ``grantee_coach`` / ``grantee_team`` est rempli et doit
   correspondre à ``grantee_type`` (``CheckConstraint`` en base) ;
 - une invitation est un grant ou un membership ``pending`` (statut simple en
@@ -112,6 +116,7 @@ class AccessGrant(TimestampedModel, UUIDModel):
         ACTIVE = "active", "Actif"
         REVOKED = "revoked", "Révoqué"
         EXPIRED = "expired", "Expiré"
+        DENIED = "denied", "Refusé"
 
     athlete = models.ForeignKey(
         "athletes.AthleteProfile",

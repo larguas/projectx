@@ -14,6 +14,8 @@ Routes :
   du profil sportif, email vérifié requis ;
 - ``POST /api/v1/access-grants/{id}/accept/`` : acceptation par le coach
   bénéficiaire (email vérifié requis) ;
+- ``POST /api/v1/access-grants/{id}/deny/`` : refus par le coach bénéficiaire
+  (statut terminal ``denied``, email vérifié requis) ;
 - ``POST /api/v1/access-grants/{id}/revoke/`` : révocation par le propriétaire
   du profil (effet immédiat).
 
@@ -251,6 +253,21 @@ class AccessGrantAcceptView(generics.GenericAPIView):
     def post(self, request, *args, **kwargs):
         try:
             grant = services.accept_grant(request.user, kwargs["pk"], request=request)
+        except services.TeamsServiceError as exc:
+            return _service_error(exc)
+        output = serializers.AccessGrantSerializer(grant, context={"request": request})
+        return Response(output.data)
+
+
+class AccessGrantDenyView(generics.GenericAPIView):
+    """Le coach bénéficiaire refuse un grant ``pending`` (email vérifié requis)."""
+
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
+    serializer_class = serializers.AccessGrantSerializer
+
+    def post(self, request, *args, **kwargs):
+        try:
+            grant = services.deny_grant(request.user, kwargs["pk"], request=request)
         except services.TeamsServiceError as exc:
             return _service_error(exc)
         output = serializers.AccessGrantSerializer(grant, context={"request": request})

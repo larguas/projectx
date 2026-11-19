@@ -99,7 +99,12 @@ class TestGrantIsActive:
 
     @pytest.mark.parametrize(
         "status",
-        [AccessGrant.Status.PENDING, AccessGrant.Status.REVOKED, AccessGrant.Status.EXPIRED],
+        [
+            AccessGrant.Status.PENDING,
+            AccessGrant.Status.REVOKED,
+            AccessGrant.Status.EXPIRED,
+            AccessGrant.Status.DENIED,
+        ],
     )
     def test_non_active_status(self, status):
         assert AccessGrantFactory(status=status).is_active() is False

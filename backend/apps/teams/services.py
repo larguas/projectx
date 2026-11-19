@@ -16,6 +16,8 @@ Décisions documentées :
 - un grant à une équipe est créé directement ``active`` (l'équipe est une
   structure choisie explicitement par le sportif) ; l'accès en découle pour
   ses membres actifs ;
+- le coach bénéficiaire peut REFUSER un grant ``pending`` : statut terminal
+  ``denied`` (distinct de ``revoked``, action du propriétaire) ;
 - un seul grant non révoqué par ``(athlete, bénéficiaire)`` : pour modifier
   les scopes, révoquer puis recréer (les droits restent révocables à tout
   moment, effet immédiat) ;
@@ -303,6 +305,52 @@ def accept_grant(user, grant_id, request=None):
     if error is not None:
         raise error
     record_event(user, "access_grant.accepted", locked, athlete=locked.athlete, request=request)
+    return locked
+
+
+def deny_grant(user, grant_id, request=None):
+    """Le coach bénéficiaire refuse un grant ``pending`` -> ``denied`` (terminal).
+
+    Cycle de vie : une invitation est créée ``pending`` et n'aboutit qu'à
+    ``active`` (acceptation) ou ``denied`` (refus du BÉNÉFICIAIRE) ; ``denied``
+    est TERMINAL et distinct de ``revoked``, qui est l'action du PROPRIÉTAIRE
+    du profil (distinction utile pour l'audit et l'UI). Comme un grant
+    ``pending``, un grant ``denied`` n'ouvre aucun accès.
+
+    Refusé si le grant est expiré (statut basculé en ``expired``, code
+    ``grant_expired``) ou déjà traité (``conflict``). La vérification de
+    l'email est assurée par la permission ``IsEmailVerified`` côté vue.
+    """
+    # L'erreur est levée APRÈS la sortie du bloc atomique : ainsi la bascule
+    # ``pending -> expired`` (housekeeping) est bien persistée, alors qu'une
+    # levée d'exception à l'intérieur aurait tout annulé.
+    error: TeamsServiceError | None = None
+    with transaction.atomic():
+        locked = (
+            AccessGrant.objects.select_for_update()
+            .filter(
+                id=grant_id,
+                grantee_type=AccessGrant.GranteeType.COACH,
+                grantee_coach__user=user,
+            )
+            .first()
+        )
+        if locked is None:
+            error = TeamsServiceError("not_found", "Aucun grant à refuser pour cet utilisateur.")
+        else:
+            now = timezone.now()
+            if locked.expires_at is not None and locked.expires_at <= now:
+                locked.status = AccessGrant.Status.EXPIRED
+                locked.save(update_fields=["status", "updated_at"])
+                error = TeamsServiceError("grant_expired", "Ce grant est expiré.")
+            elif locked.status != AccessGrant.Status.PENDING:
+                error = TeamsServiceError("conflict", "Ce grant a déjà été traité.")
+            else:
+                locked.status = AccessGrant.Status.DENIED
+                locked.save(update_fields=["status", "updated_at"])
+    if error is not None:
+        raise error
+    record_event(user, "access_grant.denied", locked, athlete=locked.athlete, request=request)
     return locked
 
 

@@ -239,6 +239,130 @@ class TestGrantAccept:
         assert response.json()["error"]["code"] == "grant_expired"
 
 
+class TestGrantDeny:
+    def test_anonymous_refused(self, client):
+        grant = AccessGrantFactory(status=AccessGrant.Status.PENDING)
+        assert post_json(client, f"/api/v1/access-grants/{grant.pk}/deny/", {}).status_code == 401
+
+    def test_unverified_email_refused(self, client):
+        coach_user = UserFactory()  # non vérifié
+        coach = CoachProfileFactory(user=coach_user)
+        grant = AccessGrantFactory(grantee_coach=coach, status=AccessGrant.Status.PENDING)
+        response = post_json(
+            client, f"/api/v1/access-grants/{grant.pk}/deny/", {}, **auth_headers(coach_user)
+        )
+        assert response.status_code == 403
+
+    def test_beneficiary_denies(self, client):
+        coach_user = verified_user()
+        coach = CoachProfileFactory(user=coach_user)
+        athlete = AthleteProfileFactory()
+        grant = AccessGrantFactory(
+            athlete=athlete, grantee_coach=coach, status=AccessGrant.Status.PENDING
+        )
+        response = post_json(
+            client, f"/api/v1/access-grants/{grant.pk}/deny/", {}, **auth_headers(coach_user)
+        )
+        assert response.status_code == 200, response.data
+        body = response.json()
+        assert body["status"] == AccessGrant.Status.DENIED
+        # L'identité du sportif reste imbriquée dans la réponse de refus.
+        assert body["athlete_id"] == str(athlete.pk)
+        assert body["athlete_display_name"] is not None
+        event = AuditEvent.objects.get(action="access_grant.denied")
+        assert event.actor_id == coach_user.pk
+
+    def test_double_deny_conflict(self, client):
+        coach_user = verified_user()
+        coach = CoachProfileFactory(user=coach_user)
+        grant = AccessGrantFactory(grantee_coach=coach, status=AccessGrant.Status.PENDING)
+        assert (
+            post_json(
+                client, f"/api/v1/access-grants/{grant.pk}/deny/", {}, **auth_headers(coach_user)
+            ).status_code
+            == 200
+        )
+        response = post_json(
+            client, f"/api/v1/access-grants/{grant.pk}/deny/", {}, **auth_headers(coach_user)
+        )
+        assert response.status_code == 409
+        assert response.json()["error"]["code"] == "conflict"
+
+    def test_deny_active_grant_conflict(self, client):
+        coach_user = verified_user()
+        coach = CoachProfileFactory(user=coach_user)
+        grant = AccessGrantFactory(grantee_coach=coach, status=AccessGrant.Status.ACTIVE)
+        response = post_json(
+            client, f"/api/v1/access-grants/{grant.pk}/deny/", {}, **auth_headers(coach_user)
+        )
+        assert response.status_code == 409
+        assert response.json()["error"]["code"] == "conflict"
+
+    def test_non_beneficiary_404(self, client):
+        grant = AccessGrantFactory(status=AccessGrant.Status.PENDING)
+        stranger = verified_user()
+        response = post_json(
+            client, f"/api/v1/access-grants/{grant.pk}/deny/", {}, **auth_headers(stranger)
+        )
+        assert response.status_code == 404
+        assert response.json()["error"]["code"] == "not_found"
+
+    def test_owner_cannot_deny(self, client):
+        """Le refus est l'action du BÉNÉFICIAIRE : le propriétaire n'y a pas droit."""
+        owner = verified_user()  # email vérifié pour passer la permission de vue
+        athlete = AthleteProfileFactory(user=owner)
+        coach = CoachProfileFactory()
+        grant = AccessGrantFactory(
+            athlete=athlete,
+            granted_by=owner,
+            grantee_coach=coach,
+            status=AccessGrant.Status.PENDING,
+        )
+        response = post_json(
+            client, f"/api/v1/access-grants/{grant.pk}/deny/", {}, **auth_headers(owner)
+        )
+        assert response.status_code == 404
+
+    def test_expired_grant_410_and_status_persisted(self, client):
+        coach_user = verified_user()
+        coach = CoachProfileFactory(user=coach_user)
+        grant = AccessGrantFactory(
+            grantee_coach=coach,
+            status=AccessGrant.Status.PENDING,
+            expires_at=timezone.now() - timezone.timedelta(days=1),
+        )
+        response = post_json(
+            client, f"/api/v1/access-grants/{grant.pk}/deny/", {}, **auth_headers(coach_user)
+        )
+        assert response.status_code == 410
+        assert response.json()["error"]["code"] == "grant_expired"
+        grant.refresh_from_db()
+        assert grant.status == AccessGrant.Status.EXPIRED
+
+    def test_denied_grant_opens_no_access(self, client):
+        """Un grant ``denied`` n'ouvre aucun accès (sélecteur central)."""
+        from core import access
+
+        coach_user = verified_user()
+        coach = CoachProfileFactory(user=coach_user)
+        athlete = AthleteProfileFactory()
+        grant = AccessGrantFactory(
+            athlete=athlete, grantee_coach=coach, status=AccessGrant.Status.PENDING
+        )
+        assert (
+            post_json(
+                client, f"/api/v1/access-grants/{grant.pk}/deny/", {}, **auth_headers(coach_user)
+            ).status_code
+            == 200
+        )
+        # Le coach refusant ne voit plus le sportif dans sa liste autorisée.
+        response = client.get("/api/v1/athletes/", **auth_headers(coach_user))
+        assert response.status_code == 200
+        athlete_ids = [result["id"] for result in response.json()["results"]]
+        assert str(athlete.pk) not in athlete_ids
+        assert access.can_see_athlete(coach_user, athlete) is False
+
+
 class TestGrantRevoke:
     def test_anonymous_refused(self, client):
         grant = AccessGrantFactory()
