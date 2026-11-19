@@ -2,7 +2,9 @@
 
 Le détail est visible selon ``core.access.can_see_athlete`` (404 sinon,
 l'existence n'est pas révélée) ; la mise à jour est réservée au propriétaire.
-L'email n'apparaît que pour le propriétaire (``email: null`` sinon).
+L'email n'apparaît que pour le propriétaire (``email: null`` sinon) ; en
+revanche ``display_name`` (« Prénom Nom » du compte) est visible par tous ceux
+qui voient le profil, y compris via un grant actif.
 """
 
 import json
@@ -35,6 +37,25 @@ class TestAthleteDetailRead:
         assert response.status_code == 200
         body = response.json()
         assert body["email"] == "sportif@example.com"
+        # display_name dérivé du compte (UserFactory : « Test User »)
+        assert body["display_name"] == "Test User"
+
+    def test_owner_display_name_strips_and_joins(self, client):
+        owner = UserFactory(
+            email="sportif@example.com", first_name="  Camille ", last_name="Durand"
+        )
+        profile = AthleteProfileFactory(user=owner)
+        response = client.get(f"/api/v1/athletes/{profile.pk}/", **auth_headers(owner))
+        assert response.json()["display_name"] == "Camille Durand"
+
+    def test_display_name_null_when_no_names(self, client):
+        owner = UserFactory(email="sportif@example.com", first_name="", last_name="")
+        profile = AthleteProfileFactory(user=owner)
+        response = client.get(f"/api/v1/athletes/{profile.pk}/", **auth_headers(owner))
+        body = response.json()
+        # le frontend retombe sur son repli sport/ID
+        assert body["display_name"] is None
+        assert body["email"] == "sportif@example.com"
 
     def test_coach_with_grant_sees_profile_without_email(self, client):
         coach_user = UserFactory()
@@ -45,6 +66,20 @@ class TestAthleteDetailRead:
         assert response.status_code == 200
         body = response.json()
         assert body["email"] is None
+        # display_name visible via le grant, email non
+        assert body["display_name"] == "Test User"
+
+    def test_coach_with_grant_sees_null_display_name(self, client):
+        coach_user = UserFactory()
+        coach = CoachProfileFactory(user=coach_user)
+        athlete = AthleteProfileFactory(
+            user=UserFactory(email="secret@example.com", first_name="", last_name="")
+        )
+        AccessGrantFactory(athlete=athlete, grantee_coach=coach, scopes=[SCOPE])
+        response = client.get(f"/api/v1/athletes/{athlete.pk}/", **auth_headers(coach_user))
+        body = response.json()
+        assert body["email"] is None
+        assert body["display_name"] is None
 
     def test_coach_without_grant_gets_404(self, client):
         coach_user = UserFactory()

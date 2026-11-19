@@ -2,6 +2,8 @@
 
 La liste est filtrée par le sélecteur central (``core.access.granted_athletes``) :
 un coach n'y voit QUE les sportifs qui lui ont accordé un grant actif.
+Le champ ``display_name`` y apparaît pour tous les profils visibles, partagés
+ou non (même sérialiseur que le détail).
 """
 
 from apps.accounts.tests.factories import UserFactory
@@ -34,6 +36,8 @@ class TestAthleteList:
         assert response.status_code == 200
         results = response.json()["results"]
         assert [p["id"] for p in results] == [str(own.pk)]
+        # display_name présent sur le propre profil (même sérialiseur)
+        assert results[0]["display_name"] == "Test User"
 
     def test_coach_sees_only_granted_athletes(self, client):
         coach_user = UserFactory()
@@ -45,6 +49,9 @@ class TestAthleteList:
         assert response.status_code == 200
         results = response.json()["results"]
         assert [p["id"] for p in results] == [str(granted.pk)]
+        # profil partagé : display_name présent, email masqué
+        assert results[0]["display_name"] == "Test User"
+        assert results[0]["email"] is None
 
     def test_revoked_grant_excluded_from_list(self, client):
         coach_user = UserFactory()
@@ -61,7 +68,11 @@ class TestAthleteList:
         athlete = AthleteProfileFactory()
         TeamAccessGrantFactory(athlete=athlete, grantee_team=team, scopes=[SCOPE])
         response = client.get("/api/v1/athletes/", **auth_headers(member))
-        assert [p["id"] for p in response.json()["results"]] == [str(athlete.pk)]
+        results = response.json()["results"]
+        assert [p["id"] for p in results] == [str(athlete.pk)]
+        # partage via équipe : display_name présent aussi (email masqué)
+        assert results[0]["display_name"] == "Test User"
+        assert results[0]["email"] is None
 
     def test_superuser_sees_all(self, client):
         superuser = UserFactory(is_superuser=True)
@@ -106,6 +117,7 @@ class TestCreateAthleteProfile:
         assert response.status_code == 201, response.data
         body = response.json()
         assert body["email"] == "sportif@example.com"
+        assert body["display_name"] == "Test User"
         assert body["sport"] == "Tennis"
         assert AthleteProfile.objects.filter(user=owner).exists()
 
