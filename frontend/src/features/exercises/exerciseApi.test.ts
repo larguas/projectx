@@ -12,12 +12,21 @@ const { createExercise, deleteExercise, getExercise, listExercises, updateExerci
 const O = TEST_API_ORIGIN
 const EXERCISE_ID = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'
 const MUSCLE_ID = '12345678-9abc-4def-8012-3456789abcdef'
+const LINK_ID = '0000aaaa-1111-4222-8333-444444444444'
 const GROUP_ID = 'fedcba87-6543-4321-89ab-cdef01234567'
 
-/**
- * Forme RÉELLEMENT observée sur le backend : `muscles` ne contient que des
- * identifiants (bug de lecture documenté dans `exerciseApi`).
- */
+const GROUP = { id: GROUP_ID, code: 'brachial', name: 'Bras', body_region: 'upper_limb' }
+const MUSCLE = {
+  id: MUSCLE_ID,
+  code: 'biceps_brachii',
+  name: 'Biceps brachial',
+  latin_name: 'Biceps brachii',
+  muscle_group: GROUP,
+  region: 'face antérieure du bras',
+  side_relevant: true,
+}
+
+/** Contrat de lecture : `muscles` est une liste de `{id, muscle, role}` (muscle imbriqué). */
 const EXERCISE = {
   id: EXERCISE_ID,
   name: 'Curl biceps barre EZ',
@@ -26,7 +35,7 @@ const EXERCISE = {
   default_parameters: { target_reps: 10 },
   is_global: false,
   is_archived: false,
-  muscles: [{ id: MUSCLE_ID }],
+  muscles: [{ id: LINK_ID, muscle: MUSCLE, role: 'primary' as const }],
   editable: true,
   created_at: '2026-11-16T08:00:00Z',
   updated_at: '2026-11-16T08:00:00Z',
@@ -59,8 +68,22 @@ describe('exerciseApi (F08)', () => {
     })
 
     expect(page.count).toBe(1)
-    // Les muscles arrivent en lecture comme des identifiants bruts.
-    expect(page.results[0].muscles).toEqual([{ id: MUSCLE_ID }])
+    // En lecture, les muscles sont enrichis : `{ id, muscle, role }` avec le muscle imbriqué.
+    expect(page.results[0].muscles).toEqual([{ id: LINK_ID, muscle: MUSCLE, role: 'primary' }])
+  })
+
+  it('filtre par muscle du catalogue (paramètre `muscle`)', async () => {
+    server.use(
+      http.get(`${O}/api/v1/exercises/`, ({ request }) => {
+        const url = new URL(request.url)
+        expect(url.searchParams.get('muscle')).toBe(MUSCLE_ID)
+        return HttpResponse.json(paginated([EXERCISE]))
+      }),
+    )
+
+    const page = await listExercises(1, { muscle: MUSCLE_ID })
+
+    expect(page.results[0].name).toBe(EXERCISE.name)
   })
 
   it('ne transmet pas les filtres « tous » (`null` → paramètre absent)', async () => {
@@ -94,6 +117,7 @@ describe('exerciseApi (F08)', () => {
         const body = (await request.json()) as Record<string, unknown>
         expect(body).toEqual({
           name: 'Curl marteau',
+          description: '',
           movement_type: 'isolation',
           muscles: [
             { muscle: MUSCLE_ID, role: 'primary' },
@@ -106,6 +130,8 @@ describe('exerciseApi (F08)', () => {
 
     const exercise = await createExercise({
       name: 'Curl marteau',
+      // Le schéma généré déclare `description` requis (défaut backend : chaîne vide).
+      description: '',
       movement_type: 'isolation',
       muscles: [
         { muscle: MUSCLE_ID, role: 'primary' },

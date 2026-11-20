@@ -1299,6 +1299,8 @@ export const fr = {
       filter: {
         searchLabel: 'Rechercher un exercice',
         searchPlaceholder: 'Rechercher par nom ou description…',
+        muscleLabel: 'Filtrer par muscle',
+        allMuscles: 'Tous les muscles',
         groupLabel: 'Filtrer par groupe musculaire',
         allGroups: 'Tous les groupes',
         scopeLabel: 'Filtrer par portée',

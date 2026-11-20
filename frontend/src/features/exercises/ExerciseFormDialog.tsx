@@ -113,10 +113,9 @@ export function ExerciseFormDialog({
         description: exercise.description ?? '',
         movement_type: exercise.movement_type ?? 'compound',
       })
-      // Le bug de lecture backend ne renvoie que les IDs des muscles : les
-      // rôles sont re-partagés « primary » (voir `exerciseApi`).
-      setMuscleIds(exercise.muscles.map((ref) => ref.id))
-      setRoles(Object.fromEntries(exercise.muscles.map((ref) => [ref.id, 'primary' as const])))
+      // Rôles lus tels que renvoyés par le backend (`{id, muscle, role}`).
+      setMuscleIds(exercise.muscles.map((entry) => entry.muscle.id))
+      setRoles(Object.fromEntries(exercise.muscles.map((entry) => [entry.muscle.id, entry.role])))
     } else if (!next) {
       form.reset()
       setMuscleIds([])
@@ -132,7 +131,8 @@ export function ExerciseFormDialog({
     setFormError(null)
     const payload = {
       name: values.name.trim(),
-      description: values.description?.trim() || undefined,
+      // Le schéma généré déclare `description` requis (défaut backend : chaîne vide).
+      description: values.description.trim(),
       movement_type: values.movement_type,
       muscles: muscleIds.map((muscleId) => ({
         muscle: muscleId,

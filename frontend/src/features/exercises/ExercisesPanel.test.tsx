@@ -15,6 +15,7 @@ const { ExercisesPanel } = await import('./ExercisesPanel')
 const O = TEST_API_ORIGIN
 const EXERCISE_ID = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'
 const MUSCLE_ID = '12345678-9abc-4def-8012-3456789abcdef'
+const LINK_ID = '0000aaaa-1111-4222-8333-444444444444'
 const GROUP_ID = 'fedcba87-6543-4321-89ab-cdef01234567'
 
 const GROUP = { id: GROUP_ID, code: 'brachial', name: 'Bras', body_region: 'upper_limb' }
@@ -28,7 +29,7 @@ const MUSCLE = {
   side_relevant: true,
 }
 
-/** Forme réelle observée : `muscles` ne contient que des identifiants (bug de lecture backend). */
+/** Contrat de lecture : `muscles` est une liste de `{id, muscle, role}` (muscle imbriqué). */
 const EXERCISE = {
   id: EXERCISE_ID,
   name: 'Curl biceps barre EZ',
@@ -37,7 +38,7 @@ const EXERCISE = {
   default_parameters: { target_reps: 10 },
   is_global: false,
   is_archived: false,
-  muscles: [{ id: MUSCLE_ID }],
+  muscles: [{ id: LINK_ID, muscle: MUSCLE, role: 'primary' as const }],
   editable: true,
   created_at: '2026-11-16T08:00:00Z',
   updated_at: '2026-11-16T08:00:00Z',
@@ -60,7 +61,7 @@ function renderPanel() {
 }
 
 describe('ExercisesPanel (F08)', () => {
-  it('affiche la liste : nom, portée, type de mouvement et muscles rejoints côté client', async () => {
+  it('affiche la liste : nom, portée, type de mouvement et muscles (muscle imbriqué)', async () => {
     server.use(
       ...catalogHandlers(),
       http.get(`${O}/api/v1/exercises/`, () => HttpResponse.json(paginated([EXERCISE]))),
@@ -70,8 +71,27 @@ describe('ExercisesPanel (F08)', () => {
     expect(await screen.findByText('Curl biceps barre EZ')).toBeInTheDocument()
     expect(screen.getByText('Personnel')).toBeInTheDocument()
     expect(screen.getByText('Isolation')).toBeInTheDocument()
-    // Les muscles arrivent en lecture comme des ids : les noms viennent du catalogue.
+    // Le muscle arrive imbriqué : le nom est lu directement, sans join côté client.
     expect(screen.getByText('Biceps brachial')).toBeInTheDocument()
+  })
+
+  it('le filtre « muscle » envoie l’id du muscle au backend (paramètre `muscle`)', async () => {
+    const seen: string[] = []
+    server.use(
+      ...catalogHandlers(),
+      http.get(`${O}/api/v1/exercises/`, ({ request }) => {
+        seen.push(new URL(request.url).searchParams.get('muscle') ?? '(aucun)')
+        return HttpResponse.json(paginated([EXERCISE]))
+      }),
+    )
+    const user = userEvent.setup()
+    renderPanel()
+
+    await screen.findByText('Curl biceps barre EZ')
+    await user.click(screen.getByRole('combobox', { name: 'Filtrer par muscle' }))
+    await user.click(await screen.findByRole('option', { name: 'Biceps brachial' }))
+
+    await waitFor(() => expect(seen).toContain(MUSCLE_ID))
   })
 
   it('la recherche est synchronisée avec l’URL et transmise au backend', async () => {
@@ -121,7 +141,9 @@ describe('ExercisesPanel (F08)', () => {
 
     const dialog = await screen.findByRole('dialog')
     expect(dialog).toHaveTextContent('Isolation du biceps.')
+    // Nom lu directement dans le muscle imbriqué, rôle traduit côté UI.
     expect(within(dialog).getByText('Biceps brachial')).toBeInTheDocument()
+    expect(within(dialog).getByText('(Principal)')).toBeInTheDocument()
   })
 
   it('archivage confirmé : PATCH `is_archived` puis liste actualisée (badge « Archivé »)', async () => {

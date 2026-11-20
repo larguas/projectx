@@ -1276,6 +1276,8 @@ export const en: { translation: Translation } = {
       filter: {
         searchLabel: 'Search an exercise',
         searchPlaceholder: 'Search by name or description…',
+        muscleLabel: 'Filter by muscle',
+        allMuscles: 'All muscles',
         groupLabel: 'Filter by muscle group',
         allGroups: 'All groups',
         scopeLabel: 'Filter by scope',

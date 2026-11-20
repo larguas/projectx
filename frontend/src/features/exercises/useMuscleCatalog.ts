@@ -15,8 +15,8 @@ export interface MuscleCatalog {
 /**
  * Catalogue musculaire (F08) : tous les muscles et groupes, agrégés sur
  * plusieurs pages. Alimente le sélecteur de muscles réutilisable (exercices,
- * puis placements en F09) et l'affichage des muscles d'un exercice (rejoint
- * côté client — voir `exerciseApi`).
+ * puis placements en F09). L'affichage des muscles d'un exercice lit le muscle
+ * imbriqué renvoyé par le backend (`Exercise.muscles`).
  */
 export function useMuscleCatalog() {
   return useQuery({

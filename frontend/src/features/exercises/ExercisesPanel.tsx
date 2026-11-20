@@ -40,17 +40,11 @@ import {
   type MovementType,
 } from './exerciseApi'
 import { ExerciseFormDialog } from './ExerciseFormDialog'
-import type { Muscle } from './muscleApi'
 import { useMuscleCatalog } from './useMuscleCatalog'
 
-/** Noms des muscles d'un exercice, rejoints côté client avec le catalogue (bug de lecture backend : seuls les IDs sont renvoyés). */
-function muscleNames(exercise: Exercise, catalogMuscles: Muscle[] | undefined): string {
-  if (!catalogMuscles) return ''
-  const byId = new Map(catalogMuscles.map((muscle) => [muscle.id, muscle.name]))
-  return exercise.muscles
-    .map((ref) => byId.get(ref.id))
-    .filter((name): name is string => name !== undefined)
-    .join(', ')
+/** Noms des muscles d'un exercice (lecture directe : le backend renvoie `{id, muscle, role}`). */
+function muscleNames(exercise: Exercise): string {
+  return exercise.muscles.map((entry) => entry.muscle.name).join(', ')
 }
 
 /** Valeur du filtre « tous » (le Select shadcn n'accepte pas de valeur vide). */
@@ -69,20 +63,21 @@ function ScopeBadge({ isGlobal }: { isGlobal: boolean }) {
 
 /**
  * Bibliothèque d'exercices (F08) : recherche et filtres synchronisés avec l'URL
- * (groupe musculaire, global/personnel, type de mouvement, archivés), pagination
- * backend. Détail des muscles en dialogue (rejoint côté client avec le catalogue —
- * bug de lecture backend documenté dans `exerciseApi`), création/édition via
- * `ExerciseFormDialog`, archivage et suppression confirmés. Les exercices globaux
- * sont en lecture seule (`editable` fourni par le backend).
+ * (muscle, groupe musculaire, global/personnel, type de mouvement, archivés),
+ * pagination backend. Détail des muscles en dialogue (nom + rôle, lus tels que
+ * renvoyés par le backend), création/édition via `ExerciseFormDialog`,
+ * archivage et suppression confirmés. Les exercices globaux sont en lecture
+ * seule (`editable` fourni par le backend).
  */
 export function ExercisesPanel() {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const isDesktop = useMediaQuery('(min-width: 640px)')
 
-  // Filtres synchronisés avec l'URL (`?q=…&group=…&scope=…&type=…&archived=1&page=…`).
+  // Filtres synchronisés avec l'URL (`?q=…&muscle=…&group=…&scope=…&type=…&archived=1&page=…`).
   const [searchParams, setSearchParams] = useSearchParams()
   const search = searchParams.get('q') ?? ''
+  const muscleParam = searchParams.get('muscle')
   const groupParam = searchParams.get('group')
   const scopeParam = searchParams.get('scope')
   const typeParam = searchParams.get('type')
@@ -100,6 +95,7 @@ export function ExercisesPanel() {
 
   const filters: ExerciseListFilters = {
     search: search.trim() || undefined,
+    muscle: muscleParam ?? undefined,
     muscles__muscle_group: groupParam ?? undefined,
     is_global: scopeParam === 'global' ? true : scopeParam === 'personal' ? false : null,
     movement_type: (MOVEMENT_TYPES as readonly string[]).includes(typeParam ?? '')
@@ -195,6 +191,29 @@ export function ExercisesPanel() {
               />
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              <label htmlFor="exercise-muscle-filter" className="sr-only">
+                {t('exercises.filter.muscleLabel')}
+              </label>
+              <Select
+                value={muscleParam ?? ALL}
+                onValueChange={(value) => setParam('muscle', value === ALL ? null : value)}
+              >
+                <SelectTrigger id="exercise-muscle-filter" className="w-48">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL}>{t('exercises.filter.allMuscles')}</SelectItem>
+                  {(catalog?.muscles ?? [])
+                    .slice()
+                    .sort((a, b) => a.name.localeCompare(b.name))
+                    .map((muscle) => (
+                      <SelectItem key={muscle.id} value={muscle.id}>
+                        {muscle.name}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+
               <label htmlFor="exercise-group-filter" className="sr-only">
                 {t('exercises.filter.groupLabel')}
               </label>
@@ -339,7 +358,7 @@ export function ExercisesPanel() {
                               : '—'}
                           </td>
                           <td className="max-w-56 truncate py-3 pr-4 text-muted-foreground">
-                            {muscleNames(exercise, catalog?.muscles)}
+                            {muscleNames(exercise) || '—'}
                           </td>
                           <td className="py-3 text-right">
                             <div className="flex justify-end gap-1">
@@ -414,7 +433,7 @@ export function ExercisesPanel() {
                           </>
                         ) : null}
                         <dt className="text-muted-foreground">{t('exercises.column.muscles')}</dt>
-                        <dd>{muscleNames(exercise, catalog?.muscles) || '—'}</dd>
+                        <dd>{muscleNames(exercise) || '—'}</dd>
                       </dl>
                       <div className="flex flex-wrap gap-1">
                         <Button variant="secondary" size="sm" onClick={() => setDetail(exercise)}>
@@ -490,10 +509,9 @@ export function ExercisesPanel() {
 
       <ExerciseFormDialog open={formOpen} onOpenChange={setFormOpen} exercise={editing} />
 
-      {/* Détail d'un exercice : description, type de mouvement, muscles. */}
+      {/* Détail d'un exercice : description, type de mouvement, muscles (nom + rôle). */}
       <ExerciseDetailDialog
         exercise={detail}
-        muscleNames={detail ? muscleNames(detail, catalog?.muscles) : ''}
         onClose={() => setDetail(null)}
         onEdit={(exercise) => {
           setDetail(null)
@@ -551,17 +569,15 @@ export function ExercisesPanel() {
   )
 }
 
-/** Détail d'un exercice (lecture seule) : description, type de mouvement, muscles. */
+/** Détail d'un exercice (lecture seule) : description, type de mouvement, muscles (nom + rôle). */
 function ExerciseDetailDialog({
   exercise,
-  muscleNames,
   onClose,
   onEdit,
   onArchive,
   onDelete,
 }: {
   exercise: Exercise | null
-  muscleNames: string
   onClose: () => void
   onEdit: (exercise: Exercise) => void
   onArchive: (exercise: Exercise) => void
@@ -592,7 +608,22 @@ function ExerciseDetailDialog({
                 : '—'}
             </dd>
             <dt className="text-muted-foreground">{t('exercises.column.muscles')}</dt>
-            <dd>{muscleNames || '—'}</dd>
+            <dd>
+              {exercise.muscles.length === 0 ? (
+                '—'
+              ) : (
+                <ul className="space-y-1">
+                  {exercise.muscles.map((entry) => (
+                    <li key={entry.id}>
+                      {entry.muscle.name}{' '}
+                      <span className="text-muted-foreground">
+                        ({t(`exercises.roles.${entry.role}`)})
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </dd>
           </dl>
         </div>
 
