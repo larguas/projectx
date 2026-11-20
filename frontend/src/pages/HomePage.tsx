@@ -12,11 +12,10 @@ import { FinalCtaSection } from '@/components/marketing/sections/FinalCtaSection
 import { HeroSection } from '@/components/marketing/sections/HeroSection'
 import { HowItWorksSection } from '@/components/marketing/sections/HowItWorksSection'
 import { PricingSection } from '@/components/marketing/sections/PricingSection'
-import { PreviewSection } from '@/components/marketing/sections/PreviewSection'
 
 /**
  * Page d'accueil du site vitrine (F04) : défilement vertical unique,
- * dix sections. Le layout (en-tête, pied de page) vient de MarketingLayout.
+ * neuf sections. Le layout (en-tête, pied de page) vient de MarketingLayout.
  */
 export function HomePage() {
   const { t } = useTranslation()
@@ -30,7 +29,6 @@ export function HomePage() {
       <HeroSection />
       <HowItWorksSection />
       <FeaturesSection />
-      <PreviewSection />
       <AudiencesSection />
       <DataSection />
       <CompatibilitySection />

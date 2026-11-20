@@ -518,22 +518,6 @@ export const en: { translation: Translation } = {
         sharingTitle: 'Controlled sharing',
         sharingText: 'Give your coach access the way you want: explicit and revocable.',
       },
-      preview: {
-        title: 'A glimpse of the app',
-        intro: 'Mockup built with the real components — fictional data for demonstration purposes.',
-        stats: {
-          volumeLabel: 'Volume this week',
-          volumeUnit: 'h',
-          volumeDelta: '+1 h vs last week',
-          loadLabel: 'Relative load (indirect indicator)',
-          loadUnit: '%',
-          loadDelta: '-12% vs last week',
-          sessionsLabel: 'Sessions analyzed',
-          sessionsDelta: '+2 this week',
-        },
-        signalTitle: 'Muscle activity',
-        signalSubtitle: 'Session of Nov 12 — right shoulder (fictional data)',
-      },
       audiences: {
         title: 'Built for athletes and coaches alike',
         intro: 'The same sensor, two perspectives.',

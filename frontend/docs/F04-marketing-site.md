@@ -15,26 +15,25 @@ Prérendu serveur (F21), tarifs dynamiques (F19), formulaire de contact avec col
 ## Contraintes de contenu
 - Aucune allégation médicale, aucune promesse de performance non justifiée ; fatigue = indicateur indirect (voir `AGENTS.md`).
 - Textes provisoires marqués `TODO(copy)` dans les fichiers de traduction ; nom du produit via `VITE_APP_NAME`.
-- Pas d'images protégées : photos libres de droits (Pexels) auto-hébergées dans `public/photos/` (aucune requête tierce au runtime ; crédits et règles de remplacement dans `docs/photo-credits.md`, mention au pied de page). Les visuels techniques restent générés par le code (courbe EMG animée en SVG, maquettes de l'application construites avec les vrais composants et des données fictives) — le matériel n'existe pas encore.
+- Pas d'images protégées : photos libres de droits (Pexels) auto-hébergées dans `public/photos/` (aucune requête tierce au runtime ; crédits et règles de remplacement dans `docs/photo-credits.md`, mention au pied de page). Les visuels techniques restent générés par le code (courbe EMG animée en SVG, visuels de cartes du bento) — le matériel n'existe pas encore.
 
 ## Pages et sections
 - **`/`** (défilement vertical) :
   1. En-tête fixe translucide : logo, liens d'ancre (Produit, Coachs, Tarifs, FAQ), « Se connecter », « Commencer ». Si l'utilisateur est déjà connecté : « Ouvrir l'application ».
-  2. **Hero** : grand titre, sous-titre, deux boutons, courbe EMG animée discrète.
+  2. **Hero** : grand titre, sous-titre, deux boutons sur photo plein cadre en parallaxe.
   3. **Comment ça marche** : capteur → module (ordinateur ou mobile) → analyses en ligne, en trois étapes.
   4. **Fonctionnalités** : grille « bento » sur bande sombre inversée (activité musculaire EMG, mouvement IMU, graphiques interactifs, progression, partage maîtrisé avec un coach), chaque carte avec un visuel SVG animé en continu (signal EMG défilant type oscilloscope, capteur IMU en orbite avec traînée, barres en respiration, impulsion parcourant la courbe de progression, flux de tirets entre les nœuds de partage).
-  5. **Aperçu de l'application** : maquette (dashboard + signaux) construite avec les vrais composants, légère parallaxe.
-  6. **Sportifs / Coachs** : contrôle segmenté qui alterne les deux discours.
-  7. **Vos données vous appartiennent** : partage explicite, révocable, données privées par défaut.
-  8. **Compatibilité** : module pour Mac aujourd'hui, Windows et mobile « bientôt ».
-  9. **Tarifs** : aperçu statique « à venir » (relié au backend en F19).
-  10. **FAQ** (accordéon), **appel final**, **pied de page** (liens légaux).
+  5. **Sportifs / Coachs** : contrôle segmenté qui alterne les deux discours.
+  6. **Vos données vous appartiennent** : partage explicite, révocable, données privées par défaut.
+  7. **Compatibilité** : module pour Mac aujourd'hui, Windows et mobile « bientôt ».
+  8. **Tarifs** : aperçu statique « à venir » (relié au backend en F19).
+  9. **FAQ** (accordéon), **appel final**, **pied de page** (liens légaux).
 - **`/legal/mentions`, `/legal/confidentialite`, `/legal/cgu`** : modèles provisoires clairement signalés comme à valider par un professionnel.
 
 ## Tâches
 - [x] `MarketingLayout` (en-tête translucide, pied de page, thème, sélecteur de langue) et routes publiques.
 - [x] Sections ci-dessus, responsive mobile d'abord, animations d'apparition au défilement (désactivées avec `prefers-reduced-motion`).
-- [x] Courbe EMG animée (SVG/canvas léger) et maquettes d'application avec données fictives locales.
+- [x] Courbe EMG animée (SVG) — mode « live » défilant dans le bento ; la section maquette « Aperçu de l'application » a été retirée (redondante avec le bento, décision produit).
 - [x] Liens d'ancre avec défilement fluide et focus géré ; boutons vers `/login` et `/register` (conservent `next` si présent).
 - [x] i18n fr + en pour tous les textes.
 - [x] SEO de base : `title`, `description`, Open Graph/Twitter (composant `Seo` maison, équivalent de react-helmet-async), `lang`, `robots.txt`, `sitemap.xml`, favicon, image de partage générée.

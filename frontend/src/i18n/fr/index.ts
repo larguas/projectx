@@ -528,23 +528,6 @@ export const fr = {
         sharingTitle: 'Partage maîtrisé',
         sharingText: 'Donnez accès à votre coach comme vous le souhaitez : explicite et révocable.',
       },
-      preview: {
-        title: 'Un aperçu de l’application',
-        intro:
-          'Maquette construite avec les vrais composants — données fictives pour la démonstration.',
-        stats: {
-          volumeLabel: 'Volume cette semaine',
-          volumeUnit: 'h',
-          volumeDelta: '+1 h vs semaine dernière',
-          loadLabel: 'Charge relative (indicateur indirect)',
-          loadUnit: '%',
-          loadDelta: '-12 % vs semaine dernière',
-          sessionsLabel: 'Séances analysées',
-          sessionsDelta: '+2 cette semaine',
-        },
-        signalTitle: 'Activité musculaire',
-        signalSubtitle: 'Séance du 12 nov. — épaule droite (données fictives)',
-      },
       audiences: {
         title: 'Pensé pour les sportifs comme pour les coachs',
         intro: 'Le même capteur, deux points de vue.',
