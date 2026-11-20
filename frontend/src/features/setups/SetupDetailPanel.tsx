@@ -32,7 +32,7 @@ function sideLabel(t: ReturnType<typeof useTranslation>['t'], side: string): str
  * `parent`), « Nouvelle version » et guides de placement par muscle. Un setup
  * utilisé par une séance est figé : le bandeau l'explique et oriente vers la
  * nouvelle version ; les actions d'édition ne s'affichent que si `editable`
- * et que le placement n'est pas figé.
+ * (cohérent avec le gel côté backend) et si l'utilisateur a l'écriture.
  */
 export function SetupDetailPanel({
   setupId,
@@ -121,11 +121,11 @@ export function SetupDetailPanel({
   }
 
   const frozen = setup.is_used
-  // `editable` du backend reflète uniquement les droits (propriétaire/grant),
-  // pas l'état figé : toute mutation d'un setup utilisé est refusée en 409,
-  // on n'offre donc aucune action d'édition dans ce cas (« Nouvelle version »
-  // reste disponible — elle fonctionne sur un setup figé).
-  const editable = !frozen && setup.editable && hasWrite
+  // `editable` du backend est cohérent avec le gel : un setup utilisé renvoie
+  // `false` même pour un acteur qui porte l'écriture. Le seul chemin de
+  // modification d'un setup figé reste « Nouvelle version » (toujours proposée
+  // si `hasWrite`).
+  const editable = setup.editable && hasWrite
 
   return (
     <div className="space-y-6">

@@ -77,12 +77,12 @@ describe('workoutApi (F08)', () => {
     server.use(
       http.post(`${O}/api/v1/workouts/`, async ({ request }) => {
         const body = (await request.json()) as Record<string, unknown>
-        expect(body).toEqual({ name: 'Pull — semaine 1' })
+        expect(body).toEqual({ name: 'Pull — semaine 1', notes: '' })
         return HttpResponse.json({ ...WORKOUT, name: 'Pull — semaine 1' }, { status: 201 })
       }),
     )
 
-    const workout = await createWorkout({ name: 'Pull — semaine 1' })
+    const workout = await createWorkout({ name: 'Pull — semaine 1', notes: '' })
 
     expect(workout.name).toBe('Pull — semaine 1')
   })
@@ -91,7 +91,7 @@ describe('workoutApi (F08)', () => {
     server.use(
       http.post(`${O}/api/v1/workouts/`, async ({ request }) => {
         const body = (await request.json()) as Record<string, unknown>
-        expect(body).toEqual({ name: 'Push — coach', athlete: ATHLETE_ID })
+        expect(body).toEqual({ name: 'Push — coach', athlete: ATHLETE_ID, notes: '' })
         return HttpResponse.json(
           { ...WORKOUT, name: 'Push — coach', athlete: { id: ATHLETE_ID, sport: 'cyclisme' } },
           { status: 201 },
@@ -99,7 +99,7 @@ describe('workoutApi (F08)', () => {
       }),
     )
 
-    const workout = await createWorkout({ name: 'Push — coach', athlete: ATHLETE_ID })
+    const workout = await createWorkout({ name: 'Push — coach', athlete: ATHLETE_ID, notes: '' })
 
     expect(workout.athlete).toMatchObject({ id: ATHLETE_ID, sport: 'cyclisme' })
   })
@@ -114,7 +114,9 @@ describe('workoutApi (F08)', () => {
       ),
     )
 
-    await expect(createWorkout({ name: 'X', athlete: ATHLETE_ID })).rejects.toMatchObject({
+    await expect(
+      createWorkout({ name: 'X', athlete: ATHLETE_ID, notes: '' }),
+    ).rejects.toMatchObject({
       status: 403,
       code: 'forbidden',
     })

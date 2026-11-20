@@ -3,23 +3,10 @@ import type { components } from '@/api/schema'
 
 type Schemas = components['schemas']
 
-/**
- * Séance en liste (références compactes, sans canaux ni annotations). Le schéma
- * généré omet le `null` sur `setup` / `exercise` / `workout`, alors que le
- * backend renvoie bien `null` quand la référence n'est pas déclarée (à corriger
- * côté backend) : on retype ici la forme réelle.
- */
-export type SessionListRow = Omit<Schemas['SessionList'], 'setup' | 'exercise' | 'workout'> & {
-  setup: Schemas['SessionsSetupReference'] | null
-  exercise: Schemas['SessionsExerciseReference'] | null
-  workout: Schemas['SessionsWorkoutReference'] | null
-}
+/** Séance en liste (références compactes, sans canaux ni annotations). */
+export type SessionListRow = Schemas['SessionList']
 /** Détail d'une séance (+ canaux, appareils, annotations, `editable`). */
-export type SessionDetailData = Omit<Schemas['SessionDetail'], 'setup' | 'exercise' | 'workout'> & {
-  setup: Schemas['SessionsSetupReference'] | null
-  exercise: Schemas['SessionsExerciseReference'] | null
-  workout: Schemas['SessionsWorkoutReference'] | null
-}
+export type SessionDetailData = Schemas['SessionDetail']
 /** Canal de séance (muscle/côté figés, calibration gelée). */
 export type SessionChannel = Schemas['SessionChannel']
 /** Appareil de séance (rôle + décalage d'horloge). */
@@ -77,9 +64,9 @@ export interface SessionChannelInput {
 }
 
 /**
- * Corps de création de séance (`SessionCreateSerializer`). Le client généré
- * déclare `requestBody?: never` sur `POST /sessions/` (le schéma OpenAPI ne
- * porte pas le corps — à corriger côté backend) : on retype ici la forme réelle.
+ * Corps de création de séance, sous sa forme ergonomique pour le formulaire web :
+ * `source`, `protocol_version` et `notes` sont omis par le dialogue — `createSession`
+ * y renseigne les valeurs par défaut du backend (`mobile`, `1`, chaîne vide).
  */
 export interface CreateSessionInput {
   athlete: string
@@ -147,6 +134,22 @@ async function callVoid(fn: () => Promise<ApiResult<unknown>>): Promise<void> {
   }
 }
 
+/**
+ * Convertit une entrée de canal ergonomique en forme générée : le backend dote
+ * `side`, `data_type` et `units` de valeurs par défaut (`na`, `emg_raw`, chaîne
+ * vide) que le schéma OpenAPI marque comme requises.
+ */
+function toChannelInput(channel: SessionChannelInput): Schemas['SessionChannelInputRequest'] {
+  return {
+    device: channel.device,
+    channel_id: channel.channel_id,
+    muscle: channel.muscle,
+    side: channel.side ?? 'na',
+    data_type: channel.data_type ?? 'emg_raw',
+    units: channel.units ?? '',
+  }
+}
+
 /** Séances visibles (sélecteur backend) : liste paginée filtrable. */
 export function listSessions(
   page = 1,
@@ -167,7 +170,20 @@ export function getSession(id: string): Promise<SessionDetailData> {
  * Erreurs stables : `validation` (400), `forbidden` (403).
  */
 export function createSession(input: CreateSessionInput): Promise<SessionListRow> {
-  return call(() => api.POST('/api/v1/sessions/', { body: input as never }))
+  const body: Schemas['SessionCreateRequest'] = {
+    athlete: input.athlete,
+    session_type: input.session_type,
+    setup: input.setup,
+    calibration_type: input.calibration_type,
+    exercise: input.exercise,
+    workout: input.workout,
+    source: input.source ?? 'mobile',
+    protocol_version: input.protocol_version ?? 1,
+    notes: input.notes ?? '',
+    acquisition_config: input.acquisition_config,
+    channels: input.channels?.map(toChannelInput),
+  }
+  return call(() => api.POST('/api/v1/sessions/', { body }))
 }
 
 /**
@@ -175,9 +191,7 @@ export function createSession(input: CreateSessionInput): Promise<SessionListRow
  * Erreurs stables : `forbidden` (403), `locked` (409 — la séance a démarré).
  */
 export function updateSession(id: string, input: UpdateSessionInput): Promise<SessionDetailData> {
-  return call(() =>
-    api.PATCH('/api/v1/sessions/{id}/', { params: { path: { id } }, body: input as never }),
-  )
+  return call(() => api.PATCH('/api/v1/sessions/{id}/', { params: { path: { id } }, body: input }))
 }
 
 /** Démarre une séance (`created` → `recording`). Erreur stable : `conflict` (409). */
@@ -203,14 +217,11 @@ export function cancelSession(id: string): Promise<SessionDetailData> {
 export function replaceSessionChannels(
   id: string,
   channels: SessionChannelInput[],
-): Promise<unknown> {
+): Promise<SessionChannel[]> {
   return call(() =>
     api.PUT('/api/v1/sessions/{id}/channels/', {
       params: { path: { id } },
-      // Le schéma généré marque `side` / `data_type` / `units` comme requis,
-      // alors que le sérialiseur du backend les dote de valeurs par défaut :
-      // on accepte la forme optionnelle (celle réellement envoyée).
-      body: { channels } as never,
+      body: { channels: channels.map(toChannelInput) },
     }),
   )
 }
@@ -233,6 +244,9 @@ export function createAnnotation(sessionId: string, input: AnnotationInput): Pro
   return call(() =>
     api.POST('/api/v1/sessions/{id}/annotations/', {
       params: { path: { id: sessionId } },
+      // Le schéma généré déclare encore `requestBody?: never` sur les endpoints
+      // d'annotation (le contrat OpenAPI ne porte pas leurs corps — à corriger
+      // côté backend) : le cast est justifié en attendant.
       body: input as never,
     }),
   )
@@ -247,6 +261,8 @@ export function updateAnnotation(
   return call(() =>
     api.PATCH('/api/v1/sessions/{id}/annotations/{aid}/', {
       params: { path: { id: sessionId, aid: annotationId } },
+      // `requestBody?: never` dans le schéma généré (corps absent du contrat —
+      // à corriger côté backend) : cast justifié en attendant.
       body: input as never,
     }),
   )

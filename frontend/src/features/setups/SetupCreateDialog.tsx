@@ -130,7 +130,8 @@ export function SetupCreateDialog({
       const setup = await createSetup({
         name: values.name.trim(),
         athlete: athleteId,
-        notes: values.notes.trim() || undefined,
+        // Le schéma généré déclare `notes` requis (défaut backend : chaîne vide).
+        notes: values.notes.trim(),
       })
       await replaceChannels(
         setup.id,

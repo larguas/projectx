@@ -125,8 +125,9 @@ function DeviceFormBody({ onOpenChange }: { onOpenChange: (open: boolean) => voi
       await createDevice({
         device_model: values.device_model,
         serial_number: values.serial_number.trim(),
-        name: values.name?.trim() || undefined,
-        firmware_version: values.firmware_version?.trim() || undefined,
+        // Le schéma généré déclare `name`/`firmware_version` requis (défaut : chaîne vide).
+        name: values.name.trim(),
+        firmware_version: values.firmware_version.trim(),
       })
       toast(t('devices.created'))
       handleOpenChange(false)

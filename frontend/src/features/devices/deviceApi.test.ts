@@ -79,6 +79,7 @@ describe('deviceApi (F08)', () => {
           device_model: MODEL_ID,
           serial_number: 'EMG-0042',
           name: 'Bras droit',
+          firmware_version: '',
         })
         return HttpResponse.json({ ...DEVICE, serial_number: 'EMG-0042' }, { status: 201 })
       }),
@@ -88,6 +89,7 @@ describe('deviceApi (F08)', () => {
       device_model: MODEL_ID,
       serial_number: 'EMG-0042',
       name: 'Bras droit',
+      firmware_version: '',
     })
 
     expect(device.serial_number).toBe('EMG-0042')
@@ -104,7 +106,12 @@ describe('deviceApi (F08)', () => {
     )
 
     await expect(
-      createDevice({ device_model: MODEL_ID, serial_number: 'EMG-DEMO-0001' }),
+      createDevice({
+        device_model: MODEL_ID,
+        serial_number: 'EMG-DEMO-0001',
+        name: '',
+        firmware_version: '',
+      }),
     ).rejects.toMatchObject({ status: 409, code: 'conflict' })
   })
 

@@ -343,7 +343,7 @@ describe('setupApi (F09)', () => {
     )
 
     await expect(
-      createSetup({ name: 'Placement démo', athlete: ATHLETE_ID }),
+      createSetup({ name: 'Placement démo', athlete: ATHLETE_ID, notes: '' }),
     ).rejects.toMatchObject({
       code: 'name_taken',
       status: 409,

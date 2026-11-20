@@ -7,18 +7,8 @@ type PaginatedDeviceList = components['schemas']['PaginatedDeviceList']
 type PaginatedDeviceModelList = components['schemas']['PaginatedDeviceModelList']
 type DeviceStatus = components['schemas']['DeviceStatusEnum']
 
-/**
- * Corps d'enregistrement d'un capteur (`CreateDeviceSerializer`) : modèle du
- * catalogue (PK), numéro de série (max 100), nom et firmware optionnels. Le
- * client généré déclare `DeviceRequest` sans `device_model`/`serial_number`
- * (schéma obsolète — à corriger côté backend) ; la forme réelle est ici.
- */
-export interface CreateDeviceInput {
-  device_model: string
-  serial_number: string
-  name?: string
-  firmware_version?: string
-}
+/** Corps d'enregistrement d'un capteur (`CreateDeviceRequest`, documenté dans le schéma généré) : modèle du catalogue (PK), numéro de série, nom et firmware. */
+export type CreateDeviceInput = components['schemas']['CreateDeviceRequest']
 
 /** Corps de mise à jour partielle (`PatchedDeviceRequest`) : `serial_number` et modèle ne sont pas modifiables. */
 export type UpdateDeviceInput = components['schemas']['PatchedDeviceRequest']
@@ -65,12 +55,7 @@ export function listDevices(
  * `validation` (400), `conflict` (409, numéro de série déjà enregistré).
  */
 export function createDevice(input: CreateDeviceInput): Promise<Device> {
-  return call(() =>
-    // Le client généré déclare `DeviceRequest` sans `device_model` ni
-    // `serial_number` (schéma obsolète — à corriger côté backend) : on caste
-    // pour transmettre le corps typé réel.
-    api.POST('/api/v1/devices/', { body: input as never }),
-  )
+  return call(() => api.POST('/api/v1/devices/', { body: input }))
 }
 
 /** Détail d'un capteur. Erreurs stables : `not_found` (404), `forbidden` (403). */

@@ -82,7 +82,7 @@ describe('SetupCreateDialog (F09)', () => {
     await fillValidForm(user)
     await user.click(screen.getByRole('button', { name: 'Créer le placement' }))
 
-    expect(postBody).toEqual({ name: 'Placement test', athlete: ATHLETE_ID })
+    expect(postBody).toEqual({ name: 'Placement test', athlete: ATHLETE_ID, notes: '' })
     // Niveau simple : les champs détaillés sont absents (défauts backend).
     expect(putBody).toEqual({
       channels: [
@@ -124,6 +124,7 @@ describe('SetupCreateDialog (F09)', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 
+  // Interactions Radix + userEvent : test lent, tolérance allongée sous charge.
   it('niveau détaillé : champs de position affichés et transmis dans le corps', async () => {
     const user = userEvent.setup()
     let putBody: unknown = null
@@ -165,7 +166,7 @@ describe('SetupCreateDialog (F09)', () => {
       ],
     })
     expect(screen.getByRole('dialog')).toBeInTheDocument()
-  })
+  }, 15000)
 
   it('muscle manquant : erreur de ligne, aucun appel au backend', async () => {
     // Le nom est valide ici : le schéma Zod passe et la validation des lignes

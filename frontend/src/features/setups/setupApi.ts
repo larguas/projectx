@@ -11,18 +11,11 @@ export type Side = components['schemas']['SideEnum']
 
 export type PaginatedSensorSetupList = RawPaginatedSensorSetupList
 
-/** Corps de création d'un setup (`CreateSetupSerializer`) : `athlete` est requis. */
-export interface CreateSetupInput {
-  name: string
-  athlete: string
-  notes?: string
-}
+/** Corps de création d'un setup (`CreateSetupRequest`, documenté dans le schéma généré) : `athlete` est requis. */
+export type CreateSetupInput = components['schemas']['CreateSetupRequest']
 
-/** Corps de mise à jour partielle (`UpdateSetupSerializer`) : seuls `name`/`notes`. */
-export interface UpdateSetupInput {
-  name?: string
-  notes?: string
-}
+/** Corps de mise à jour partielle (`PatchedUpdateSetupRequest`) : seuls `name`/`notes`. */
+export type UpdateSetupInput = components['schemas']['PatchedUpdateSetupRequest']
 
 /**
  * Une entrée du remplacement des canaux (`SetupChannelInputSerializer`).
@@ -73,25 +66,12 @@ export function getSetup(id: string): Promise<SensorSetup> {
 
 /** Création d'un setup pour un sportif (`POST /setups/`) : identité `(athlete, name, version)`. */
 export function createSetup(input: CreateSetupInput): Promise<SensorSetup> {
-  return call(() =>
-    // Le schéma OpenAPI ne déclare pas le corps de création (à corriger côté
-    // backend) : on passe le JSON réel via un cast explicite.
-    api.POST('/api/v1/setups/', {
-      body: {
-        name: input.name,
-        athlete: input.athlete,
-        ...(input.notes !== undefined ? { notes: input.notes } : {}),
-      } as never,
-    }),
-  )
+  return call(() => api.POST('/api/v1/setups/', { body: input }))
 }
 
 /** Mise à jour partielle `name`/`notes` (`PATCH /setups/{id}/`) — refusé si figé (409). */
 export function updateSetup(id: string, input: UpdateSetupInput): Promise<SensorSetup> {
-  return call(() =>
-    // Idem : corps non déclaré dans le schéma OpenAPI.
-    api.PATCH('/api/v1/setups/{id}/', { params: { path: { id } }, body: input as never }),
-  )
+  return call(() => api.PATCH('/api/v1/setups/{id}/', { params: { path: { id } }, body: input }))
 }
 
 /** Suppression (`DELETE /setups/{id}/`) — refusé si utilisé ou s'il a des versions enfants. */
@@ -166,8 +146,10 @@ export async function replaceChannels(
   }
 
   return call<SetupChannel[]>(() =>
-    // Le schéma OpenAPI ne modélise pas le multipart (à corriger côté backend) :
-    // openapi-fetch transmet tel quel un `FormData` en `multipart/form-data`.
+    // Le corps de l'opération est typé `SetChannelsRequest` (JSON) ; le format
+    // multipart à clés indexées (`channels[i][champ]`) accepté par le backend
+    // n'est pas modélisé dans le schéma : cast justifié, openapi-fetch transmet
+    // tel quel un `FormData` en `multipart/form-data`.
     api.PUT('/api/v1/setups/{id}/channels/', {
       params: { path: { id } },
       body: buildChannelsForm(channels) as never,
@@ -199,8 +181,8 @@ const MAX_LINEAGE_DEPTH = 50
 
 /**
  * Lignée d'un setup (plus ancienne → plus récente) : il n'y a pas d'endpoint
- * dédié, on remonte la chaîne `parent` via le détail de chaque version. Le
- * champ est typé non-nul dans le schéma mais vaut `null` en v1 à l'exécution.
+ * dédié, on remonte la chaîne `parent` via le détail de chaque version (`null`
+ * en v1).
  */
 export async function getSetupLineage(setupId: string): Promise<SensorSetup[]> {
   const chain: SensorSetup[] = []
@@ -208,7 +190,7 @@ export async function getSetupLineage(setupId: string): Promise<SensorSetup[]> {
   while (cursor !== null && chain.length < MAX_LINEAGE_DEPTH) {
     const version = await getSetup(cursor)
     chain.unshift(version)
-    cursor = (version.parent as string | null) ?? null
+    cursor = version.parent
   }
   return chain
 }

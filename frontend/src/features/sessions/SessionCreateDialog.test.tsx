@@ -249,8 +249,16 @@ describe('SessionCreateDialog — création', () => {
 
     await waitFor(() => expect(handle.postedBody).toBeDefined(), { timeout: 5000 })
     expect(handle.postedBody?.setup).toBeNull()
+    // `side`/`data_type`/`units` reçoivent les valeurs par défaut du backend.
     expect(handle.postedBody?.channels).toEqual([
-      { device: DEVICE_ID, channel_id: 3, muscle: MUSCLE_ID, side: 'na', data_type: 'emg_raw' },
+      {
+        device: DEVICE_ID,
+        channel_id: 3,
+        muscle: MUSCLE_ID,
+        side: 'na',
+        data_type: 'emg_raw',
+        units: '',
+      },
     ])
   })
 

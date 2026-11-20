@@ -16,6 +16,7 @@ const {
   getSuggestedSetup,
   listAnnotations,
   listSessions,
+  replaceSessionChannels,
   startSession,
   updateAnnotation,
 } = await import('./sessionApi')
@@ -170,11 +171,18 @@ describe('sessionApi (F10)', () => {
     await expect(getSession(SESSION_ID)).rejects.toMatchObject({ status: 404, code: 'not_found' })
   })
 
-  it('crée une séance (201) avec setup', async () => {
+  it('crée une séance (201) avec setup (défauts `source`/`protocol_version`/`notes`)', async () => {
     server.use(
       http.post(`${O}/api/v1/sessions/`, async ({ request }) => {
         const body = (await request.json()) as Record<string, unknown>
-        expect(body).toEqual({ athlete: ATHLETE_ID, session_type: 'training', setup: SETUP_ID })
+        expect(body).toEqual({
+          athlete: ATHLETE_ID,
+          session_type: 'training',
+          setup: SETUP_ID,
+          source: 'mobile',
+          protocol_version: 1,
+          notes: '',
+        })
         return HttpResponse.json(SESSION_LIST_ROW, { status: 201 })
       }),
     )
@@ -287,6 +295,34 @@ describe('sessionApi (F10)', () => {
     )
 
     await expect(cancelSession(SESSION_ID)).resolves.toMatchObject({ status: 'cancelled' })
+  })
+
+  it('remplace les canaux (défauts `side`/`data_type`/`units`, réponse typée)', async () => {
+    server.use(
+      http.put(`${O}/api/v1/sessions/:id/channels/`, async ({ request }) => {
+        const url = new URL(request.url)
+        expect(url.pathname).toBe(`/api/v1/sessions/${SESSION_ID}/channels/`)
+        const body = (await request.json()) as Record<string, unknown>
+        expect(body).toEqual({
+          channels: [
+            {
+              device: DEVICE_ID,
+              channel_id: 1,
+              muscle: MUSCLE_ID,
+              side: 'na',
+              data_type: 'emg_raw',
+              units: '',
+            },
+          ],
+        })
+        return HttpResponse.json(SESSION_DETAIL.channels)
+      }),
+    )
+
+    const channels = await replaceSessionChannels(SESSION_ID, [
+      { device: DEVICE_ID, channel_id: 1, muscle: MUSCLE_ID },
+    ])
+    expect(channels).toMatchObject([{ channel_id: 1, side: 'left', data_type: 'emg_raw' }])
   })
 
   it('liste les annotations triées par `offset_ms`', async () => {

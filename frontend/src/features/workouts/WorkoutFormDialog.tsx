@@ -134,7 +134,8 @@ function WorkoutFormBody({
       const workout = await createWorkout({
         name: values.name.trim(),
         athlete: values.athlete === NO_ATHLETE ? null : values.athlete,
-        notes: values.notes?.trim() || undefined,
+        // Le schéma généré déclare `notes` requis (défaut backend : chaîne vide).
+        notes: values.notes.trim(),
       })
       toast(t('workouts.created'))
       handleOpenChange(false)
