@@ -58,6 +58,8 @@ function grant(overrides: Record<string, unknown> = {}) {
   return {
     id: 'grant-invite',
     athlete_id: ATHLETE.id,
+    // `null` par défaut : l'en-tête de la carte affiche le repli neutre.
+    athlete_display_name: null,
     granted_by_id: '99999999-9999-4999-8999-999999999999',
     grantee_type: 'coach',
     grantee_coach_id: '44444444-4444-4444-8444-444444444444',
@@ -118,6 +120,45 @@ describe('Invitations reçues (F07)', () => {
     expect(await screen.findByText('Aucune invitation pour le moment')).toBeTruthy()
   })
 
+  it('liste les invitations pending, refuse et met à jour la liste', async () => {
+    const invitation = grant()
+    let denyCalls = 0
+    server.use(
+      http.get(`${O}/api/v1/access-grants/`, () => HttpResponse.json(paginated([invitation]))),
+      http.post(`${O}/api/v1/access-grants/:id/deny/`, () => {
+        denyCalls += 1
+        invitation.status = 'denied'
+        return HttpResponse.json(invitation)
+      }),
+    )
+    const user = userEvent.setup()
+    renderPanel()
+
+    expect(await screen.findByText('Invitation reçue')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Refuser' }))
+
+    await waitFor(() => expect(denyCalls).toBe(1))
+    // Invalidation : la liste est rechargée, l'invitation refusée n'apparaît plus.
+    expect(await screen.findByText('Aucune invitation pour le moment')).toBeTruthy()
+  })
+
+  it('affiche le nom du sportif dans l’en-tête de la carte ; repli neutre sinon', async () => {
+    server.use(
+      http.get(`${O}/api/v1/access-grants/`, () =>
+        HttpResponse.json(
+          paginated([
+            grant({ id: 'g-named', athlete_display_name: 'Camille Sportif' }),
+            grant({ id: 'g-unknown' }), // `athlete_display_name` null par défaut.
+          ]),
+        ),
+      ),
+    )
+    renderPanel()
+
+    expect(await screen.findByText('Invitation de Camille Sportif')).toBeTruthy()
+    expect(screen.getByText('Invitation reçue')).toBeTruthy()
+  })
+
   it('ne liste ni mes partages ni les partages déjà actifs', async () => {
     server.use(
       http.get(`${O}/api/v1/access-grants/`, () =>
@@ -170,6 +211,47 @@ describe('Invitations reçues (F07)', () => {
       ),
     ).toBeTruthy()
     expect(screen.queryByText(/Grant expired/)).toBeNull()
+  })
+
+  it('403 au refus : message dédié neutre (acceptation comme refus), pas de fuite brute', async () => {
+    server.use(
+      http.get(`${O}/api/v1/access-grants/`, () => HttpResponse.json(paginated([grant()]))),
+      http.post(`${O}/api/v1/access-grants/:id/deny/`, () =>
+        HttpResponse.json(
+          { error: { code: 'forbidden', message: 'Accès refusé.' } },
+          { status: 403 },
+        ),
+      ),
+    )
+    const user = userEvent.setup()
+    renderPanel()
+
+    await screen.findByText('Invitation reçue')
+    await user.click(screen.getByRole('button', { name: 'Refuser' }))
+
+    expect(await screen.findByText('Vous ne pouvez pas traiter cette invitation.')).toBeTruthy()
+    // Le message brut du serveur n’apparaît jamais.
+    expect(screen.queryByText('Accès refusé.')).toBeNull()
+  })
+
+  it('404 au refus : message dédié, pas de fuite brute', async () => {
+    server.use(
+      http.get(`${O}/api/v1/access-grants/`, () => HttpResponse.json(paginated([grant()]))),
+      http.post(`${O}/api/v1/access-grants/:id/deny/`, () =>
+        HttpResponse.json(
+          { error: { code: 'not_found', message: 'Grant not found' } },
+          { status: 404 },
+        ),
+      ),
+    )
+    const user = userEvent.setup()
+    renderPanel()
+
+    await screen.findByText('Invitation reçue')
+    await user.click(screen.getByRole('button', { name: 'Refuser' }))
+
+    expect(await screen.findByText('Cette invitation n’existe plus.')).toBeTruthy()
+    expect(screen.queryByText(/Grant not found/)).toBeNull()
   })
 
   it('état d’erreur avec « Réessayer » qui recharge la liste', async () => {

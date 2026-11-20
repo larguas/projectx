@@ -15,21 +15,21 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useAuth } from '@/features/authentication/useAuth'
 
 import { GrantScopeChips } from './GrantRow'
-import { acceptGrant, listGrants, type Grant } from './grantsApi'
+import { acceptGrant, denyGrant, listGrants, type Grant } from './grantsApi'
 
 /**
  * Section « Invitations reçues » (F07) : partages `pending` adressés à mon
- * profil coach. Le backend n'expose pas le nom du sportif qui invite
- * (`AccessGrant` sans athlète imbriqué, et `GET /athletes/{id}/` renvoie 404
- * tant que l'invitation est pending — à corriger côté backend) : on affiche
- * donc les scopes, la date d'expiration et le statut uniquement.
+ * profil coach. L'identité du sportif qui invite est imbriquée dans le grant
+ * (`athlete_display_name`) : tant que l'invitation est pending,
+ * `GET /athletes/{id}/` renvoie 404 par conception, c'est ce champ qui dit QUI.
  */
 export function InvitationsPanel() {
   const { t, i18n } = useTranslation()
   const queryClient = useQueryClient()
   const { user } = useAuth()
 
-  const [acceptingId, setAcceptingId] = useState<string | null>(null)
+  // Un seul envoi à la fois (acceptation ou refus), pour une invitation donnée.
+  const [busy, setBusy] = useState<{ id: string; action: 'accept' | 'deny' } | null>(null)
   const [failure, setFailure] = useState<{ id: string; message: string } | null>(null)
 
   const { data, isPending, isError, refetch } = useQuery({
@@ -52,8 +52,8 @@ export function InvitationsPanel() {
     grant.expires_at !== null && new Date(grant.expires_at).getTime() <= Date.now()
 
   const onAccept = async (grant: Grant) => {
-    if (acceptingId !== null) return // Un seul envoi à la fois.
-    setAcceptingId(grant.id)
+    if (busy !== null) return // Un seul envoi à la fois.
+    setBusy({ id: grant.id, action: 'accept' })
     setFailure(null)
     try {
       await acceptGrant(grant.id)
@@ -64,9 +64,31 @@ export function InvitationsPanel() {
     } catch (error) {
       setFailure({ id: grant.id, message: mapError(error, t) })
     } finally {
-      setAcceptingId(null)
+      setBusy(null)
     }
   }
+
+  const onDeny = async (grant: Grant) => {
+    if (busy !== null) return // Un seul envoi à la fois.
+    setBusy({ id: grant.id, action: 'deny' })
+    setFailure(null)
+    try {
+      await denyGrant(grant.id)
+      toast(t('invitations.denied'))
+      void queryClient.invalidateQueries({ queryKey: queryKeys.grants.all })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.athletes.all })
+    } catch (error) {
+      setFailure({ id: grant.id, message: mapError(error, t) })
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  /** Nom du sportif qui invite ; repli neutre s'il n'est pas renseigné. */
+  const invitationTitle = (grant: Grant) =>
+    grant.athlete_display_name
+      ? t('invitations.from', { name: grant.athlete_display_name })
+      : t('invitations.fromUnknown')
 
   /** Date d'expiration (ou « sans limite ») ; le backend renvoie un date-time. */
   const formatDate = (value: string | null) => {
@@ -112,7 +134,8 @@ export function InvitationsPanel() {
               const expired = isExpired(grant)
               return (
                 <li key={grant.id} className="rounded-xl border border-border/60 p-4">
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                  <p className="text-sm font-medium">{invitationTitle(grant)}</p>
+                  <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
                     <GrantScopeChips scopes={grant.scopes} />
                     <span className="text-sm text-muted-foreground">
                       {t('invitations.columns.expiresAt')} : {formatDate(grant.expires_at)}
@@ -124,15 +147,27 @@ export function InvitationsPanel() {
                         {t('invitations.expiredNote')}
                       </p>
                     ) : (
-                      <Button
-                        size="sm"
-                        onClick={() => void onAccept(grant)}
-                        disabled={acceptingId !== null}
-                      >
-                        {acceptingId === grant.id
-                          ? t('invitations.accepting')
-                          : t('invitations.acceptButton')}
-                      </Button>
+                      <>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => void onDeny(grant)}
+                          disabled={busy !== null}
+                        >
+                          {busy?.id === grant.id && busy.action === 'deny'
+                            ? t('invitations.denying')
+                            : t('invitations.denyButton')}
+                        </Button>
+                        <Button
+                          size="sm"
+                          onClick={() => void onAccept(grant)}
+                          disabled={busy !== null}
+                        >
+                          {busy?.id === grant.id && busy.action === 'accept'
+                            ? t('invitations.accepting')
+                            : t('invitations.acceptButton')}
+                        </Button>
+                      </>
                     )}
                   </div>
                   {failure?.id === grant.id ? (
@@ -156,6 +191,8 @@ function mapError(error: unknown, t: TFunction): string {
   switch (error instanceof ApiError ? error.code : null) {
     case 'grant_expired':
       return t('invitations.errors.grantExpired')
+    case 'conflict':
+      return t('invitations.errors.conflict')
     case 'not_found':
       return t('invitations.errors.notFound')
     case 'forbidden':

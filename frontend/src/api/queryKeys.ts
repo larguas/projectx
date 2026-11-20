@@ -17,6 +17,8 @@ export const queryKeys = {
     all: ['users'] as const,
     /** Profil de l'utilisateur connecté (`GET /users/me/`). */
     me: () => [...queryKeys.users.all, 'me'] as const,
+    /** Recherche d'utilisateurs pour les invitations (`GET /users/search/?q=…`), `q` déjà trimmé. */
+    search: (q: string) => [...queryKeys.users.all, 'search', q] as const,
   },
   clients: {
     all: ['clients'] as const,

@@ -82,6 +82,17 @@ const COACH_MEMBERSHIP = membership({
   status: 'pending',
 })
 
+const NEW_MEMBER_ID = '33333333-3333-4333-8333-333333333333'
+const UNKNOWN_USER_ID = '66666666-6666-4666-8666-666666666666'
+
+/** Résultats de recherche d'utilisateurs (un compte sans nom affiché). */
+function userSearchResults() {
+  return [
+    { id: NEW_MEMBER_ID, display_name: 'Nadia Nageuse' },
+    { id: UNKNOWN_USER_ID, display_name: null },
+  ]
+}
+
 function paginated(results: object[]) {
   return { count: results.length, next: null, previous: null, results }
 }
@@ -361,5 +372,180 @@ describe('Équipes (F07)', () => {
     expect(await screen.findByRole('alert')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Réessayer' }))
     expect(await screen.findByRole('button', { name: /Équipe Alpha/ })).toBeInTheDocument()
+  })
+
+  it('ajout d’un membre : la recherche affiche les comptes et le rôle par défaut', async () => {
+    state.user = USER
+    let searchCalls = 0
+    server.use(
+      http.get(`${O}/api/v1/teams/`, () => HttpResponse.json(paginated([TEAM_ALPHA]))),
+      http.get(`${O}/api/v1/users/search/`, () => {
+        searchCalls += 1
+        return HttpResponse.json(userSearchResults())
+      }),
+    )
+    mockMembers()
+    const user = userEvent.setup()
+    renderPanel()
+
+    await screen.findByText('coach@demo.local')
+    await user.type(screen.getByLabelText('Rechercher un utilisateur'), 'nadia')
+
+    expect(await screen.findByRole('button', { name: 'Nadia Nageuse' })).toBeInTheDocument()
+    // Compte sans nom affiché : repli neutre.
+    expect(screen.getByRole('button', { name: 'Utilisateur' })).toBeInTheDocument()
+    expect(searchCalls).toBe(1)
+
+    await user.click(screen.getByRole('button', { name: 'Nadia Nageuse' }))
+    // Le rôle par défaut est « Sportif » ; « Coach » reste proposé.
+    expect(await screen.findByRole('radio', { name: 'Sportif' })).toBeChecked()
+    expect(screen.getByRole('radio', { name: 'Coach' })).not.toBeChecked()
+  })
+
+  it('ajout d’un membre : recherche sans résultat', async () => {
+    state.user = USER
+    server.use(
+      http.get(`${O}/api/v1/teams/`, () => HttpResponse.json(paginated([TEAM_ALPHA]))),
+      http.get(`${O}/api/v1/users/search/`, () => HttpResponse.json([])),
+    )
+    mockMembers()
+    const user = userEvent.setup()
+    renderPanel()
+
+    await screen.findByText('coach@demo.local')
+    await user.type(screen.getByLabelText('Rechercher un utilisateur'), 'zzz')
+
+    expect(
+      await screen.findByText('Aucun utilisateur ne correspond à cette recherche.'),
+    ).toBeInTheDocument()
+  })
+
+  it('ajout d’un membre : terme trop court, aucun appel de recherche', async () => {
+    state.user = USER
+    let searchCalls = 0
+    server.use(
+      http.get(`${O}/api/v1/teams/`, () => HttpResponse.json(paginated([TEAM_ALPHA]))),
+      http.get(`${O}/api/v1/users/search/`, () => {
+        searchCalls += 1
+        return HttpResponse.json([])
+      }),
+    )
+    mockMembers()
+    const user = userEvent.setup()
+    renderPanel()
+
+    await screen.findByText('coach@demo.local')
+    await user.type(screen.getByLabelText('Rechercher un utilisateur'), 'n')
+    // Le debounce (~300 ms) a eu le temps de se déclencher : rien ne part.
+    await new Promise((resolve) => setTimeout(resolve, 450))
+
+    expect(searchCalls).toBe(0)
+    expect(
+      screen.queryByText('Aucun utilisateur ne correspond à cette recherche.'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('ajout d’un membre : invitation avec le rôle choisi, rechargement des membres', async () => {
+    state.user = USER
+    let postedBody: Record<string, unknown> | null = null
+    server.use(
+      http.get(`${O}/api/v1/teams/`, () => HttpResponse.json(paginated([TEAM_ALPHA]))),
+      http.get(`${O}/api/v1/users/search/`, () => HttpResponse.json(userSearchResults())),
+      http.get(`${O}/api/v1/teams/${TEAM_ALPHA.id}/members/`, () => {
+        const base = [membership(), COACH_MEMBERSHIP]
+        if (postedBody === null) return HttpResponse.json(paginated(base))
+        return HttpResponse.json(
+          paginated([
+            ...base,
+            membership({
+              id: '55555555-5555-4555-8555-555555555555',
+              user_id: String(postedBody.user_id),
+              email: 'nadia@demo.local',
+              role: postedBody.role,
+              status: 'pending',
+            }),
+          ]),
+        )
+      }),
+      http.post(`${O}/api/v1/teams/${TEAM_ALPHA.id}/members/`, async ({ request }) => {
+        postedBody = (await request.json()) as Record<string, unknown>
+        return HttpResponse.json(
+          membership({
+            id: '55555555-5555-4555-8555-555555555555',
+            user_id: String(postedBody.user_id),
+            email: 'nadia@demo.local',
+            role: postedBody.role,
+            status: 'pending',
+          }),
+          { status: 201 },
+        )
+      }),
+    )
+    const user = userEvent.setup()
+    renderPanel()
+
+    await screen.findByText('coach@demo.local')
+    await user.type(screen.getByLabelText('Rechercher un utilisateur'), 'nadia')
+    await user.click(await screen.findByRole('button', { name: 'Nadia Nageuse' }))
+    // Le rôle par défaut « Sportif » est remplacé par « Coach ».
+    await user.click(screen.getByRole('radio', { name: 'Coach' }))
+    await user.click(screen.getByRole('button', { name: 'Inviter' }))
+
+    await waitFor(() => expect(postedBody).toEqual({ user_id: NEW_MEMBER_ID, role: 'coach' }))
+    // Invalidation : la liste des membres est rechargée avec le nouveau membre.
+    expect(await screen.findByText('nadia@demo.local')).toBeInTheDocument()
+  })
+
+  it('ajout d’un membre : invitation refusée (403), message dédié sans fuite brute', async () => {
+    state.user = USER
+    server.use(
+      http.get(`${O}/api/v1/teams/`, () => HttpResponse.json(paginated([TEAM_ALPHA]))),
+      http.get(`${O}/api/v1/users/search/`, () => HttpResponse.json(userSearchResults())),
+      http.post(`${O}/api/v1/teams/${TEAM_ALPHA.id}/members/`, () =>
+        HttpResponse.json(
+          { error: { code: 'forbidden', message: 'Accès refusé.' } },
+          { status: 403 },
+        ),
+      ),
+    )
+    mockMembers()
+    const user = userEvent.setup()
+    renderPanel()
+
+    await screen.findByText('coach@demo.local')
+    await user.type(screen.getByLabelText('Rechercher un utilisateur'), 'nadia')
+    await user.click(await screen.findByRole('button', { name: 'Nadia Nageuse' }))
+    await user.click(screen.getByRole('button', { name: 'Inviter' }))
+
+    expect(
+      await screen.findByText('Vous n’avez pas les droits pour effectuer cette action.'),
+    ).toBeInTheDocument()
+    // Le message brut du serveur n’apparaît jamais.
+    expect(screen.queryByText('Accès refusé.')).not.toBeInTheDocument()
+  })
+
+  it('ajout d’un membre : compte déjà membre (409), message dédié', async () => {
+    state.user = USER
+    server.use(
+      http.get(`${O}/api/v1/teams/`, () => HttpResponse.json(paginated([TEAM_ALPHA]))),
+      http.get(`${O}/api/v1/users/search/`, () => HttpResponse.json(userSearchResults())),
+      http.post(`${O}/api/v1/teams/${TEAM_ALPHA.id}/members/`, () =>
+        HttpResponse.json(
+          { error: { code: 'conflict', message: 'Already a member' } },
+          { status: 409 },
+        ),
+      ),
+    )
+    mockMembers()
+    const user = userEvent.setup()
+    renderPanel()
+
+    await screen.findByText('coach@demo.local')
+    await user.type(screen.getByLabelText('Rechercher un utilisateur'), 'nadia')
+    await user.click(await screen.findByRole('button', { name: 'Nadia Nageuse' }))
+    await user.click(screen.getByRole('button', { name: 'Inviter' }))
+
+    expect(await screen.findByText('Ce compte est déjà membre de l’équipe.')).toBeInTheDocument()
+    expect(screen.queryByText(/Already a member/)).not.toBeInTheDocument()
   })
 })

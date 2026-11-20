@@ -1117,9 +1117,14 @@ export const fr = {
         expiresAt: 'Expire le',
       },
       noExpiry: 'Sans limite de durée',
+      from: 'Invitation de {{name}}',
+      fromUnknown: 'Invitation reçue',
       acceptButton: 'Accepter',
       accepting: 'Acceptation en cours…',
       accepted: 'Invitation acceptée : ce sportif apparaît dans « Mes sportifs ».',
+      denyButton: 'Refuser',
+      denying: 'Refus en cours…',
+      denied: 'Invitation refusée.',
       expiredNote: 'Cette invitation a expiré et ne peut plus être acceptée.',
       emptyTitle: 'Aucune invitation pour le moment',
       emptyMessage:
@@ -1127,7 +1132,9 @@ export const fr = {
       errors: {
         grantExpired: 'Cette invitation a expiré. Demandez au sportif de créer un nouveau partage.',
         notFound: 'Cette invitation n’existe plus.',
-        forbidden: 'Vous ne pouvez pas accepter cette invitation.',
+        // Commun à l’acceptation et au refus : le libellé reste neutre.
+        forbidden: 'Vous ne pouvez pas traiter cette invitation.',
+        conflict: 'Cette invitation a déjà été traitée.',
       },
     },
     myAthletes: {
@@ -1191,7 +1198,20 @@ export const fr = {
         removing: 'Retrait en cours…',
         removed: 'Membre retiré.',
         emptyMembers: 'Aucun membre pour le moment.',
-        inviteNote: 'L’ajout de membres par invitation n’est pas encore disponible.',
+        // Affiché aux non-propriétaires : l'invitation est réservée au propriétaire.
+        inviteNote: 'Seul le propriétaire de l’équipe peut inviter des membres.',
+        addMemberTitle: 'Ajouter un membre',
+        searchLabel: 'Rechercher un utilisateur',
+        searchPlaceholder: 'Prénom, nom ou e-mail…',
+        searching: 'Recherche en cours…',
+        noResults: 'Aucun utilisateur ne correspond à cette recherche.',
+        searchError: 'La recherche a échoué. Réessayez.',
+        unknownUser: 'Utilisateur',
+        roleLabel: 'Rôle',
+        inviteButton: 'Inviter',
+        inviting: 'Invitation en cours…',
+        invited: '{{name}} a été invité(e) dans l’équipe.',
+        inviteConflict: 'Ce compte est déjà membre de l’équipe.',
       },
     },
     devices: {

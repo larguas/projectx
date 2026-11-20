@@ -7,6 +7,8 @@ type PaginatedTeamList = components['schemas']['PaginatedTeamList']
 type PaginatedTeamMembershipList = components['schemas']['PaginatedTeamMembershipList']
 type MembershipRole = components['schemas']['TeamMembershipRoleEnum']
 type MembershipStatus = components['schemas']['TeamMembershipStatusEnum']
+type UserSearchResult = components['schemas']['UserSearchResult']
+type InviteMemberRole = components['schemas']['InviteMemberRoleEnum']
 
 /** Corps de création d'équipe (`CreateTeamSerializer` : `name`, min 2). */
 export interface CreateTeamInput {
@@ -16,16 +18,8 @@ export interface CreateTeamInput {
 /** Corps de mise à jour partielle (`PatchedTeamRequest`). */
 export type UpdateTeamInput = components['schemas']['PatchedTeamRequest']
 
-/**
- * Invitation d'un membre par le propriétaire. Le client généré n'expose pas ce
- * sérialiseur (`requestBody?: never` — à corriger côté backend) ; la forme est
- * celle de `InviteMemberSerializer`. `user_id` doit désigner un utilisateur
- * existant (aucun endpoint de recherche d'utilisateur côté API).
- */
-export interface InviteMemberInput {
-  user_id: string
-  role: Exclude<MembershipRole, 'owner'>
-}
+/** Corps d'invitation d'un membre (`InviteMemberRequest`, documenté dans le schéma généré). */
+export type InviteMemberInput = components['schemas']['InviteMemberRequest']
 
 type ApiResult<TData> = { data?: TData; error?: unknown; response: Response }
 
@@ -95,16 +89,23 @@ export function listTeamMembers(
 }
 
 /**
+ * Recherche d'utilisateurs pour les invitations (authentifié) : `q` minimum
+ * 2 caractères, insensible à la casse sur prénom/nom/email. Liste plate
+ * plafonnée à 20 ; l'e-mail n'est jamais renvoyé. Erreur stable : `invalid_query` (400).
+ */
+export function searchUsers(q: string): Promise<UserSearchResult[]> {
+  return call(() => api.GET('/api/v1/users/search/', { params: { query: { q } } }))
+}
+
+/**
  * Invite un membre (propriétaire uniquement) : crée une adhésion `pending`.
  * Erreurs stables : `forbidden` (403), `conflict` (409, déjà membre).
  */
 export function addTeamMember(teamId: string, input: InviteMemberInput): Promise<TeamMembership> {
   return call(() =>
-    // Le client généré déclare `requestBody?: never` pour cette opération
-    // (à corriger côté backend) : on caste pour transmettre le corps typé.
     api.POST('/api/v1/teams/{team_id}/members/', {
       params: { path: { team_id: teamId } },
-      body: input as never,
+      body: input,
     }),
   )
 }
@@ -118,4 +119,11 @@ export function removeTeamMember(teamId: string, userId: string): Promise<void> 
   )
 }
 
-export type { Team, TeamMembership, MembershipRole, MembershipStatus }
+export type {
+  Team,
+  TeamMembership,
+  MembershipRole,
+  MembershipStatus,
+  UserSearchResult,
+  InviteMemberRole,
+}

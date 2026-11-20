@@ -14,6 +14,7 @@ const {
   listTeamMembers,
   listTeams,
   removeTeamMember,
+  searchUsers,
   updateTeam,
 } = await import('./teamApi')
 
@@ -166,7 +167,7 @@ describe('teamApi (F07)', () => {
     expect(filtered.results[0]).toMatchObject({ email: 'coach@demo.local', status: 'pending' })
   })
 
-  it('invite un membre avec le corps typé (requestBody?: never côté schéma)', async () => {
+  it('invite un membre avec le corps typé (InviteMemberRequest)', async () => {
     server.use(
       http.post(`${O}/api/v1/teams/:team_id/members/`, async ({ request }) => {
         const body = (await request.json()) as Record<string, unknown>
@@ -178,6 +179,81 @@ describe('teamApi (F07)', () => {
     const membership = await addTeamMember(TEAM_ID, INVITE_INPUT)
 
     expect(membership.status).toBe('pending')
+  })
+
+  it('propage `forbidden` (403) à l’invitation quand on n’est pas propriétaire', async () => {
+    server.use(
+      http.post(`${O}/api/v1/teams/:team_id/members/`, () =>
+        HttpResponse.json(
+          { error: { code: 'forbidden', message: 'Accès refusé.' } },
+          { status: 403 },
+        ),
+      ),
+    )
+
+    await expect(addTeamMember(TEAM_ID, INVITE_INPUT)).rejects.toMatchObject({
+      status: 403,
+      code: 'forbidden',
+    })
+  })
+
+  it('propage `conflict` (409) à l’invitation d’un membre déjà présent', async () => {
+    server.use(
+      http.post(`${O}/api/v1/teams/:team_id/members/`, () =>
+        HttpResponse.json(
+          { error: { code: 'conflict', message: 'Déjà membre.' } },
+          { status: 409 },
+        ),
+      ),
+    )
+
+    await expect(addTeamMember(TEAM_ID, INVITE_INPUT)).rejects.toMatchObject({
+      status: 409,
+      code: 'conflict',
+    })
+  })
+
+  it('recherche des utilisateurs (GET /users/search/?q=…)', async () => {
+    server.use(
+      http.get(`${O}/api/v1/users/search/`, ({ request }) => {
+        const url = new URL(request.url)
+        expect(url.pathname).toBe('/api/v1/users/search/')
+        expect(url.searchParams.get('q')).toBe('marie')
+        return HttpResponse.json([
+          { id: COACH_USER_ID, display_name: 'Marie Dupont' },
+          { id: '33333333-3333-4333-8333-333333333333', display_name: null },
+        ])
+      }),
+    )
+
+    const results = await searchUsers('marie')
+
+    expect(results).toHaveLength(2)
+    expect(results[0]).toEqual({ id: COACH_USER_ID, display_name: 'Marie Dupont' })
+    // L'e-mail n'est jamais renvoyé par le backend.
+    expect(results[0]).not.toHaveProperty('email')
+  })
+
+  it('recherche : liste vide quand aucun compte ne correspond', async () => {
+    server.use(http.get(`${O}/api/v1/users/search/`, () => HttpResponse.json([])))
+
+    await expect(searchUsers('zzz')).resolves.toEqual([])
+  })
+
+  it('recherche : propage `invalid_query` (400) pour un terme trop court', async () => {
+    server.use(
+      http.get(`${O}/api/v1/users/search/`, () =>
+        HttpResponse.json(
+          { error: { code: 'invalid_query', message: 'q must be at least 2 characters.' } },
+          { status: 400 },
+        ),
+      ),
+    )
+
+    await expect(searchUsers('a')).rejects.toMatchObject({
+      status: 400,
+      code: 'invalid_query',
+    })
   })
 
   it('retire un membre (DELETE /members/{user_id}/, 204)', async () => {

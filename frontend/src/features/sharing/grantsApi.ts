@@ -9,22 +9,8 @@ type GrantStatus = components['schemas']['AccessGrantStatusEnum']
 /** AccessGrant avec `scopes` typés (le backend envoie une liste de chaînes ; le schéma déclare `unknown`). */
 export type Grant = Omit<AccessGrant, 'scopes'> & { scopes: string[] }
 
-/**
- * Corps de création d'un partage. Le client généré n'expose pas ce sérialiseur
- * (`requestBody?: never` — à corriger côté backend) : la forme est donc définie
- * ici, en phase avec `CreateGrantSerializer` (backend).
- */
-export interface CreateGrantInput {
-  /** ID du profil sportif concerné (propre profil). */
-  athlete: string
-  grantee_type: GranteeType
-  /** ID du profil coach (annuaire) ou de l'équipe. */
-  grantee_id: string
-  /** Au moins un scope ; voir `ACCESS_SCOPES`. */
-  scopes: string[]
-  /** Date d'expiration optionnelle (ISO date-time) ; null = sans expiration. */
-  expires_at?: string | null
-}
+/** Corps de création d'un partage (`CreateGrantRequest`, documenté dans le schéma généré). */
+export type CreateGrantInput = components['schemas']['CreateGrantRequest']
 
 type ApiResult<TData> = { data?: TData; error?: unknown; response: Response }
 
@@ -63,17 +49,20 @@ export function listGrants(page = 1): Promise<GrantListPage> {
  * `invalid_scope` / `invalid_grantee` / `invalid_expiry` (400).
  */
 export function createGrant(input: CreateGrantInput): Promise<Grant> {
-  return call(() =>
-    // Le client généré déclare `requestBody?: never` pour cette opération
-    // (à corriger côté backend) : on caste pour transmettre le corps typé.
-    api.POST('/api/v1/access-grants/', { body: input as never }),
-  ).then(withScopes)
+  return call(() => api.POST('/api/v1/access-grants/', { body: input })).then(withScopes)
 }
 
-/** Le coach bénéficiaire accepte un partage `pending` (e-mail vérifié). Erreurs stables : `forbidden` (403), `grant_expired` (410). */
+/** Le coach bénéficiaire accepte un partage `pending` (e-mail vérifié). Erreurs stables : `forbidden` (403), `grant_expired` (410), `conflict` (409, déjà traité). */
 export function acceptGrant(grantId: string): Promise<Grant> {
   return call(() =>
     api.POST('/api/v1/access-grants/{id}/accept/', { params: { path: { id: grantId } } }),
+  ).then(withScopes)
+}
+
+/** Le coach bénéficiaire refuse un partage `pending` (e-mail vérifié). Erreurs stables : `forbidden` (403), `not_found` (404), `grant_expired` (410), `conflict` (409, déjà traité). */
+export function denyGrant(grantId: string): Promise<Grant> {
+  return call(() =>
+    api.POST('/api/v1/access-grants/{id}/deny/', { params: { path: { id: grantId } } }),
   ).then(withScopes)
 }
 
