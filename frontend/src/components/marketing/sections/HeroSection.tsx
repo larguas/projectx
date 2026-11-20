@@ -9,14 +9,16 @@ import { env } from '@/lib/env'
 /**
  * Plans du montage hero (F04) : photos traitées dans la même famille visuelle
  * (noir et blanc, contraste renforcé) pour former un tout unique et garantir la
- * lisibilité du texte posé dessus. Ordre = récit d'une course : position →
- * explosion → puissance → force. Décoratif : `alt=""`.
+ * lisibilité du texte posé dessus. Ordre = arc d'entraînement : force
+ * (deadlift) → départ (course) → vitesse (sprint urbain) → puissance
+ * fonctionnelle (traction). Le 1er plan sert aussi d'état statique
+ * `prefers-reduced-motion` et de capture e2e. Décoratif : `alt=""`.
  */
 const SLIDES = [
-  '/photos/hero-race-start.webp',
-  '/photos/hero-sprint.webp',
   '/photos/hero-deadlift.webp',
-  '/photos/hero-effort.webp',
+  '/photos/hero-race-start.webp',
+  '/photos/hero-run.webp',
+  '/photos/hero-pullup.webp',
 ] as const
 
 /**
