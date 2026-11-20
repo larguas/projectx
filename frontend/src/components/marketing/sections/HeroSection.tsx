@@ -7,8 +7,6 @@ import { prefersReducedMotion, Reveal } from '@/components/motion/Reveal'
 import { Button } from '@/components/ui/button'
 import { env } from '@/lib/env'
 
-import { EmgCurve } from '../EmgCurve'
-
 /**
  * Hero (F04) : photo plein cadre en noir et blanc, parallaxe discrète au
  * défilement, titre avec mot-clé en dégradé. La photo dépasse le cadre de la
@@ -106,11 +104,6 @@ export function HeroSection() {
                 <Link to="/login?next=/">{t('marketing.hero.ctaLogin')}</Link>
               </Button>
             </div>
-          </Reveal>
-
-          {/* Signature EMG : la courbe se dessine sous l'appel à l'action. */}
-          <Reveal delay={320} className="w-full max-w-md lg:mx-0">
-            <EmgCurve seed={7} strokeClassName="stroke-inverse-accent" className="opacity-40" />
           </Reveal>
         </div>
       </div>
