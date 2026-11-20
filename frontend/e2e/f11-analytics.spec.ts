@@ -3,12 +3,16 @@ import { expect, test, type Page } from '@playwright/test'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 
-// F11 : onglet « Analyse » contre le VRAI backend. La feature 09 (analytics) est
-// absente du contrat OpenAPI : l'onglet affiche un état honnête « bientôt
-// disponible », sans aucune donnée inventée (voir docs/MOCKS.md). Ce spec vérifie
-// cet état sur une séance réelle, idempotente par marqueur `notes` stable (les
-// séances sont permanentes — pas de DELETE sur /sessions/ — et chaque run la
-// retrouve). Captures desktop 1440 px / mobile 390 px, thème clair et sombre.
+// F11 : onglet « Analyse » contre le VRAI backend. Les endpoints de la feature 09
+// existent désormais dans le contrat OpenAPI (`GET /sessions/{id}/analytics/`,
+// `…/analytics/runs/` + relance) et répondent en local, mais AUCUNE séance de
+// démonstration n'a de run d'analyse (le simulateur F07/F08 n'est pas implémenté)
+// : l'onglet reste un placeholder honnête « bientôt disponible », sans aucune
+// donnée inventée (voir docs/MOCKS.md). Ce spec vérifie cet état sur une séance
+// réelle, idempotente par marqueur `notes` stable. `DELETE /sessions/{id}/` existe
+// désormais dans le contrat mais est volontairement non utilisé : on garde un jeu
+// de données stable entre les runs. Captures desktop 1440 px / mobile 390 px,
+// thème clair et sombre.
 const OUT_DIR = join('.dev', 'screenshots')
 const API = 'http://127.0.0.1:8000'
 
@@ -142,22 +146,6 @@ async function listAllSessions(token: string): Promise<Array<Record<string, unkn
 }
 
 /**
- * Séances avec leur `notes` : le sérialiseur de LISTE ne l'expose pas (écart à
- * signaler côté backend), seule la ressource détail la renvoie. On parcourt la
- * liste puis on charge chaque détail — indispensable à la recherche par
- * marqueur idempotent.
- */
-async function listSessionsWithNotes(token: string): Promise<Array<Record<string, unknown>>> {
-  const rows = await listAllSessions(token)
-  return Promise.all(
-    rows.map(async (row) => {
-      const detail = await apiFetch(token, 'GET', `/api/v1/sessions/${String(row.id)}/`)
-      return detail.status === 200 ? detail.body : row
-    }),
-  )
-}
-
-/**
  * Séance idempotente : si une séance porte déjà le marqueur dans `notes`, elle
  * est réutilisée ; sinon elle est créée. Les séances étant permanentes, c'est
  * le seul moyen de garder un jeu de données stable entre les runs.
@@ -190,9 +178,9 @@ test.describe('F11 : analyse de séance (vrai backend)', () => {
     expect(self?.id).toBeTruthy()
     refs.athleteId = String(self!.id)
 
-    // Séance dédiée F11 : entraînement sans placement, aucune analyse n'existe
-    // (feature 09 absente) — l'onglet doit afficher l'état honnête.
-    const all = await listSessionsWithNotes(access)
+    // Séance dédiée F11 : entraînement sans placement, aucun run d'analyse
+    // n'existe sur les données de démo — l'onglet doit afficher l'état honnête.
+    const all = await listAllSessions(access)
     refs.sessionId = String(
       (
         await ensureSession(access, all, MARKER_F11, {
@@ -206,7 +194,7 @@ test.describe('F11 : analyse de séance (vrai backend)', () => {
     console.log(`[f11] séance=${refs.sessionId.slice(0, 8)}`)
   })
 
-  test('onglet Analyse : état honnête tant que la feature 09 est absente du contrat', async ({
+  test('onglet Analyse : placeholder honnête (endpoints au contrat, aucun run de démo)', async ({
     page,
   }) => {
     await seedSession(page, DEMO_ATHLETE)

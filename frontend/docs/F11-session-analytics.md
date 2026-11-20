@@ -31,7 +31,7 @@ Visualiseur de signaux (F12), comparaisons (F14), insights (F15).
 - [ ] États : analyse en cours (squelettes + progression), échec, séance sans données.
 - [x] Captures Playwright.
 
-> **État au 17/11/2026** : la feature 09 backend est absente du contrat OpenAPI — l'onglet « Analyse » affiche un état honnête (voir `MOCKS.md`), vérifié contre le vrai backend (`e2e/f11-analytics.spec.ts`). La fondation d'affichage (types provisoires, catalogue d'indicateurs, formatage, i18n fr/en) et les clés de requêtes sont prêtes dans `src/features/analytics/` ; hooks, composants et états de données seront branchés dès que la feature 09 existe.
+> **État au 21/11/2026** : les endpoints de la feature 09 sont désormais dans le contrat OpenAPI et répondent en local (404 tant qu'aucun run n'existe), mais aucune séance de démonstration n'a de run d'analyse — le simulateur (F07/F08) n'est pas implémenté. L'onglet « Analyse » reste un placeholder honnête (voir `MOCKS.md`), vérifié contre le vrai backend (`e2e/f11-analytics.spec.ts`). La fondation d'affichage (types provisoires, catalogue d'indicateurs, formatage, i18n fr/en) et les clés de requêtes sont prêtes dans `src/features/analytics/` ; hooks, composants et états de données seront branchés dès qu'une séance analysée sera disponible.
 
 ## Tests
 - Run réussi, en cours, échoué ; run précédent sélectionné ; run épinglé.

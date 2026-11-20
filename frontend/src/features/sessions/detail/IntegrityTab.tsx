@@ -4,9 +4,10 @@ import { useTranslation } from 'react-i18next'
 import { FeaturePlaceholder } from '@/components/FeaturePlaceholder'
 
 /**
- * Onglet « Intégrité des données » (F10) : les statistiques d'ingestion par
- * appareil (`GET /sessions/{id}/ingestion/`, feature 07 backend) ne sont pas
- * encore exposées par l'API — emplacement prêt, aucune donnée inventée.
+ * Onglet « Intégrité des données » (F10) : `GET /sessions/{id}/ingestion/` est
+ * désormais dans le contrat OpenAPI et répond en local, mais le branchement de
+ * la vue (flux par appareil, séquences manquantes) reste une tâche séparée —
+ * emplacement prêt, aucune donnée inventée.
  */
 export function IntegrityTab() {
   const { t } = useTranslation()

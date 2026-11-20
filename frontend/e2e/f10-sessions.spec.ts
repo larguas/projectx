@@ -5,8 +5,9 @@ import { join } from 'node:path'
 
 // F10 : séances — liste et détail contre le VRAI backend. Le seed de démo ne
 // crée pas de séance pour le sportif démo : le spec en crée quatre à marqueurs
-// `notes` stables (les séances sont permanentes — pas de DELETE sur
-// /sessions/ — et chaque run les retrouve et les réutilise) :
+// `notes` stables, retrouvés par chaque run (DELETE /sessions/{id}/ existe
+// mais n'est pas utilisé ici : les parcours A/B/C sont étatiques d'un run à
+// l'autre et un jeu de données stable est plus simple à maintenir) :
 //   A  entraînement + placement          → actions d'état (démarrer puis
 //      terminer) et CRUD des annotations (ajout, édition, suppression) ;
 //   B  entraînement sans placement       → annulation, badge « Non déclaré »,
@@ -184,25 +185,12 @@ async function listAllSessions(token: string): Promise<Array<Record<string, unkn
 }
 
 /**
- * Séances avec leur `notes` : le sérialiseur de LISTE ne l'expose pas (écart à
- * signaler côté backend), seule la ressource détail la renvoie. On parcourt la
- * liste puis on charge chaque détail — indispensable à la recherche par
- * marqueur idempotent.
- */
-async function listSessionsWithNotes(token: string): Promise<Array<Record<string, unknown>>> {
-  const rows = await listAllSessions(token)
-  return Promise.all(
-    rows.map(async (row) => {
-      const detail = await apiFetch(token, 'GET', `/api/v1/sessions/${String(row.id)}/`)
-      return detail.status === 200 ? detail.body : row
-    }),
-  )
-}
-
-/**
  * Séance idempotente : si une séance porte déjà le marqueur dans `notes`, elle
  * est réutilisée ; sinon elle est créée. Les séances étant permanentes, c'est
- * le seul moyen de garder un jeu de données stable entre les runs.
+ * le seul moyen de garder un jeu de données stable entre les runs. Le
+ * sérialiseur de liste expose maintenant `notes` (corrigé côté backend) : la
+ * recherche par marqueur se fait directement sur la liste, sans charger chaque
+ * détail.
  */
 async function ensureSession(
   token: string,
@@ -285,9 +273,9 @@ test.describe('F10 : séances (vrai backend)', () => {
       expect(channels.status).toBe(200)
     }
 
-    // Séances A–D : création idempotente via les marqueurs `notes` (détails —
-    // la liste ne renvoie pas `notes`).
-    const all = await listSessionsWithNotes(access)
+    // Séances A–D : création idempotente via les marqueurs `notes` (exposés
+    // directement par le sérialiseur de liste).
+    const all = await listAllSessions(access)
     refs.sessionIdA = String(
       (
         await ensureSession(access, all, MARKER_A, {
@@ -609,8 +597,8 @@ test.describe('F10 : séances (vrai backend)', () => {
           })
           .toBe(String(Number(countBefore) + 1))
 
-        // Marqueur vérifié via les détails (la liste ne renvoie pas `notes`).
-        const all = await listSessionsWithNotes(access)
+        // Marqueur vérifié directement sur la liste (`notes` exposés).
+        const all = await listAllSessions(access)
         const created = all.find(
           (row) => typeof row.notes === 'string' && row.notes.includes(MARKER_UI),
         )
