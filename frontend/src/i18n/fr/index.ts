@@ -499,6 +499,9 @@ export const fr = {
           '{{app}} relie un capteur léger à votre Mac : l’activité de vos muscles et la dynamique de vos mouvements, analysées en ligne. Des repères objectifs pour chaque séance.',
         ctaStart: 'Commencer',
         ctaLogin: 'Se connecter',
+        // Points cliquables du montage photo : libellés lecteur d’écran.
+        slideLabel: 'Afficher le plan {{index}}',
+        slidesLabel: 'Plans du visuel d’accueil',
       },
       howItWorks: {
         title: 'Comment ça marche',

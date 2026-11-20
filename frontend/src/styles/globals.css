@@ -215,12 +215,13 @@
   }
 
   /* ——— Hero : montage de quatre photos en fondu croisé + zoom lent (F04). ———
-     Chaque plan dure 6 s (cycle de 24 s) ; le fondu croisé de 2 s est centré
-     sur la frontière entre deux plans (somme des opacités = 1, jamais de
-     creux sombre). Le zoom « Ken Burns » parcourt toute la fenêtre du plan
-     (enfoncement 1 → 1.06 ou retrait 1.06 → 1, alternés). L'état de base est
-     le premier plan, statique : sous `prefers-reduced-motion`, aucune
-     animation n'est déclarée et la première photo reste visible seule. */
+     Le plan actif est piloté par React (classe `is-active`, cf. HeroSection) :
+     auto-défilement toutes les 6 s, points cliquables pour sauter à un plan.
+     Fondu = transition d'opacité (--duration-hero) ; zoom « Ken Burns » =
+     animation de 6 s sur le plan actif (enfoncement/retrait alternés selon la
+     parité). L'état de base montre le premier plan seul ; sous
+     `prefers-reduced-motion`, aucune animation n'est déclarée et le bloc
+     global reduce ramène les transitions à ~0 → bascule instantanée. */
   .hero-slide {
     position: absolute;
     inset: 0;
@@ -228,223 +229,55 @@
     height: 100%;
     object-fit: cover;
     opacity: 0;
+    transition: opacity var(--duration-hero) var(--ease-soft);
   }
 
-  .hero-slide:first-child {
+  .hero-slide.is-active {
     opacity: 1;
   }
 
-  /* Indicateurs du plan en cours (décoratifs) : même repli que les plans. */
+  /* Points (boutons cliquables) : atténués hors du plan actif, allumés dessus. */
   .hero-dot {
     opacity: 0.35;
+    transition: opacity var(--duration-fast) var(--ease-soft);
   }
 
-  .hero-dot:first-child {
+  .hero-dot.is-active {
     opacity: 1;
   }
 
   @media (prefers-reduced-motion: no-preference) {
     .hero-slide {
-      animation-duration: 24s;
-      animation-timing-function: linear;
-      animation-iteration-count: infinite;
       will-change: opacity, transform;
     }
 
-    /* Pourcentages = temps absolus du cycle de 24 s (1 s ≈ 4.1667 %). */
-    .hero-slide:nth-child(1) {
-      animation-name: hero-slide-a;
+    /* Zoom lent sur toute la fenêtre du plan actif (même rythme qu'avant :
+       scale 1 ↔ 1.06), retiré quand le plan perd `is-active`. */
+    .hero-slide.is-active {
+      animation: hero-zoom-in 6s linear forwards;
     }
 
-    .hero-slide:nth-child(2) {
-      animation-name: hero-slide-b;
-    }
-
-    .hero-slide:nth-child(3) {
-      animation-name: hero-slide-c;
-    }
-
-    .hero-slide:nth-child(4) {
-      animation-name: hero-slide-d;
-    }
-
-    .hero-dot {
-      animation-duration: 24s;
-      animation-timing-function: linear;
-      animation-iteration-count: infinite;
-    }
-
-    .hero-dot:nth-child(1) {
-      animation-name: hero-dot-a;
-    }
-
-    .hero-dot:nth-child(2) {
-      animation-name: hero-dot-b;
-    }
-
-    .hero-dot:nth-child(3) {
-      animation-name: hero-dot-c;
-    }
-
-    .hero-dot:nth-child(4) {
-      animation-name: hero-dot-d;
+    /* Alternance enfoncement/retrait selon la parité du plan. */
+    .hero-slide:nth-child(even).is-active {
+      animation-name: hero-zoom-out;
     }
   }
 
-  @keyframes hero-slide-a {
-    0% {
-      opacity: 0.5;
-      transform: scale(1.0075);
-    }
-    4.1667% {
-      opacity: 1;
-      transform: scale(1.015);
-    }
-    20.8333% {
-      opacity: 1;
-      transform: scale(1.045);
-    }
-    29.1667%,
-    100% {
-      opacity: 0;
-      transform: scale(1.06);
-    }
-  }
-
-  @keyframes hero-slide-b {
-    0%,
-    20.8333% {
-      opacity: 0;
-      transform: scale(1.06);
-    }
-    29.1667% {
-      opacity: 1;
-      transform: scale(1.045);
-    }
-    45.8333% {
-      opacity: 1;
-      transform: scale(1.015);
-    }
-    54.1667%,
-    100% {
-      opacity: 0;
+  @keyframes hero-zoom-in {
+    from {
       transform: scale(1);
     }
-  }
-
-  @keyframes hero-slide-c {
-    0%,
-    45.8333% {
-      opacity: 0;
-      transform: scale(1);
-    }
-    54.1667% {
-      opacity: 1;
-      transform: scale(1.015);
-    }
-    70.8333% {
-      opacity: 1;
-      transform: scale(1.045);
-    }
-    79.1667%,
-    100% {
-      opacity: 0;
+    to {
       transform: scale(1.06);
     }
   }
 
-  @keyframes hero-slide-d {
-    0% {
-      opacity: 0.5;
-      transform: scale(1.0075);
-    }
-    4.1667% {
-      opacity: 0;
-      transform: scale(1);
-    }
-    70.8333% {
-      opacity: 0;
+  @keyframes hero-zoom-out {
+    from {
       transform: scale(1.06);
     }
-    79.1667% {
-      opacity: 1;
-      transform: scale(1.045);
-    }
-    95.8333% {
-      opacity: 1;
-      transform: scale(1.015);
-    }
-    100% {
-      opacity: 0.5;
-      transform: scale(1.0075);
-    }
-  }
-
-  /* Les points suivent leur plan : allumés pendant la fenêtre du plan,
-     atténués sur les secondes de part et d'autre (pas de saut à l'enchaînement). */
-  @keyframes hero-dot-a {
-    0% {
-      opacity: 0.35;
-    }
-    4.1667% {
-      opacity: 1;
-    }
-    20.8333% {
-      opacity: 1;
-    }
-    25%,
-    100% {
-      opacity: 0.35;
-    }
-  }
-
-  @keyframes hero-dot-b {
-    0%,
-    20.8333% {
-      opacity: 0.35;
-    }
-    29.1667% {
-      opacity: 1;
-    }
-    45.8333% {
-      opacity: 1;
-    }
-    50%,
-    100% {
-      opacity: 0.35;
-    }
-  }
-
-  @keyframes hero-dot-c {
-    0%,
-    45.8333% {
-      opacity: 0.35;
-    }
-    54.1667% {
-      opacity: 1;
-    }
-    70.8333% {
-      opacity: 1;
-    }
-    75%,
-    100% {
-      opacity: 0.35;
-    }
-  }
-
-  @keyframes hero-dot-d {
-    0%,
-    70.8333% {
-      opacity: 0.35;
-    }
-    79.1667% {
-      opacity: 1;
-    }
-    95.8333% {
-      opacity: 1;
-    }
-    100% {
-      opacity: 0.35;
+    to {
+      transform: scale(1);
     }
   }
 

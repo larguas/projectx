@@ -1,9 +1,12 @@
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { ArrowRight } from 'lucide-react'
 
 import { Reveal } from '@/components/motion/Reveal'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { env } from '@/lib/env'
 
 /**
@@ -24,11 +27,24 @@ const SLIDES = [
 /**
  * Hero (F04) : montage de quatre photos en fondu croisé avec zoom lent alterné
  * (Ken Burns), 6 s par plan — cf. `.hero-slide` / `.hero-dot` dans globals.css.
- * Tout est piloté en CSS : premier plan statique sous `prefers-reduced-motion`,
- * indicateurs synchronisés sans aucun timer JavaScript.
+ * Le plan actif est piloté par React (`active`) : auto-défilement via un timer
+ * unique de 6 s, réarmé à chaque clic sur un point ; les points sont de vrais
+ * boutons cliquables (clavier + lecteur d'écran). Sous `prefers-reduced-motion`
+ * : pas d'auto-défilement (premier plan statique), les clics basculent le plan
+ * instantanément.
  */
 export function HeroSection() {
   const { t } = useTranslation()
+  const [active, setActive] = useState(0)
+  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
+
+  // Auto-défilement : un seul timer de 6 s qui repart à chaque changement de
+  // plan (dépendance `active`) ; désactivé sous `prefers-reduced-motion`.
+  useEffect(() => {
+    if (reducedMotion) return
+    const timer = setTimeout(() => setActive((active + 1) % SLIDES.length), 6000)
+    return () => clearTimeout(timer)
+  }, [active, reducedMotion])
 
   return (
     <section
@@ -47,7 +63,7 @@ export function HeroSection() {
             loading={index === 0 ? 'eager' : 'lazy'}
             fetchPriority={index === 0 ? 'high' : 'auto'}
             decoding="async"
-            className="hero-slide"
+            className={cn('hero-slide', index === active && 'is-active')}
           />
         ))}
       </div>
@@ -99,13 +115,30 @@ export function HeroSection() {
         </div>
       </div>
 
-      {/* Indicateurs du plan en cours (décoratifs, synchronisés en CSS). */}
+      {/* Indicateurs du plan en cours : boutons cliquables (clavier + lecteur
+          d'écran) ; le point actif suit l'état `active`. */}
       <div
-        aria-hidden="true"
+        role="group"
+        aria-label={t('marketing.hero.slidesLabel')}
         className="absolute inset-x-0 bottom-5 z-10 flex justify-center gap-2"
       >
-        {SLIDES.map((src) => (
-          <span key={src} className="hero-dot size-1.5 rounded-full bg-inverse-foreground" />
+        {SLIDES.map((src, index) => (
+          <button
+            key={src}
+            type="button"
+            onClick={() => setActive(index)}
+            aria-label={t('marketing.hero.slideLabel', { index: index + 1 })}
+            aria-current={index === active ? 'true' : undefined}
+            className={cn(
+              'hero-dot group flex size-5 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              index === active && 'is-active',
+            )}
+          >
+            <span
+              aria-hidden="true"
+              className="block size-1.5 rounded-full bg-inverse-foreground transition-transform duration-(--duration-fast) ease-(--ease-soft) group-hover:scale-125 group-focus-visible:scale-125"
+            />
+          </button>
         ))}
       </div>
     </section>

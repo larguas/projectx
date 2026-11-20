@@ -491,6 +491,9 @@ export const en: { translation: Translation } = {
           '{{app}} connects a lightweight sensor to your Mac: muscle activity and movement dynamics, analyzed online. Objective reference points for every session.',
         ctaStart: 'Get started',
         ctaLogin: 'Log in',
+        // Clickable dots of the photo montage: screen-reader labels.
+        slideLabel: 'Show slide {{index}}',
+        slidesLabel: 'Hero background slides',
       },
       howItWorks: {
         title: 'How it works',
