@@ -517,6 +517,25 @@ export const en: { translation: Translation } = {
         progressText: 'Your indicators build up session after session to reveal trends.',
         sharingTitle: 'Controlled sharing',
         sharingText: 'Give your coach access the way you want: explicit and revocable.',
+        // Bento visual hover/focus details (F04): concrete product facts, example
+        // values always marked "e.g.", never % MVC or medical interpretation;
+        // fatigue is an indirect indicator only.
+        detailLabel: 'Details: {{metric}}',
+        emgDetailLine1: 'One channel per muscle, tracked in real time.',
+        emgDetailLine2: 'Activity peaks are visible on the curve.',
+        emgDetailStat: 'e.g. peak on the left channel.',
+        imuDetailLine1: 'Movement dynamics, synced with the EMG.',
+        imuDetailLine2: 'Trajectory tracked by the sensor, no camera.',
+        imuDetailStat: 'e.g. speed at the end of the movement.',
+        chartsDetailLine1: 'Zoom into any moment of your session.',
+        chartsDetailLine2: 'Two periods compared side by side.',
+        chartsDetailStat: 'e.g. week 4 vs week 8.',
+        progressDetailLine1: 'Every session adds points to the curves.',
+        progressDetailLine2: 'Fatigue: an indirect indicator, not a measure.',
+        progressDetailStat: 'e.g. load trending up over 6 weeks.',
+        sharingDetailLine1: 'Every access granted is an explicit decision.',
+        sharingDetailLine2: 'Revocable in one click, at any time.',
+        sharingDetailStat: 'e.g. 3 sessions shared with your coach.',
       },
       audiences: {
         title: 'Built for athletes and coaches alike',
