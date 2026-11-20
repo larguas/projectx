@@ -1,7 +1,7 @@
 import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
-import { EmgCurve } from './EmgCurve'
+import { buildEmgSamples, EmgCurve } from './EmgCurve'
 
 describe('EmgCurve (visuel décoratif F04)', () => {
   it('est purement décorative : svg aria-hidden, aucun rôle', () => {
@@ -48,5 +48,26 @@ describe('EmgCurve (visuel décoratif F04)', () => {
     // Le premier point du tracé (x=0) doit être ramenée sur la ligne de base.
     const line = container.querySelectorAll('path')[1].getAttribute('d') ?? ''
     expect(line).toMatch(/^M 0 90\.0 /)
+  })
+})
+
+describe('buildEmgSamples (source unique du réticule bento, F04)', () => {
+  it('est déterministe pour une même graine', () => {
+    expect(buildEmgSamples(3)).toEqual(buildEmgSamples(3))
+  })
+
+  it('renvoie un signal différent pour une autre graine', () => {
+    expect(buildEmgSamples(3)).not.toEqual(buildEmgSamples(4))
+  })
+
+  it('bornes : x dans le viewBox du signal, activity ∈ [0, 1]', () => {
+    const samples = buildEmgSamples(42)
+    expect(samples.length).toBeGreaterThan(0)
+    for (const sample of samples) {
+      expect(sample.x).toBeGreaterThanOrEqual(0)
+      expect(sample.x).toBeLessThanOrEqual(720)
+      expect(sample.activity).toBeGreaterThanOrEqual(0)
+      expect(sample.activity).toBeLessThanOrEqual(1)
+    }
   })
 })

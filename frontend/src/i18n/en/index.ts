@@ -539,6 +539,15 @@ export const en: { translation: Translation } = {
         sharingDetailLine1: 'Every access granted is an explicit decision.',
         sharingDetailLine2: 'Revocable in one click, at any time.',
         sharingDetailStat: 'e.g. 3 sessions shared with your coach.',
+        // Bento graph crosshair + tooltip (F04): illustrative values, always
+        // marked "e.g.", relative only (never % MVC).
+        graphTileAria: '{{metric}}: interactive crosshair, sample data',
+        emgTooltipTime: 'e.g. {{seconds}} s ago',
+        emgTooltipActivity: 'relative activity: {{value}} %',
+        barsTooltipLabel: 'e.g. Week {{week}}',
+        barsTooltipValue: '{{value}} % of the series peak',
+        progressTooltipLabel: 'e.g. Week {{week}}',
+        progressTooltipValue: 'relative indicator: {{value}}',
       },
       audiences: {
         title: 'Built for athletes and coaches alike',

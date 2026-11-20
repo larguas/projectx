@@ -40,12 +40,23 @@ function mulberry32(seed: number) {
   }
 }
 
+/** Point échantillonné du signal : position SVG + enveloppe d'activité relative. */
+interface SignalSample {
+  x: number
+  /** Ordonnée SVG (bornée à la zone de tracé). */
+  y: number
+  /** Enveloppe d'activité relative, bornée 0…1 (avant estompage des bords). */
+  activity: number
+}
+
 /**
- * Construit un signal de type EMG : silence relatif ponctué de « bursts »
- * d'activité (enveloppe gaussienne) portés par une oscillation rapide et
- * du jitter — sans aucune donnée réelle, purement illustratif.
+ * Échantillonne un signal de type EMG : silence relatif ponctué de « bursts »
+ * d'activité (enveloppe gaussienne) portés par une oscillation rapide et du
+ * jitter — sans aucune donnée réelle, purement illustratif. Source unique des
+ * points du tracé ET des valeurs exposées par `buildEmgSamples` (pas de
+ * duplication entre rendu et infobulles).
  */
-function buildSignal(seed: number, fadeEdges = false): { line: string; area: string } {
+function sampleSignal(seed: number, fadeEdges = false): SignalSample[] {
   const rand = mulberry32(seed)
 
   // Paquets d'activité : centre, largeur, amplitude relative.
@@ -62,7 +73,7 @@ function buildSignal(seed: number, fadeEdges = false): { line: string; area: str
     cursor += 60 + rand() * 90
   }
 
-  const points: string[] = []
+  const samples: SignalSample[] = []
   for (let x = 0; x <= WIDTH; x += 3) {
     let envelope = 0
     for (const bump of bumps) {
@@ -87,12 +98,35 @@ function buildSignal(seed: number, fadeEdges = false): { line: string; area: str
       }
     }
 
-    points.push(`${x} ${Math.min(HEIGHT - 4, Math.max(4, y)).toFixed(1)}`)
+    samples.push({ x, y: Math.min(HEIGHT - 4, Math.max(4, y)), activity: envelope })
   }
+  return samples
+}
 
+/** Tracé + zone du signal, dérivés des échantillons (sortie inchangée). */
+function buildSignal(seed: number, fadeEdges = false): { line: string; area: string } {
+  const points = sampleSignal(seed, fadeEdges).map(({ x, y }) => `${x} ${y.toFixed(1)}`)
   const line = `M ${points.join(' L ')}`
   const area = `${line} L ${WIDTH} ${HEIGHT} L 0 ${HEIGHT} Z`
   return { line, area }
+}
+
+/** Point du signal exposé aux infobulles : position + activité relative. */
+export interface EmgSamplePoint {
+  /** Position horizontale dans le viewBox du signal (0…720, pas de 3). */
+  x: number
+  /** Enveloppe d'activité relative à cet endroit, bornée 0…1. */
+  activity: number
+}
+
+/**
+ * Échantillons déterministes du signal illustratif pour une graine : même
+ * source que le tracé rendu (le rendu interne reste inchangé). L'activité est
+ * l'enveloppe du signal — indépendante de l'estompage des bords, donc identique
+ * au rendu live.
+ */
+export function buildEmgSamples(seed: number): EmgSamplePoint[] {
+  return sampleSignal(seed, false).map(({ x, activity }) => ({ x, activity }))
 }
 
 /** Tracé + zone d'une copie du signal (réutilisé par les deux copies en mode live). */
@@ -147,8 +181,11 @@ export function EmgCurve({
         focusable="false"
       >
         {/* Deux copies côte à côte : le groupe translate d'une largeur, la
-            boucle est donc continue et sans saut. */}
-        <g className="emg-live">
+            boucle est donc continue et sans saut. Le défilement se met en
+            pause au survol/focus de la tuile bento qui l'héberge (F04) : le
+            réticule lit alors la phase figée pour afficher la valeur exacte
+            sous le curseur. */}
+        <g className="emg-live group-hover/bento:[animation-play-state:paused] group-focus-within/bento:[animation-play-state:paused]">
           <SignalCopy
             line={line}
             area={area}

@@ -549,6 +549,15 @@ export const fr = {
         sharingDetailLine1: 'Chaque accès accordé est une décision explicite.',
         sharingDetailLine2: 'Révocable en un clic, à tout moment.',
         sharingDetailStat: 'Ex. : 3 séances partagées au coach.',
+        // Réticule + infobulle des graphiques bento (F04) : valeurs illustratives,
+        // toujours marquées « Ex. », relatives (jamais de % MVC).
+        graphTileAria: '{{metric}} : réticule interactif, données d’exemple',
+        emgTooltipTime: 'Ex. il y a {{seconds}} s',
+        emgTooltipActivity: 'activité relative : {{value}} %',
+        barsTooltipLabel: 'Ex. Semaine {{week}}',
+        barsTooltipValue: '{{value}} % du pic de la série',
+        progressTooltipLabel: 'Ex. Semaine {{week}}',
+        progressTooltipValue: 'indicateur relatif : {{value}}',
       },
       audiences: {
         title: 'Pensé pour les sportifs comme pour les coachs',
