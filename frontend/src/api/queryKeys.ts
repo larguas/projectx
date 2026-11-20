@@ -34,6 +34,8 @@ export const queryKeys = {
   },
   coaches: {
     all: ['coaches'] as const,
+    /** Le propre profil coach (`GET /coaches/me/`). */
+    me: () => [...queryKeys.coaches.all, 'me'] as const,
     /** Annuaire des coachs : liste paginée. */
     list: (page: number) => [...queryKeys.coaches.all, 'list', page] as const,
     /** Profil d'un coach (`GET /coaches/{id}/`). */

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { toast } from 'sonner'
@@ -25,8 +25,12 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { authErrorMessage } from '@/features/authentication/authErrors'
 
-import { createCoachProfile, getCoach, updateCoachProfile, type CoachProfile } from './coachApi'
-import { clearCoachProfileId, loadCoachProfileId, saveCoachProfileId } from './coachProfileStore'
+import {
+  createCoachProfile,
+  getMyCoachProfile,
+  updateCoachProfile,
+  type CoachProfile,
+} from './coachApi'
 
 interface CoachValues {
   organizationName: string
@@ -80,8 +84,10 @@ function CoachProfileForm({
     try {
       if (profile) {
         const updated = await updateCoachProfile(profile.id, payload)
-        // Mise à jour immédiate du cache (le PATCH renvoie le profil complet).
-        queryClient.setQueryData(queryKeys.coaches.detail(profile.id), updated)
+        // Mise à jour immédiate des caches (le PATCH renvoie le profil complet) :
+        // `me` pour ce panneau, `detail` partagé avec l'annuaire.
+        queryClient.setQueryData(queryKeys.coaches.me(), updated)
+        queryClient.setQueryData(queryKeys.coaches.detail(updated.id), updated)
         toast(t('coachProfile.saved'))
       } else {
         const created = await createCoachProfile(payload)
@@ -179,44 +185,30 @@ function CoachProfileForm({
 }
 
 /**
- * Section « Profil coach » (F07) : l'ID du propre profil est persisté localement
- * (l'annuaire ne permet pas de repérer « soi », à corriger côté backend) et
- * validé au chargement ; un profil supprimé ramène au mode activation.
+ * Section « Profil coach » (F07) : le propre profil est repéré via
+ * `GET /coaches/me/` — 200 = mode édition, 404 = mode activation (POST
+ * `/coaches/`) ; un profil supprimé côté backend ramène au mode activation.
+ * Plus aucune persistance locale d'identifiant.
  */
 export function CoachProfilePanel() {
   const queryClient = useQueryClient()
-  const [profileId, setProfileId] = useState<string | null>(() => loadCoachProfileId())
 
   const { data, isPending, isError, error, refetch } = useQuery({
-    queryKey: profileId ? queryKeys.coaches.detail(profileId) : queryKeys.coaches.all,
-    enabled: profileId !== null,
-    queryFn: () => getCoach(profileId as string),
+    queryKey: queryKeys.coaches.me(),
+    queryFn: getMyCoachProfile,
   })
 
-  // Profil supprimé côté backend (`not_found`) : retour au mode activation,
-  // hors du rendu (pas d'effet de bord pendant le render).
-  const gone = profileId !== null && isError && error instanceof ApiError && error.status === 404
-  useEffect(() => {
-    if (gone) {
-      clearCoachProfileId()
-      setProfileId(null)
-    }
-  }, [gone])
-
+  // Le POST renvoie le profil complet : on alimente directement le cache `me`
+  // (la requête en erreur 404 repasse au statut succès) et le détail partagé.
   const handleCreated = (profile: CoachProfile) => {
-    saveCoachProfileId(profile.id)
-    // Le POST renvoie le profil complet : on alimente le cache directement.
+    queryClient.setQueryData(queryKeys.coaches.me(), profile)
     queryClient.setQueryData(queryKeys.coaches.detail(profile.id), profile)
-    setProfileId(profile.id)
   }
 
+  // Le profil a disparu côté backend (404 au PATCH) : on re-demande `me`,
+  // qui renverra 404 → retour au mode activation.
   const handleGone = () => {
-    clearCoachProfileId()
-    setProfileId(null)
-  }
-
-  if (profileId === null || gone) {
-    return <CoachProfileForm profile={null} onCreated={handleCreated} onGone={handleGone} />
+    void queryClient.invalidateQueries({ queryKey: queryKeys.coaches.me() })
   }
 
   if (isPending) {
@@ -235,21 +227,16 @@ export function CoachProfilePanel() {
   }
 
   if (isError) {
-    // `not_found` : profil supprimé côté backend → retour au mode activation
-    // (l'effet ci-dessus nettoie l'ID stocké, hors du rendu).
+    // `not_found` : le profil coach n'est pas encore activé → mode activation.
     if (error instanceof ApiError && error.status === 404) {
       return <CoachProfileForm profile={null} onCreated={handleCreated} onGone={handleGone} />
     }
     return <ErrorState onRetry={() => void refetch()} />
   }
 
-  // `key` : remonté avec les valeurs du profil après activation.
+  // `key` : remonté avec les valeurs du profil après activation (les
+  // `defaultValues` de React Hook Form ne s'appliquent qu'au montage).
   return (
-    <CoachProfileForm
-      key={profileId}
-      profile={data ?? null}
-      onCreated={handleCreated}
-      onGone={handleGone}
-    />
+    <CoachProfileForm key={data.id} profile={data} onCreated={handleCreated} onGone={handleGone} />
   )
 }

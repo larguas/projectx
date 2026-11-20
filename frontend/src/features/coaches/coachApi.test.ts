@@ -6,7 +6,8 @@ import { server } from '@/test/server'
 
 vi.stubEnv('VITE_API_BASE_URL', TEST_API_ORIGIN)
 
-const { createCoachProfile, getCoach, listCoaches, updateCoachProfile } = await import('./coachApi')
+const { createCoachProfile, getCoach, getMyCoachProfile, listCoaches, updateCoachProfile } =
+  await import('./coachApi')
 
 const O = TEST_API_ORIGIN
 
@@ -46,6 +47,32 @@ describe('coachApi (F07)', () => {
     const profile = await getCoach(COACH.id)
 
     expect(profile.organization_name).toBe('Cabinet Démo EMG')
+  })
+
+  it('charge le propre profil coach via /coaches/me/', async () => {
+    server.use(
+      http.get(`${O}/api/v1/coaches/me/`, ({ request }) => {
+        expect(new URL(request.url).pathname).toBe('/api/v1/coaches/me/')
+        return HttpResponse.json(COACH)
+      }),
+    )
+
+    const profile = await getMyCoachProfile()
+
+    expect(profile.id).toBe(COACH.id)
+  })
+
+  it('propage `not_found` (404) si le propre profil n’est pas activé', async () => {
+    server.use(
+      http.get(`${O}/api/v1/coaches/me/`, () =>
+        HttpResponse.json(
+          { error: { code: 'not_found', message: 'Profil coach non activé.' } },
+          { status: 404 },
+        ),
+      ),
+    )
+
+    await expect(getMyCoachProfile()).rejects.toMatchObject({ status: 404, code: 'not_found' })
   })
 
   it('crée le propre profil coach (corps optionnel)', async () => {

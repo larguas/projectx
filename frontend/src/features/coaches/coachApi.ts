@@ -42,6 +42,15 @@ export function getCoach(id: string): Promise<CoachProfile> {
 }
 
 /**
+ * Le propre profil coach (`GET /coaches/me/`) : permet de repérer « soi »
+ * côté serveur, sans persister d'identifiant en local. Erreur stable
+ * `not_found` (404) si le profil n'est pas encore activé.
+ */
+export function getMyCoachProfile(): Promise<CoachProfile> {
+  return call(() => api.GET('/api/v1/coaches/me/'))
+}
+
+/**
  * Crée le propre profil coach (annuaire) ; le corps est optionnel.
  * Erreur stable : `conflict` (409) si un profil existe déjà.
  */
