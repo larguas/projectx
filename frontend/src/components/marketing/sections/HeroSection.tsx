@@ -1,65 +1,54 @@
-import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { ArrowRight } from 'lucide-react'
 
-import { prefersReducedMotion, Reveal } from '@/components/motion/Reveal'
+import { Reveal } from '@/components/motion/Reveal'
 import { Button } from '@/components/ui/button'
 import { env } from '@/lib/env'
 
 /**
- * Hero (F04) : photo plein cadre en noir et blanc, parallaxe discrète au
- * défilement, titre avec mot-clé en dégradé. La photo dépasse le cadre de la
- * section (`-top-[15%] h-[130%]`) pour que la translation ne laisse jamais de
- * vide ; `prefers-reduced-motion` : photo statique.
+ * Plans du montage hero (F04) : photos traitées dans la même famille visuelle
+ * (noir et blanc, contraste renforcé) pour former un tout unique et garantir la
+ * lisibilité du texte posé dessus. Ordre = récit d'une course : position →
+ * explosion → puissance → force. Décoratif : `alt=""`.
+ */
+const SLIDES = [
+  '/photos/hero-race-start.webp',
+  '/photos/hero-sprint.webp',
+  '/photos/hero-deadlift.webp',
+  '/photos/hero-effort.webp',
+] as const
+
+/**
+ * Hero (F04) : montage de quatre photos en fondu croisé avec zoom lent alterné
+ * (Ken Burns), 6 s par plan — cf. `.hero-slide` / `.hero-dot` dans globals.css.
+ * Tout est piloté en CSS : premier plan statique sous `prefers-reduced-motion`,
+ * indicateurs synchronisés sans aucun timer JavaScript.
  */
 export function HeroSection() {
   const { t } = useTranslation()
-  const photoRef = useRef<HTMLImageElement>(null)
-
-  // Parallaxe : la photo défile plus lentement que le contenu (rAF, passif).
-  useEffect(() => {
-    if (prefersReducedMotion()) return
-    const node = photoRef.current
-    if (!node || typeof IntersectionObserver === 'undefined') return
-
-    let frame = 0
-    const apply = () => {
-      frame = 0
-      const offset = Math.min(window.scrollY * 0.2, 130)
-      node.style.transform = `translate3d(0, ${offset.toFixed(1)}px, 0)`
-    }
-    const schedule = () => {
-      if (!frame) frame = requestAnimationFrame(apply)
-    }
-    const observer = new IntersectionObserver(schedule)
-    observer.observe(node)
-    window.addEventListener('scroll', schedule, { passive: true })
-    apply()
-    return () => {
-      observer.disconnect()
-      window.removeEventListener('scroll', schedule)
-      if (frame) cancelAnimationFrame(frame)
-    }
-  }, [])
 
   return (
     <section
       aria-labelledby="hero-title"
       className="relative isolate flex min-h-[calc(100svh-4rem)] w-full items-center overflow-hidden bg-inverse-surface"
     >
-      {/* Photo plein cadre : parallaxe + voiles de lisibilité. */}
-      <img
-        ref={photoRef}
-        src="/photos/hero-effort.webp"
-        width={2400}
-        height={1350}
-        alt=""
-        aria-hidden="true"
-        fetchPriority="high"
-        decoding="async"
-        className="absolute inset-x-0 -top-[15%] -z-10 h-[130%] w-full object-cover will-change-transform"
-      />
+      {/* Montage photo : fondu croisé + zoom lent, voiles de lisibilité par-dessus. */}
+      <div aria-hidden="true" className="absolute inset-0 -z-10 overflow-hidden">
+        {SLIDES.map((src, index) => (
+          <img
+            key={src}
+            src={src}
+            width={2400}
+            height={1350}
+            alt=""
+            loading={index === 0 ? 'eager' : 'lazy'}
+            fetchPriority={index === 0 ? 'high' : 'auto'}
+            decoding="async"
+            className="hero-slide"
+          />
+        ))}
+      </div>
       <div aria-hidden="true" className="absolute inset-0 -z-10 bg-inverse-surface/55" />
       <div
         aria-hidden="true"
@@ -106,6 +95,16 @@ export function HeroSection() {
             </div>
           </Reveal>
         </div>
+      </div>
+
+      {/* Indicateurs du plan en cours (décoratifs, synchronisés en CSS). */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-x-0 bottom-5 z-10 flex justify-center gap-2"
+      >
+        {SLIDES.map((src) => (
+          <span key={src} className="hero-dot size-1.5 rounded-full bg-inverse-foreground" />
+        ))}
       </div>
     </section>
   )
