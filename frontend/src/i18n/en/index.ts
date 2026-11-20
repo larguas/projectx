@@ -573,8 +573,60 @@ export const en: { translation: Translation } = {
       },
       pricing: {
         title: 'Pricing',
-        intro: 'Plans and prices will be announced at launch.',
-        badge: 'Coming soon',
+        intro:
+          'The capture module is a one-time purchase. The app comes in three plans, from free to team coaching.',
+        badge: 'Launch offer — indicative',
+        billingLabel: 'Billing period',
+        billingMonthly: 'Monthly',
+        billingAnnual: 'Annual',
+        annualHint: '≈ 4 months free',
+        perMonth: 'per month',
+        perYear: 'per year',
+        freeNote: 'free forever',
+        recommended: 'Recommended',
+        cta: 'Notify me at launch',
+        finePrint:
+          'Indicative launch prices, in euros (VAT included). Sign-up opens soon: nothing is billed before launch.',
+        // TODO(F19): real plans provided by the backend (amounts and scope).
+        tiers: {
+          essential: {
+            name: 'Essential',
+            tagline: 'Discover EMG analysis, no commitment.',
+            priceMonthly: '€0',
+            priceAnnual: '€0',
+            features: [
+              '3 analyzed sessions per month',
+              'Full history and load trends',
+              'Effort and indirect fatigue indicators',
+            ],
+          },
+          athlete: {
+            name: 'Athlete',
+            tagline: 'Objective reference points, session after session.',
+            priceMonthly: '€9.90',
+            priceAnnual: '€79',
+            equivalentAnnual: 'i.e. €6.58/month',
+            features: [
+              'Unlimited analyzed sessions',
+              'Detailed charts and period comparisons',
+              'Explicit sharing with your coaches',
+              'Effort, load and indirect fatigue indicators',
+            ],
+          },
+          coach: {
+            name: 'Coach',
+            tagline: 'Follow your team, with each athlete’s consent.',
+            priceMonthly: '€29',
+            priceAnnual: '€239',
+            equivalentAnnual: 'i.e. €19.92/month',
+            features: [
+              'Everything in Athlete, for yourself',
+              'Follow up to 5 athletes',
+              'Overview of shared sessions',
+              'Relative load per athlete',
+            ],
+          },
+        },
       },
       faq: {
         title: 'Frequently asked questions',
@@ -587,7 +639,7 @@ export const en: { translation: Translation } = {
         q4: 'Which platforms does the app support?',
         a4: 'The capture module is available today on Mac. Windows and mobile are coming soon.',
         q5: 'How much does it cost?',
-        a5: 'Pricing and access terms will be announced at launch.',
+        a5: 'The capture module is a one-time purchase. The app offers three plans: Essential (free), Athlete (€9.90/month or €79/year) and Coach (€29/month, up to 5 athletes). The prices shown are indicative and will be confirmed at launch.',
       },
       finalCta: {
         title: 'Ready to see your effort differently?',

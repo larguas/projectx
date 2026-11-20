@@ -587,8 +587,60 @@ export const fr = {
       },
       pricing: {
         title: 'Tarifs',
-        intro: 'Les formules et les prix seront annoncés au lancement.',
-        badge: 'À venir',
+        intro:
+          'Le module de capture s’achète une seule fois. L’application propose trois formules, du gratuit au suivi d’équipe.',
+        badge: 'Offre de lancement — indicative',
+        billingLabel: 'Période de facturation',
+        billingMonthly: 'Mensuel',
+        billingAnnual: 'Annuel',
+        annualHint: '≈ 4 mois offerts',
+        perMonth: 'par mois',
+        perYear: 'par an',
+        freeNote: 'gratuit pour toujours',
+        recommended: 'Recommandé',
+        cta: 'Être averti au lancement',
+        finePrint:
+          'Prix indicatifs de l’offre de lancement, en euros TTC. L’inscription ouvre bientôt : rien n’est facturé avant le lancement.',
+        // TODO(F19) : formules réelles fournies par le backend (montants et périmètre).
+        tiers: {
+          essential: {
+            name: 'Essentiel',
+            tagline: 'Découvrez l’analyse EMG, sans engagement.',
+            priceMonthly: '0 €',
+            priceAnnual: '0 €',
+            features: [
+              '3 séances analysées par mois',
+              'Historique et tendances de charge',
+              'Indicateurs d’effort et de fatigue indirecte',
+            ],
+          },
+          athlete: {
+            name: 'Athlète',
+            tagline: 'Des repères objectifs, séance après séance.',
+            priceMonthly: '9,90 €',
+            priceAnnual: '79 €',
+            equivalentAnnual: 'soit 6,58 €/mois',
+            features: [
+              'Séances analysées illimitées',
+              'Graphiques détaillés et comparaisons de périodes',
+              'Partage explicite avec vos coachs',
+              'Indicateurs d’effort, de charge et de fatigue indirecte',
+            ],
+          },
+          coach: {
+            name: 'Coach',
+            tagline: 'Suivez votre équipe, avec l’accord de chacun.',
+            priceMonthly: '29 €',
+            priceAnnual: '239 €',
+            equivalentAnnual: 'soit 19,92 €/mois',
+            features: [
+              'Tout Athlète, pour vous-même',
+              'Suivi de jusqu’à 5 athlètes',
+              'Vue d’ensemble des séances partagées',
+              'Charge relative par athlète',
+            ],
+          },
+        },
       },
       faq: {
         title: 'Questions fréquentes',
@@ -601,7 +653,7 @@ export const fr = {
         q4: 'Sur quelles plateformes fonctionne l’application ?',
         a4: 'Le module de capture est disponible aujourd’hui sur Mac. Windows et mobile arrivent prochainement.',
         q5: 'Combien ça coûte ?',
-        a5: 'Les tarifs et les modalités d’accès seront annoncés au lancement.',
+        a5: 'Le module de capture s’achète une fois. L’application propose trois formules : Essentiel (gratuit), Athlète (9,90 €/mois ou 79 €/an) et Coach (29 €/mois, jusqu’à 5 athlètes). Les prix affichés sont indicatifs et seront confirmés au lancement.',
       },
       finalCta: {
         title: 'Prêt à voir votre effort autrement ?',
