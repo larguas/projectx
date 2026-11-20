@@ -128,6 +128,20 @@ describe('sessionApi (F10)', () => {
     expect(page.results).toEqual([])
   })
 
+  it('liste avec tri serveur (`sort_by` + `order`)', async () => {
+    server.use(
+      http.get(`${O}/api/v1/sessions/`, ({ request }) => {
+        const url = new URL(request.url)
+        expect(url.searchParams.get('sort_by')).toBe('started_at')
+        expect(url.searchParams.get('order')).toBe('desc')
+        return HttpResponse.json(paginated([SESSION_LIST_ROW]))
+      }),
+    )
+
+    const page = await listSessions(1, { sort_by: 'started_at', order: 'desc' })
+    expect(page.count).toBe(1)
+  })
+
   it('lit le détail d’une séance (canaux, appareils, annotations, editable)', async () => {
     server.use(
       http.get(`${O}/api/v1/sessions/:id/`, ({ request }) => {

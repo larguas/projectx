@@ -177,4 +177,7 @@ export interface SessionListFilters {
   /** `false` = « placement non déclaré ». */
   setup_declared?: boolean
   status?: 'cancelled' | 'completed' | 'created' | 'failed' | 'recording'
+  /** Champ de tri ; sans lui, l'ordre par défaut du backend est conservé. */
+  sort_by?: 'created_at' | 'ended_at' | 'session_type' | 'source' | 'started_at' | 'status'
+  order?: 'asc' | 'desc'
 }

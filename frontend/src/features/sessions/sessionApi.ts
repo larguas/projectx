@@ -39,6 +39,13 @@ export type DataType = Schemas['DataTypeEnum']
 export type PaginatedSessionList = Schemas['PaginatedSessionListList']
 export type PaginatedAnnotationList = Schemas['PaginatedAnnotationList']
 
+/** Champ de tri serveur autorisé par `GET /sessions/`. */
+export type SessionSortField =
+  'created_at' | 'ended_at' | 'session_type' | 'source' | 'started_at' | 'status'
+
+/** Sens du tri ; sans effet si `sort_by` est absent (les NULL restent en fin de liste). */
+export type SessionSortOrder = 'asc' | 'desc'
+
 /** Filtres de la liste (paramètres réels de `GET /sessions/`). */
 export interface SessionListFilters {
   athlete?: string
@@ -50,6 +57,9 @@ export interface SessionListFilters {
   /** `false` = « placement non déclaré ». */
   setup_declared?: boolean
   status?: SessionStatus
+  /** Champ de tri ; sans lui, l'ordre par défaut du backend est conservé. */
+  sort_by?: SessionSortField
+  order?: SessionSortOrder
 }
 
 /**

@@ -1,5 +1,5 @@
 import { http, HttpResponse } from 'msw'
-import { screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -226,19 +226,99 @@ describe('SessionsPanel (F10)', () => {
     expect(screen.getByText('Page 2')).toBeInTheDocument()
   })
 
-  it('tri : aucune colonne triable (l’API n’expose pas d’ordre — ordre backend par défaut)', async () => {
+  it('tri : « Trier par » + « Ordre » mettent à jour l’URL et la requête backend', async () => {
+    const seen: Array<{ sortBy: string | null; order: string | null }> = []
     server.use(
-      http.get(`${O}/api/v1/sessions/`, () => HttpResponse.json(paginated([SESSION_WITH_SETUP]))),
+      http.get(`${O}/api/v1/sessions/`, ({ request }) => {
+        const url = new URL(request.url)
+        seen.push({
+          sortBy: url.searchParams.get('sort_by'),
+          order: url.searchParams.get('order'),
+        })
+        return HttpResponse.json(paginated([SESSION_WITH_SETUP]))
+      }),
       ...optionHandlers(),
     )
     renderPanel()
-
     await screen.findByRole('link')
-    const table = screen.getByTestId('sessions-table')
-    expect(
-      within(table)
-        .getAllByRole('columnheader')
-        .some((header) => header.querySelector('button')),
-    ).toBe(false)
+
+    const user = userEvent.setup()
+    await user.click(screen.getByLabelText('Trier par'))
+    await user.click(await screen.findByRole('option', { name: 'Date de création' }))
+    await user.click(screen.getByLabelText('Ordre'))
+    await user.click(await screen.findByRole('option', { name: 'Décroissant' }))
+
+    // Première requête sans tri, puis `sort_by`, puis `sort_by` + `order`.
+    await waitFor(() =>
+      expect(seen).toEqual([
+        { sortBy: null, order: null },
+        { sortBy: 'created_at', order: null },
+        { sortBy: 'created_at', order: 'desc' },
+      ]),
+    )
+  })
+
+  it('tri : option « Par défaut » retire `sort` et `order` de l’URL', async () => {
+    const seen: Array<{ sortBy: string | null; order: string | null }> = []
+    server.use(
+      http.get(`${O}/api/v1/sessions/`, ({ request }) => {
+        const url = new URL(request.url)
+        seen.push({
+          sortBy: url.searchParams.get('sort_by'),
+          order: url.searchParams.get('order'),
+        })
+        return HttpResponse.json(paginated([SESSION_WITH_SETUP]))
+      }),
+      ...optionHandlers(),
+    )
+    renderPanel('/app/sessions?sort=started_at&order=asc')
+    await screen.findByRole('link')
+
+    const user = userEvent.setup()
+    await user.click(screen.getByLabelText('Trier par'))
+    await user.click(await screen.findByRole('option', { name: 'Par défaut' }))
+
+    // L’URL perd les deux paramètres et la liste rechargée sans tri.
+    await waitFor(() =>
+      expect(seen).toEqual([
+        { sortBy: 'started_at', order: 'asc' },
+        { sortBy: null, order: null },
+      ]),
+    )
+  })
+
+  it('tri refusé par le backend (400 `invalid_sort`) : retrait silencieux, liste sans tri', async () => {
+    const seen: Array<{ sortBy: string | null; order: string | null }> = []
+    server.use(
+      http.get(`${O}/api/v1/sessions/`, ({ request }) => {
+        const url = new URL(request.url)
+        seen.push({
+          sortBy: url.searchParams.get('sort_by'),
+          order: url.searchParams.get('order'),
+        })
+        if (url.searchParams.has('sort_by')) {
+          return HttpResponse.json(
+            { error: { code: 'invalid_sort', message: 'Champ de tri inconnu.' } },
+            { status: 400 },
+          )
+        }
+        return HttpResponse.json(paginated([SESSION_WITH_SETUP]))
+      }),
+      ...optionHandlers(),
+    )
+    renderPanel('/app/sessions?sort=created_at&order=desc')
+
+    // La liste s’affiche sans tri, sans état d’erreur visible.
+    const link = await screen.findByRole('link', { name: /17 nov\. 2026/i })
+    expect(link).toHaveAttribute('href', `/app/sessions/${SESSION_ID}`)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+
+    // La requête triée refusée est remplacée par une requête sans tri.
+    await waitFor(() =>
+      expect(seen).toEqual([
+        { sortBy: 'created_at', order: 'desc' },
+        { sortBy: null, order: null },
+      ]),
+    )
   })
 })

@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Activity, AlertTriangle, FilterX, Plus } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 
+import { ApiError } from '@/api/client'
 import { queryKeys, type SessionListFilters } from '@/api/queryKeys'
 import { athleteDisplayName } from '@/features/athletes/athleteDisplay'
 import { EmptyState } from '@/components/EmptyState'
@@ -30,6 +31,8 @@ import { SessionCreateDialog } from './SessionCreateDialog'
 import {
   listSessions,
   type SessionListRow,
+  type SessionSortField,
+  type SessionSortOrder,
   type SessionStatus,
   type SessionType,
 } from './sessionApi'
@@ -47,11 +50,22 @@ const STATUSES: readonly SessionStatus[] = [
 ]
 const TYPES: readonly SessionType[] = ['training', 'calibration', 'test']
 
+/** Champs de tri autorisés par le backend (validation des paramètres de l'URL). */
+const SORT_FIELDS: readonly SessionSortField[] = [
+  'created_at',
+  'ended_at',
+  'session_type',
+  'source',
+  'started_at',
+  'status',
+]
+const SORT_ORDERS: readonly SessionSortOrder[] = ['asc', 'desc']
+
 /**
- * Séances (F10) : liste filtrable des séances visibles, filtres synchronisés
- * avec l'URL (partageable), pagination du backend. Le tri serveur n'est pas
- * exposé par l'API (point signalé au compte rendu) : ordre `created_at`
- * décroissant par défaut.
+ * Séances (F10) : liste filtrable des séances visibles, filtres et tri serveur
+ * synchronisés avec l'URL (partageable), pagination du backend. Un `400
+ * invalid_sort` (ex. URL partagée obsolète) retire silencieusement les
+ * paramètres de tri et recharge la liste sans tri — jamais d'erreur affichée.
  */
 export function SessionsPanel() {
   const { t, i18n } = useTranslation()
@@ -75,6 +89,8 @@ export function SessionsPanel() {
 
   const rawStatus = searchParams.get('status')
   const rawType = searchParams.get('type')
+  const rawSortBy = searchParams.get('sort')
+  const rawOrder = searchParams.get('order')
   const filters: SessionListFilters = {
     athlete: searchParams.get('athlete') ?? undefined,
     status: STATUSES.includes(rawStatus as SessionStatus)
@@ -86,14 +102,41 @@ export function SessionsPanel() {
     created_at_from: searchParams.get('from') ?? undefined,
     created_at_to: searchParams.get('to') ?? undefined,
     setup_declared: searchParams.get('setup_declared') === 'false' ? false : undefined,
+    sort_by: SORT_FIELDS.includes(rawSortBy as SessionSortField)
+      ? (rawSortBy as SessionSortField)
+      : undefined,
+    order: SORT_ORDERS.includes(rawOrder as SessionSortOrder)
+      ? (rawOrder as SessionSortOrder)
+      : undefined,
   }
 
   const hasActiveFilters = Object.values(filters).some((value) => value !== undefined)
 
-  const { data, isPending, isError, refetch } = useQuery({
+  /** Retire `sort`/`order` de l'URL (option « Par défaut ») et revient à la page 1. */
+  const clearSort = useCallback(() => {
+    const params = new URLSearchParams(searchParams)
+    params.delete('sort')
+    params.delete('order')
+    params.delete('page')
+    setSearchParams(params)
+  }, [searchParams, setSearchParams])
+
+  const { data, isPending, isError, error, refetch } = useQuery({
     queryKey: queryKeys.sessions.list(page, filters),
     queryFn: () => listSessions(page, hasActiveFilters ? filters : undefined),
   })
+
+  // Tri refusé par le backend (URL partagée obsolète) : on retire silencieusement
+  // les paramètres de tri — la nouvelle clé relance la liste sans tri.
+  useEffect(() => {
+    if (error instanceof ApiError && error.status === 400 && error.code === 'invalid_sort') {
+      clearSort()
+    }
+  }, [error, clearSort])
+
+  // Pendant la récupération `invalid_sort`, l'état d'erreur n'est pas affiché.
+  const isInvalidSortError =
+    error instanceof ApiError && error.status === 400 && error.code === 'invalid_sort'
 
   const sessions = data?.results ?? []
 
@@ -114,6 +157,7 @@ export function SessionsPanel() {
       <SessionFilters
         searchParams={searchParams}
         setParam={setParam}
+        clearSort={clearSort}
         hasActiveFilters={hasActiveFilters}
         onReset={() => setSearchParams(new URLSearchParams())}
       />
@@ -128,9 +172,9 @@ export function SessionsPanel() {
             {t('sessions.count', { count: data?.count ?? 0 })}
           </p>
 
-          {isError ? (
+          {isError && !isInvalidSortError ? (
             <ErrorState onRetry={() => void refetch()} />
-          ) : isPending ? (
+          ) : isPending || isInvalidSortError ? (
             <div className="space-y-3" aria-busy data-testid="sessions-loading">
               {[0, 1, 2].map((row) => (
                 <div key={row} className="flex items-center gap-4">
@@ -210,14 +254,17 @@ type TFunction = ReturnType<typeof useTranslation>['t']
 interface SessionFiltersProps {
   searchParams: URLSearchParams
   setParam: (key: string, value: string | null) => void
+  /** Option « Par défaut » du tri : retire `sort` ET `order` de l'URL. */
+  clearSort: () => void
   hasActiveFilters: boolean
   onReset: () => void
 }
 
-/** Barre de filtres : chaque contrôle lit/écrit directement l'URL. */
+/** Barre de filtres et de tri : chaque contrôle lit/écrit directement l'URL. */
 function SessionFilters({
   searchParams,
   setParam,
+  clearSort,
   hasActiveFilters,
   onReset,
 }: SessionFiltersProps) {
@@ -330,6 +377,34 @@ function SessionFilters({
               {t('sessions.filters.undeclared')}
             </label>
           </div>
+
+          <FilterSelect
+            id="session-sort-by"
+            label={t('sessions.sort.by')}
+            allLabel={t('sessions.sort.default')}
+            value={searchParams.get('sort') ?? ALL}
+            onValueChange={(value) => (value === ALL ? clearSort() : setParam('sort', value))}
+          >
+            {SORT_FIELDS.map((field) => (
+              <SelectItem key={field} value={field}>
+                {t(`sessions.sort.fields.${field}`)}
+              </SelectItem>
+            ))}
+          </FilterSelect>
+
+          <FilterSelect
+            id="session-sort-order"
+            label={t('sessions.sort.order')}
+            allLabel={t('sessions.sort.default')}
+            value={searchParams.get('order') ?? ALL}
+            onValueChange={(value) => setParam('order', value === ALL ? null : value)}
+          >
+            {SORT_ORDERS.map((order) => (
+              <SelectItem key={order} value={order}>
+                {t(`sessions.sort.${order}`)}
+              </SelectItem>
+            ))}
+          </FilterSelect>
         </div>
 
         {hasActiveFilters ? (
@@ -348,11 +423,13 @@ interface FilterSelectProps {
   label: string
   value: string
   onValueChange: (value: string) => void
+  /** Libellé de l'option « aucune valeur » (défaut : « Tous »). */
+  allLabel?: string
   children: React.ReactNode
 }
 
-/** Sélecteur de filtre avec option « Tous » commune. */
-function FilterSelect({ id, label, value, onValueChange, children }: FilterSelectProps) {
+/** Sélecteur de filtre avec option « aucune valeur » commune (« Tous » par défaut). */
+function FilterSelect({ id, label, value, onValueChange, allLabel, children }: FilterSelectProps) {
   const { t } = useTranslation()
 
   return (
@@ -365,7 +442,7 @@ function FilterSelect({ id, label, value, onValueChange, children }: FilterSelec
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value={ALL}>{t('sessions.filterAll')}</SelectItem>
+          <SelectItem value={ALL}>{allLabel ?? t('sessions.filterAll')}</SelectItem>
           {children}
         </SelectContent>
       </Select>
