@@ -8,8 +8,8 @@ aucune attribution requise ; crédit conservé ici par précaution et transparen
 
 | Fichier | Dimensions | Photo Pexels | Description |
 |---|---|---|---|
-| `hero-effort.webp` | 2400 × 1350 (16:9) | [#38453120](https://www.pexels.com/photo/38453120/) | Athlète en noir et blanc, casque, salle sombre — hero plein cadre. |
-| `athlete-session.webp` | 1200 × 1500 (4:5) | [#31983581](https://www.pexels.com/photo/31983581/) | Athlète en salle, téléphone en main — panneau « Sportifs ». |
+| `hero-effort.webp` | 2400 × 1350 (16:9) | [#6389082](https://www.pexels.com/photo/6389082/) | Athlète en tirage, salle sombre et brumeuse, noir et blanc — hero plein cadre. |
+| `athlete-session.webp` | 1200 × 1500 (4:5) | [#6739120](https://www.pexels.com/photo/6739120/) | Athlète en hoodie et legging, salle de boxe — panneau « Sportifs ». |
 | `coach-review.webp` | 1200 × 1500 (4:5) | [#3912468](https://www.pexels.com/photo/3912468/) | Coach et athlètes regardant un téléphone — panneau « Coachs ». |
 | `cta-grip.webp` | 2000 × 1125 (16:9) | [#37281143](https://www.pexels.com/photo/37281143/) | Poigne sur haltère en contre-jour — fond de l'appel final. |
 
