@@ -22,7 +22,7 @@ Prérendu serveur (F21), tarifs dynamiques (F19), formulaire de contact avec col
   1. En-tête fixe translucide : logo, liens d'ancre (Produit, Coachs, Tarifs, FAQ), « Se connecter », « Commencer ». Si l'utilisateur est déjà connecté : « Ouvrir l'application ».
   2. **Hero** : grand titre, sous-titre, deux boutons, courbe EMG animée discrète.
   3. **Comment ça marche** : capteur → module (ordinateur ou mobile) → analyses en ligne, en trois étapes.
-  4. **Fonctionnalités** : grille de cartes (activité musculaire EMG, mouvement IMU, graphiques interactifs, progression, partage maîtrisé avec un coach).
+  4. **Fonctionnalités** : grille « bento » sur bande sombre inversée (activité musculaire EMG, mouvement IMU, graphiques interactifs, progression, partage maîtrisé avec un coach), chaque carte avec un visuel SVG animé en continu (signal EMG défilant type oscilloscope, capteur IMU en orbite avec traînée, barres en respiration, impulsion parcourant la courbe de progression, flux de tirets entre les nœuds de partage).
   5. **Aperçu de l'application** : maquette (dashboard + signaux) construite avec les vrais composants, légère parallaxe.
   6. **Sportifs / Coachs** : contrôle segmenté qui alterne les deux discours.
   7. **Vos données vous appartiennent** : partage explicite, révocable, données privées par défaut.

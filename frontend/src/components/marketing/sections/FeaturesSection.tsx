@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { Activity, BarChart3, Move3D, Share2, TrendingUp } from 'lucide-react'
 
 import { Reveal } from '@/components/motion/Reveal'
+import { cn } from '@/lib/utils'
 
 import { EmgCurve } from '../EmgCurve'
 
@@ -32,38 +33,155 @@ const FEATURES = [
 /** Hauteurs relatives des barres « graphiques » (visuel décoratif). */
 const BAR_HEIGHTS = [34, 52, 41, 68, 57, 82, 96] as const
 
-/** Visuel « mouvement IMU » : point en orbite lente autour du centre. */
+/** Hauteurs de la jauge d'activité du visuel EMG (décorative, sans échelle). */
+const METER_HEIGHTS = [40, 72, 55, 90, 65] as const
+
+/**
+ * Visuel « signal » : point pulsant + jauge d'activité en respiration, au-dessus
+ * de la courbe EMG défilante en continu (effet oscilloscope).
+ */
+function EmgLiveVisual() {
+  return (
+    <div aria-hidden="true" className="mt-4 flex flex-col gap-3 sm:mt-6">
+      <div className="flex items-center justify-between">
+        <span className="animate-pulse-soft size-2 rounded-full bg-inverse-accent" />
+        <div className="flex h-5 items-end gap-1">
+          {METER_HEIGHTS.map((height, index) => (
+            <span
+              key={index}
+              className="bento-bar-live w-1.5 rounded-full bg-inverse-accent/70"
+              style={{
+                height: `${height}%`,
+                animationDuration: `${1.6 + (index % 3) * 0.4}s`,
+                animationDelay: `${-index * 0.35}s`,
+              }}
+            />
+          ))}
+        </div>
+      </div>
+      <EmgCurve
+        live
+        seed={3}
+        strokeClassName="stroke-inverse-accent"
+        areaClassName="fill-inverse-accent/15"
+        className="opacity-90"
+      />
+    </div>
+  )
+}
+
+/** Visuel « mouvement IMU » : capteur en orbite avec traînée, sur cibles concentriques. */
 function ImuVisual() {
   return (
-    <div
+    <svg
       aria-hidden="true"
-      className="relative mx-auto mt-4 size-32 rounded-full border border-inverse-border sm:mt-6"
+      viewBox="-60 -60 120 120"
+      className="mx-auto mt-4 size-36 sm:mt-6"
+      focusable="false"
     >
-      <span className="absolute top-1/2 left-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-inverse-accent/50" />
-      <span className="absolute inset-0 animate-orbit">
-        <span className="absolute top-1/2 -left-1.5 size-3 -translate-y-1/2 rounded-full bg-inverse-accent shadow-popover" />
-      </span>
-    </div>
+      {/* Cibles concentriques, en s'estompant vers le centre. */}
+      <circle r={58} className="fill-none stroke-inverse-border" strokeWidth={1.5} />
+      <circle r={38} className="fill-none stroke-inverse-border" opacity={0.6} strokeWidth={1} />
+      <circle r={18} className="fill-none stroke-inverse-border" opacity={0.4} strokeWidth={1} />
+      <circle r={2.5} className="fill-inverse-accent/60" />
+      {/* Groupe en orbite (cf. .animate-orbit) : le point capteur entraîne sa
+          traînée — les arcs sont tracés derrière lui, dans le sens du mouvement. */}
+      <g className="animate-orbit">
+        <path
+          d="M -24.5 52.6 A 58 58 0 0 1 -57.9 2"
+          className="fill-none stroke-inverse-accent/35"
+          strokeWidth={3}
+          strokeLinecap="round"
+        />
+        <path
+          d="M -44.4 37.3 A 58 58 0 0 1 -57.9 2"
+          className="fill-none stroke-inverse-accent/70"
+          strokeWidth={3}
+          strokeLinecap="round"
+        />
+        <circle cx={-58} cy={0} r={8} className="fill-inverse-accent/25" />
+        <circle cx={-58} cy={0} r={4} className="fill-inverse-accent" />
+      </g>
+    </svg>
   )
 }
 
-/** Visuel « graphiques » : barres qui grandissent en cascade au chargement. */
+/** Visuel « graphiques » : barres en respiration continue, déphasées, sur grille discrète. */
 function BarsVisual() {
   return (
-    <div aria-hidden="true" className="mt-4 flex h-24 items-end gap-2 sm:mt-6">
-      {BAR_HEIGHTS.map((height, index) => (
-        <span
-          key={index}
-          className="bento-bar w-full rounded-t-sm bg-inverse-accent/70"
-          style={{ height: `${height}%`, animationDelay: `${index * 90}ms` }}
-        />
-      ))}
+    <div aria-hidden="true" className="relative mt-4 h-24 sm:mt-6">
+      {/* Grille de repère, quasi invisible. */}
+      <div className="absolute inset-x-0 top-1/3 border-t border-inverse-border" />
+      <div className="absolute inset-x-0 top-2/3 border-t border-inverse-border" />
+      <div className="flex h-full items-end gap-2">
+        {BAR_HEIGHTS.map((height, index) => (
+          <span
+            key={index}
+            className={cn(
+              'bento-bar-live w-full rounded-t-sm bg-inverse-accent/60',
+              // La barre la plus haute est pleine d'accent : point focal.
+              index === BAR_HEIGHTS.length - 1 && 'bg-inverse-accent',
+            )}
+            style={{
+              height: `${height}%`,
+              animationDuration: `${2.4 + (index % 4) * 0.5}s`,
+              animationDelay: `${-index * 0.7}s`,
+            }}
+          />
+        ))}
+      </div>
     </div>
   )
 }
 
-/** Visuel « progression » : ligne ascendante tracée progressivement. */
+/** Visuel « progression » : courbe ascendante tracée, zone ombrée, impulsion qui la parcourt. */
 function ProgressVisual() {
+  const points = '0,84 36,70 72,74 108,52 144,40 180,18 200,10'
+
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="-2 -2 214 104"
+      className="mt-4 h-auto w-full sm:mt-6"
+      focusable="false"
+    >
+      {/* Zone sous la courbe : ancre visuelle de la tendance. */}
+      <path
+        d={`M ${points.replaceAll(',', ' ')} L 200 96 L 0 96 Z`}
+        className="fill-inverse-accent/15"
+      />
+      <polyline
+        points={points}
+        pathLength={1}
+        className="bento-draw fill-none stroke-inverse-accent"
+        strokeWidth={3}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      {/* Impulsion lumineuse qui parcourt la courbe, en boucle. */}
+      <polyline
+        points={points}
+        pathLength={1}
+        className="bento-pulse fill-none stroke-inverse-foreground"
+        strokeWidth={3}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      {/* Point d'arrivée + halo pulsant. */}
+      <circle cx="200" cy="10" r="4" className="fill-inverse-accent" />
+      <circle
+        cx="200"
+        cy="10"
+        r="4"
+        className="bento-ping fill-none stroke-inverse-accent"
+        strokeWidth={2}
+      />
+    </svg>
+  )
+}
+
+/** Visuel « partage » : deux nœuds reliés, flux de tirets en circulation, halo d'arrivée. */
+function SharingVisual() {
   return (
     <svg
       aria-hidden="true"
@@ -71,37 +189,52 @@ function ProgressVisual() {
       className="mt-4 h-auto w-full sm:mt-6"
       focusable="false"
     >
-      <polyline
-        points="0,84 36,70 72,74 108,52 144,40 180,18 200,10"
-        pathLength={1}
-        className="bento-draw fill-none stroke-inverse-accent"
-        strokeWidth={3}
+      {/* Lien de base + flux animé qui le parcourt. */}
+      <line x1={44} y1={48} x2={156} y2={48} className="stroke-inverse-border" strokeWidth={2} />
+      <line
+        x1={44}
+        y1={48}
+        x2={156}
+        y2={48}
+        className="bento-flow stroke-inverse-accent"
+        strokeWidth={2.5}
+        strokeDasharray="5 9"
         strokeLinecap="round"
-        strokeLinejoin="round"
       />
-      <circle cx="200" cy="10" r="4" className="fill-inverse-accent" />
+      {/* Nœud émetteur. */}
+      <circle
+        cx={28}
+        cy={48}
+        r={16}
+        className="fill-none stroke-inverse-border"
+        strokeWidth={1.5}
+      />
+      <circle cx={28} cy={48} r={5} className="fill-inverse-accent/70" />
+      {/* Nœud récepteur + halo d'arrivée. */}
+      <circle
+        cx={172}
+        cy={48}
+        r={16}
+        className="fill-none stroke-inverse-border"
+        strokeWidth={1.5}
+      />
+      <circle cx={172} cy={48} r={5} className="fill-inverse-accent" />
+      <circle
+        cx={172}
+        cy={48}
+        r={8}
+        className="bento-ping fill-none stroke-inverse-accent"
+        strokeWidth={2}
+      />
     </svg>
   )
 }
 
-/** Visuel « partage » : deux cercles reliés, point de liaison pulsant. */
-function SharingVisual() {
-  return (
-    <div aria-hidden="true" className="relative mx-auto mt-4 flex h-24 w-full items-center sm:mt-6">
-      <span className="absolute left-2 size-14 rounded-full border border-inverse-border" />
-      <span className="absolute right-2 size-14 rounded-full border border-inverse-border" />
-      <span className="animate-pulse-soft absolute left-1/2 top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-inverse-accent" />
-    </div>
-  )
-}
-
-/** Visuel par tuile : la première (EMG) porte la vraie courbe animée. */
+/** Visuel par tuile : la première (EMG) porte le signal défilant en continu. */
 function FeatureVisual({ index }: { index: number }) {
   switch (index) {
     case 0:
-      return (
-        <EmgCurve seed={3} strokeClassName="stroke-inverse-accent" className="mt-4 opacity-90" />
-      )
+      return <EmgLiveVisual />
     case 1:
       return <ImuVisual />
     case 2:

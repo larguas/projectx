@@ -209,23 +209,6 @@
     color: transparent;
   }
 
-  /* Barres du bento « graphiques » : croissance échelonnée au chargement.
-     `both` + délais : sous `prefers-reduced-motion`, la durée forcée à ~0
-     ramène directement à l'état final (barres complètes). */
-  .bento-bar {
-    transform-origin: bottom;
-    animation: bento-bar-grow 1.1s var(--ease-soft) both;
-  }
-
-  @keyframes bento-bar-grow {
-    from {
-      transform: scaleY(0.18);
-    }
-    to {
-      transform: scaleY(1);
-    }
-  }
-
   /* Tracé progressif générique (courbe de progression du bento) : même
      technique que .emg-curve-line (pathLength=1 + dasharray 1). */
   .bento-draw {
@@ -237,6 +220,103 @@
        doit ramener instantanément au tracé complet. */
     .bento-draw {
       animation: emg-draw 2.2s var(--ease-soft) both;
+    }
+  }
+
+  /* ——— Bento « vivant » : graphes en mouvement continu (F04). ———
+     Toutes ces boucles finissent dans un état final lisible : sous
+     `prefers-reduced-motion`, la durée forcée à ~0 + l'itération ramenée à 1
+     posent directement cet état (cf. bloc reduce ci-dessous). */
+
+  /* Signal EMG défilant (<EmgCurve live>) : deux copies du tracé bouclent en
+     translation d'une largeur (distance portée par --emg-shift, posée par le
+     composant). La copie B arrive exactement là où la A était au départ. */
+  .emg-live {
+    filter: drop-shadow(0 0 6px color-mix(in srgb, var(--inverse-accent) 35%, transparent));
+    animation: emg-scroll 16s linear infinite;
+  }
+
+  @keyframes emg-scroll {
+    to {
+      transform: translateX(var(--emg-shift, -720px));
+    }
+  }
+
+  /* Barres « equalizer » (bento graphiques + jauge du signal EMG) :
+     respiration continue, déphasée par barre via durées/délais posés dans le
+     composant. État final : barres à pleine hauteur. */
+  .bento-bar-live {
+    transform-origin: bottom;
+    animation: bento-bar-breathe 3s ease-in-out infinite;
+  }
+
+  @keyframes bento-bar-breathe {
+    0%,
+    100% {
+      transform: scaleY(1);
+    }
+    50% {
+      transform: scaleY(0.62);
+    }
+  }
+
+  /* Impulsion qui parcourt la courbe de progression (pathLength=1) : un court
+     segment lumineux avance du départ vers l'arrivée, en boucle. L'opacité
+     s'éteint aux deux bouts pour masquer le retour à zéro ; le délai laisse
+     d'abord se terminer le tracé progressif (.bento-draw, 2.2 s). */
+  .bento-pulse {
+    stroke-dasharray: 0.18 0.82;
+    animation: bento-pulse-run 3.6s linear 2.2s infinite both;
+  }
+
+  @keyframes bento-pulse-run {
+    0% {
+      stroke-dashoffset: 1;
+      opacity: 0;
+    }
+    12% {
+      opacity: 1;
+    }
+    88% {
+      opacity: 1;
+    }
+    100% {
+      stroke-dashoffset: 0;
+      opacity: 0;
+    }
+  }
+
+  /* Halo pulsant posé sur un point d'arrivée (progression, partage) : anneau
+     qui s'étend et s'éteint, en boucle. `transform-box: fill-box` : l'origine
+     de la mise à l'échelle est le centre de la forme elle-même. État final :
+     halo invisible (opacité 0). */
+  .bento-ping {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: bento-ping 2.6s var(--ease-soft) infinite both;
+  }
+
+  @keyframes bento-ping {
+    from {
+      transform: scale(0.45);
+      opacity: 0.7;
+    }
+    to {
+      transform: scale(2.4);
+      opacity: 0;
+    }
+  }
+
+  /* Flux de partage : tirets qui circulent entre les deux nœuds. Le décalage
+     final vaut un nombre entier de périodes (5+9) → boucle sans saut. État
+     final : tirets statiques, identiques au départ. */
+  .bento-flow {
+    animation: bento-flow-run 1.8s linear infinite;
+  }
+
+  @keyframes bento-flow-run {
+    to {
+      stroke-dashoffset: -28;
     }
   }
 
