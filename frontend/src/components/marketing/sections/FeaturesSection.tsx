@@ -6,27 +6,41 @@ import { cn } from '@/lib/utils'
 
 import { EmgCurve } from '../EmgCurve'
 
+/**
+ * Chaque métrique porte sa propre teinte (`--bento-*`, tokens.css) : l'EMG
+ * garde l'accent de marque, les autres reprennent la palette des graphiques du
+ * thème sombre. Le visuel animé de chaque tuile est coloré dans la même tonalité.
+ */
 const FEATURES = [
   {
     icon: Activity,
     titleKey: 'marketing.features.emgTitle',
     textKey: 'marketing.features.emgText',
+    chipClass: 'bg-bento-emg/15 text-bento-emg',
   },
-  { icon: Move3D, titleKey: 'marketing.features.imuTitle', textKey: 'marketing.features.imuText' },
+  {
+    icon: Move3D,
+    titleKey: 'marketing.features.imuTitle',
+    textKey: 'marketing.features.imuText',
+    chipClass: 'bg-bento-imu/15 text-bento-imu',
+  },
   {
     icon: BarChart3,
     titleKey: 'marketing.features.chartsTitle',
     textKey: 'marketing.features.chartsText',
+    chipClass: 'bg-bento-charts/15 text-bento-charts',
   },
   {
     icon: TrendingUp,
     titleKey: 'marketing.features.progressTitle',
     textKey: 'marketing.features.progressText',
+    chipClass: 'bg-bento-progress/15 text-bento-progress',
   },
   {
     icon: Share2,
     titleKey: 'marketing.features.sharingTitle',
     textKey: 'marketing.features.sharingText',
+    chipClass: 'bg-bento-sharing/15 text-bento-sharing',
   },
 ] as const
 
@@ -44,12 +58,12 @@ function EmgLiveVisual() {
   return (
     <div aria-hidden="true" className="mt-4 flex flex-col gap-3 sm:mt-6">
       <div className="flex items-center justify-between">
-        <span className="animate-pulse-soft size-2 rounded-full bg-inverse-accent" />
+        <span className="animate-pulse-soft size-2 rounded-full bg-bento-emg" />
         <div className="flex h-5 items-end gap-1">
           {METER_HEIGHTS.map((height, index) => (
             <span
               key={index}
-              className="bento-bar-live w-1.5 rounded-full bg-inverse-accent/70"
+              className="bento-bar-live w-1.5 rounded-full bg-bento-emg/70"
               style={{
                 height: `${height}%`,
                 animationDuration: `${1.6 + (index % 3) * 0.4}s`,
@@ -62,8 +76,8 @@ function EmgLiveVisual() {
       <EmgCurve
         live
         seed={3}
-        strokeClassName="stroke-inverse-accent"
-        areaClassName="fill-inverse-accent/15"
+        strokeClassName="stroke-bento-emg"
+        areaClassName="fill-bento-emg/15"
         className="opacity-90"
       />
     </div>
@@ -83,24 +97,25 @@ function ImuVisual() {
       <circle r={58} className="fill-none stroke-inverse-border" strokeWidth={1.5} />
       <circle r={38} className="fill-none stroke-inverse-border" opacity={0.6} strokeWidth={1} />
       <circle r={18} className="fill-none stroke-inverse-border" opacity={0.4} strokeWidth={1} />
-      <circle r={2.5} className="fill-inverse-accent/60" />
+      <circle r={2.5} className="fill-bento-imu/60" />
       {/* Groupe en orbite (cf. .animate-orbit) : le point capteur entraîne sa
-          traînée — les arcs sont tracés derrière lui, dans le sens du mouvement. */}
-      <g className="animate-orbit">
+          traînée — les arcs sont tracés derrière lui, dans le sens du mouvement.
+          Le halo néon teal suit le capteur (cf. .bento-glow). */}
+      <g className="animate-orbit bento-glow bento-glow-imu">
         <path
           d="M -24.5 52.6 A 58 58 0 0 1 -57.9 2"
-          className="fill-none stroke-inverse-accent/35"
+          className="fill-none stroke-bento-imu/35"
           strokeWidth={3}
           strokeLinecap="round"
         />
         <path
           d="M -44.4 37.3 A 58 58 0 0 1 -57.9 2"
-          className="fill-none stroke-inverse-accent/70"
+          className="fill-none stroke-bento-imu/70"
           strokeWidth={3}
           strokeLinecap="round"
         />
-        <circle cx={-58} cy={0} r={8} className="fill-inverse-accent/25" />
-        <circle cx={-58} cy={0} r={4} className="fill-inverse-accent" />
+        <circle cx={-58} cy={0} r={8} className="fill-bento-imu/25" />
+        <circle cx={-58} cy={0} r={4} className="fill-bento-imu" />
       </g>
     </svg>
   )
@@ -118,9 +133,9 @@ function BarsVisual() {
           <span
             key={index}
             className={cn(
-              'bento-bar-live w-full rounded-t-sm bg-inverse-accent/60',
-              // La barre la plus haute est pleine d'accent : point focal.
-              index === BAR_HEIGHTS.length - 1 && 'bg-inverse-accent',
+              'bento-bar-live w-full rounded-t-sm bg-bento-charts/60',
+              // La barre la plus haute est pleine de teinte : point focal halé.
+              index === BAR_HEIGHTS.length - 1 && 'bento-glow bento-glow-charts bg-bento-charts',
             )}
             style={{
               height: `${height}%`,
@@ -148,12 +163,12 @@ function ProgressVisual() {
       {/* Zone sous la courbe : ancre visuelle de la tendance. */}
       <path
         d={`M ${points.replaceAll(',', ' ')} L 200 96 L 0 96 Z`}
-        className="fill-inverse-accent/15"
+        className="fill-bento-progress/15"
       />
       <polyline
         points={points}
         pathLength={1}
-        className="bento-draw fill-none stroke-inverse-accent"
+        className="bento-draw fill-none stroke-bento-progress"
         strokeWidth={3}
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -167,15 +182,17 @@ function ProgressVisual() {
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      {/* Point d'arrivée + halo pulsant. */}
-      <circle cx="200" cy="10" r="4" className="fill-inverse-accent" />
-      <circle
-        cx="200"
-        cy="10"
-        r="4"
-        className="bento-ping fill-none stroke-inverse-accent"
-        strokeWidth={2}
-      />
+      {/* Point d'arrivée + halo pulsant, halés de la teinte progression. */}
+      <g className="bento-glow bento-glow-progress">
+        <circle cx="200" cy="10" r="4" className="fill-bento-progress" />
+        <circle
+          cx="200"
+          cy="10"
+          r="4"
+          className="bento-ping fill-none stroke-bento-progress"
+          strokeWidth={2}
+        />
+      </g>
     </svg>
   )
 }
@@ -196,7 +213,7 @@ function SharingVisual() {
         y1={48}
         x2={156}
         y2={48}
-        className="bento-flow stroke-inverse-accent"
+        className="bento-flow stroke-bento-sharing"
         strokeWidth={2.5}
         strokeDasharray="5 9"
         strokeLinecap="round"
@@ -209,8 +226,8 @@ function SharingVisual() {
         className="fill-none stroke-inverse-border"
         strokeWidth={1.5}
       />
-      <circle cx={28} cy={48} r={5} className="fill-inverse-accent/70" />
-      {/* Nœud récepteur + halo d'arrivée. */}
+      <circle cx={28} cy={48} r={5} className="fill-bento-sharing/70" />
+      {/* Nœud récepteur + halo d'arrivée, halés de la teinte partage. */}
       <circle
         cx={172}
         cy={48}
@@ -218,14 +235,16 @@ function SharingVisual() {
         className="fill-none stroke-inverse-border"
         strokeWidth={1.5}
       />
-      <circle cx={172} cy={48} r={5} className="fill-inverse-accent" />
-      <circle
-        cx={172}
-        cy={48}
-        r={8}
-        className="bento-ping fill-none stroke-inverse-accent"
-        strokeWidth={2}
-      />
+      <g className="bento-glow bento-glow-sharing">
+        <circle cx={172} cy={48} r={5} className="fill-bento-sharing" />
+        <circle
+          cx={172}
+          cy={48}
+          r={8}
+          className="bento-ping fill-none stroke-bento-sharing"
+          strokeWidth={2}
+        />
+      </g>
     </svg>
   )
 }
@@ -274,7 +293,12 @@ export function FeaturesSection() {
             <li key={feature.titleKey} className={index === 0 ? 'sm:col-span-2' : undefined}>
               <Reveal delay={(index % 3) * 80}>
                 <div className="flex h-full flex-col gap-3 rounded-(--radius-lg) border border-inverse-border bg-inverse-tile p-6 transition-transform duration-(--duration-base) ease-(--ease-soft) hover:-translate-y-1">
-                  <span className="flex size-11 items-center justify-center rounded-full bg-inverse-accent/15 text-inverse-accent">
+                  <span
+                    className={cn(
+                      'flex size-11 items-center justify-center rounded-full',
+                      feature.chipClass,
+                    )}
+                  >
                     <feature.icon aria-hidden="true" />
                   </span>
                   <h3 className="text-lg font-semibold text-inverse-foreground">

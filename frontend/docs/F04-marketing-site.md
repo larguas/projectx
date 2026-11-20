@@ -20,9 +20,9 @@ Prérendu serveur (F21), tarifs dynamiques (F19), formulaire de contact avec col
 ## Pages et sections
 - **`/`** (défilement vertical) :
   1. En-tête fixe translucide : logo, liens d'ancre (Produit, Coachs, Tarifs, FAQ), « Se connecter », « Commencer ». Si l'utilisateur est déjà connecté : « Ouvrir l'application ».
-  2. **Hero** : grand titre, sous-titre, deux boutons sur photo plein cadre en parallaxe.
+  2. **Hero** : grand titre, sous-titre, deux boutons sur un montage de quatre photos en fondu croisé avec zoom lent alterné (Ken Burns) et indicateurs de plan ; tout est piloté en CSS, premier plan statique avec `prefers-reduced-motion`.
   3. **Comment ça marche** : capteur → module (ordinateur ou mobile) → analyses en ligne, en trois étapes.
-  4. **Fonctionnalités** : grille « bento » sur bande sombre inversée (activité musculaire EMG, mouvement IMU, graphiques interactifs, progression, partage maîtrisé avec un coach), chaque carte avec un visuel SVG animé en continu (signal EMG défilant type oscilloscope, capteur IMU en orbite avec traînée, barres en respiration, impulsion parcourant la courbe de progression, flux de tirets entre les nœuds de partage).
+  4. **Fonctionnalités** : grille « bento » sur bande sombre inversée (activité musculaire EMG, mouvement IMU, graphiques interactifs, progression, partage maîtrisé avec un coach), chaque carte avec un visuel SVG animé en continu (signal EMG défilant type oscilloscope, capteur IMU en orbite avec traînée, barres en respiration, impulsion parcourant la courbe de progression, flux de tirets entre les nœuds de partage) et une teinte propre à sa métrique (EMG = accent de marque, IMU = teal, graphiques = violet, progression = vert, partage = ambre ; tokens `--bento-*`).
   5. **Sportifs / Coachs** : contrôle segmenté qui alterne les deux discours.
   6. **Vos données vous appartiennent** : partage explicite, révocable, données privées par défaut.
   7. **Compatibilité** : module pour Mac aujourd'hui, Windows et mobile « bientôt ».

@@ -50,6 +50,16 @@
   --inverse-accent: #6ab3f9;
   --inverse-border: rgb(255 255 255 / 10%);
 
+  /* Teintes par métrique du bento vitrine (F04) : chaque tuile porte la couleur
+        de sa donnée pour qu'aucun graphique ne ressemble à un autre. L'EMG garde
+        l'accent de marque ; les autres reprennent des valeurs claires déjà
+        éprouvées sur fond sombre (--chart-* du thème sombre). */
+  --bento-emg: var(--inverse-accent);
+  --bento-imu: #5eead4;
+  --bento-charts: #c4a5ff;
+  --bento-progress: #4ade80;
+  --bento-sharing: #ffb454;
+
   /* Dégradé du mot-clé du hero : texte posé sur photo sombre (tous thèmes). */
   --hero-gradient: linear-gradient(96deg, #6ab3f9 0%, #5eead4 100%);
 

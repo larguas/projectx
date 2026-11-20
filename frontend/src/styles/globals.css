@@ -42,6 +42,11 @@
   --color-inverse-muted: var(--inverse-muted);
   --color-inverse-accent: var(--inverse-accent);
   --color-inverse-border: var(--inverse-border);
+  --color-bento-emg: var(--bento-emg);
+  --color-bento-imu: var(--bento-imu);
+  --color-bento-charts: var(--bento-charts);
+  --color-bento-progress: var(--bento-progress);
+  --color-bento-sharing: var(--bento-sharing);
 
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
@@ -461,6 +466,30 @@
      Toutes ces boucles finissent dans un état final lisible : sous
      `prefers-reduced-motion`, la durée forcée à ~0 + l'itération ramenée à 1
      posent directement cet état (cf. bloc reduce ci-dessous). */
+
+  /* Halo néon doux : l'élément focal du visuel diffuse la teinte de sa
+     métrique (couleur portée par --glow-color, posée par le modificateur). */
+  .bento-glow {
+    filter: drop-shadow(
+      0 0 10px color-mix(in srgb, var(--glow-color, var(--inverse-accent)) 45%, transparent)
+    );
+  }
+
+  .bento-glow-imu {
+    --glow-color: var(--bento-imu);
+  }
+
+  .bento-glow-charts {
+    --glow-color: var(--bento-charts);
+  }
+
+  .bento-glow-progress {
+    --glow-color: var(--bento-progress);
+  }
+
+  .bento-glow-sharing {
+    --glow-color: var(--bento-sharing);
+  }
 
   /* Signal EMG défilant (<EmgCurve live>) : deux copies du tracé bouclent en
      translation d'une largeur (distance portée par --emg-shift, posée par le
