@@ -434,6 +434,10 @@ export const fr = {
       description:
         'Saisissez le code affiché par l’application pour lui accorder l’accès à votre compte. Votre mot de passe n’est jamais demandé dans l’application.',
       clientUnknown: 'Une application demande l’accès à votre compte.',
+      clientKnown: 'Autoriser {{name}} ?',
+      clientTypePcAgent: 'Module PC',
+      clientTypeMobile: 'Application mobile',
+      clientMeta: '{{type}} · v{{version}}',
       codeLabel: 'Code d’activation',
       codePlaceholder: 'XXXX-XXXX',
       cancel: 'Annuler',

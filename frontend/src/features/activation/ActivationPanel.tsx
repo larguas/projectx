@@ -16,6 +16,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { approveDevice } from '@/features/account-settings/accountApi'
+import { useDeviceClientInfo } from './useDeviceClientInfo'
 
 type Phase = 'form' | 'success' | 'denied'
 type PendingAction = 'approve' | 'deny'
@@ -63,6 +64,23 @@ export function ActivationPanel() {
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null)
   const [busy, setBusy] = useState(false)
   const [errorKey, setErrorKey] = useState<ErrorKey | null>(null)
+
+  // Identité du client avant approbation : chargée en tâche de fond (debounce),
+  // jamais bloquante ; toute erreur garde le message générique.
+  const { info: clientInfo } = useDeviceClientInfo(code)
+  const clientHeadline = clientInfo
+    ? t('activation.clientKnown', { name: clientInfo.client_name })
+    : t('activation.clientUnknown')
+  const clientMeta = clientInfo
+    ? t('activation.clientMeta', {
+        type: t(
+          clientInfo.client_type === 'pc_agent'
+            ? 'activation.clientTypePcAgent'
+            : 'activation.clientTypeMobile',
+        ),
+        version: clientInfo.client_version,
+      })
+    : null
 
   const onCodeChange = (value: string) => {
     setCode(normalizeCode(value))
@@ -119,9 +137,13 @@ export function ActivationPanel() {
         setPendingAction('approve')
       }}
     >
-      {/* Ce que l'on autorise : le backend ne fournit pas le nom du client
-          avant approbation (demande créée sans utilisateur), message générique. */}
-      <p className="mb-4 text-sm text-muted-foreground">{t('activation.clientUnknown')}</p>
+      {/* Ce que l'on autorise : identité du client si connue (requête avant
+          approbation), sinon message générique — une erreur de cette requête ne
+          doit jamais révéler l'existence ni l'état du code. */}
+      <div className="mb-4">
+        <p className="text-sm text-muted-foreground">{clientHeadline}</p>
+        {clientMeta ? <p className="mt-1 text-xs text-muted-foreground/60">{clientMeta}</p> : null}
+      </div>
       <div className="space-y-1.5">
         <Label htmlFor="activation-code">{t('activation.codeLabel')}</Label>
         <Input
@@ -163,7 +185,8 @@ export function ActivationPanel() {
             <DialogTitle>
               {t(pendingAction === 'deny' ? 'activation.deny' : 'activation.approve')}
             </DialogTitle>
-            <DialogDescription>{t('activation.clientUnknown')}</DialogDescription>
+            <DialogDescription>{clientHeadline}</DialogDescription>
+            {clientMeta ? <p className="text-xs text-muted-foreground/60">{clientMeta}</p> : null}
           </DialogHeader>
           <p className="text-center font-mono text-lg tracking-widest">{code}</p>
           <DialogFooter className="flex-col-reverse gap-2 sm:flex-row">

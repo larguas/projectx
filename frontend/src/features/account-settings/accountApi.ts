@@ -7,6 +7,7 @@ type PatchedUserRequest = components['schemas']['PatchedUserRequest']
 type DeviceAuthorization = components['schemas']['DeviceAuthorization']
 type PaginatedClientList = components['schemas']['PaginatedDeviceAuthorizationList']
 type DeviceApproveStatus = components['schemas']['DeviceApproveResponseStatusEnum']
+type DeviceClientInfo = components['schemas']['DeviceClientInfo']
 
 type ApiResult<TData> = { data?: TData; error?: unknown; response: Response }
 
@@ -82,4 +83,16 @@ export function approveDevice(userCode: string, approve: boolean): Promise<Devic
   ).then((response) => response.status)
 }
 
-export type { DeviceAuthorization, PatchedUserRequest, User }
+/**
+ * Identité du client avant approbation (page `/activate`, throttlé côté backend).
+ * Appelable sans jeton. Renvoie un 404 générique (code stable `invalid_request`)
+ * pour un code inconnu, expiré ou déjà traité : l'existence d'un code n'est
+ * jamais révélée ni son état distingué.
+ */
+export function getDeviceClientInfo(userCode: string): Promise<DeviceClientInfo> {
+  return call(() =>
+    api.GET('/api/v1/auth/device/{user_code}/', { params: { path: { user_code: userCode } } }),
+  )
+}
+
+export type { DeviceAuthorization, DeviceClientInfo, PatchedUserRequest, User }

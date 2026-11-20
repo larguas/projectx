@@ -429,6 +429,10 @@ export const en: { translation: Translation } = {
       description:
         'Enter the code shown by the app to grant it access to your account. Your password is never asked for inside the app.',
       clientUnknown: 'An app is requesting access to your account.',
+      clientKnown: 'Authorize {{name}}?',
+      clientTypePcAgent: 'PC module',
+      clientTypeMobile: 'Mobile app',
+      clientMeta: '{{type}} · v{{version}}',
       codeLabel: 'Activation code',
       codePlaceholder: 'XXXX-XXXX',
       cancel: 'Cancel',

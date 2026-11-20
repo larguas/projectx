@@ -46,9 +46,20 @@ async function confirmInDialog(
   await user.click(within(dialog).getByRole('button', { name: action }))
 }
 
+/** 404 générique du backend : l'existence d'un code n'est jamais révélée. */
+function genericNotFound() {
+  return HttpResponse.json(
+    { error: { code: 'invalid_request', message: 'Ressource introuvable.' } },
+    { status: 404 },
+  )
+}
+
 describe('activation du module PC (F06)', () => {
   beforeEach(() => {
     state.status = 'authenticated'
+    // Comportement par défaut de `GET /auth/device/{user_code}/` : les tests
+    // qui le veulent surchargent ce handler via `server.use`.
+    server.use(http.get(`${O}/api/v1/auth/device/:userCode/`, genericNotFound))
   })
 
   it('pré-remplit le code depuis l’URL (?code=…) en majuscules', () => {
@@ -194,5 +205,106 @@ describe('activation du module PC (F06)', () => {
     )
 
     expect(screen.getByText('Login probe ?next=%2Factivate%3Fcode%3DABCD-EFGH')).toBeTruthy()
+  })
+
+  describe('identité du client avant approbation', () => {
+    function clientInfoResponse(overrides: Record<string, unknown> = {}) {
+      return HttpResponse.json({
+        client_name: 'MacBook de Léa',
+        client_type: 'pc_agent',
+        client_version: '1.2.0',
+        ...overrides,
+      })
+    }
+
+    it('affiche le nom et le type/version du client dans le formulaire', async () => {
+      server.use(http.get(`${O}/api/v1/auth/device/ABCD-EFGH/`, () => clientInfoResponse()))
+      renderAt()
+
+      expect(await screen.findByText('Autoriser MacBook de Léa ?')).toBeTruthy()
+      expect(screen.getByText('Module PC · v1.2.0')).toBeTruthy()
+    })
+
+    it('affiche l’identité du client dans le dialogue de confirmation', async () => {
+      server.use(http.get(`${O}/api/v1/auth/device/ABCD-EFGH/`, () => clientInfoResponse()))
+      const user = userEvent.setup()
+      renderAt()
+
+      await screen.findByText('Autoriser MacBook de Léa ?')
+      await user.click(screen.getByRole('button', { name: 'Autoriser' }))
+      const dialog = await screen.findByRole('dialog')
+      expect(within(dialog).getByText('Autoriser MacBook de Léa ?')).toBeTruthy()
+      expect(within(dialog).getByText('Module PC · v1.2.0')).toBeTruthy()
+    })
+
+    it('affiche le libellé mobile pour un client mobile', async () => {
+      server.use(
+        http.get(`${O}/api/v1/auth/device/ABCD-EFGH/`, () =>
+          clientInfoResponse({ client_name: 'iPhone de Léa', client_type: 'mobile' }),
+        ),
+      )
+      renderAt()
+
+      expect(await screen.findByText('Autoriser iPhone de Léa ?')).toBeTruthy()
+      expect(screen.getByText('Application mobile · v1.2.0')).toBeTruthy()
+    })
+
+    it('garde l’état générique sur 404, sans erreur affichée, et n’empêche pas l’approbation', async () => {
+      server.use(
+        http.post(`${O}/api/v1/auth/device/approve/`, () =>
+          HttpResponse.json({ status: 'approved' }),
+        ),
+      )
+      const user = userEvent.setup()
+      renderAt() // handler par défaut : 404 générique
+
+      expect(
+        await screen.findByText('Une application demande l’accès à votre compte.'),
+      ).toBeTruthy()
+      expect(screen.queryByRole('alert')).toBeNull()
+
+      // Les boutons restent utilisables pendant et après le chargement des infos.
+      await user.click(screen.getByRole('button', { name: 'Autoriser' }))
+      const dialog = await screen.findByRole('dialog')
+      expect(
+        within(dialog).getByText('Une application demande l’accès à votre compte.'),
+      ).toBeTruthy()
+
+      await user.click(within(dialog).getByRole('button', { name: 'Autoriser' }))
+      expect(await screen.findByText('Application autorisée')).toBeTruthy()
+    })
+
+    it('demande l’identité du code pré-rempli via ?code=… au montage', async () => {
+      const requested: string[] = []
+      server.use(
+        http.get(`${O}/api/v1/auth/device/:userCode/`, ({ params }) => {
+          requested.push(params.userCode as string)
+          return clientInfoResponse()
+        }),
+      )
+      renderAt('/activate?code=abcd-efgh')
+
+      await screen.findByText('Autoriser MacBook de Léa ?')
+      expect(requested).toEqual(['ABCD-EFGH'])
+    })
+
+    it('ne requête que le code final (debounce des frappes)', async () => {
+      const requested: string[] = []
+      server.use(
+        http.get(`${O}/api/v1/auth/device/:userCode/`, ({ params }) => {
+          requested.push(params.userCode as string)
+          return clientInfoResponse({ client_name: 'iPhone de Léa', client_type: 'mobile' })
+        }),
+      )
+      const user = userEvent.setup()
+      renderAt('/activate')
+
+      // « ABCD-EFG » (8 caractères, avant le trait final) est déjà un code
+      // complet : sans debounce, il serait demandé avant « ABCD-EFGH ».
+      await user.type(screen.getByLabelText('Code d’activation'), 'ABCD-EFGH')
+      await screen.findByText('Autoriser iPhone de Léa ?')
+
+      expect(requested).toEqual(['ABCD-EFGH'])
+    })
   })
 })

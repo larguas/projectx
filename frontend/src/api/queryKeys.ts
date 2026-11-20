@@ -23,6 +23,11 @@ export const queryKeys = {
     /** Clients autorisés (module PC / mobile) : liste paginée. */
     list: (page: number) => [...queryKeys.clients.all, 'list', page] as const,
   },
+  deviceClient: {
+    all: ['device-client'] as const,
+    /** Identité du client demandant l'accès avant approbation (page `/activate`). */
+    info: (userCode: string) => [...queryKeys.deviceClient.all, 'info', userCode] as const,
+  },
   athletes: {
     all: ['athletes'] as const,
     /** Sportifs visibles (propre profil + partages actifs) : liste paginée. */
