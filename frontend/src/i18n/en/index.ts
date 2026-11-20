@@ -552,7 +552,9 @@ export const en: { translation: Translation } = {
         coachesPoint3: 'Sharing is explicit and can be revoked by the athlete at any time.',
       },
       data: {
-        title: 'Your data belongs to you',
+        // Manifesto: the title is split (lead + accent-colored closing).
+        title: 'Your data',
+        titleAccent: 'belongs to you.',
         intro: 'By default, your data is private. You decide what is shared, and with whom.',
         sharingTitle: 'Explicit sharing',
         sharingText:
@@ -561,6 +563,18 @@ export const en: { translation: Translation } = {
         revocableText: 'Revoke access in one click; you remain the sole owner of your data.',
         privateTitle: 'Private by default',
         privateText: 'Your sessions are visible only to you, until you decide otherwise.',
+        // Stats row ("Your data" band): the promise in three beats.
+        stats: [
+          { value: '0', label: 'shared without your consent' },
+          { value: '1 click', label: 'to revoke access' },
+          { value: '100%', label: 'of your data is yours' },
+        ],
+        // Flow visual labels (decorative: the meaning is carried by the texts).
+        visual: {
+          module: 'Module',
+          you: 'You',
+          coach: 'Coach',
+        },
       },
       compatibility: {
         title: 'Compatible with your hardware',

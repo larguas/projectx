@@ -562,7 +562,9 @@ export const fr = {
         coachesPoint3: 'Le partage est explicite et révocable à tout moment par l’athlète.',
       },
       data: {
-        title: 'Vos données vous appartiennent',
+        // Manifesto : le titre est scindé (lead + chute accentuée en couleur).
+        title: 'Vos données',
+        titleAccent: 'vous appartiennent.',
         intro:
           'Par défaut, vos données sont privées. C’est vous qui décidez de ce qui est partagé, et avec qui.',
         sharingTitle: 'Partage explicite',
@@ -574,6 +576,18 @@ export const fr = {
         privateTitle: 'Privées par défaut',
         privateText:
           'Vos séances ne sont visibles que par vous, jusqu’à ce que vous décidiez l’inverse.',
+        // Ligne de chiffres (bande « Vos données ») : la promesse en trois temps.
+        stats: [
+          { value: '0', label: 'donnée partagée sans votre accord' },
+          { value: '1 clic', label: 'pour révoquer un accès' },
+          { value: '100 %', label: 'de vos données à vous' },
+        ],
+        // Libellés du visuel de flux (décoratif : le sens est porté par les textes).
+        visual: {
+          module: 'Module',
+          you: 'Vous',
+          coach: 'Coach',
+        },
       },
       compatibility: {
         title: 'Compatible avec votre matériel',
