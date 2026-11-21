@@ -1,20 +1,28 @@
 /**
  * F11 — Modèles d'affichage de l'analyse d'une séance.
  *
- * ⚠️ PROVISOIRE : les endpoints de la feature 09 du backend
- * (`GET /sessions/{id}/analytics/`, `GET /sessions/{id}/analytics/runs/`,
- * `POST …/runs/`) ne sont pas encore dans le contrat OpenAPI, donc absents du
- * client généré. La règle « client généré uniquement » interdit de les appeler
- * (fetch manuel et types d'API écrits à la main exclus) ; on n'invente aucune
- * donnée en attendant (voir `docs/MOCKS.md`). Ces modèles d'affichage calquent
- * le contrat attendu (`backend/docs/09-analytics.md`) : ils seront remplacés par
- * les types du schéma généré + un mapping dès que la feature 09 sera prête.
+ * Le contrat OpenAPI (feature 09) expose désormais `GET /sessions/{id}/analytics/`,
+ * `GET …/runs/` et `POST …/runs/` : les types générés sont ré-exportés ci-dessous
+ * et le mapping vers les modèles d'affichage vit dans `mapping.ts`
+ * (`toAnalysisView`). Ce fichier ne contient que les modèles consommés par les
+ * composants de l'onglet — aucune donnée n'est inventée ni recalculée ici.
  */
 
-/** Statuts d'un run d'analyse (valeurs backend — feature 09). */
+import type { components } from '@/api/schema'
+
+/** Run d'analyse (contrat feature 09) — résultats embarqués dans `results`. */
+export type AnalysisRun = components['schemas']['AnalysisRun']
+
+/** Indicateur produit par un run. */
+export type AnalyticsResult = components['schemas']['AnalyticsResult']
+
+/** Corps de `POST /sessions/{id}/analytics/runs/` (retraitement à la demande). */
+export type RunCreateRequest = components['schemas']['RunCreateRequest']
+
+/** Statuts d'un run d'analyse (valeurs backend). */
 export type RunStatus = 'pending' | 'running' | 'succeeded' | 'failed'
 
-/** Indicateurs indirects par canal (codes stables du backend). */
+/** Indicateurs indirects par canal (identifiants stables d'affichage ; i18n `analytics.metrics.<id>`). */
 export type MetricId =
   | 'rms'
   | 'mav'
@@ -25,106 +33,106 @@ export type MetricId =
   | 'zero_crossing'
   | 'waveform_length'
 
-/** Indicateurs de niveau séance (globaux au run). */
+/** Indicateurs de niveau canal/séance (durée, activation, répétitions). */
 export type SessionMetricId = 'active_duration' | 'activation_ratio' | 'repetition_count'
+
+/** Tous les identifiants d'indicateurs affichables. */
+export type AllMetricId = MetricId | SessionMetricId
 
 /**
  * Codes de réserves renvoyés par le backend (décision d'architecture n°6 :
  * l'interface les affiche, ne les recalcule jamais). Un code inconnu est
- * affiché tel quel — jamais masqué.
+ * affiché tel quel — jamais masqué (`analytics.caveats.unknown`).
  */
-export type CaveatCode =
-  'setup_not_declared' | 'no_applicable_calibration' | 'low_signal_quality' | (string & {})
+export type CaveatCode = string
 
-/** Run d'analyse (`analytics.AnalysisRun` de la feature 09). */
-export interface AnalyticsRun {
-  id: string
-  status: RunStatus
-  /** Version de l'algorithme (traçabilité). */
-  algorithmVersion: string
-  /** `auto` = déclenché par la fin de séance ; `user` = retraitement manuel. */
-  triggeredBy: 'auto' | 'user'
-  createdAt: string
-  startedAt: string | null
-  finishedAt: string | null
-  /** Erreur lisible fournie par le backend (affichée telle quelle). */
-  error: string | null
-  /** Run épinglé : son résultat ne change pas sans action explicite. */
-  isPinned: boolean
+/** Valeur d'un indicateur, prête à l'affichage. */
+export interface MetricValue {
+  id: AllMetricId
+  /** Valeur backend ; `null` = non calculable (affichée « — »). */
+  value: number | null
+  /** Unité affichée (catalogue `metrics.ts`) ; `%` si normalisée en MVC. */
+  unit: string
+  /** Décimales maximales à l'affichage (catalogue `metrics.ts`). */
+  precision: number
+  /** `true` si le backend a exprimé la valeur en % MVC (amplitude + calibration applicable). */
+  normalized: boolean
 }
 
-/** Résultats d'un canal pour un run donné. */
-export interface ChannelAnalysis {
-  /** Nom du muscle + côté, affichés tels quels (pas l'identifiant technique). */
-  muscleLabel: string
-  side: 'left' | 'right' | null
-  /** Valeurs brutes par indicateur (`null` = non calculée). */
-  metrics: Partial<Record<MetricId, number | null>>
-  /**
-   * Valeurs normalisées en % MVC — fournies par le backend UNIQUEMENT si une
-   * calibration applicable existe (sinon absent/`null`, jamais recalculées ici).
-   */
-  mvcPercent: Partial<Record<MetricId, number | null>>
-  /** Durée d'activation du canal, en secondes. */
-  activeDurationS: number
-  /** Part de la séance pendant laquelle le canal était actif (0–1). */
-  activationRatio: number
-  /** Répétitions détectées (`null` = non détectées). */
-  repetitionCount: number | null
+/** Indicateurs d'un canal capteur (`channelId = null` → IMU / niveau séance). */
+export interface ChannelMetrics {
+  channelId: number | null
+  /** Libellé d'affichage localisé (muscle + côté, ou IMU). */
+  label: string
+  metrics: MetricValue[]
 }
 
-/** Alerte du rapport de qualité, en langage clair (fournie par le backend). */
+/** Alerte du rapport de qualité (message backend affiché tel quel ; plages converties en secondes). */
 export interface QualityAlert {
-  severity: 'info' | 'warning'
+  code: string
+  severity: 'warning' | 'error'
   message: string
+  /** Plage en secondes (`null` = absente ou fréquence d'échantillonnage inconnue) ; fin exclusive. */
+  startS: number | null
+  endS: number | null
 }
 
-/** Plage problématique du signal, en langage clair. */
-export interface QualityRange {
-  startS: number
-  endS: number
-  reason: string
-}
-
-/** Rapport de qualité du signal (feature 09). */
-export interface SignalQuality {
+/** Rapport de qualité par flux (un par canal EMG + un global IMU). */
+export interface QualityStream {
+  /** Clé stable : `emg:<channelId>` ou `imu`. */
+  key: string
+  label: string
   /** Score 0–100 (plus c'est haut, meilleur est le signal). */
   score: number
+  ok: boolean
   alerts: QualityAlert[]
-  ranges: QualityRange[]
+  durationS: number | null
 }
 
 /** Traçabilité d'un run — tout vient du backend (décision n°6). */
-export interface ProvenanceInfo {
+export interface Provenance {
   algorithmVersion: string
-  /** Paramètres de filtrage appliqués (ex. « Passe-bande : 20–450 Hz »). */
-  filters: Array<{ label: string; value: string }>
-  sampleRateHz: number | null
-  deviceModel: string | null
-  /** Calibration applicable au run (`null` = aucune → pas de % MVC). */
-  calibration: { type: 'mvc' | 'rest_baseline'; date: string } | null
-  setupName: string | null
-  protocolVersion: string | null
+  /** `finished_at`, sinon `started_at`. */
   processedAt: string | null
+  triggeredBy: 'auto' | 'user' | null
+  isPinned: boolean
+  sampleRates: Array<{ dataType: string; rate: number }>
+  deviceModels: string[]
+  protocolVersion: number | null
+  /** Canaux disposant d'une référence MVC applicable. */
+  calibratedChannels: number[]
+  manualReps: number | null
+  /** Paramètres du moteur tels que fournis (passe-bande, fenêtres…). */
+  params: Record<string, unknown> | null
 }
 
-/** Charge complète de l'onglet « Analyse » pour une séance. */
-export interface AnalyticsData {
-  /** Run sélectionné (par défaut : dernier réussi, ou épinglé). */
-  run: AnalyticsRun
-  /** Historique des runs, du plus récent au plus ancien. */
-  runs: AnalyticsRun[]
-  channels: ChannelAnalysis[]
-  quality: SignalQuality | null
-  provenance: ProvenanceInfo | null
+/** Charge complète de l'onglet « Analyse » pour un run donné. */
+export interface AnalysisView {
+  runId: string
+  status: RunStatus
+  error: string | null
+  createdAt: string
+  /** Réserves racine de la réponse (localisées par l'appelant via `analytics.caveats.*`). */
   caveats: CaveatCode[]
+  channels: ChannelMetrics[]
+  /** Indicateurs de niveau séance (repetition_count). */
+  sessionLevel: MetricValue[]
+  quality: QualityStream[]
+  provenance: Provenance
 }
 
-/** Paramètres de retraitement (valeurs par défaut fournies par le backend). */
-export interface ReprocessParams {
-  /** Fenêtre glissante de la référence MVC, en ms (défaut serveur : 500). */
-  mvc_window_ms: number
+/** Libellés fournis au mapping (construits par l'onglet depuis la séance + i18n). */
+export interface AnalysisLabels {
+  /** Canaux EMG de la séance, dans l'ordre d'affichage. */
+  channels: Array<{ channelId: number; label: string }>
+  imuLabel: string
 }
 
-/** Valeurs par défaut du formulaire de retraitement (feature 09 du backend). */
-export const DEFAULT_REPROCESS_PARAMS: ReprocessParams = { mvc_window_ms: 500 }
+/** Valeurs du formulaire de retraitement. */
+export interface ReprocessFormValues {
+  /** Fenêtre glissante de la référence MVC, en ms (100–2000 ; défaut serveur : 500). */
+  mvcWindowMs: number
+}
+
+/** Défaut du formulaire de retraitement (défaut serveur : 500 ms). */
+export const DEFAULT_MVC_WINDOW_MS = 500

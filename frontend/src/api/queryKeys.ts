@@ -155,8 +155,7 @@ export const queryKeys = {
     all: ['analytics'] as const,
     /**
      * Run courant d'une séance (`GET /sessions/{id}/analytics/`, dernier run réussi ou
-     * `?run=<id>`). Endpoint de la feature 09 du backend — pas encore dans le contrat
-     * OpenAPI : les hooks d'interrogation arrivent avec l'endpoint (voir docs/MOCKS.md).
+     * `?run=<id>`).
      */
     current: (sessionId: string, runId?: string) =>
       [...queryKeys.analytics.all, sessionId, 'current', runId ?? 'latest'] as const,
