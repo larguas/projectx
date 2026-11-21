@@ -241,14 +241,14 @@ export function listAnnotations(sessionId: string, page = 1): Promise<PaginatedA
  * `forbidden` (403 — pas de `sessions:write`), `conflict` (409).
  */
 export function createAnnotation(sessionId: string, input: AnnotationInput): Promise<Annotation> {
+  const body: Schemas['AnnotationCreateRequest'] = {
+    kind: input.kind,
+    offset_ms: input.offset_ms,
+    text: input.text ?? '',
+    metadata: input.metadata,
+  }
   return call(() =>
-    api.POST('/api/v1/sessions/{id}/annotations/', {
-      params: { path: { id: sessionId } },
-      // Le schéma généré déclare encore `requestBody?: never` sur les endpoints
-      // d'annotation (le contrat OpenAPI ne porte pas leurs corps — à corriger
-      // côté backend) : le cast est justifié en attendant.
-      body: input as never,
-    }),
+    api.POST('/api/v1/sessions/{id}/annotations/', { params: { path: { id: sessionId } }, body }),
   )
 }
 
@@ -261,9 +261,7 @@ export function updateAnnotation(
   return call(() =>
     api.PATCH('/api/v1/sessions/{id}/annotations/{aid}/', {
       params: { path: { id: sessionId, aid: annotationId } },
-      // `requestBody?: never` dans le schéma généré (corps absent du contrat —
-      // à corriger côté backend) : cast justifié en attendant.
-      body: input as never,
+      body: input,
     }),
   )
 }

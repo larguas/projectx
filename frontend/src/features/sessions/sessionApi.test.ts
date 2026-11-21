@@ -342,7 +342,7 @@ describe('sessionApi (F10)', () => {
     server.use(
       http.post(`${O}/api/v1/sessions/:id/annotations/`, async ({ request }) => {
         const body = (await request.json()) as Record<string, unknown>
-        expect(body).toEqual({ kind: 'set_start', offset_ms: 0 })
+        expect(body).toEqual({ kind: 'set_start', offset_ms: 0, text: '' })
         return HttpResponse.json(ANNOTATION, { status: 201 })
       }),
     )

@@ -24,7 +24,7 @@ Indicateurs et graphiques (F11, F12), rapports (F17), temps réel (F18).
 
 ## Tâches
 - [x] Pages, filtres liés à l'URL, pagination du backend, mise en cache TanStack Query avec invalidation après chaque action.
-- [x] Tri serveur de la liste (`sort_by` + `order`, URL `?sort=…&order=…`) ; récupération silencieuse du `400 invalid_sort` (paramètres retirés, liste rechargée sans tri). Écart : les corps d'annotation restent `requestBody?: never` dans le contrat OpenAPI — cast justifié dans `sessionApi.ts`, à corriger côté backend.
+- [x] Tri serveur de la liste (`sort_by` + `order`, URL `?sort=…&order=…`) ; récupération silencieuse du `400 invalid_sort` (paramètres retirés, liste rechargée sans tri).
 - [x] Onglets avec chargement différé, structure prête pour F11/F12.
 - [x] CRUD des annotations avec droits (`sessions:write`) et gestion des `403`/`409`.
 - [x] Composants `StatusBadge` et mentions « placement non déclaré » / « calibration non applicable » cohérents.
