@@ -431,6 +431,37 @@ class AthleteCalibrationsView(generics.ListAPIView):
             queryset = queryset.filter(applicable_q if applicable else ~applicable_q)
         return queryset
 
+    # drf-spectacular inspecte la méthode HTTP (`get`) et non l'override
+    # `list` des vues génériques : le décorateur doit donc être porté par
+    # `get` pour que les filtres optionnels soient émis dans le schéma. Les
+    # choices de ``type`` sont portés par ``enum`` (un champ DRF en type de
+    # paramètre est ignoré par drf-spectacular).
+    @extend_schema(
+        parameters=[
+            OpenApiParameter(
+                "setup",
+                OpenApiTypes.UUID,
+                required=False,
+                description="uuid d'une version précise du setup.",
+            ),
+            OpenApiParameter(
+                "type",
+                OpenApiTypes.STR,
+                required=False,
+                enum=[value for value, _ in Calibration.Type.choices],
+                description="mvc ou rest_baseline.",
+            ),
+            OpenApiParameter(
+                "applicable",
+                OpenApiTypes.BOOL,
+                required=False,
+                description="true/false — non invalidée et non expirée ; absent = pas de filtre.",
+            ),
+        ],
+    )
+    def get(self, request, *args, **kwargs):
+        return super().get(request, *args, **kwargs)
+
     def list(self, request, *args, **kwargs):
         self._profile = _get_visible_athlete(request.user, self.kwargs["athlete_pk"])
         queryset = self.filter_queryset(self.get_queryset())
