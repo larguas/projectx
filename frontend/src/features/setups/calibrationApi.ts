@@ -36,14 +36,7 @@ export function listCalibrations(
     api.GET('/api/v1/athletes/{athlete_pk}/calibrations/', {
       params: {
         path: { athlete_pk: athleteId },
-        // Les filtres `setup`/`type`/`applicable` sont gérés par le backend mais
-        // absents du schéma OpenAPI (à corriger côté backend) : cast explicite.
-        query: {
-          page,
-          ...(filters?.setup !== undefined ? { setup: filters.setup } : {}),
-          ...(filters?.type !== undefined ? { type: filters.type } : {}),
-          ...(filters?.applicable !== undefined ? { applicable: filters.applicable } : {}),
-        } as never,
+        query: { page, ...filters },
       },
     }),
   )
