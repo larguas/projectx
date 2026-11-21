@@ -65,6 +65,14 @@ def _request_ref(openapi_schema: dict, path: str, method: str) -> str | None:
             "#/components/schemas/CreateSetupRequest",
             id="setups_create",
         ),
+        # POST de création des annotations (route imbriquée) : idem corrections
+        # 09/10, le décorateur est porté par `post` et non l'override `create`.
+        pytest.param(
+            "/api/v1/sessions/{id}/annotations/",
+            "post",
+            "#/components/schemas/AnnotationCreateRequest",
+            id="session_annotations_create",
+        ),
     ],
 )
 def test_create_operations_have_request_body(openapi_schema, path, method, expected_ref):
@@ -105,6 +113,15 @@ def test_create_operations_have_request_body(openapi_schema, path, method, expec
             "patch",
             "#/components/schemas/PatchedUpdateSetupRequest",
             id="setups_partial_update",
+        ),
+        # PATCH de mise à jour partielle des annotations (route imbriquée) : idem
+        # correction 11 — drf-spectacular préfixe ``Patched`` et rend tous les
+        # champs optionnels.
+        pytest.param(
+            "/api/v1/sessions/{id}/annotations/{aid}/",
+            "patch",
+            "#/components/schemas/PatchedAnnotationUpdateRequest",
+            id="session_annotations_partial_update",
         ),
     ],
 )
