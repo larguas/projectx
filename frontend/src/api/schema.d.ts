@@ -1740,6 +1740,20 @@ export interface components {
             readonly created_at: string;
         };
         /**
+         * @description Création d'une annotation (``POST /sessions/{id}/annotations/``).
+         *
+         *     ``kind`` validé par choices du modèle ; ``offset_ms`` positionne le marqueur
+         *     par rapport au début d'acquisition (horloge de l'appareil primaire). Le
+         *     statut de la séance (``recording`` ou ``completed``) est contrôlé en service.
+         */
+        AnnotationCreateRequest: {
+            kind: components["schemas"]["KindEnum"];
+            offset_ms: number;
+            /** @default  */
+            text: string;
+            metadata?: unknown;
+        };
+        /**
          * @description Profil sportif.
          *
          *     ``email`` est uniquement renseigné pour le propriétaire (jamais exposé via
@@ -2237,7 +2251,14 @@ export interface components {
         ErrorResponse: {
             error: components["schemas"]["ErrorPayload"];
         };
-        /** @description Exercice ; ``editable`` est calculé pour l'utilisateur courant. */
+        /**
+         * @description Exercice ; ``editable`` est calculé pour l'utilisateur courant.
+         *
+         *     ``muscles`` sourcit la table intermédiaire (``source="muscle_links"``) et
+         *     non le M2M brut : chaque entrée porte le rôle du muscle et le muscle
+         *     imbriqué complet, forme identique au composant OpenAPI ``ExerciseMuscle``
+         *     (``{id, muscle, role}``).
+         */
         Exercise: {
             /** Format: uuid */
             readonly id: string;
@@ -2761,6 +2782,17 @@ export interface components {
             uid: string;
             token: string;
             new_password: string;
+        };
+        /**
+         * @description Mise à jour partielle d'une annotation (``PATCH .../annotations/{aid}/``).
+         *
+         *     ``session``, ``author`` et ``created_at`` ne sont jamais modifiables.
+         */
+        PatchedAnnotationUpdateRequest: {
+            kind?: components["schemas"]["KindEnum"];
+            offset_ms?: number;
+            text?: string;
+            metadata?: unknown;
         };
         /**
          * @description Profil sportif.
@@ -4508,10 +4540,16 @@ export interface operations {
     athletes_calibrations_list: {
         parameters: {
             query?: {
+                /** @description true/false — non invalidée et non expirée ; absent = pas de filtre. */
+                applicable?: boolean;
                 /** @description A page number within the paginated result set. */
                 page?: number;
                 /** @description Number of results to return per page. */
                 page_size?: number;
+                /** @description uuid d'une version précise du setup. */
+                setup?: string;
+                /** @description mvc ou rest_baseline. */
+                type?: "mvc" | "rest_baseline";
             };
             header?: never;
             path: {
@@ -8777,7 +8815,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnnotationCreateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["AnnotationCreateRequest"];
+                "multipart/form-data": components["schemas"]["AnnotationCreateRequest"];
+            };
+        };
         responses: {
             201: {
                 headers: {
@@ -9004,7 +9048,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedAnnotationUpdateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedAnnotationUpdateRequest"];
+                "multipart/form-data": components["schemas"]["PatchedAnnotationUpdateRequest"];
+            };
+        };
         responses: {
             200: {
                 headers: {
