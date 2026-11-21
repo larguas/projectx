@@ -19,6 +19,8 @@ ML, assistant IA (feature 12), rapports (feature 11).
 - `GET /api/v1/sessions/{id}/analytics/` : dernier run réussi (ou `?run=<id>`) avec indicateurs.
 - `GET /api/v1/sessions/{id}/analytics/runs/`
 - `POST /api/v1/sessions/{id}/analytics/runs/` : relancer avec des paramètres (retraitement).
+- `POST /api/v1/sessions/{id}/analytics/runs/{run_id}/pin/` : épingler un run réussi (les autres sont dé-épinglés) ; le run épinglé reste le « dernier run » affiché.
+- `DELETE /api/v1/sessions/{id}/analytics/runs/{run_id}/pin/` : lever l'épingle (idempotent).
 - `GET /api/v1/sessions/{id}/signals/` : séries filtrées/enveloppe décimées pour la visualisation (`?channel=&start=&end=&max_points=`).
 - Compatibilité avec la route du spec : `GET /api/v1/analytics/{id}/` → un `AnalysisRun`.
 

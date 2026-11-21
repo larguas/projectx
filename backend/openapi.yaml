@@ -4155,7 +4155,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AnalysisRun'
+                $ref: '#/components/schemas/SessionAnalytics'
           description: ''
         '400':
           description: Erreur de validation.
@@ -4290,6 +4290,147 @@ paths:
       - jwtAuth: []
       responses:
         '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalysisRun'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/sessions/{id}/analytics/runs/{run_id}/pin/:
+    post:
+      operationId: sessions_analytics_run_pin
+      description: |-
+        Épingle / lève l'épingle d'un run (``POST``/``DELETE .../analytics/runs/{run_id}/pin/``).
+
+        Une seule épingle par séance : épingler un run dé-épingle les autres (le
+        run épinglé reste le « dernier run » affiché tant qu'aucune action
+        explicite ne change d'épingle). Seul un run ``succeeded`` peut être épinglé
+        (409 sinon) ; le désépinglage est idempotent. La séance doit être lisible
+        au scope ``analytics:read`` — sinon 404 sans révéler son existence.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: run_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - sessions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalysisRun'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      operationId: sessions_analytics_run_unpin
+      description: |-
+        Épingle / lève l'épingle d'un run (``POST``/``DELETE .../analytics/runs/{run_id}/pin/``).
+
+        Une seule épingle par séance : épingler un run dé-épingle les autres (le
+        run épinglé reste le « dernier run » affiché tant qu'aucune action
+        explicite ne change d'épingle). Seul un run ``succeeded`` peut être épinglé
+        (409 sinon) ; le désépinglage est idempotent. La séance doit être lisible
+        au scope ``analytics:read`` — sinon 404 sans révéler son existence.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: run_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - sessions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
           content:
             application/json:
               schema:
@@ -10008,6 +10149,84 @@ components:
       - updated_at
       - used_at
       - version
+    SessionAnalytics:
+      type: object
+      description: |-
+        Réponse de ``GET /sessions/{pk}/analytics/`` : le run + ses caveats à racine.
+
+        La vue remonte les caveats du run (``setup_not_declared``,
+        ``no_applicable_calibration``…) à la racine de la réponse ; ils sont
+        déclarés ici pour que le schéma OpenAPI les documente — le client généré
+        frontend ne doit plus en faire un cast hors schéma. Le runtime est
+        inchangé : l'injection se fait dans la vue (le modèle n'a pas ce champ).
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        session_id:
+          type: string
+          format: uuid
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/AnalysisRunStatusEnum'
+          title: Statut
+        algorithm_version:
+          type: string
+          title: Version d'algorithme
+          maxLength: 50
+        params:
+          title: Paramètres de traitement
+          description: 'JSON : champs du moteur (ProcessingParams) + clé optionnelle
+            `calibration` (fenêtre MVC).'
+        input_summary:
+          title: Résumé des entrées
+          description: 'JSON : sample_rate par type, modèles de capteurs, calibration
+            appliquée, version du protocole, alignement multi-appareils, caveats.'
+        started_at:
+          type: string
+          format: date-time
+          nullable: true
+          title: Démarré le
+        finished_at:
+          type: string
+          format: date-time
+          nullable: true
+          title: Terminé le
+        error:
+          type: string
+          title: Erreur
+        triggered_by:
+          allOf:
+          - $ref: '#/components/schemas/TriggeredByEnum'
+          title: Déclenchement
+        is_pinned:
+          type: boolean
+          title: Épinglé
+          description: Le run épinglé reste le « dernier run » affiché par l'API tant
+            qu'aucune action explicite ne change d'épingle.
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnalyticsResult'
+          readOnly: true
+        caveats:
+          type: array
+          items:
+            type: string
+          readOnly: true
+      required:
+      - algorithm_version
+      - caveats
+      - created_at
+      - id
+      - results
+      - session_id
     SessionChannel:
       type: object
       description: Lecture d'un canal de séance (muscle/côté figés, calibration gelée).
