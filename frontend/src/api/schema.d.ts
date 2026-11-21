@@ -964,6 +964,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sessions/{id}/analytics/runs/{run_id}/pin/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Épingle / lève l'épingle d'un run (``POST``/``DELETE .../analytics/runs/{run_id}/pin/``).
+         *
+         *     Une seule épingle par séance : épingler un run dé-épingle les autres (le
+         *     run épinglé reste le « dernier run » affiché tant qu'aucune action
+         *     explicite ne change d'épingle). Seul un run ``succeeded`` peut être épinglé
+         *     (409 sinon) ; le désépinglage est idempotent. La séance doit être lisible
+         *     au scope ``analytics:read`` — sinon 404 sans révéler son existence.
+         */
+        post: operations["sessions_analytics_run_pin"];
+        /**
+         * @description Épingle / lève l'épingle d'un run (``POST``/``DELETE .../analytics/runs/{run_id}/pin/``).
+         *
+         *     Une seule épingle par séance : épingler un run dé-épingle les autres (le
+         *     run épinglé reste le « dernier run » affiché tant qu'aucune action
+         *     explicite ne change d'épingle). Seul un run ``succeeded`` peut être épinglé
+         *     (409 sinon) ; le désépinglage est idempotent. La séance doit être lisible
+         *     au scope ``analytics:read`` — sinon 404 sans révéler son existence.
+         */
+        delete: operations["sessions_analytics_run_unpin"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sessions/{id}/annotations/": {
         parameters: {
             query?: never;
@@ -3126,6 +3160,58 @@ export interface components {
             readonly created_at: string;
             /** Format: date-time */
             readonly updated_at: string;
+        };
+        /**
+         * @description Réponse de ``GET /sessions/{pk}/analytics/`` : le run + ses caveats à racine.
+         *
+         *     La vue remonte les caveats du run (``setup_not_declared``,
+         *     ``no_applicable_calibration``…) à la racine de la réponse ; ils sont
+         *     déclarés ici pour que le schéma OpenAPI les documente — le client généré
+         *     frontend ne doit plus en faire un cast hors schéma. Le runtime est
+         *     inchangé : l'injection se fait dans la vue (le modèle n'a pas ce champ).
+         */
+        SessionAnalytics: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly session_id: string;
+            /** Statut */
+            status?: components["schemas"]["AnalysisRunStatusEnum"];
+            /** Version d'algorithme */
+            algorithm_version: string;
+            /**
+             * Paramètres de traitement
+             * @description JSON : champs du moteur (ProcessingParams) + clé optionnelle `calibration` (fenêtre MVC).
+             */
+            params?: unknown;
+            /**
+             * Résumé des entrées
+             * @description JSON : sample_rate par type, modèles de capteurs, calibration appliquée, version du protocole, alignement multi-appareils, caveats.
+             */
+            input_summary?: unknown;
+            /**
+             * Démarré le
+             * Format: date-time
+             */
+            started_at?: string | null;
+            /**
+             * Terminé le
+             * Format: date-time
+             */
+            finished_at?: string | null;
+            /** Erreur */
+            error?: string;
+            /** Déclenchement */
+            triggered_by?: components["schemas"]["TriggeredByEnum"];
+            /**
+             * Épinglé
+             * @description Le run épinglé reste le « dernier run » affiché par l'API tant qu'aucune action explicite ne change d'épingle.
+             */
+            is_pinned?: boolean;
+            /** Format: date-time */
+            readonly created_at: string;
+            readonly results: components["schemas"]["AnalyticsResult"][];
+            readonly caveats: string[];
         };
         /** @description Lecture d'un canal de séance (muscle/côté figés, calibration gelée). */
         SessionChannel: {
@@ -8511,7 +8597,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AnalysisRun"];
+                    "application/json": components["schemas"]["SessionAnalytics"];
                 };
             };
             /** @description Erreur de validation. */
@@ -8663,6 +8749,158 @@ export interface operations {
         };
         responses: {
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalysisRun"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    sessions_analytics_run_pin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalysisRun"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    sessions_analytics_run_unpin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
