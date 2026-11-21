@@ -1,6 +1,7 @@
 /**
- * F11 — Mapping de la réponse backend (`AnalysisRun`, feature 09) vers le modèle
- * d'affichage `AnalysisView` consommé par les composants de l'onglet.
+ * F11 — Mapping de la réponse backend (`SessionAnalytics`, feature 09 : run courant
+ * + caveats à la racine) vers le modèle d'affichage `AnalysisView` consommé par les
+ * composants de l'onglet.
  *
  * Règles (contrat F11) :
  * - ids de métriques backend → affichage (`mean_freq` → `mean_frequency`…) ; un id
@@ -21,12 +22,12 @@ import type {
   AnalysisView,
   AnalyticsResult,
   AllMetricId,
-  CaveatCode,
   ChannelMetrics,
   MetricValue,
   Provenance,
   QualityAlert,
   QualityStream,
+  SessionAnalytics,
 } from './types'
 
 /** Ids de métriques backend → identifiants stables d'affichage (les autres sont ignorés). */
@@ -249,20 +250,8 @@ function provenanceFor(
   }
 }
 
-/**
- * Réserves racine de la réponse : le champ est injecté par la vue backend mais ABSENT
- * du schéma généré (`AnalysisRun` ne le déclare pas).
- * À corriger côté backend : déclarer caveats dans la réponse OpenAPI.
- */
-function rootCaveats(run: AnalysisRun): CaveatCode[] {
-  const withCaveats = run as AnalysisRun & { caveats?: unknown }
-  return Array.isArray(withCaveats.caveats)
-    ? withCaveats.caveats.filter((entry): entry is string => typeof entry === 'string')
-    : []
-}
-
-/** Convertit un run d'analyse en charge complète de l'onglet « Analyse ». */
-export function toAnalysisView(run: AnalysisRun, labels: AnalysisLabels): AnalysisView {
+/** Convertit la réponse `SessionAnalytics` (run courant + caveats) en charge complète de l'onglet. */
+export function toAnalysisView(run: SessionAnalytics, labels: AnalysisLabels): AnalysisView {
   const summary = parseInputSummary(run.input_summary)
   const calibrated = new Set(calibratedChannelIds(summary.calibration))
   const results = run.results ?? []
@@ -294,7 +283,9 @@ export function toAnalysisView(run: AnalysisRun, labels: AnalysisLabels): Analys
     status: run.status ?? 'succeeded',
     error: run.error ?? null,
     createdAt: run.created_at,
-    caveats: rootCaveats(run),
+    // Déclaré required dans le schéma (`SessionAnalytics`) : lu tel quel. La copie
+    // passe de l'array en lecture seule du client généré à l'array du modèle d'affichage.
+    caveats: [...run.caveats],
     channels,
     sessionLevel: sessionLevelFor(results),
     quality: qualityStreamsFor(results, labels, summary.sampleRates),

@@ -6,12 +6,22 @@
  * et le mapping vers les modèles d'affichage vit dans `mapping.ts`
  * (`toAnalysisView`). Ce fichier ne contient que les modèles consommés par les
  * composants de l'onglet — aucune donnée n'est inventée ni recalculée ici.
+ *
+ * `GET /analytics/` renvoie `SessionAnalytics` (le run courant + ses caveats à la
+ * racine) ; la liste des runs et le détail de run restent `AnalysisRun` (sans
+ * caveats) — le champ n'est pas ajouté là où il n'existe pas.
  */
 
 import type { components } from '@/api/schema'
 
 /** Run d'analyse (contrat feature 09) — résultats embarqués dans `results`. */
 export type AnalysisRun = components['schemas']['AnalysisRun']
+
+/**
+ * Réponse de `GET /sessions/{id}/analytics/` : le run courant + ses caveats à la
+ * racine (`caveats` required/readOnly dans le schéma généré).
+ */
+export type SessionAnalytics = components['schemas']['SessionAnalytics']
 
 /** Indicateur produit par un run. */
 export type AnalyticsResult = components['schemas']['AnalyticsResult']

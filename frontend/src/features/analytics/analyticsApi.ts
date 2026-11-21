@@ -8,7 +8,7 @@
 
 import { api, ApiError, toApiError } from '@/api/client'
 
-import type { AnalysisRun, RunCreateRequest } from './types'
+import type { AnalysisRun, RunCreateRequest, SessionAnalytics } from './types'
 
 type ApiResult<TData> = { data?: TData; error?: unknown; response: Response }
 
@@ -30,8 +30,14 @@ async function call<TData>(fn: () => Promise<ApiResult<TData>>): Promise<TData> 
  * Run « courant » de la séance : le run épinglé s'il y en a un, sinon le plus récent
  * réussi (le backend décide — aucune logique d'épingle côté client). `?run=<id>`
  * pour un run précis. 404 code `no_run` si aucun run réussi.
+ *
+ * Renvoie `SessionAnalytics` : le run + ses caveats à la racine (déclarés dans le
+ * schéma généré). L'épinglage/désépinglage (`POST`/`DELETE …/runs/{run_id}/pin/`,
+ * opérations `sessions_analytics_run_pin`/`_unpin`) existe dans le client généré
+ * mais n'est pas exposé ici : l'UI F11 ne pilote pas l'épingle (le sélecteur d'historique
+ * est en lecture seule). À brancher si un écran doit épingler/désépingler.
  */
-export function getCurrentRun(sessionId: string, runId?: string): Promise<AnalysisRun> {
+export function getCurrentRun(sessionId: string, runId?: string): Promise<SessionAnalytics> {
   return call(() =>
     api.GET('/api/v1/sessions/{id}/analytics/', {
       params: { path: { id: sessionId }, query: runId ? { run: runId } : undefined },
