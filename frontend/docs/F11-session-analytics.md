@@ -24,14 +24,14 @@ Visualiseur de signaux (F12), comparaisons (F14), insights (F15).
 - **Retraiter** : formulaire de paramètres (valeurs par défaut du backend, validation Zod), lancement d'un nouveau run (les anciens sont conservés), suivi de l'état (interrogation régulière ; temps réel en F18).
 
 ## Tâches
-- [ ] Hooks de requêtes (run courant, liste des runs, relance) et clés de requêtes.
-- [ ] Composants : `MetricCard`, `MetricsTable`, `QualityPanel`, `RunSelector`, `ProvenanceDrawer`, `ReprocessDialog`.
-- [ ] Formatage cohérent (unités, arrondis, i18n des noms d'indicateurs avec courte explication au survol).
+- [x] Hooks de requêtes (run courant, liste des runs, relance) et clés de requêtes.
+- [x] Composants : `MetricCard`, `MetricsTable`, `QualityPanel`, `RunSelector`, `ProvenanceDrawer`, `ReprocessDialog`.
+- [x] Formatage cohérent (unités, arrondis, i18n des noms d'indicateurs avec courte explication au survol).
 - [x] Libellés de fatigue/fréquence médiane présentés comme indicateurs indirects.
-- [ ] États : analyse en cours (squelettes + progression), échec, séance sans données.
+- [x] États : analyse en cours (squelettes + progression), échec, séance sans données.
 - [x] Captures Playwright.
 
-> **État au 21/11/2026** : les endpoints de la feature 09 sont désormais dans le contrat OpenAPI et répondent en local (404 tant qu'aucun run n'existe), mais aucune séance de démonstration n'a de run d'analyse — le simulateur (F07/F08) n'est pas implémenté. L'onglet « Analyse » reste un placeholder honnête (voir `MOCKS.md`), vérifié contre le vrai backend (`e2e/f11-analytics.spec.ts`). La fondation d'affichage (types provisoires, catalogue d'indicateurs, formatage, i18n fr/en) et les clés de requêtes sont prêtes dans `src/features/analytics/` ; hooks, composants et états de données seront branchés dès qu'une séance analysée sera disponible.
+> **État au 21/11/2026** : l'onglet « Analyse » est entièrement branché sur le client généré (run courant avec suivi par interrogation régulière, historique des runs, retraitement avec bascule sur le nouveau run). Aucune séance de démonstration n'a de run d'analyse — le simulateur (F07/F08) n'est pas implémenté : les états avec données sont couverts par les fixtures MSW `// MOCK(backend-09)` (voir `MOCKS.md`) et l'E2E contre le vrai backend vérifie l'état vide honnête (`e2e/f11-analytics.spec.ts`, captures desktop/mobile × clair/sombre, axe sans violation).
 
 ## Tests
 - Run réussi, en cours, échoué ; run précédent sélectionné ; run épinglé.
