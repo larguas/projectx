@@ -729,6 +729,11 @@ paths:
         ``applicable_calibrations``, pas d'un filtre de liste). La lecture par un
         non-propriétaire est tracée (``calibration.listed``).
       parameters:
+      - in: query
+        name: applicable
+        schema:
+          type: boolean
+        description: true/false — non invalidée et non expirée ; absent = pas de filtre.
       - in: path
         name: athlete_pk
         schema:
@@ -747,6 +752,20 @@ paths:
         description: Number of results to return per page.
         schema:
           type: integer
+      - in: query
+        name: setup
+        schema:
+          type: string
+          format: uuid
+        description: uuid d'une version précise du setup.
+      - in: query
+        name: type
+        schema:
+          type: string
+          enum:
+          - mvc
+          - rest_baseline
+        description: mvc ou rest_baseline.
       tags:
       - athletes
       security:
@@ -4406,6 +4425,18 @@ paths:
         required: true
       tags:
       - sessions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnnotationCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AnnotationCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AnnotationCreateRequest'
+        required: true
       security:
       - jwtAuth: []
       responses:
@@ -4545,6 +4576,17 @@ paths:
         required: true
       tags:
       - sessions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedAnnotationUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedAnnotationUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedAnnotationUpdateRequest'
       security:
       - jwtAuth: []
       responses:
@@ -7492,6 +7534,26 @@ components:
       - metadata
       - offset_ms
       - text
+    AnnotationCreateRequest:
+      type: object
+      description: |-
+        Création d'une annotation (``POST /sessions/{id}/annotations/``).
+
+        ``kind`` validé par choices du modèle ; ``offset_ms`` positionne le marqueur
+        par rapport au début d'acquisition (horloge de l'appareil primaire). Le
+        statut de la séance (``recording`` ou ``completed``) est contrôlé en service.
+      properties:
+        kind:
+          $ref: '#/components/schemas/KindEnum'
+        offset_ms:
+          type: integer
+        text:
+          type: string
+          default: ''
+        metadata: {}
+      required:
+      - kind
+      - offset_ms
     AthleteProfile:
       type: object
       description: |-
@@ -8422,7 +8484,13 @@ components:
       - error
     Exercise:
       type: object
-      description: Exercice ; ``editable`` est calculé pour l'utilisateur courant.
+      description: |-
+        Exercice ; ``editable`` est calculé pour l'utilisateur courant.
+
+        ``muscles`` sourcit la table intermédiaire (``source="muscle_links"``) et
+        non le M2M brut : chaque entrée porte le rôle du muscle et le muscle
+        imbriqué complet, forme identique au composant OpenAPI ``ExerciseMuscle``
+        (``{id, muscle, role}``).
       properties:
         id:
           type: string
@@ -9348,6 +9416,20 @@ components:
       - new_password
       - token
       - uid
+    PatchedAnnotationUpdateRequest:
+      type: object
+      description: |-
+        Mise à jour partielle d'une annotation (``PATCH .../annotations/{aid}/``).
+
+        ``session``, ``author`` et ``created_at`` ne sont jamais modifiables.
+      properties:
+        kind:
+          $ref: '#/components/schemas/KindEnum'
+        offset_ms:
+          type: integer
+        text:
+          type: string
+        metadata: {}
     PatchedAthleteProfileRequest:
       type: object
       description: |-
