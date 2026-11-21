@@ -101,6 +101,8 @@ export interface Provenance {
   protocolVersion: number | null
   /** Canaux disposant d'une référence MVC applicable. */
   calibratedChannels: number[]
+  /** Placement déclaré de la séance (nom du setup) ; `null` = non renseigné. */
+  setupName: string | null
   manualReps: number | null
   /** Paramètres du moteur tels que fournis (passe-bande, fenêtres…). */
   params: Record<string, unknown> | null
@@ -126,6 +128,8 @@ export interface AnalysisLabels {
   /** Canaux EMG de la séance, dans l'ordre d'affichage. */
   channels: Array<{ channelId: number; label: string }>
   imuLabel: string
+  /** Nom du setup déclaré ; `null` si placement absent ou non déclaré (traçabilité). */
+  setupName: string | null
 }
 
 /** Valeurs du formulaire de retraitement. */

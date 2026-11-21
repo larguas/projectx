@@ -207,7 +207,7 @@ export function SessionDetailPanel({ sessionId }: { sessionId: string }) {
         ) : null}
         {activeTab === 'analysis' ? (
           <TabsContent value="analysis">
-            <AnalyticsTab />
+            <AnalyticsTab sessionId={sessionId} session={session} />
           </TabsContent>
         ) : null}
         {activeTab === 'signals' ? (

@@ -62,12 +62,8 @@ export const fr = {
     },
     // Analyse de séance : indicateurs, qualité, traçabilité (F11).
     analytics: {
-      unavailable: {
-        title: 'Analyse bientôt disponible',
-        message:
-          "Les indicateurs, la qualité du signal et la traçabilité des séances arrivent avec la prochaine version du serveur. Aucune donnée n'est inventée en attendant.",
-      },
       side: { left: 'Gauche', right: 'Droit' },
+      imuLabel: 'IMU',
       header: {
         algorithmVersion: 'Algorithme v{{version}}',
         processedAt: 'Traité le {{date}}',
@@ -170,8 +166,6 @@ export const fr = {
         sampleRate: 'Fréquence d’échantillonnage',
         deviceModel: 'Modèle de capteur',
         calibration: 'Calibration',
-        calibrationMVC: 'Référence MVC du {{date}}',
-        calibrationBaseline: 'Ligne de base au repos du {{date}}',
         setup: 'Placement',
         protocolVersion: 'Version du protocole',
         processedAt: 'Date de traitement',

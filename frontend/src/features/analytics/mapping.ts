@@ -223,7 +223,11 @@ function qualityStreamsFor(
   return streams
 }
 
-function provenanceFor(run: AnalysisRun, summary: ParsedInputSummary): Provenance {
+function provenanceFor(
+  run: AnalysisRun,
+  summary: ParsedInputSummary,
+  labels: AnalysisLabels,
+): Provenance {
   const params = isRecord(run.params) ? run.params : null
   return {
     algorithmVersion: run.algorithm_version,
@@ -237,6 +241,9 @@ function provenanceFor(run: AnalysisRun, summary: ParsedInputSummary): Provenanc
     deviceModels: summary.deviceModels,
     protocolVersion: summary.protocolVersion,
     calibratedChannels: calibratedChannelIds(summary.calibration),
+    // Le placement est un contexte de SÉANCE (pas du run) : transmis via les
+    // libellés construits par l'onglet depuis le détail de séance.
+    setupName: labels.setupName,
     manualReps: summary.manualReps,
     params,
   }
@@ -291,6 +298,6 @@ export function toAnalysisView(run: AnalysisRun, labels: AnalysisLabels): Analys
     channels,
     sessionLevel: sessionLevelFor(results),
     quality: qualityStreamsFor(results, labels, summary.sampleRates),
-    provenance: provenanceFor(run, summary),
+    provenance: provenanceFor(run, summary, labels),
   }
 }

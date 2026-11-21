@@ -12,6 +12,7 @@ const LABELS: AnalysisLabels = {
     { channelId: 2, label: 'Biceps droit' },
   ],
   imuLabel: 'IMU',
+  setupName: null,
 }
 
 function makeRun(overrides: Partial<AnalysisRun> = {}): AnalysisRun {
@@ -125,7 +126,11 @@ describe('toAnalysisView — ids de métriques', () => {
 
 describe('toAnalysisView — canaux', () => {
   it('suit l’ordre de labels.channels puis ajoute les canaux non déclarés à la fin', () => {
-    const labels: AnalysisLabels = { channels: [{ channelId: 2, label: 'Droit' }], imuLabel: 'IMU' }
+    const labels: AnalysisLabels = {
+      channels: [{ channelId: 2, label: 'Droit' }],
+      imuLabel: 'IMU',
+      setupName: null,
+    }
     const run = makeRun({ results: [windowResult(1, 'rms', 10), windowResult(9, 'rms', 20)] })
 
     const view = toAnalysisView(run, labels)
@@ -408,6 +413,7 @@ describe('toAnalysisView — provenance et champs optionnels', () => {
       calibratedChannels: [],
       manualReps: null,
       params: null,
+      setupName: null,
     })
   })
 

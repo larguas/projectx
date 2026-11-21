@@ -64,12 +64,8 @@ export const en: { translation: Translation } = {
     },
     // Session analytics: metrics, quality, provenance (F11).
     analytics: {
-      unavailable: {
-        title: 'Analytics coming soon',
-        message:
-          'Session metrics, signal quality and provenance arrive with the next server release. No data is invented in the meantime.',
-      },
       side: { left: 'Left', right: 'Right' },
+      imuLabel: 'IMU',
       header: {
         algorithmVersion: 'Algorithm v{{version}}',
         processedAt: 'Processed on {{date}}',
@@ -169,8 +165,6 @@ export const en: { translation: Translation } = {
         sampleRate: 'Sampling rate',
         deviceModel: 'Device model',
         calibration: 'Calibration',
-        calibrationMVC: 'MVC reference from {{date}}',
-        calibrationBaseline: 'Rest baseline from {{date}}',
         setup: 'Setup',
         protocolVersion: 'Protocol version',
         processedAt: 'Processing date',

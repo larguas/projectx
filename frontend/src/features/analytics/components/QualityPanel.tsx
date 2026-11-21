@@ -61,7 +61,9 @@ function QualityStreamCard({ stream, locale }: { stream: QualityStream; locale: 
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h4 className="text-sm font-medium">{stream.label}</h4>
+        {/* Pas de heading ici : le libellé dupliquerait celui de la section du canal
+            (même nom accessible) — titre de carte, pas une section du document. */}
+        <span className="text-sm font-medium">{stream.label}</span>
         <span className="text-sm tabular-nums text-muted-foreground">
           {t('analytics.quality.score', { score: stream.score })}
         </span>

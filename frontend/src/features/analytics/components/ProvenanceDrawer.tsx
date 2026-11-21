@@ -85,11 +85,21 @@ export function ProvenanceDrawer({ open, onOpenChange, provenance }: ProvenanceD
           </ProvenanceRow>
 
           <ProvenanceRow label={t('analytics.provenance.calibration')}>
-            {/* Le modèle ne porte pas de date de calibration (écart signalé) :
-                la clé i18n attend `{{date}}`, on passe une chaîne vide. */}
-            {provenance.calibratedChannels.length > 0
-              ? t('analytics.provenance.calibrationMVC', { date: '' })
-              : notAvailable}
+            {/* Une ligne par canal disposant d'une référence MVC applicable. */}
+            {provenance.calibratedChannels.length > 0 ? (
+              <ul className="flex flex-col gap-1 tabular-nums">
+                {provenance.calibratedChannels.map((channelId) => (
+                  <li key={channelId}>{new Intl.NumberFormat(locale).format(channelId)}</li>
+                ))}
+              </ul>
+            ) : (
+              notAvailable
+            )}
+          </ProvenanceRow>
+
+          {/* Contexte de séance : placement déclaré, sinon « Non renseignée ». */}
+          <ProvenanceRow label={t('analytics.provenance.setup')}>
+            {provenance.setupName ?? notAvailable}
           </ProvenanceRow>
 
           <ProvenanceRow label={t('analytics.provenance.protocolVersion')}>
