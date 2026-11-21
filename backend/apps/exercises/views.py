@@ -136,7 +136,12 @@ class ExerciseDetailView(generics.RetrieveUpdateDestroyAPIView):
     http_method_names = ["get", "patch", "delete"]  # pas de PUT : périmètre API
 
     def get_object(self):
-        exercise = Exercise.objects.filter(pk=self.kwargs["pk"]).first()
+        # Mêmes prefetchs que la liste : éviter le N+1 sur les liens muscles.
+        exercise = (
+            Exercise.objects.filter(pk=self.kwargs["pk"])
+            .prefetch_related("muscle_links__muscle__muscle_group")
+            .first()
+        )
         if exercise is None or not selectors.can_read_exercise(self.request.user, exercise):
             raise exceptions.NotFound("Exercice introuvable.")
         return exercise

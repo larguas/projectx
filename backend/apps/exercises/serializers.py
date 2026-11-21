@@ -56,9 +56,15 @@ class ExerciseMuscleSerializer(serializers.ModelSerializer):
 
 
 class ExerciseSerializer(serializers.ModelSerializer):
-    """Exercice ; ``editable`` est calculé pour l'utilisateur courant."""
+    """Exercice ; ``editable`` est calculé pour l'utilisateur courant.
 
-    muscles = ExerciseMuscleSerializer(many=True, read_only=True)
+    ``muscles`` sourcit la table intermédiaire (``source="muscle_links"``) et
+    non le M2M brut : chaque entrée porte le rôle du muscle et le muscle
+    imbriqué complet, forme identique au composant OpenAPI ``ExerciseMuscle``
+    (``{id, muscle, role}``).
+    """
+
+    muscles = ExerciseMuscleSerializer(source="muscle_links", many=True, read_only=True)
     editable = serializers.SerializerMethodField()
 
     class Meta:
