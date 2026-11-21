@@ -32,6 +32,8 @@ Visualiseur de signaux (F12), comparaisons (F14), insights (F15).
 - [x] Captures Playwright.
 
 > **État au 21/11/2026** : l'onglet « Analyse » est entièrement branché sur le client généré (run courant avec suivi par interrogation régulière, historique des runs, retraitement avec bascule sur le nouveau run). Aucune séance de démonstration n'a de run d'analyse — le simulateur (F07/F08) n'est pas implémenté : les états avec données sont couverts par les fixtures MSW `// MOCK(backend-09)` (voir `MOCKS.md`) et l'E2E contre le vrai backend vérifie l'état vide honnête (`e2e/f11-analytics.spec.ts`, captures desktop/mobile × clair/sombre, axe sans violation).
+>
+> **Corrections backend F11 intégrées (21/11/2026)** : `GET /analytics/` renvoie désormais `SessionAnalytics` (run + `caveats` à la racine, déclaré au schéma) — alias ajouté dans `types.ts`, cast hors schéma supprimé de `mapping.ts` (`toAnalysisView` reçoit un `SessionAnalytics`). L'épinglage des runs est routé côté backend (`POST`/`DELETE …/runs/{run_id}/pin/`) mais **non branché** dans l'UI : le sélecteur d'historique F11 est en lecture seule, aucune action d'épingle n'est demandée par cette feature — à exposer dans `analyticsApi.ts` si un écran pilote l'épingle.
 
 ## Tests
 - Run réussi, en cours, échoué ; run précédent sélectionné ; run épinglé.
