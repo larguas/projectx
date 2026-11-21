@@ -162,3 +162,130 @@ class TestPinning:
             raise AssertionError("pin_run aurait dû lever AnalyticsServiceError")
         except services.AnalyticsServiceError as exc:
             assert exc.code == "run_not_succeeded"
+
+
+class TestPinningEndpoints:
+    """Épingle / désépinglage via l'API (``POST``/``DELETE .../runs/{id}/pin/``)."""
+
+    def _two_succeeded_runs(self, client):
+        """Séance avec DEUX runs réussis : ``(user, session, first, second)``."""
+        from apps.accounts.tests.helpers import auth_headers
+
+        user, session = completed_emg_session(client)
+        first = session.analysis_runs.get()
+        created = client.post(
+            f"/api/v1/sessions/{session.pk}/analytics/runs/",
+            data="{}",
+            content_type="application/json",
+            **auth_headers(user),
+        )
+        assert created.status_code == 201, created.data
+        second = session.analysis_runs.exclude(pk=first.pk).get()
+        return user, session, first, second
+
+    def test_pin_pins_and_unpins_others(self, client):
+        """``POST .../pin/`` : épingle posée (les autres dé-épinglées), 200 + run."""
+        from apps.accounts.tests.helpers import auth_headers
+
+        user, session, first, second = self._two_succeeded_runs(client)
+
+        response = client.post(
+            f"/api/v1/sessions/{session.pk}/analytics/runs/{first.pk}/pin/", **auth_headers(user)
+        )
+        assert response.status_code == 200, response.data
+        assert response.data["id"] == str(first.pk)
+        assert response.data["is_pinned"] is True
+
+        first.refresh_from_db()
+        second.refresh_from_db()
+        assert first.is_pinned is True
+        assert second.is_pinned is False  # une seule épingle par séance
+
+    def test_unpin_reverts_to_latest_succeeded(self, client):
+        """``DELETE .../pin/`` : l'épingle lève → le run réussi le plus récent s'affiche."""
+        from apps.accounts.tests.helpers import auth_headers
+
+        user, session, first, second = self._two_succeeded_runs(client)
+        pinned = client.post(
+            f"/api/v1/sessions/{session.pk}/analytics/runs/{first.pk}/pin/", **auth_headers(user)
+        )
+        assert pinned.status_code == 200, pinned.data
+
+        response = client.delete(
+            f"/api/v1/sessions/{session.pk}/analytics/runs/{first.pk}/pin/", **auth_headers(user)
+        )
+        assert response.status_code == 200, response.data
+        assert response.data["id"] == str(first.pk)
+        assert response.data["is_pinned"] is False
+
+        displayed = client.get(f"/api/v1/sessions/{session.pk}/analytics/", **auth_headers(user))
+        assert displayed.status_code == 200
+        assert displayed.data["id"] == str(second.pk)  # le plus récent réussi redevient affiché
+
+    def test_unpin_is_idempotent(self, client):
+        """Dé-épingler un run non épinglé : sans effet, pas d'erreur."""
+        from apps.accounts.tests.helpers import auth_headers
+
+        user, session, first, _ = self._two_succeeded_runs(client)
+
+        response = client.delete(
+            f"/api/v1/sessions/{session.pk}/analytics/runs/{first.pk}/pin/", **auth_headers(user)
+        )
+        assert response.status_code == 200, response.data
+        assert response.data["is_pinned"] is False
+
+    def test_pin_failed_run_rejected_409(self, client):
+        """Épingler un run ``failed`` : 409 (code stable ``run_not_succeeded``)."""
+        from apps.accounts.tests.helpers import auth_headers
+        from apps.devices.tests.factories import DeviceFactory
+        from apps.measurements.tests.helpers import setup_session
+        from apps.sessions.models import Session
+
+        session = setup_session(
+            devices_channels={DeviceFactory(): [(1, "emg_raw")]},
+            status=Session.Status.RECORDING,
+        )
+        user = session.athlete.user
+        complete(client, user, session)  # run automatique ``failed`` (aucun fichier)
+        failed_run = session.analysis_runs.get()
+
+        response = client.post(
+            f"/api/v1/sessions/{session.pk}/analytics/runs/{failed_run.pk}/pin/",
+            **auth_headers(user),
+        )
+        assert response.status_code == 409, response.data
+        assert response.data["error"]["code"] == "run_not_succeeded"
+
+    def test_pin_unknown_run_404(self, client):
+        """Run inconnu (ou d'une autre séance) : 404 sans révéler son existence."""
+        from uuid import uuid4
+
+        from apps.accounts.tests.helpers import auth_headers
+
+        user, session, _, _ = self._two_succeeded_runs(client)
+
+        response = client.post(
+            f"/api/v1/sessions/{session.pk}/analytics/runs/{uuid4()}/pin/", **auth_headers(user)
+        )
+        assert response.status_code == 404
+
+    def test_pin_requires_analytics_scope(self, client):
+        """Grant sans ``analytics:read`` : 404 (même règle que les lectures)."""
+        from apps.accounts.tests.helpers import auth_headers
+        from apps.teams.tests.factories import AccessGrantFactory
+
+        user, session, first, _ = self._two_succeeded_runs(client)
+        grant = AccessGrantFactory(athlete=session.athlete, scopes=["sessions:read"])
+        coach_user = grant.grantee_coach.user
+
+        response = client.post(
+            f"/api/v1/sessions/{session.pk}/analytics/runs/{first.pk}/pin/",
+            **auth_headers(coach_user),
+        )
+        assert response.status_code == 404
+
+    def test_pin_anonymous_rejected(self, client):
+        user, session, first, _ = self._two_succeeded_runs(client)
+
+        response = client.post(f"/api/v1/sessions/{session.pk}/analytics/runs/{first.pk}/pin/")
+        assert response.status_code in (401, 403)

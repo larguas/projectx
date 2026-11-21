@@ -710,6 +710,22 @@ def pin_run(user, session_pk: str, run_pk: str) -> AnalysisRun:
     return run
 
 
+def unpin_run(user, session_pk: str, run_pk: str) -> AnalysisRun:
+    """Lève l'épingle d'un run : le « dernier run » affiché redevient le plus récent réussi.
+
+    Idempotent : un run non épinglé est renvoyé tel quel (pas d'erreur) —
+    l'action explicite opposée à :func:`pin_run`, sans contrainte de statut.
+    """
+    session = _get_readable_session(user, session_pk)
+    run = AnalysisRun.objects.filter(pk=run_pk, session=session).first()
+    if run is None:
+        raise AnalyticsServiceError("not_found", "Ressource introuvable.")
+    if run.is_pinned:
+        run.is_pinned = False
+        run.save(update_fields=("is_pinned", "updated_at"))
+    return run
+
+
 def _dispatch_run(run: AnalysisRun) -> None:
     """Expédie ``run_analysis`` pour un run (best-effort observé)."""
     import structlog

@@ -1,8 +1,9 @@
 """Vues de la feature 09 (app ``analytics``).
 
-Routes imbriquées sous ``/api/v1/sessions/{pk}/`` (hôte : ``apps.sessions.urls``)
-et ``/api/v1/athletes/{pk}/comparability/`` (hôte : ``apps.athletes.urls``),
-plus deux routes montées dans ``config.urls`` :
+Routes imbriquées sous ``/api/v1/sessions/{pk}/`` (hôte : ``apps.sessions.urls``),
+dont l'épingle d'un run (``POST``/``DELETE .../analytics/runs/{run_id}/pin/``,
+même vue), et ``/api/v1/athletes/{pk}/comparability/`` (hôte :
+``apps.athletes.urls``), plus deux routes montées dans ``config.urls`` :
 
 - ``GET /api/v1/analytics/{id}/`` : un run par son identifiant (route du spec) ;
 - ``POST /api/v1/admin/reprocess/`` : retraitement en masse (admin).
@@ -57,7 +58,9 @@ class SessionAnalyticsView(generics.GenericAPIView):
         parameters=[
             OpenApiParameter("run", OpenApiTypes.UUID, description="Run précis de la séance."),
         ],
-        responses={status.HTTP_200_OK: serializers.AnalysisRunSerializer},
+        # ``SessionAnalyticsSerializer`` : le run + ``caveats`` remontés à racine
+        # (injectés par la vue — déclarés pour que le schéma les documente).
+        responses={status.HTTP_200_OK: serializers.SessionAnalyticsSerializer},
     )
     def get(self, request, *args, **kwargs):
         from apps.audit.services import record_event
@@ -133,6 +136,46 @@ class SessionAnalyticsRunsView(generics.GenericAPIView):
                 status.HTTP_400_BAD_REQUEST, code="invalid_params", message=str(exc)
             )
         return Response(self.get_serializer(run).data, status=status.HTTP_201_CREATED)
+
+
+class SessionAnalyticsRunPinView(generics.GenericAPIView):
+    """Épingle / lève l'épingle d'un run (``POST``/``DELETE .../analytics/runs/{run_id}/pin/``).
+
+    Une seule épingle par séance : épingler un run dé-épingle les autres (le
+    run épinglé reste le « dernier run » affiché tant qu'aucune action
+    explicite ne change d'épingle). Seul un run ``succeeded`` peut être épinglé
+    (409 sinon) ; le désépinglage est idempotent. La séance doit être lisible
+    au scope ``analytics:read`` — sinon 404 sans révéler son existence.
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+    queryset = AnalysisRun.objects.none()  # pour drf-spectacular (inférence modèle)
+    serializer_class = serializers.AnalysisRunSerializer
+    http_method_names = ["post", "delete"]
+
+    @extend_schema(
+        operation_id="sessions_analytics_run_pin",
+        request=None,  # pas de corps : l'action est portée par l'URL
+        responses={status.HTTP_200_OK: serializers.AnalysisRunSerializer},
+    )
+    def post(self, request, *args, **kwargs):
+        try:
+            run = services.pin_run(request.user, self.kwargs["pk"], self.kwargs["run_id"])
+        except services.AnalyticsServiceError as exc:
+            return _service_error(exc)
+        return Response(self.get_serializer(run).data)
+
+    @extend_schema(
+        operation_id="sessions_analytics_run_unpin",
+        request=None,  # pas de corps : l'action est portée par l'URL
+        responses={status.HTTP_200_OK: serializers.AnalysisRunSerializer},
+    )
+    def delete(self, request, *args, **kwargs):
+        try:
+            run = services.unpin_run(request.user, self.kwargs["pk"], self.kwargs["run_id"])
+        except services.AnalyticsServiceError as exc:
+            return _service_error(exc)
+        return Response(self.get_serializer(run).data)
 
 
 class SessionSignalsView(generics.GenericAPIView):

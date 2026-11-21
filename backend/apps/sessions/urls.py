@@ -70,6 +70,13 @@ urlpatterns = [
         analytics_views.SessionAnalyticsRunsView.as_view(),
         name="sessions_analytics_runs",
     ),
+    # Épingle / lève l'épingle d'un run (POST épingles, DELETE dé-épingle —
+    # même URL, une vue ; le run épinglé reste le « dernier run » affiché).
+    path(
+        "<uuid:pk>/analytics/runs/<uuid:run_id>/pin/",
+        analytics_views.SessionAnalyticsRunPinView.as_view(),
+        name="sessions_analytics_run_pin",
+    ),
     path(
         "<uuid:pk>/signals/",
         analytics_views.SessionSignalsView.as_view(),

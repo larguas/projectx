@@ -53,6 +53,22 @@ class AnalysisRunSerializer(serializers.ModelSerializer):
         )
 
 
+class SessionAnalyticsSerializer(AnalysisRunSerializer):
+    """Réponse de ``GET /sessions/{pk}/analytics/`` : le run + ses caveats à racine.
+
+    La vue remonte les caveats du run (``setup_not_declared``,
+    ``no_applicable_calibration``…) à la racine de la réponse ; ils sont
+    déclarés ici pour que le schéma OpenAPI les documente — le client généré
+    frontend ne doit plus en faire un cast hors schéma. Le runtime est
+    inchangé : l'injection se fait dans la vue (le modèle n'a pas ce champ).
+    """
+
+    caveats = serializers.ListField(child=serializers.CharField(), read_only=True)
+
+    class Meta(AnalysisRunSerializer.Meta):
+        fields = AnalysisRunSerializer.Meta.fields + ("caveats",)
+
+
 class RunCreateSerializer(serializers.Serializer):
     """Corps de ``POST /sessions/{pk}/analytics/runs/`` (retraitement à la demande).
 
