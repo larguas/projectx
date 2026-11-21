@@ -16,6 +16,7 @@ const { AnalyticsTab } = await import('./AnalyticsTab')
 const {
   PINNED_RUN_ID,
   SUCCEEDED_RUN_ID,
+  currentRunResponse,
   failedRunFixture,
   pendingRunFixture,
   runningRunFixture,
@@ -172,7 +173,10 @@ describe('AnalyticsTab — états sans données', () => {
 describe('AnalyticsTab — run en cours', () => {
   it('pending : message d’attente + barre de progression nommée', async () => {
     server.use(
-      http.get(CURRENT_URL, () => HttpResponse.json(pendingRunFixture(SESSION_ID))),
+      // GET /analytics/ renvoie SessionAnalytics : le run + caveats à la racine.
+      http.get(CURRENT_URL, () =>
+        HttpResponse.json(currentRunResponse(pendingRunFixture(SESSION_ID))),
+      ),
       http.get(RUNS_URL, () => HttpResponse.json(runsListFixture(SESSION_ID))),
     )
     renderTab()
@@ -192,7 +196,9 @@ describe('AnalyticsTab — run en cours', () => {
 
   it('running : message de traitement en cours', async () => {
     server.use(
-      http.get(CURRENT_URL, () => HttpResponse.json(runningRunFixture(SESSION_ID))),
+      http.get(CURRENT_URL, () =>
+        HttpResponse.json(currentRunResponse(runningRunFixture(SESSION_ID))),
+      ),
       http.get(RUNS_URL, () => HttpResponse.json(runsListFixture(SESSION_ID))),
     )
     renderTab()
@@ -206,7 +212,9 @@ describe('AnalyticsTab — run échoué', () => {
   it('affiche l’erreur du run et « Relancer le retraitement » ouvre le dialog', async () => {
     const user = userEvent.setup()
     server.use(
-      http.get(CURRENT_URL, () => HttpResponse.json(failedRunFixture(SESSION_ID))),
+      http.get(CURRENT_URL, () =>
+        HttpResponse.json(currentRunResponse(failedRunFixture(SESSION_ID))),
+      ),
       http.get(RUNS_URL, () => HttpResponse.json(runsListFixture(SESSION_ID))),
     )
     renderTab()
@@ -363,7 +371,9 @@ describe('AnalyticsTab — retraitement', () => {
         const run = new URL(request.url).searchParams.get('run')
         if (run === NEW_RUN_ID) {
           newRunGets += 1
-          return HttpResponse.json(pendingRunFixture(SESSION_ID, { id: NEW_RUN_ID }))
+          return HttpResponse.json(
+            currentRunResponse(pendingRunFixture(SESSION_ID, { id: NEW_RUN_ID })),
+          )
         }
         return HttpResponse.json(succeededRunFixture(SESSION_ID))
       }),

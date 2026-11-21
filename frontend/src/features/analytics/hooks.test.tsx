@@ -16,6 +16,7 @@ const {
   PENDING_RUN_ID,
   PINNED_RUN_ID,
   SUCCEEDED_RUN_ID,
+  currentRunResponse,
   pendingRunFixture,
   runsListFixture,
   succeededRunFixture,
@@ -56,7 +57,7 @@ describe('useCurrentRun (F11)', () => {
         http.get(CURRENT_URL, () => {
           calls += 1
           const status = calls === 1 ? 'pending' : calls === 2 ? 'running' : 'succeeded'
-          return HttpResponse.json({ ...pendingRunFixture(SESSION_ID), status })
+          return HttpResponse.json(currentRunResponse({ ...pendingRunFixture(SESSION_ID), status }))
         }),
       )
       const queryClient = makeQueryClient()
@@ -125,7 +126,7 @@ describe('useCurrentRun (F11)', () => {
     server.use(
       http.get(CURRENT_URL, () => {
         calls += 1
-        return HttpResponse.json(pendingRunFixture(SESSION_ID))
+        return HttpResponse.json(currentRunResponse(pendingRunFixture(SESSION_ID)))
       }),
     )
     const queryClient = makeQueryClient()

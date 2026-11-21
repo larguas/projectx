@@ -7,7 +7,7 @@
  * À retirer dès que le backend produit des runs sur les séances de démo.
  */
 
-import type { AnalysisRun, AnalyticsResult } from './types'
+import type { AnalysisRun, AnalyticsResult, SessionAnalytics } from './types'
 
 /** Ids stables des runs de démonstration (lisibles dans les logs de test). */
 export const PINNED_RUN_ID = 'f09a0001-1111-4111-8111-111111111101'
@@ -63,15 +63,15 @@ function qualityResult(
 }
 
 /**
- * // MOCK(backend-09) — Run réussi de démonstration : 2 canaux EMG + IMU,
- * 8 features × 2 canaux, activation × 2, repetition_count, quality_score × 3 ;
- * calibration sur UN canal seulement (le n°1 → ses amplitudes sont en % MVC) ;
- * caveats racine `['low_signal_quality']` ; run épinglé.
+ * // MOCK(backend-09) — Run réussi de démonstration (cœur commun, SANS caveats) :
+ * 2 canaux EMG + IMU, 8 features × 2 canaux, activation × 2, repetition_count,
+ * quality_score × 3 ; calibration sur UN canal seulement (le n°1 → ses amplitudes
+ * sont en % MVC) ; run épinglé par défaut.
  */
-export function succeededRunFixture(
+function baseSucceededRun(
   sessionId: string,
-  options: { id?: string; isPinned?: boolean; caveats?: string[] } = {},
-): AnalysisRun & { caveats: string[] } {
+  options: { id?: string; isPinned?: boolean } = {},
+): AnalysisRun {
   let index = 0
   const nextId = () => resultId(++index)
 
@@ -214,9 +214,33 @@ export function succeededRunFixture(
     is_pinned: options.isPinned ?? true,
     created_at: CREATED_AT,
     results,
-    // // MOCK(backend-09) — caveats injectés à la racine par la vue, hors schéma généré.
-    caveats: options.caveats ?? ['low_signal_quality'],
   }
+}
+
+/**
+ * // MOCK(backend-09) — Réponse de `GET /analytics/` : run réussi + caveats à la
+ * racine (`SessionAnalytics`, champ déclaré dans le schéma généré). Par défaut
+ * `['low_signal_quality']`. Les runs de la liste/détail restent `AnalysisRun`
+ * (sans caveats) — voir `baseSucceededRun`.
+ */
+export function succeededRunFixture(
+  sessionId: string,
+  options: { id?: string; isPinned?: boolean; caveats?: string[] } = {},
+): SessionAnalytics {
+  const { caveats, ...runOptions } = options
+  return {
+    ...baseSucceededRun(sessionId, runOptions),
+    caveats: caveats ?? ['low_signal_quality'],
+  }
+}
+
+/**
+ * // MOCK(backend-09) — Enveloppe un run en réponse de `GET /analytics/`
+ * (`SessionAnalytics` : le run + ses caveats à la racine, required dans le schéma).
+ * Les autres endpoints (liste des runs, création) renvoient le run seul (`AnalysisRun`).
+ */
+export function currentRunResponse(run: AnalysisRun, caveats: string[] = []): SessionAnalytics {
+  return { ...run, caveats }
 }
 
 /** // MOCK(backend-09) — Run en attente de traitement (aucun résultat). */
@@ -277,12 +301,13 @@ export function failedRunFixture(sessionId: string, options: { id?: string } = {
 
 /**
  * // MOCK(backend-09) — Historique d'une séance : run épinglé réussi, un autre réussi,
- * un échec et un en attente (l'ordre affiché est celui du backend).
+ * un échec et un en attente (l'ordre affiché est celui du backend). Les entrées sont
+ * des `AnalysisRun` purs : pas de caveats (champ propre à `SessionAnalytics`).
  */
 export function runsListFixture(sessionId: string): AnalysisRun[] {
   return [
-    succeededRunFixture(sessionId, { id: PINNED_RUN_ID, isPinned: true, caveats: [] }),
-    succeededRunFixture(sessionId, { id: SUCCEEDED_RUN_ID, isPinned: false, caveats: [] }),
+    baseSucceededRun(sessionId, { id: PINNED_RUN_ID, isPinned: true }),
+    baseSucceededRun(sessionId, { id: SUCCEEDED_RUN_ID, isPinned: false }),
     failedRunFixture(sessionId),
     pendingRunFixture(sessionId),
   ]

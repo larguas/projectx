@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { succeededRunFixture } from './fixtures'
 import { toAnalysisView } from './mapping'
-import type { AnalysisLabels, AnalysisRun, AnalyticsResult } from './types'
+import type { AnalysisLabels, AnalyticsResult, SessionAnalytics } from './types'
 
 const SESSION_ID = 'session-0001'
 
@@ -15,13 +15,15 @@ const LABELS: AnalysisLabels = {
   setupName: null,
 }
 
-function makeRun(overrides: Partial<AnalysisRun> = {}): AnalysisRun {
+/** Réponse `SessionAnalytics` minimale (caveats required dans le schéma). */
+function makeRun(overrides: Partial<SessionAnalytics> = {}): SessionAnalytics {
   return {
     id: 'run-test',
     session_id: SESSION_ID,
     algorithm_version: '09.1.0',
     created_at: '2026-11-20T08:45:00Z',
     results: [],
+    caveats: [],
     ...overrides,
   }
 }
@@ -383,14 +385,17 @@ describe('toAnalysisView — qualité', () => {
 })
 
 describe('toAnalysisView — caveats racine', () => {
-  it('filtre les strings (fixture : low_signal_quality)', () => {
+  it('lit les caveats de la réponse SessionAnalytics (fixture : low_signal_quality)', () => {
     const view = toAnalysisView(succeededRunFixture(SESSION_ID), LABELS)
     expect(view.caveats).toEqual(['low_signal_quality'])
   })
 
-  it('filtre les valeurs non strings et défaut à [] si absent', () => {
-    const withCaveats = { ...makeRun(), caveats: ['setup_not_declared', 42, null] }
-    expect(toAnalysisView(withCaveats, LABELS).caveats).toEqual(['setup_not_declared'])
+  it('transmet les codes tels quels, y compris inconnus ou vides (pas de recalcul)', () => {
+    const withCaveats = makeRun({ caveats: ['setup_not_declared', 'mystery_code'] })
+    expect(toAnalysisView(withCaveats, LABELS).caveats).toEqual([
+      'setup_not_declared',
+      'mystery_code',
+    ])
     expect(toAnalysisView(makeRun(), LABELS).caveats).toEqual([])
   })
 })
