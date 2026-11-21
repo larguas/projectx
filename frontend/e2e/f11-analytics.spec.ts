@@ -4,15 +4,18 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 
 // F11 : onglet « Analyse » contre le VRAI backend. Les endpoints de la feature 09
-// existent désormais dans le contrat OpenAPI (`GET /sessions/{id}/analytics/`,
+// existent dans le contrat OpenAPI (`GET /sessions/{id}/analytics/`,
 // `…/analytics/runs/` + relance) et répondent en local, mais AUCUNE séance de
 // démonstration n'a de run d'analyse (le simulateur F07/F08 n'est pas implémenté)
-// : l'onglet reste un placeholder honnête « bientôt disponible », sans aucune
-// donnée inventée (voir docs/MOCKS.md). Ce spec vérifie cet état sur une séance
-// réelle, idempotente par marqueur `notes` stable. `DELETE /sessions/{id}/` existe
-// désormais dans le contrat mais est volontairement non utilisé : on garde un jeu
-// de données stable entre les runs. Captures desktop 1440 px / mobile 390 px,
-// thème clair et sombre.
+// : l'endpoint renvoie 404 `no_run` et l'onglet affiche l'état vide honnête
+// « Aucune analyse pour cette séance » (`analytics-empty`), sans aucune donnée
+// inventée. Le déclencheur « Retraiter » est masqué car la séance de démo n'est
+// pas terminée. Les états avec données sont couverts par les tests unitaires MSW
+// (fixtures `// MOCK(backend-09)`). Ce spec vérifie l'état réel sur une séance
+// idempotente par marqueur `notes` stable. `DELETE /sessions/{id}/` existe dans
+// le contrat mais est volontairement non utilisé : on garde un jeu de données
+// stable entre les runs. Captures desktop 1440 px / mobile 390 px, thème clair
+// et sombre.
 const OUT_DIR = join('.dev', 'screenshots')
 const API = 'http://127.0.0.1:8000'
 
@@ -194,25 +197,27 @@ test.describe('F11 : analyse de séance (vrai backend)', () => {
     console.log(`[f11] séance=${refs.sessionId.slice(0, 8)}`)
   })
 
-  test('onglet Analyse : placeholder honnête (endpoints au contrat, aucun run de démo)', async ({
-    page,
-  }) => {
+  test('onglet Analyse : état vide honnête (404 no_run, aucun run de démo)', async ({ page }) => {
     await seedSession(page, DEMO_ATHLETE)
     await page.goto(`/app/sessions/${refs.sessionId}`)
 
     // Le détail charge (onglet Résumé par défaut).
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
 
-    // Onglet « Analyse » : l'URL porte le paramètre, l'état honnête s'affiche.
+    // Onglet « Analyse » : l'URL porte le paramètre, l'état vide honnête s'affiche.
     await page.getByRole('tab', { name: 'Analyse' }).click()
     await expect(page).toHaveURL(/tab=analysis/)
-    await expect(page.getByText('Analyse bientôt disponible')).toBeVisible()
-    await expect(
-      page.getByText(
-        "Les indicateurs, la qualité du signal et la traçabilité des séances arrivent avec la prochaine version du serveur. Aucune donnée n'est inventée en attendant.",
-      ),
-    ).toBeVisible()
-    // Aucune donnée d'analyse n'est présentée (pas de cartes d'indicateurs).
+
+    const empty = page.getByTestId('analytics-empty')
+    await expect(empty).toBeVisible()
+    await expect(empty).toContainText('Aucune analyse pour cette séance')
+    await expect(empty).toContainText(
+      "Cette séance n'a pas encore produit de résultats d'analyse (séance incomplète ou non traitée).",
+    )
+
+    // Séance `created` (non terminée) : le déclencheur « Retraiter » est masqué.
+    await expect(page.getByTestId('analytics-reprocess-trigger')).toHaveCount(0)
+    // Aucune donnée d'analyse n'est présentée (pas de cartes ni de tableau).
     await expect(page.getByText('RMS')).toHaveCount(0)
 
     await harvestRefresh(page, DEMO_ATHLETE)
@@ -234,7 +239,7 @@ test.describe('F11 : analyse de séance (vrai backend)', () => {
     // Chaque écran a un h1 (PageHeader de la coque).
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
     // Le contenu réel doit être chargé (et non un squelette) avant la capture.
-    await expect(page.getByText('Analyse bientôt disponible')).toBeVisible()
+    await expect(page.getByTestId('analytics-empty')).toBeVisible()
     // Attendre la disparition de tous les squelettes : capture de l'état chargé.
     await expect(page.locator('[data-skeleton]')).toHaveCount(0)
 
@@ -289,7 +294,7 @@ test.describe('F11 : analyse de séance (vrai backend)', () => {
       await seedSession(page, DEMO_ATHLETE)
       await page.goto(`/app/sessions/${refs.sessionId}?tab=analysis`)
       await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
-      await expect(page.getByText('Analyse bientôt disponible')).toBeVisible()
+      await expect(page.getByTestId('analytics-empty')).toBeVisible()
       const violations = await axeViolations(page, colorScheme === 'dark')
       expect(
         violations.map((v) => `${v.id} (${v.nodes.length})`),
