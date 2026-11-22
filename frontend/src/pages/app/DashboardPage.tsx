@@ -11,8 +11,8 @@ import { StatCardsRow } from '@/features/dashboard/StatCardsRow'
 import { TrendCard } from '@/features/dashboard/TrendCard'
 import {
   useActiveAthleteId,
-  useDashboardRuns,
-  useDashboardSessions,
+  useAthleteSummary,
+  useDashboardRecentSessions,
   useOnboardingSignals,
 } from '@/features/dashboard/hooks'
 import { SessionCreateDialog } from '@/features/sessions/SessionCreateDialog'
@@ -30,17 +30,18 @@ export function DashboardPage() {
   const firstName = user?.first_name?.trim() || ''
 
   const athleteId = useActiveAthleteId()
-  const sessionsQuery = useDashboardSessions()
-  // Compte neuf (aucun profil visible) : la requête est désactivée et resterait
-  // « pending » indéfiniment — on la traite comme un état vide déjà résolu, pas
-  // comme un chargement en cours.
-  const sessionsPending = athleteId !== null && sessionsQuery.isPending
-  const runsQuery = useDashboardRuns(sessionsQuery.data?.results ?? [])
+  // Synthèse par défaut (month/rms) : partagée avec l'onboarding (même clé).
+  const summaryQuery = useAthleteSummary(athleteId)
+  const recentSessionsQuery = useDashboardRecentSessions()
   const onboarding = useOnboardingSignals()
 
   const [isCreateOpen, setCreateOpen] = useState(false)
   const openCreateSession = () => setCreateOpen(true)
-  const retrySessions = () => void sessionsQuery.refetch()
+  // Compte neuf (aucun profil visible) : les requêtes sont désactivées et
+  // resteraient « pending » indéfiniment — on les traite comme des états vides
+  // déjà résolus, pas comme un chargement en cours.
+  const summaryPending = athleteId !== null && summaryQuery.isPending
+  const sessionsPending = athleteId !== null && recentSessionsQuery.isPending
 
   return (
     <div className="flex flex-col gap-8">
@@ -51,28 +52,21 @@ export function DashboardPage() {
       />
 
       <StatCardsRow
-        isPending={sessionsPending}
-        isError={sessionsQuery.isError}
-        sessions={sessionsQuery.data?.results}
-        onRetry={retrySessions}
+        isPending={summaryPending}
+        isError={summaryQuery.isError}
+        sessions={summaryQuery.data?.sessions}
+        onRetry={() => void summaryQuery.refetch()}
       />
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <div className="flex min-w-0 flex-col gap-6 xl:col-span-2">
-          <TrendCard
-            isPending={sessionsPending || runsQuery.isPending}
-            isError={sessionsQuery.isError}
-            onRetry={retrySessions}
-            sessions={sessionsQuery.data?.results}
-            runs={runsQuery.runs}
-            onCreateSession={openCreateSession}
-          />
-          <AttentionList sessions={sessionsQuery.data?.results} />
+          <TrendCard athleteId={athleteId} onCreateSession={openCreateSession} />
+          <AttentionList sessions={summaryQuery.data?.sessions} />
           <RecentSessionsList
             isPending={sessionsPending}
-            isError={sessionsQuery.isError}
-            sessions={sessionsQuery.data?.results}
-            onRetry={retrySessions}
+            isError={recentSessionsQuery.isError}
+            sessions={recentSessionsQuery.data?.results}
+            onRetry={() => void recentSessionsQuery.refetch()}
             onCreateSession={openCreateSession}
           />
         </div>

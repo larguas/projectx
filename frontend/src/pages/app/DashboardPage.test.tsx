@@ -3,7 +3,7 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { succeededRunFixture } from '@/features/analytics/fixtures'
+import type { AthleteSummary } from '@/features/athletes/athleteApi'
 import { useSessionStore, type SessionUser } from '@/features/authentication/sessionStore'
 import {
   OWN_ATHLETE_ID,
@@ -11,6 +11,7 @@ import {
   SESSION_A_ID,
   SESSION_B_ID,
   athleteProfile,
+  athleteSummary,
   daysAgo,
   paginated,
   sessionRow,
@@ -46,15 +47,17 @@ const PC_CLIENT = { id: 'client-pc-1', client_type: 'pc_agent' }
 const DEVICE = { id: 'device-demo-1', name: 'Capteur démo' }
 
 interface DashboardHandlersOptions {
+  /** Liste compacte (`GET /sessions/?athlete=&page_size=5`), plus récentes d'abord. */
   sessions?: object[]
   athletes?: object[]
   devices?: object[]
   clients?: object[]
-  /** Réponse de `GET /sessions/{id}/analytics/` par identifiant de séance. */
-  analytics?: Record<string, () => Response>
+  /** Réponse de `GET /athletes/{id}/summary/`. */
+  summary?: AthleteSummary
   onSessionsRequest?: (url: URL) => void
-  /** La première requête de séances échoue (500), les suivantes réussissent. */
-  sessionsFailFirst?: boolean
+  onSummaryRequest?: (url: URL) => void
+  /** La première requête de synthèse échoue (500), les suivantes réussissent. */
+  summaryFailFirst?: boolean
 }
 
 /** Handlers MSW des dépendances du tableau de bord (endpoints réels). */
@@ -64,12 +67,13 @@ function dashboardHandlers(options: DashboardHandlersOptions = {}) {
     athletes = [athleteProfile()],
     devices = [],
     clients = [],
-    analytics = {},
+    summary = athleteSummary(),
     onSessionsRequest,
-    sessionsFailFirst = false,
+    onSummaryRequest,
+    summaryFailFirst = false,
   } = options
 
-  let sessionsCalls = 0
+  let summaryCalls = 0
 
   return [
     http.get(`${O}/api/v1/athletes/`, () => HttpResponse.json(paginated(athletes))),
@@ -80,17 +84,18 @@ function dashboardHandlers(options: DashboardHandlersOptions = {}) {
     http.get(`${O}/api/v1/muscle-groups/`, () => HttpResponse.json(paginated([]))),
     http.get(`${O}/api/v1/sessions/`, ({ request }) => {
       onSessionsRequest?.(new URL(request.url))
-      if (sessionsFailFirst && ++sessionsCalls === 1) {
+      return HttpResponse.json(paginated(sessions))
+    }),
+    http.get(`${O}/api/v1/athletes/:athletePk/summary/`, ({ request }) => {
+      onSummaryRequest?.(new URL(request.url))
+      if (summaryFailFirst && ++summaryCalls === 1) {
         return HttpResponse.json(
           { error: { code: 'internal', message: 'Erreur interne.' } },
           { status: 500 },
         )
       }
-      return HttpResponse.json(paginated(sessions))
+      return HttpResponse.json(summary)
     }),
-    ...Object.entries(analytics).map(([sessionId, respond]) =>
-      http.get(`${O}/api/v1/sessions/${sessionId}/analytics/`, () => respond()),
-    ),
   ]
 }
 
@@ -125,15 +130,25 @@ describe('DashboardPage (F13)', () => {
     })
     server.use(
       ...dashboardHandlers({
-        sessions: [sessionB, sessionA], // plus récentes d'abord (tri backend)
-        analytics: {
-          [SESSION_A_ID]: () => HttpResponse.json(succeededRunFixture(SESSION_A_ID)),
-          [SESSION_B_ID]: () =>
-            HttpResponse.json(
-              { error: { code: 'no_run', message: 'Aucune analyse disponible.' } },
-              { status: 404 },
-            ),
-        },
+        sessions: [sessionB, sessionA], // plus récentes d'abord (tri backend) — liste compacte
+        summary: athleteSummary({
+          sessions: {
+            count_7d: 2,
+            count_30d: 2,
+            count_90d: 2,
+            total_duration_s: 42 * 60 * 2,
+            last_session: sessionB,
+            attention_count: 1,
+            completed_count: 2,
+            attention: [sessionB],
+          },
+          trend: {
+            period_days: 30,
+            metric: 'rms',
+            points: [{ session_id: SESSION_A_ID, date: daysAgo(2), value: 50 }],
+            caveats: ['low_signal_quality'],
+          },
+        }),
       }),
     )
     renderDashboard()
@@ -141,10 +156,10 @@ describe('DashboardPage (F13)', () => {
     // Salutation issue du profil de session.
     expect(await screen.findByText('Bonjour, Camille')).toBeInTheDocument()
 
-    // Fin du chargement des séances (les cartes rendent un squelette avant).
+    // Fin du chargement de la synthèse (les cartes rendent un squelette avant).
     await screen.findByText('Séances · 7 derniers jours')
 
-    // Cartes agrégées : 2 séances sur 7 j et 30 j, 2 × 42 min, 1 à examiner.
+    // Cartes agrégées côté serveur : 2 séances sur 7 j et 30 j, 2 × 42 min, 1 à examiner.
     expect(within(statCard('Séances · 7 derniers jours')).getByText('2')).toBeInTheDocument()
     expect(within(statCard('Séances · 30 derniers jours')).getByText('2')).toBeInTheDocument()
     expect(within(statCard('Durée cumulée')).getByText('1 h 24')).toBeInTheDocument()
@@ -153,12 +168,11 @@ describe('DashboardPage (F13)', () => {
     // Dernière séance : la plus récente (B, sans exercice → type de séance).
     expect(within(statCard('Dernière séance')).getByText('Entraînement')).toBeInTheDocument()
 
-    // Dernières séances : lien vers le détail.
+    // Dernières séances : lien vers le détail (liste compacte `GET /sessions/`).
     const link = await screen.findByRole('link', { name: /Bench Press/ })
     expect(link).toHaveAttribute('href', `/app/sessions/${SESSION_A_ID}`)
 
-    // Tendance : graphique (pas d'état vide), réserves du run A affichées,
-    // le 404 `no_run` de B n'est pas une erreur.
+    // Tendance : graphique (pas d'état vide), réserves du backend affichées.
     expect(await screen.findByText('Tendance')).toBeInTheDocument()
     expect(screen.getByRole('combobox', { name: 'Indicateur' })).toBeInTheDocument()
     expect(screen.queryByText('Pas encore de tendance')).not.toBeInTheDocument()
@@ -212,9 +226,9 @@ describe('DashboardPage (F13)', () => {
         sessions: [sessionRow()],
         devices: [DEVICE],
         clients: [PC_CLIENT],
-        analytics: {
-          [SESSION_A_ID]: () => HttpResponse.json(succeededRunFixture(SESSION_A_ID)),
-        },
+        summary: athleteSummary({
+          sessions: { ...athleteSummary().sessions, completed_count: 1 },
+        }),
       }),
     )
     renderDashboard()
@@ -226,14 +240,14 @@ describe('DashboardPage (F13)', () => {
   })
 
   it('compte neuf : états vides résolus (pas de squelettes infinis) et checklist complète', async () => {
-    // Aucun profil visible : la requête de séances est désactivée.
+    // Aucun profil visible : les requêtes de synthèse et de séances sont désactivées.
     server.use(...dashboardHandlers({ athletes: [], sessions: [], devices: [], clients: [] }))
     renderDashboard()
 
     expect(await screen.findByText('Bonjour, Camille')).toBeInTheDocument()
 
     // Onboarding : les quatre étapes sont en attente → quatre liens « Voir »
-    // (la checklist n’est pas bloquée par la requête désactivée).
+    // (la checklist n’est pas bloquée par les requêtes désactivées).
     expect(screen.getByText('Pour commencer')).toBeInTheDocument()
     expect(await screen.findAllByRole('link', { name: 'Voir' })).toHaveLength(4)
 
@@ -249,8 +263,9 @@ describe('DashboardPage (F13)', () => {
     await waitFor(() => expect(document.querySelectorAll('[data-skeleton]')).toHaveLength(0))
   })
 
-  it('bascule d’athlète actif : les requêtes de séances suivent le profil consulté', async () => {
-    const athletesRequested: string[] = []
+  it('bascule d’athlète actif : synthèse et séances suivent le profil consulté', async () => {
+    const sessionsRequested: string[] = []
+    const summariesRequested: string[] = []
     server.use(
       ...dashboardHandlers({
         athletes: [
@@ -258,7 +273,11 @@ describe('DashboardPage (F13)', () => {
           athleteProfile({ id: SHARED_ATHLETE_ID, email: null, display_name: 'Athlète partagé' }),
         ],
         onSessionsRequest: (url) => {
-          athletesRequested.push(url.searchParams.get('athlete') ?? '')
+          sessionsRequested.push(url.searchParams.get('athlete') ?? '')
+        },
+        onSummaryRequest: (url) => {
+          const match = url.pathname.match(/^\/api\/v1\/athletes\/([^/]+)\/summary\/$/)
+          if (match?.[1]) summariesRequested.push(match[1])
         },
       }),
     )
@@ -266,39 +285,50 @@ describe('DashboardPage (F13)', () => {
 
     // Aucun athlète actif → le propre profil est consulté (email renseigné).
     expect(await screen.findByText('Bonjour, Camille')).toBeInTheDocument()
-    await waitFor(() => expect(athletesRequested.at(-1)).toBe(OWN_ATHLETE_ID))
+    await waitFor(() => expect(sessionsRequested.at(-1)).toBe(OWN_ATHLETE_ID))
+    await waitFor(() => expect(summariesRequested.at(-1)).toBe(OWN_ATHLETE_ID))
 
-    // Bascule sur un athlète partagé : la clé change, une nouvelle requête part.
+    // Bascule sur un athlète partagé : les clés changent, de nouvelles requêtes partent.
     act(() => useActiveAthleteStore.setState({ activeAthleteId: SHARED_ATHLETE_ID }))
-    await waitFor(() => expect(athletesRequested.at(-1)).toBe(SHARED_ATHLETE_ID))
+    await waitFor(() => expect(sessionsRequested.at(-1)).toBe(SHARED_ATHLETE_ID))
+    await waitFor(() => expect(summariesRequested.at(-1)).toBe(SHARED_ATHLETE_ID))
   })
 
-  it('isolement d’erreur : la panne des séances n’emporte pas actions rapides ni onboarding', async () => {
+  it('isolement d’erreur : la panne de synthèse n’emporte pas liste, actions rapides ni onboarding', async () => {
     server.use(
       ...dashboardHandlers({
         sessions: [sessionRow()],
-        analytics: {
-          [SESSION_A_ID]: () => HttpResponse.json(succeededRunFixture(SESSION_A_ID)),
-        },
-        sessionsFailFirst: true,
+        summary: athleteSummary({
+          sessions: { ...athleteSummary().sessions, count_7d: 1, count_30d: 1 },
+          trend: {
+            period_days: 30,
+            metric: 'rms',
+            points: [{ session_id: SESSION_A_ID, date: daysAgo(2), value: 50 }],
+            caveats: [],
+          },
+        }),
+        summaryFailFirst: true,
       }),
     )
     renderDashboard()
 
-    // Les cinq cartes et les deux sections dépendantes montrent leur état erreur…
+    // Les cinq cartes et la tendance montrent leur état erreur (même requête de
+    // synthèse)…
     expect(await screen.findAllByText('Données indisponibles')).toHaveLength(5)
-    expect(screen.getAllByText('Une erreur est survenue')).toHaveLength(2)
+    expect(screen.getAllByText('Une erreur est survenue')).toHaveLength(1)
 
-    // …mais le reste de la page reste utilisable.
+    // …mais le reste de la page reste utilisable : la liste compacte est une
+    // requête indépendante et se charge, comme l'onboarding et les actions.
     expect(screen.getByText('Actions rapides')).toBeInTheDocument()
     expect(screen.getByText('Pour commencer')).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /Bench Press/ })).not.toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: /Bench Press/ })).toBeInTheDocument()
 
-    // « Réessayer » sur une carte suffit : la requête commune est relancée.
+    // « Réessayer » sur une carte suffit : la requête de synthèse partagée est relancée.
     const user = userEvent.setup()
     await user.click(screen.getAllByRole('button', { name: 'Réessayer' })[0])
 
-    expect(await screen.findByRole('link', { name: /Bench Press/ })).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryAllByText('Données indisponibles')).toHaveLength(0))
+    expect(within(statCard('Séances · 7 derniers jours')).getByText('1')).toBeInTheDocument()
     expect(screen.queryAllByRole('alert')).toHaveLength(0)
   })
 })

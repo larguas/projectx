@@ -9,6 +9,7 @@
  */
 
 import type { components } from '@/api/schema'
+import type { AthleteSummary } from '@/features/athletes/athleteApi'
 import type { SessionListRow } from '@/features/sessions/sessionApi'
 
 type Schemas = components['schemas']
@@ -48,6 +49,28 @@ export function sessionRow(overrides: Partial<SessionListRow> = {}): SessionList
     created_at: startedAt,
     warnings: [],
     notes: '',
+    ...overrides,
+  }
+}
+
+/**
+ * Synthèse du tableau de bord (`GET /athletes/{id}/summary/`) : valeurs vides
+ * par défaut (compte sans séance), à enrichir via `overrides`.
+ */
+export function athleteSummary(overrides: Partial<AthleteSummary> = {}): AthleteSummary {
+  return {
+    athlete: { id: OWN_ATHLETE_ID, sport: 'Rugby' },
+    sessions: {
+      count_7d: 0,
+      count_30d: 0,
+      count_90d: 0,
+      total_duration_s: null,
+      last_session: null,
+      attention_count: 0,
+      completed_count: 0,
+      attention: [],
+    },
+    trend: { period_days: 30, metric: 'rms', points: [], caveats: [] },
     ...overrides,
   }
 }

@@ -1,11 +1,10 @@
 /**
  * F13 — Cartes statistiques du tableau de bord.
  *
- * Les quatre cartes dérivent d'une même source (liste des séances de
- * l'athlète consulté) ; chaque carte rend son propre état chargement /
- * erreur / vide, pour qu'une indisponibilité n'emporte pas le reste de la
- * page. Les valeurs ne sont que des agrégats d'affichage (aucun indicateur
- * recalculé).
+ * Les cinq cartes affichent les agrégations calculées côté serveur (bloc
+ * `sessions` de `GET /athletes/{id}/summary/`) : le frontend ne recalcule rien
+ * (décision d'architecture n°6). Chaque carte rend son propre état chargement /
+ * erreur, pour qu'une indisponibilité n'emporte pas le reste de la page.
  */
 
 import type { TFunction } from 'i18next'
@@ -15,10 +14,11 @@ import { useTranslation } from 'react-i18next'
 import { StatCard } from '@/components/StatCard'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import type { SessionListRow } from '@/features/sessions/sessionApi'
+import type { AthleteSummary } from '@/features/athletes/athleteApi'
 import { formatDateTime } from '@/features/sessions/format'
 
-import { computeDashboardStats } from './aggregate'
+/** Bloc `sessions` de la synthèse (agrégats calculés côté serveur). */
+type SummarySessions = AthleteSummary['sessions']
 
 type CardState = 'loading' | 'error' | 'ready'
 
@@ -77,7 +77,8 @@ function formatTotalDuration(totalS: number | null, t: TFunction): string {
 interface StatCardsRowProps {
   isPending: boolean
   isError: boolean
-  sessions: readonly SessionListRow[] | undefined
+  /** Bloc `sessions` de la synthèse (absent tant que la requête est en cours). */
+  sessions: SummarySessions | undefined
   onRetry: () => void
 }
 
@@ -85,9 +86,8 @@ interface StatCardsRowProps {
 export function StatCardsRow({ isPending, isError, sessions, onRetry }: StatCardsRowProps) {
   const { t, i18n } = useTranslation()
   const state: CardState = isPending ? 'loading' : isError ? 'error' : 'ready'
-  const stats = computeDashboardStats(sessions ?? [], new Date())
 
-  const lastSession = stats.lastSession
+  const lastSession = sessions?.last_session ?? null
   const lastSessionSub = lastSession
     ? (lastSession.exercise?.name ?? t(`sessions.types.${lastSession.session_type}`))
     : t('appDashboard.stats.noSessions')
@@ -97,19 +97,19 @@ export function StatCardsRow({ isPending, isError, sessions, onRetry }: StatCard
       <DashboardStatCard
         state={state}
         label={t('appDashboard.stats.sessionsLast7Days')}
-        value={stats.weekCount}
+        value={sessions?.count_7d ?? 0}
         onRetry={onRetry}
       />
       <DashboardStatCard
         state={state}
         label={t('appDashboard.stats.sessionsLast30Days')}
-        value={stats.monthCount}
+        value={sessions?.count_30d ?? 0}
         onRetry={onRetry}
       />
       <DashboardStatCard
         state={state}
         label={t('appDashboard.stats.totalDuration')}
-        value={formatTotalDuration(stats.totalDurationS, t)}
+        value={formatTotalDuration(sessions?.total_duration_s ?? null, t)}
         onRetry={onRetry}
       />
       <DashboardStatCard
@@ -122,7 +122,7 @@ export function StatCardsRow({ isPending, isError, sessions, onRetry }: StatCard
       <DashboardStatCard
         state={state}
         label={t('appDashboard.stats.attention')}
-        value={stats.attentionCount}
+        value={sessions?.attention_count ?? 0}
         onRetry={onRetry}
       />
     </div>

@@ -11,13 +11,15 @@ import { Link } from 'react-router'
 
 import { StatusBadge } from '@/components/StatusBadge'
 import { Card, CardContent } from '@/components/ui/card'
+import type { AthleteSummary } from '@/features/athletes/athleteApi'
 import type { SessionListRow } from '@/features/sessions/sessionApi'
 import { formatDateTime } from '@/features/sessions/format'
 
-import { attentionSessions } from './aggregate'
+/** Bloc `sessions` de la synthèse (la liste `attention` est fournie par le backend). */
+type SummarySessions = AthleteSummary['sessions']
 
 interface AttentionListProps {
-  sessions: readonly SessionListRow[] | undefined
+  sessions: SummarySessions | undefined
 }
 
 /** Ligne « à examiner » : statut, nom, motif (statut échoué / avertissements). */
@@ -49,7 +51,7 @@ function AttentionRow({ session, locale }: { session: SessionListRow; locale: st
 /** Séances à examiner (échec ou avertissements), plus récentes d'abord. */
 export function AttentionList({ sessions }: AttentionListProps) {
   const { t, i18n } = useTranslation()
-  const attention = attentionSessions(sessions ?? [])
+  const attention = sessions?.attention ?? []
 
   if (attention.length === 0) return null
 

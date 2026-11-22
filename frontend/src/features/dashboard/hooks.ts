@@ -1,35 +1,30 @@
 /**
  * F13 — Hooks TanStack Query du tableau de bord.
  *
- * Données issues des endpoints existants : liste des séances (≤ 50 en une
- * seule page) + run « courant » par séance terminée (404 `no_run` → `null`).
- * L'agrégation côté client reste limitée à ce petit volume (périmètre F13) ;
- * au-delà, un endpoint de synthèse est nécessaire (voir index, « À corriger
- * côté backend »). Les runs partagent la clé `analytics.current` de F11.
+ * Les agrégations viennent de l'endpoint de synthèse
+ * (`GET /athletes/{id}/summary/`), calculées côté serveur : compteurs des
+ * fenêtres glissantes 7/30/90 jours, durée cumulée, dernière séance, séances à
+ * examiner et tendance par séance terminée pour l'indicateur demandé. La liste
+ * des dernières séances (une seule page courte) reste servie par
+ * `GET /sessions/` pour la section compacte.
  */
 
-import { useMemo } from 'react'
-import { useQueries, useQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 
-import { ApiError } from '@/api/client'
 import { queryKeys } from '@/api/queryKeys'
 import { listClients } from '@/features/account-settings/accountApi'
-import { getCurrentRun } from '@/features/analytics/analyticsApi'
-import type { SessionAnalytics } from '@/features/analytics/types'
-import { findOwnProfile } from '@/features/athletes/athleteApi'
+import { BACKEND_METRIC_ID_BY_ID } from '@/features/analytics/mapping'
+import type { MetricId } from '@/features/analytics/types'
+import { findOwnProfile, getAthleteSummary } from '@/features/athletes/athleteApi'
 import { useAuthorizedAthletes } from '@/features/athletes/useAuthorizedAthletes'
 import { listDevices } from '@/features/devices/deviceApi'
-import {
-  listSessions,
-  type SessionListFilters,
-  type SessionListRow,
-} from '@/features/sessions/sessionApi'
+import { listSessions } from '@/features/sessions/sessionApi'
 import { useActiveAthleteStore } from '@/stores/activeAthleteStore'
 
-import type { OnboardingSignals } from './types'
+import type { DashboardPeriod, OnboardingSignals } from './types'
 
-/** Nombre maximal de séances agrégées côté client (périmètre F13 : ≤ 50). */
-export const DASHBOARD_SESSION_LIMIT = 50
+/** Nombre de lignes de la liste compacte « Dernières séances » (une seule page). */
+export const DASHBOARD_RECENT_SESSIONS = 5
 
 /**
  * ID du profil consulté : l'athlète actif, ou le propre profil si aucun n'est
@@ -43,16 +38,36 @@ export function useActiveAthleteId(): string | null {
   return findOwnProfile(athletes ?? [])?.id ?? null
 }
 
-/** Séances de l'athlète consulté, plus récentes d'abord (une seule page ≤ 50). */
-export function useDashboardSessions() {
+/**
+ * Synthèse de l'athlète consulté (`GET /athletes/{id}/summary/`). Le bloc
+ * `sessions` est indépendant de la période et de l'indicateur (fenêtres
+ * glissantes 7/30/90 jours) ; seul le bloc `trend` varie avec ces deux
+ * paramètres. Désactivée sans profil visible (compte neuf).
+ */
+export function useAthleteSummary(
+  athleteId: string | null,
+  period: DashboardPeriod = 'month',
+  metric: MetricId = 'rms',
+) {
+  // `enabled` garantit que `athleteId` est non nul quand `queryFn` s'exécute.
+  const id = athleteId ?? ''
+  return useQuery({
+    queryKey: queryKeys.dashboard.summary(athleteId, period, metric),
+    queryFn: () => getAthleteSummary(id, { period, metric: BACKEND_METRIC_ID_BY_ID[metric] }),
+    enabled: athleteId !== null,
+  })
+}
+
+/** Dernières séances de l'athlète consulté (liste compacte, plus récentes d'abord). */
+export function useDashboardRecentSessions() {
   const athleteId = useActiveAthleteId()
-  const filters: SessionListFilters | undefined =
+  const filters =
     athleteId !== null
       ? {
           athlete: athleteId,
-          page_size: DASHBOARD_SESSION_LIMIT,
-          sort_by: 'created_at',
-          order: 'desc',
+          page_size: DASHBOARD_RECENT_SESSIONS,
+          sort_by: 'created_at' as const,
+          order: 'desc' as const,
         }
       : undefined
   return useQuery({
@@ -60,39 +75,6 @@ export function useDashboardSessions() {
     queryFn: () => listSessions(1, filters),
     enabled: athleteId !== null,
   })
-}
-
-/**
- * Run « courant » de chaque séance TERMINÉE (requêtes parallèles) ; une séance
- * sans run réussi (404 `no_run`) vaut `null` — ce n'est pas une erreur. Les
- * séances dont la requête est en attente sont absentes de `runs`.
- */
-export function useDashboardRuns(sessions: readonly SessionListRow[]) {
-  const completedSessions = useMemo(
-    () => sessions.filter((session) => session.status === 'completed'),
-    [sessions],
-  )
-  const queries = useQueries({
-    queries: completedSessions.map((session) => ({
-      queryKey: queryKeys.analytics.current(session.id),
-      queryFn: async (): Promise<SessionAnalytics | null> => {
-        try {
-          return await getCurrentRun(session.id)
-        } catch (error) {
-          if (error instanceof ApiError && error.status === 404 && error.code === 'no_run') {
-            return null
-          }
-          throw error
-        }
-      },
-    })),
-  })
-  const runs = new Map<string, SessionAnalytics | null>()
-  completedSessions.forEach((session, index) => {
-    const query = queries[index]
-    if (query !== undefined && query.data !== undefined) runs.set(session.id, query.data)
-  })
-  return { runs, isPending: queries.some((query) => query.isPending) }
 }
 
 /**
@@ -111,7 +93,9 @@ export function useOnboardingSignals() {
     queryKey: queryKeys.clients.list(1),
     queryFn: () => listClients(1),
   })
-  const sessionsQuery = useDashboardSessions()
+  // La synthèse par défaut (month/rms) : le bloc `sessions` suffit à l'étape
+  // « première séance terminée » (`completed_count`).
+  const summaryQuery = useAthleteSummary(athleteId)
 
   const signals: OnboardingSignals = {
     hasOwnProfile: findOwnProfile(athletesQuery.data ?? []) !== undefined,
@@ -119,18 +103,16 @@ export function useOnboardingSignals() {
     hasPcClient: (clientsQuery.data?.results ?? []).some(
       (client) => client.client_type === 'pc_agent',
     ),
-    hasFirstSession: (sessionsQuery.data?.results ?? []).some(
-      (session) => session.status === 'completed',
-    ),
+    hasFirstSession: (summaryQuery.data?.sessions.completed_count ?? 0) > 0,
   }
   return {
     signals,
-    // Compte neuf : la requête de séances est désactivée (aucun profil visible) et
-    // resterait « pending » indéfiniment — elle ne doit pas bloquer la checklist.
+    // Compte neuf : la synthèse est désactivée (aucun profil visible) et resterait
+    // « pending » indéfiniment — elle ne doit pas bloquer la checklist.
     isPending:
       athletesQuery.isPending ||
       devicesQuery.isPending ||
       clientsQuery.isPending ||
-      (athleteId !== null && sessionsQuery.isPending),
+      (athleteId !== null && summaryQuery.isPending),
   }
 }

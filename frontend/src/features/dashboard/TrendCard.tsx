@@ -1,10 +1,13 @@
 /**
  * F13 — Tendance d'un indicateur sur la période choisie.
  *
- * Un point par séance terminée ET analysée (moyenne des canaux, fournie par
- * le backend) : les séances sans run réussi n'apparaissent pas. Les réserves
- * de comparabilité affichées sont celles du backend (`caveats` des runs de la
- * fenêtre), jamais recalculées ici.
+ * La série et les réserves viennent de l'endpoint de synthèse
+ * (`GET /athletes/{id}/summary/?period=&metric=`) : un point par séance
+ * terminée ET analysée (moyenne des canaux, calculée côté serveur), les
+ * séances sans run réussi n'apparaissent pas. Les réserves affichées sont
+ * celles du backend (`trend.caveats`), jamais recalculées ici. Période et
+ * indicateur sont de l'état local : chaque changement déclenche une requête
+ * distincte (le cache des autres combinaisons est conservé).
  */
 
 import { useMemo, useState, type ReactNode } from 'react'
@@ -35,16 +38,12 @@ import { CHANNEL_METRICS } from '@/features/analytics/metrics'
 import type { MetricId } from '@/features/analytics/types'
 import { useChartTheme } from '@/lib/chart-theme'
 
-import { buildTrendSeries, trendCaveatCodes } from './aggregate'
-import type { DashboardPeriod, RunsBySessionId } from './types'
-import type { SessionListRow } from '@/features/sessions/sessionApi'
+import { useAthleteSummary } from './hooks'
+import type { DashboardPeriod } from './types'
 
 interface TrendCardProps {
-  isPending: boolean
-  isError: boolean
-  onRetry: () => void
-  sessions: readonly SessionListRow[] | undefined
-  runs: RunsBySessionId | undefined
+  /** ID du profil consulté (`null` = compte neuf, requête désactivée). */
+  athleteId: string | null
   /** Action de l'état vide (« Créer une séance »). */
   onCreateSession?: () => void
 }
@@ -83,38 +82,34 @@ function TrendSelect({
 }
 
 /** Carte « Tendance » : indicateur + période choisis, réserves du backend. */
-export function TrendCard({
-  isPending,
-  isError,
-  onRetry,
-  sessions,
-  runs,
-  onCreateSession,
-}: TrendCardProps) {
+export function TrendCard({ athleteId, onCreateSession }: TrendCardProps) {
   const { t, i18n } = useTranslation()
   const chartTheme = useChartTheme()
 
   const [metricId, setMetricId] = useState<MetricId>('rms')
   const [period, setPeriod] = useState<DashboardPeriod>('month')
+  const summaryQuery = useAthleteSummary(athleteId, period, metricId)
 
-  const now = useMemo(() => new Date(), [])
+  // Compte neuf : la requête est désactivée et resterait « pending »
+  // indéfiniment — on ne montre pas de squelette infini.
+  const isPending = athleteId !== null && summaryQuery.isPending
+  const isError = summaryQuery.isError
   const series = useMemo(
-    () => buildTrendSeries(sessions ?? [], runs ?? new Map(), metricId, period, now),
-    [sessions, runs, metricId, period, now],
-  )
-  const caveatCodes = useMemo(
-    () => trendCaveatCodes(sessions ?? [], runs ?? new Map(), period, now),
-    [sessions, runs, period, now],
-  )
-  const caveatItems = useMemo(
     () =>
-      caveatCodes.map((code) =>
-        t(`analytics.caveats.${code}`, {
-          defaultValue: t('analytics.caveats.unknown', { code }),
-        }),
-      ),
-    [caveatCodes, t],
+      (summaryQuery.data?.trend.points ?? []).map((point) => ({
+        date: point.date,
+        value: point.value,
+      })),
+    [summaryQuery.data],
   )
+  const caveatItems = useMemo(() => {
+    const codes = summaryQuery.data?.trend.caveats ?? []
+    return codes.map((code) =>
+      t(`analytics.caveats.${code}`, {
+        defaultValue: t('analytics.caveats.unknown', { code }),
+      }),
+    )
+  }, [summaryQuery.data, t])
 
   const metricMeta = CHANNEL_METRICS.find((meta) => meta.id === metricId) ?? CHANNEL_METRICS[0]
   const metricLabel = t(`analytics.metrics.${metricId}.label`)
@@ -171,7 +166,7 @@ export function TrendCard({
             <Skeleton className="h-full w-full" />
           </div>
         ) : isError ? (
-          <ErrorState onRetry={onRetry} />
+          <ErrorState onRetry={() => void summaryQuery.refetch()} />
         ) : series.length === 0 ? (
           <EmptyState
             title={t('appDashboard.trend.emptyTitle')}
