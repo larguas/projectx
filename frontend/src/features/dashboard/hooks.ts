@@ -101,6 +101,7 @@ export function useDashboardRuns(sessions: readonly SessionListRow[]) {
  * consulté). Jamais d'état local arbitraire.
  */
 export function useOnboardingSignals() {
+  const athleteId = useActiveAthleteId()
   const athletesQuery = useAuthorizedAthletes()
   const devicesQuery = useQuery({
     queryKey: queryKeys.devices.list(1),
@@ -124,10 +125,12 @@ export function useOnboardingSignals() {
   }
   return {
     signals,
+    // Compte neuf : la requête de séances est désactivée (aucun profil visible) et
+    // resterait « pending » indéfiniment — elle ne doit pas bloquer la checklist.
     isPending:
       athletesQuery.isPending ||
       devicesQuery.isPending ||
       clientsQuery.isPending ||
-      sessionsQuery.isPending,
+      (athleteId !== null && sessionsQuery.isPending),
   }
 }

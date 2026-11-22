@@ -10,6 +10,7 @@ import { RecentSessionsList } from '@/features/dashboard/RecentSessionsList'
 import { StatCardsRow } from '@/features/dashboard/StatCardsRow'
 import { TrendCard } from '@/features/dashboard/TrendCard'
 import {
+  useActiveAthleteId,
   useDashboardRuns,
   useDashboardSessions,
   useOnboardingSignals,
@@ -28,7 +29,12 @@ export function DashboardPage() {
   const { user } = useAuth()
   const firstName = user?.first_name?.trim() || ''
 
+  const athleteId = useActiveAthleteId()
   const sessionsQuery = useDashboardSessions()
+  // Compte neuf (aucun profil visible) : la requête est désactivée et resterait
+  // « pending » indéfiniment — on la traite comme un état vide déjà résolu, pas
+  // comme un chargement en cours.
+  const sessionsPending = athleteId !== null && sessionsQuery.isPending
   const runsQuery = useDashboardRuns(sessionsQuery.data?.results ?? [])
   const onboarding = useOnboardingSignals()
 
@@ -45,7 +51,7 @@ export function DashboardPage() {
       />
 
       <StatCardsRow
-        isPending={sessionsQuery.isPending}
+        isPending={sessionsPending}
         isError={sessionsQuery.isError}
         sessions={sessionsQuery.data?.results}
         onRetry={retrySessions}
@@ -54,7 +60,7 @@ export function DashboardPage() {
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <div className="flex min-w-0 flex-col gap-6 xl:col-span-2">
           <TrendCard
-            isPending={sessionsQuery.isPending || runsQuery.isPending}
+            isPending={sessionsPending || runsQuery.isPending}
             isError={sessionsQuery.isError}
             onRetry={retrySessions}
             sessions={sessionsQuery.data?.results}
@@ -63,7 +69,7 @@ export function DashboardPage() {
           />
           <AttentionList sessions={sessionsQuery.data?.results} />
           <RecentSessionsList
-            isPending={sessionsQuery.isPending}
+            isPending={sessionsPending}
             isError={sessionsQuery.isError}
             sessions={sessionsQuery.data?.results}
             onRetry={retrySessions}

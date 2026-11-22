@@ -225,6 +225,30 @@ describe('DashboardPage (F13)', () => {
     expect(screen.queryByText('Pour commencer')).not.toBeInTheDocument()
   })
 
+  it('compte neuf : états vides résolus (pas de squelettes infinis) et checklist complète', async () => {
+    // Aucun profil visible : la requête de séances est désactivée.
+    server.use(...dashboardHandlers({ athletes: [], sessions: [], devices: [], clients: [] }))
+    renderDashboard()
+
+    expect(await screen.findByText('Bonjour, Camille')).toBeInTheDocument()
+
+    // Onboarding : les quatre étapes sont en attente → quatre liens « Voir »
+    // (la checklist n’est pas bloquée par la requête désactivée).
+    expect(screen.getByText('Pour commencer')).toBeInTheDocument()
+    expect(await screen.findAllByRole('link', { name: 'Voir' })).toHaveLength(4)
+
+    // États vides à la place des squelettes.
+    expect(await screen.findByText('Pas encore de tendance')).toBeInTheDocument()
+    expect(screen.getByText('Aucune séance pour le moment')).toBeInTheDocument()
+
+    // Cartes résolues dans leur état vide (0 / —), pas en chargement.
+    expect(within(statCard('Séances · 7 derniers jours')).getByText('0')).toBeInTheDocument()
+    expect(within(statCard('Dernière séance')).getByText('Aucune séance')).toBeInTheDocument()
+
+    // Plus aucun squelette sur la page.
+    await waitFor(() => expect(document.querySelectorAll('[data-skeleton]')).toHaveLength(0))
+  })
+
   it('bascule d’athlète actif : les requêtes de séances suivent le profil consulté', async () => {
     const athletesRequested: string[] = []
     server.use(
