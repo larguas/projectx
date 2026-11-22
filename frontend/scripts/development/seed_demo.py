@@ -80,7 +80,11 @@ def die(message: str) -> None:
 # --- Petit client HTTP (stdlib uniquement) ---------------------------------------
 
 def http(
-    method: str, path: str, token: str | None = None, body: dict | list | None = None
+    method: str,
+    path: str,
+    token: str | None = None,
+    body: dict | list | None = None,
+    timeout: int = 30,
 ) -> tuple[int, object]:
     """Appel JSON vers l'API ; renvoie ``(statut, corps décodé ou None)``."""
     data = json.dumps(body).encode("utf-8") if body is not None else None
@@ -89,7 +93,7 @@ def http(
     if token is not None:
         request.add_header("Authorization", f"Bearer {token}")
     try:
-        with urllib.request.urlopen(request, timeout=30) as response:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
             raw = response.read().decode("utf-8") or None
             return response.status, json.loads(raw) if raw else None
     except urllib.error.HTTPError as exc:
@@ -464,12 +468,16 @@ def step_simulator_sessions(athlete_token: str) -> None:
     pipeline d'acquisition/analyse (mêmes services que la production). La route
     n'existe que quand ``DEBUG`` est vrai : une 404 signale un backend à mettre
     à jour (route absente) ou non lancé en mode dev.
+
+    Le pipeline tourne SYNCHRONEMENT dans la requête (~6 s par séance en local) :
+    le timeout HTTP doit couvrir les 10 séances, d'où la valeur allongée.
     """
     status, body = http(
         "POST",
         "/api/v1/sessions/simulate/",
         token=athlete_token,
         body={"count": 10, "span_days": 90},
+        timeout=600,
     )
     if status == 404:
         raise SeedError("route /sessions/simulate/ absente — backend à mettre à jour")
