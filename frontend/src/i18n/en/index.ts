@@ -381,7 +381,8 @@ export const en: { translation: Translation } = {
       },
       onboarding: {
         title: 'Getting started',
-        description: 'A few steps to activate your space; each one is checked off by your real data.',
+        description:
+          'A few steps to activate your space; each one is checked off by your real data.',
         steps: {
           profile: 'Activate the athlete profile',
           device: 'Register a sensor',
@@ -391,9 +392,6 @@ export const en: { translation: Translation } = {
         done: 'Done',
         go: 'View',
       },
-      placeholderTitle: 'Welcome to your space',
-      placeholderMessage:
-        'The dashboard content arrives in a next step. In the meantime, explore the navigation.',
     },
     // Account settings and PC module activation (F06).
     settings: {

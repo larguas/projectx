@@ -386,7 +386,8 @@ export const fr = {
       },
       onboarding: {
         title: 'Pour commencer',
-        description: 'Quelques étapes pour activer votre espace ; chacune est cochée par vos données réelles.',
+        description:
+          'Quelques étapes pour activer votre espace ; chacune est cochée par vos données réelles.',
         steps: {
           profile: 'Activer le profil sportif',
           device: 'Enregistrer un capteur',
@@ -396,9 +397,6 @@ export const fr = {
         done: 'Terminé',
         go: 'Voir',
       },
-      placeholderTitle: 'Bienvenue dans votre espace',
-      placeholderMessage:
-        'Le contenu du tableau de bord arrive dans une prochaine étape. En attendant, explorez la navigation.',
     },
     // Paramètres du compte et activation du module PC (F06).
     settings: {
