@@ -514,11 +514,13 @@ def _purge_demo_sessions(athlete_id: str) -> int:
     d'analyse). Le nettoyage passe donc par ``manage.py shell`` (dev uniquement,
     comme la vérification des e-mails), avec la même sémantique que la
     suppression API : runs d'analyse d'abord (leurs résultats suivent en
-    CASCADE), signaux bruts du store, séances en cascade, puis défige du
-    placement si plus AUCUNE séance ne le référence.
+    CASCADE), signaux bruts du store, métadonnées de mesure (blocs puis
+    segments, car ``DataBlock.segment`` est PROTECT), séances en cascade,
+    puis défige du placement si plus AUCUNE séance ne le référence.
     """
     code = (
         "from apps.analytics.models import AnalysisRun\n"
+        "from apps.measurements.models import DataBlock, RawSegment\n"
         "from apps.sessions.models import Session\n"
         "from apps.setups.models import SensorSetup\n"
         "from core.storage import get_raw_store\n"
@@ -531,6 +533,10 @@ def _purge_demo_sessions(athlete_id: str) -> int:
         "    store = get_raw_store()\n"
         "    for pk in pks:\n"
         "        store.delete(str(pk))\n"
+        # DataBlock.segment est PROTECT : les blocs puis les segments doivent
+        # disparaître AVANT la séance, sinon la cascade lève une ProtectedError.
+        "    DataBlock.objects.filter(session_id__in=pks).delete()\n"
+        "    RawSegment.objects.filter(session_id__in=pks).delete()\n"
         "    setup_pks = {s.setup_id for s in sessions if s.setup_id}\n"
         "    Session.objects.filter(athlete_id=athlete_id, notes=notes).delete()\n"
         "    for setup_pk in setup_pks:\n"
