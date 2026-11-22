@@ -31,3 +31,31 @@ export interface OnboardingState {
   steps: Array<{ id: OnboardingStepId; done: boolean }>
   allDone: boolean
 }
+
+/** Régions du corps (vocabulaire backend). */
+export type MuscleGroupRegion = 'trunk' | 'upper_limb' | 'lower_limb'
+
+/** Groupe musculaire avec activité sur 30 jours (bloc `muscles.groups[]`). */
+export interface DashboardMuscleGroup {
+  code: string // ex. 'thigh', 'glutes', 'upper_arm'
+  name: string // libellé fourni par le backend, affiché tel quel
+  body_region: MuscleGroupRegion
+  /** Moyenne du paramètre (µV), float brut — formater à l'affichage. */
+  value: number
+  session_count: number
+  /** Un point par séance analysée, de l'ancien au récent. */
+  trend: Array<{ date: string; value: number }>
+}
+
+/** Muscle avec découpe gauche/droite (bloc `muscles.muscles[]`). */
+export interface DashboardMuscle {
+  code: string // ex. 'vastus_lateralis'
+  name: string
+  group_code: string
+  group_name: string
+  body_region: MuscleGroupRegion
+  value: number
+  sides: { left: number | null; right: number | null }
+  /** |L−R|/max(L,R)×100, 1 décimale ; `null` si un côté est manquant. */
+  asymmetry_pct: number | null
+}
