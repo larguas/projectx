@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, LineChart, Play, Square, XCircle } from 'lucide-react'
+import { ArrowLeft, Play, Square, XCircle } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
@@ -10,9 +10,9 @@ import { queryKeys } from '@/api/queryKeys'
 import { AnalyticsTab } from '@/features/analytics/AnalyticsTab'
 import { authErrorMessage } from '@/features/authentication/authErrors'
 import { athleteDisplayName } from '@/features/athletes/athleteDisplay'
+import { SignalsTab } from '@/features/signals/SignalsTab'
 import { EmptyState } from '@/components/EmptyState'
 import { ErrorState } from '@/components/ErrorState'
-import { FeaturePlaceholder } from '@/components/FeaturePlaceholder'
 import { StatusBadge } from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
 import {
@@ -32,7 +32,7 @@ import { IntegrityTab } from './detail/IntegrityTab'
 import { SummaryTab } from './detail/SummaryTab'
 import { cancelSession, completeSession, getSession, startSession } from './sessionApi'
 
-/** Onglets du détail (F10) ; Signaux est un emplacement pour F12, Analyse attend la feature 09 backend (F11). */
+/** Onglets du détail (F10) : Signaux (F12), Analyse (F11). */
 const TABS = ['summary', 'analysis', 'signals', 'annotations', 'integrity'] as const
 type TabId = (typeof TABS)[number]
 
@@ -212,11 +212,7 @@ export function SessionDetailPanel({ sessionId }: { sessionId: string }) {
         ) : null}
         {activeTab === 'signals' ? (
           <TabsContent value="signals">
-            <FeaturePlaceholder
-              icon={LineChart}
-              title={t('sessions.placeholders.signalsTitle')}
-              message={t('sessions.placeholders.signalsMessage')}
-            />
+            <SignalsTab sessionId={sessionId} session={session} />
           </TabsContent>
         ) : null}
         {activeTab === 'annotations' ? (

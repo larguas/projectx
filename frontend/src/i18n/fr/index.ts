@@ -1643,9 +1643,6 @@ export const fr = {
         },
       },
       placeholders: {
-        signalsTitle: 'Signaux disponibles prochainement',
-        signalsMessage:
-          'Le visualiseur des signaux décimés (EMG, IMU) sera présenté ici (feature F12).',
         integrityTitle: 'Intégrité des données bientôt disponible',
         integrityMessage:
           'Les statistiques d’ingestion par appareil (blocs reçus, séquences manquantes, échantillons perdus) ne sont pas encore exposées par l’API. Aucune donnée n’est présentée ici tant que le backend ne les fournit pas.',
@@ -1688,6 +1685,70 @@ export const fr = {
           conflict:
             'Les annotations ne sont possibles que pendant l’enregistrement et après la séance terminée.',
         },
+      },
+    },
+    signals: {
+      resolution: {
+        indicator: 'Affichage décimé : min/max par pixel ({{count}} buckets)',
+      },
+      range: {
+        duration: 'durée {{duration}}',
+      },
+      layers: {
+        ariaLabel: 'Couches et canaux à afficher',
+        all: 'Tous',
+        none: 'Aucun',
+        overlay: 'Superposer les canaux',
+        normalize: 'Normaliser l’axe (÷ max par canal)',
+        normalizeWarning:
+          'Les amplitudes deviennent comparables entre canaux ; les valeurs absolues ne sont plus représentées.',
+      },
+      dataTypes: {
+        emg_raw: 'EMG brut',
+        emg_rectified: 'EMG redressé',
+        emg_envelope: 'Enveloppe EMG',
+        imu_accel: 'Accélération (IMU)',
+        imu_gyro: 'Gyroscope (IMU)',
+      },
+      annotations: {
+        title: 'Annotations',
+        set_start: 'Début de série',
+        set_end: 'Fin de série',
+        rep_start: 'Début de répétition',
+        rep_end: 'Fin de répétition',
+        note: 'Note',
+        artifact: 'Artefact',
+        sync_pulse: 'Pulsation de synchronisation',
+      },
+      states: {
+        refreshing: 'Mise à jour des signaux…',
+        notCompletedTitle: 'Signaux non disponibles',
+        notCompletedMessage:
+          'Les signaux ne sont consultables que pour une séance terminée. Terminez la séance puis revenez ici.',
+        noDataTitle: 'Aucun signal enregistré',
+        noDataMessage: 'Cette séance ne contient aucun flux de données à afficher.',
+        channelUnavailable: 'Données indisponibles pour ce canal.',
+      },
+      plot: {
+        ariaLabel:
+          'Graphique du signal {{label}} — flèches : déplacer le curseur, molette ou +/− : zoomer, Maj + glisser : déplacer la fenêtre, double-clic ou Échap : réinitialiser',
+      },
+      minimap: {
+        ariaLabel:
+          'Vue d’ensemble de la séance — flèches : déplacer la fenêtre, +/− : zoomer, Début/Fin : début ou fin, Échap : toute la séance',
+      },
+      export: {
+        button: 'Exporter en PNG',
+      },
+      devices: {
+        title: 'Alignement multi-appareils (décalages horloge)',
+        offset: '{{name}} : {{offset}} ms',
+      },
+      summary: {
+        label: 'Résumé des signaux affichés',
+        channel:
+          '{{label}} : minimum {{min}}, maximum {{max}}{{unitsPart}} sur une durée de {{duration}}.',
+        unitsPart: ' ({{units}})',
       },
     },
     setups: {
