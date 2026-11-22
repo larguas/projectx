@@ -23,7 +23,7 @@ Comparaisons détaillées (F14), vue coach multi-sportifs (F16).
 
 ## Tâches
 - [x] Page et composants du tableau de bord, mise en page responsive.
-- [x] Données : agréger côté client uniquement sur un petit volume (≤ 50 séances) ; au-delà, signaler le besoin d'un endpoint de synthèse (voir index).
+- [x] Données : agrégations servies par `GET /api/v1/athletes/{id}/summary/` (côté serveur, jamais recalculées ici) ; la liste compacte « Dernières séances » reste `GET /sessions/` (une seule page courte).
 - [x] Graphique de tendance avec choix de l'indicateur et de la période ; réserves de comparabilité affichées.
 - [x] Onboarding dérivé de l'état réel (profil, capteurs, séances), jamais d'un état local arbitraire.
 - [x] États vide très soignés (première connexion), chargement (squelettes), erreur partielle par carte.

@@ -76,7 +76,7 @@ Le backend est avancé à ton rythme : la page `/_dev/status` (F02) montre quell
 - **`verification_uri` du flux « device code »** (feature 02) : doit pointer vers la page `/activate` du frontend (F06).
 - **Jetons d'authentification** : le backend les renvoie dans le corps JSON ; un cookie `httpOnly` pour le refresh serait plus sûr (à envisager en feature 14).
 - **Tarifs publics** : `GET /api/v1/plans/` doit être accessible sans authentification pour la vitrine (feature 13).
-- **Agrégats du tableau de bord** : si lister les séances pour calculer des totaux est trop lourd, demander un endpoint de synthèse (`/athletes/{id}/summary/`).
+- **Agrégats du tableau de bord (résolu)** : `GET /api/v1/athletes/{id}/summary/` fournit les agrégations côté serveur ; le frontend ne recalcule plus rien (F13).
 - **Suivi des objectifs** (spec §11.2) : aucun modèle côté backend aujourd'hui ; à décider avant de l'ajouter à l'interface.
 - **WebSocket** : méthode d'authentification par JWT (paramètre d'URL ou sous-protocole) à documenter dans la feature 10.
 - **Séance créée sur le web** : le module PC (P08) crée ses propres séances ; une séance « planifiée » sur le web ne pourrait pas être reprise par lui. Hors périmètre pour l'instant.
