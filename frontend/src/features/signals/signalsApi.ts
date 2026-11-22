@@ -2,9 +2,9 @@
  * F12 — Client de la feature 09 backend (séries décimées d'une fenêtre de séance).
  *
  * Même convention que `analyticsApi.ts` : client généré (`@/api/client`), helper
- * `call()` local qui lève une `ApiError` typée. La réponse est NON typée dans le
- * schéma généré (`{[key: string]: unknown}`) : elle est mappée via
- * `toSessionSignals` (parsing défensif) avant d'être renvoyée.
+ * `call()` local qui lève une `ApiError` typée. La réponse est typée dans le
+ * schéma généré (`SessionSignals`) : elle est convertie via `toSessionSignals`
+ * (snake_case → camelCase) avant d'être renvoyée.
  */
 
 import { api, ApiError, toApiError } from '@/api/client'

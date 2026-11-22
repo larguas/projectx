@@ -4,8 +4,8 @@
  * `SignalPlot` est mocké (pas de canvas 2D / uPlot sous jsdom) : le mock enregistre
  * les props par `plotId` pour asserter phases/annotations/overlay/export. La
  * Minimap reste réelle (garde-boucle contexte 2D nul). Handlers MSW typés ;
- * l'endpoint signaux étant untypé dans le schéma, les payloads sont bruts
- * (`fixtures.ts`).
+ * les payloads signaux sont des réponses brutes snake_case du schéma généré
+ * (`fixtures.ts`, `SessionSignals`).
  */
 import { delay, http, HttpResponse } from 'msw'
 import { screen, within } from '@testing-library/react'

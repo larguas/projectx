@@ -28,7 +28,7 @@ describe('getSessionSignals (F12)', () => {
     )
 
     const signals = await getSessionSignals(SESSION_ID, { start: 0, end: 1.5, maxPoints: 240 })
-    // Modèle mappé attendu (parsing défensif de la réponse brute snake_case).
+    // Modèle converti depuis le type généré (snake_case → camelCase).
     expect(signals).toEqual({
       sessionId: SESSION_ID,
       streams: [

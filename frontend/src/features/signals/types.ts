@@ -1,11 +1,11 @@
 /**
  * F12 — Modèles d'affichage du visualiseur de signaux EMG/IMU.
  *
- * L'endpoint `GET /sessions/{id}/signals/` (feature 09 backend) renvoie une
- * réponse NON typée dans le schéma généré (`{[key: string]: unknown}`) : le
- * parsing défensif vit dans `mapping.ts`, qui produit ces modèles. Aucune
- * donnée n'est inventée ni recalculée ici — uniquement la forme des séries
- * décimées (min/max par bucket) fournies par le backend.
+ * L'endpoint `GET /sessions/{id}/signals/` (feature 09 backend) est typé dans
+ * le schéma généré (`SessionSignals`) : `mapping.ts` fait la conversion
+ * snake_case → camelCase vers ces modèles, sans parsing défensif. Aucune donnée
+ * n'est inventée ni recalculée ici — uniquement la forme des séries décimées
+ * (min/max par bucket) fournies par le backend.
  */
 
 /** Fenêtre visible en secondes (t = 0 au début de la séance). */
@@ -32,9 +32,12 @@ export interface SignalChannelSeries {
   nPoints: number
   /** Instants des buckets (secondes), même longueur que `min`/`max`. */
   times: number[]
-  /** Minimum par bucket, même longueur que `times`. */
+  /**
+   * Minimum par bucket, même longueur que `times`. `NaN` = point non fini
+   * (contrat : `null` en sortie API) — non tracé, l'alignement est conservé.
+   */
   min: number[]
-  /** Maximum par bucket, même longueur que `times`. */
+  /** Maximum par bucket, même longueur que `times` (`NaN` idem). */
   max: number[]
 }
 
@@ -67,7 +70,7 @@ export interface SignalStream {
   channels: SignalChannelSeries[]
 }
 
-/** Réponse décimée d'une séance, parsée de façon défensive (`mapping.ts`). */
+/** Réponse décimée d'une séance, convertie depuis le type généré (`mapping.ts`). */
 export interface SessionSignals {
   sessionId: string
   streams: SignalStream[]

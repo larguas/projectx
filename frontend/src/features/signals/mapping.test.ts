@@ -2,13 +2,11 @@ import { describe, expect, it } from 'vitest'
 
 import {
   DEVICE_ID,
-  SESSION_ID,
-  malformedRawAllNull,
-  malformedRawMismatchedArrays,
-  malformedRawMissingAndWrongTypes,
-  malformedRawNonFiniteNumbers,
   rawBackendResponse,
   rawEmptyWindow,
+  rawNonFinitePoints,
+  rawNullUnits,
+  SESSION_ID,
 } from './fixtures'
 import { toSessionSignals } from './mapping'
 
@@ -52,6 +50,7 @@ describe('toSessionSignals (F12)', () => {
           units: 'g',
           channels: [
             {
+              // Contrat : flux IMU sans numéro de canal de séance.
               channel: null,
               label: 'imu',
               startS: 0,
@@ -65,12 +64,6 @@ describe('toSessionSignals (F12)', () => {
         },
       ],
     })
-  })
-
-  it('raw non objet → modèle vide (jamais de crash)', () => {
-    for (const raw of [null, undefined, 'signals', 42, true, []]) {
-      expect(toSessionSignals(raw)).toEqual({ sessionId: '', streams: [] })
-    }
   })
 
   it('fenêtre vide : bornes null et tableaux vides (rien n’est inventé)', () => {
@@ -99,112 +92,29 @@ describe('toSessionSignals (F12)', () => {
     })
   })
 
-  it('clés manquantes / mauvais types → retombées défensives, non-objets filtrés', () => {
-    expect(toSessionSignals(malformedRawMissingAndWrongTypes)).toEqual({
-      sessionId: '', // 42 n’est pas une chaîne
-      streams: [
-        {
-          deviceId: '',
-          dataType: '', // le stream sans type est conservé (ignoré en affichage)
-          sampleRate: null, // '500' n’est pas un nombre
-          units: '',
-          channels: [
-            {
-              channel: null, // -1 n’est pas un entier ≥ 0
-              label: '',
-              startS: null,
-              endS: null,
-              nPoints: 2, // 'many' → longueur réelle après troncature
-              times: [0, 1], // 'x' écarté
-              min: [-10, -8],
-              max: [10, 9],
-            },
-          ],
-        },
-      ],
-    })
+  it('contrat : points non finis (null dans min/max) → NaN à l’indice, alignement conservé', () => {
+    const parsed = toSessionSignals(rawNonFinitePoints)
+    const channel = parsed.streams[0].channels[0]
+    // Les longueurs restent alignées sur `times` (rien n’est écarté ni tronqué).
+    expect(channel.times).toEqual([0, 0.5, 1, 1.5])
+    expect(channel.min).toHaveLength(4)
+    expect(channel.max).toHaveLength(4)
+    // Les points non finis sont `NaN` (non tracés), les autres conservés.
+    expect(channel.min).toEqual([-10, Number.NaN, -6, -4])
+    expect(channel.min[1]).toBeNaN()
+    expect(channel.max[2]).toBeNaN()
+    expect(channel.min[0]).toBe(-10)
+    expect(channel.max[3]).toBe(4)
   })
 
-  it('tableaux de longueurs différentes → troncature cohérente à la plus courte', () => {
-    expect(toSessionSignals(malformedRawMismatchedArrays)).toEqual({
-      sessionId: SESSION_ID,
-      streams: [
-        {
-          deviceId: DEVICE_ID,
-          dataType: 'emg_raw',
-          sampleRate: 500,
-          units: 'raw',
-          channels: [
-            {
-              channel: 1,
-              label: 'ch_01',
-              startS: 0,
-              endS: 2.5,
-              nPoints: 99, // entier ≥ 0 valide : conservé malgré la troncature des séries
-              times: [0, 0.5],
-              min: [-10, -8],
-              max: [10, 9],
-            },
-          ],
-        },
-      ],
-    })
-  })
-
-  it('NaN/Infinity → écartés des tableaux, null pour les champs scalaires', () => {
-    expect(toSessionSignals(malformedRawNonFiniteNumbers)).toEqual({
-      sessionId: SESSION_ID,
-      streams: [
-        {
-          deviceId: DEVICE_ID,
-          dataType: 'emg_raw',
-          sampleRate: null, // NaN
-          units: 'raw',
-          channels: [
-            {
-              channel: 1,
-              label: 'ch_01',
-              startS: null, // Infinity
-              endS: null, // -Infinity
-              nPoints: 2,
-              times: [0, 1], // NaN écarté
-              min: [-10, -8],
-              max: [10, 4], // Infinity écarté
-            },
-          ],
-        },
-      ],
-    })
-  })
-
-  it('null partout → modèle vide sans crash', () => {
-    expect(toSessionSignals(malformedRawAllNull)).toEqual({
-      sessionId: '',
-      streams: [
-        {
-          deviceId: '',
-          dataType: '',
-          sampleRate: null,
-          units: '',
-          channels: [
-            {
-              channel: null,
-              label: '',
-              startS: null,
-              endS: null,
-              nPoints: 0,
-              times: [],
-              min: [],
-              max: [],
-            },
-          ],
-        },
-      ],
-    })
+  it('contrat : units null → chaîne vide dans le modèle d’affichage', () => {
+    const parsed = toSessionSignals(rawNullUnits)
+    expect(parsed.streams[0].units).toBe('')
+    expect(parsed.streams[0].channels[0].channel).toBeNull()
   })
 
   it('renvoie des copies : muter le résultat ou la source ne se voit pas de l’autre côté', () => {
-    // Muter le modèle parsé ne touche pas le JSON source.
+    // Muter le modèle converti ne touche pas la réponse source.
     const source = structuredClone(rawBackendResponse)
     const parsed = toSessionSignals(source)
     const channel = parsed.streams[0].channels[0]
@@ -215,7 +125,7 @@ describe('toSessionSignals (F12)', () => {
     expect(source.streams[0].channels[0].min).toEqual([-10, -8, -6, -4])
     expect(source.streams[0].channels[0].max).toEqual([10, 8, 6, 4])
 
-    // Muter le JSON source ne touche pas le modèle déjà parsé.
+    // Muter la réponse source ne touche pas le modèle déjà converti.
     const source2 = structuredClone(rawBackendResponse)
     const parsed2 = toSessionSignals(source2)
     source2.streams[0].channels[0].times.push(99)
