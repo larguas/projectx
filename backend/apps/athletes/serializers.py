@@ -108,12 +108,16 @@ class AthleteSummaryTrendSerializer(serializers.Serializer):
     Les séances sans run réussi ou sans valeur pour l'indicateur n'apparaissent
     pas (pas de point à 0 ni null) ; ``caveats`` est l'union dédoublonnée des
     réserves backend des runs courants (conditions de comparabilité).
+    ``zone`` échoit le paramètre de filtre éventuel (code du groupe musculaire,
+    ``null`` si absent) — quand il est fourni, seuls les canaux du groupe
+    comptent dans les points.
     """
 
     period_days = serializers.IntegerField()
     metric = serializers.CharField()
     points = AthleteSummaryTrendPointSerializer(many=True)
     caveats = serializers.ListField(child=serializers.CharField())
+    zone = serializers.CharField(allow_null=True)
 
 
 class AthleteSummarySessionsSerializer(serializers.Serializer):
@@ -122,7 +126,9 @@ class AthleteSummarySessionsSerializer(serializers.Serializer):
     ``total_duration_s`` est ``null`` si aucune séance n'est mesurable (début ET
     fin présents, durée ≥ 0) ; ``last_session`` et chaque ligne de ``attention``
     utilisent EXACTEMENT le sérialiseur des lignes de liste des séances
-    (``GET /api/v1/sessions/``).
+    (``GET /api/v1/sessions/``). ``previous_7d_count`` / ``previous_30d_count`` :
+    mêmes compteurs sur les fenêtres PRÉCÉDENTES de même longueur (séances
+    terminées uniquement — comparaison période sur période).
     """
 
     count_7d = serializers.IntegerField()
@@ -133,16 +139,100 @@ class AthleteSummarySessionsSerializer(serializers.Serializer):
     attention_count = serializers.IntegerField()
     completed_count = serializers.IntegerField()
     attention = SessionListSerializer(many=True)
+    previous_7d_count = serializers.IntegerField()
+    previous_30d_count = serializers.IntegerField()
+
+
+class AthleteSummaryDailyActivityDaySerializer(serializers.Serializer):
+    """Un jour d'activité : séances terminées démarrées ce jour-là (UTC)."""
+
+    date = serializers.DateField()
+    session_count = serializers.IntegerField()
+    duration_s = serializers.FloatField()
+
+
+class AthleteSummaryDailyActivitySerializer(serializers.Serializer):
+    """Bloc ``daily_activity`` : 14 jours UTC les plus récents.
+
+    Toujours 14 entrées, du plus ancien au plus récent (jours vides à zéro) ;
+    ``duration_s`` est la somme des durées mesurables du jour (0.0 si aucune).
+    """
+
+    days = AthleteSummaryDailyActivityDaySerializer(many=True)
+
+
+class AthleteSummaryMuscleGroupSerializer(serializers.Serializer):
+    """Agrégat d'un groupe musculaire sur la fenêtre fixe du bloc muscles.
+
+    ``value`` : moyenne des résultats de portée window (rms) des canaux du
+    groupe ; ``trend`` : valeur par séance (moyenne des canaux de la séance),
+    même shape que ``trend.points`` — tri chronologique croissant.
+    """
+
+    code = serializers.CharField()
+    name = serializers.CharField()
+    body_region = serializers.CharField()
+    value = serializers.FloatField()
+    session_count = serializers.IntegerField()
+    trend = AthleteSummaryTrendPointSerializer(many=True)
+
+
+class AthleteSummaryMuscleSidesSerializer(serializers.Serializer):
+    """Moyennes par côté — ``null`` si le côté n'a pas été mesuré.
+
+    Les muscles médians (côté « na ») ont donc {left: null, right: null} mais
+    une ``value`` renseignée sur le muscle parent.
+    """
+
+    left = serializers.FloatField(allow_null=True)
+    right = serializers.FloatField(allow_null=True)
+
+
+class AthleteSummaryMuscleSerializer(serializers.Serializer):
+    """Agrégat d'un muscle : valeur, moyennes par côté et asymétrie G/D.
+
+    ``asymmetry_pct`` = |L−R|/max(L,R)*100 arrondi à 1 décimale (``null`` sauf
+    si les deux côtés sont mesurés). Valeurs brutes — le frontend formate.
+    """
+
+    code = serializers.CharField()
+    name = serializers.CharField()
+    group_code = serializers.CharField()
+    group_name = serializers.CharField()
+    body_region = serializers.CharField()
+    value = serializers.FloatField()
+    sides = AthleteSummaryMuscleSidesSerializer()
+    asymmetry_pct = serializers.FloatField(allow_null=True)
+
+
+class AthleteSummaryMusclesSerializer(serializers.Serializer):
+    """Bloc ``muscles`` : agrégats par groupe/muscle (fenêtre 30 j, rms — fixes).
+
+    Indépendants de ``period`` / ``metric`` (comme le bloc sessions) ; seuls les
+    groupes/muscles ayant ≥1 canal mesuré avec run réussi dans la fenêtre
+    apparaissent, triés par ``value`` décroissant. ``caveats`` : union des
+    réserves des runs utilisés (même source que ``trend.caveats``).
+    """
+
+    period_days = serializers.IntegerField()
+    metric = serializers.CharField()
+    groups = AthleteSummaryMuscleGroupSerializer(many=True)
+    muscles = AthleteSummaryMuscleSerializer(many=True)
+    caveats = serializers.ListField(child=serializers.CharField())
 
 
 class AthleteSummarySerializer(serializers.Serializer):
     """Réponse de ``GET /api/v1/athletes/{id}/summary/`` (F13).
 
     Agrégations calculées côté serveur, sémantique identique à l'agrégation
-    frontend (``aggregate.ts``) : compteurs 7/30/90 jours, durée cumulée,
-    dernière séance, séances à examiner et tendance par séance sur la fenêtre.
+    frontend (``aggregate.ts``) : compteurs 7/30/90 jours (+ fenêtres
+    précédentes), durée cumulée, dernière séance, séances à examiner, activité
+    quotidienne sur 14 jours, tendance par séance sur la fenêtre et agrégats
+    par muscle/zone corporelle (fenêtre fixe 30 j / rms).
     """
 
     athlete = SessionsAthleteReferenceSerializer()
     sessions = AthleteSummarySessionsSerializer()
+    daily_activity = AthleteSummaryDailyActivitySerializer()
     trend = AthleteSummaryTrendSerializer()
+    muscles = AthleteSummaryMusclesSerializer()

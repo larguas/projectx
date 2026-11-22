@@ -9,7 +9,7 @@ ou avec avertissements) et tendance par séance terminée de la fenêtre — un 
 par séance ayant un run réussi ET une valeur calculable, sans point à 0 ni null.
 """
 
-from datetime import timedelta
+from datetime import UTC, timedelta
 
 from django.utils import timezone
 
@@ -19,7 +19,9 @@ from apps.analytics.models import AnalysisRun, AnalyticsResult
 from apps.athletes.tests.factories import AthleteProfileFactory
 from apps.audit.models import AuditEvent
 from apps.coaches.tests.factories import CoachProfileFactory
-from apps.sessions.models import Session
+from apps.devices.tests.factories import DeviceFactory
+from apps.exercises.models import Muscle
+from apps.sessions.models import Session, SessionChannel
 from apps.sessions.tests.factories import SessionFactory
 from apps.teams.tests.factories import AccessGrantFactory
 
@@ -64,6 +66,28 @@ def _result(run, *, channel_id, metric="rms", value, scope=AnalyticsResult.Scope
     """Résultat d'analyse du run (portée ``window`` par défaut)."""
     return AnalyticsResult.objects.create(
         run=run, channel_id=channel_id, metric=metric, scope=scope, value=value
+    )
+
+
+def _seed_muscle(code):
+    """Muscle du catalogue seedé (migration 0003 — codes stables, base de tests)."""
+    return Muscle.objects.get(code=code)
+
+
+def _channel(session, channel_id, *, muscle, side="right", device=None):
+    """Canal de séance lié à un muscle (méta pour l'agrégation musculaire).
+
+    Un appareil distinct par canal : la contrainte d'unicité est
+    ``(session, device, channel_id)``.
+    """
+    if device is None:
+        device = DeviceFactory()
+    return SessionChannel.objects.create(
+        session=session,
+        device=device,
+        channel_id=channel_id,
+        side=side,
+        muscle=muscle,
     )
 
 
@@ -118,6 +142,7 @@ class TestSummaryEmptyProfile:
         assert response.status_code == 200
         # Feature 07 : ``server_time`` est ajouté à toute réponse JSON dict.
         body = {k: v for k, v in response.json().items() if k != "server_time"}
+        today = timezone.now().astimezone(UTC).date()
         assert body == {
             "athlete": {"id": str(profile.pk), "sport": "Tennis"},
             "sessions": {
@@ -129,9 +154,36 @@ class TestSummaryEmptyProfile:
                 "attention_count": 0,
                 "completed_count": 0,
                 "attention": [],
+                "previous_7d_count": 0,
+                "previous_30d_count": 0,
             },
-            # défauts : month (30 j) / rms
-            "trend": {"period_days": 30, "metric": "rms", "points": [], "caveats": []},
+            # 14 jours UTC les plus récents, du plus ancien au plus récent.
+            "daily_activity": {
+                "days": [
+                    {
+                        "date": (today - timedelta(days=offset)).isoformat(),
+                        "session_count": 0,
+                        "duration_s": 0.0,
+                    }
+                    for offset in range(13, -1, -1)
+                ]
+            },
+            # défauts : month (30 j) / rms / pas de filtre de zone
+            "trend": {
+                "period_days": 30,
+                "metric": "rms",
+                "zone": None,
+                "points": [],
+                "caveats": [],
+            },
+            # fenêtre fixe 30 j / rms (indépendante de period/metric)
+            "muscles": {
+                "period_days": 30,
+                "metric": "rms",
+                "groups": [],
+                "muscles": [],
+                "caveats": [],
+            },
         }
 
 
@@ -362,6 +414,262 @@ class TestSummaryValidation:
         owner = UserFactory()
         profile = AthleteProfileFactory(user=owner)
         response = client.get(f"{_summary_url(profile)}?metric=bogus", **auth_headers(owner))
+        assert response.status_code == 400
+        body = response.json()["error"]
+        assert body["code"] == "validation_error"
+
+
+class TestSummaryPreviousCounts:
+    def test_previous_windows_completed_only(self, client):
+        owner = UserFactory()
+        profile = AthleteProfileFactory(user=owner)
+        # fenêtre précédente 7 j : [now−14 j, now−7 j) ; 30 j : [now−60 j, now−30 j)
+        _session(profile, days_ago=8)  # dans les deux fenêtres précédentes
+        _session(profile, days_ago=45)  # fenêtre précédente 30 j seulement
+        _session(profile, days_ago=10, status=Session.Status.CREATED)  # non terminée : exclue
+        _session(profile, days_ago=3)  # fenêtre courante 7 j
+
+        response = client.get(_summary_url(profile), **auth_headers(owner))
+        sessions = response.json()["sessions"]
+        assert sessions["count_7d"] == 1  # jour 3 (tous statuts)
+        assert sessions["previous_7d_count"] == 1  # jour 8
+        assert sessions["count_30d"] == 3  # jours 8, 10 et 3
+        assert sessions["previous_30d_count"] == 1  # jour 45 seulement
+
+
+class TestSummaryDailyActivity:
+    def test_fourteen_days_with_zeros_ascending(self, client):
+        owner = UserFactory()
+        profile = AthleteProfileFactory(user=owner)
+        now = timezone.now()
+        started = now - timedelta(days=3)
+        _session(
+            profile,
+            days_ago=3,
+            started_at=started,
+            ended_at=started + timedelta(hours=1),  # 3600 s
+        )
+        # séance ÉCHOUÉE démarrée le même jour : non comptée
+        _session(profile, days_ago=3, status=Session.Status.FAILED, started_at=started)
+
+        response = client.get(_summary_url(profile), **auth_headers(owner))
+        days = response.json()["daily_activity"]["days"]
+        assert len(days) == 14
+        dates = [day["date"] for day in days]
+        assert dates == sorted(dates)  # du plus ancien au plus récent
+        today = timezone.now().astimezone(UTC).date()
+        assert dates[-1] == today.isoformat()
+
+        by_date = {day["date"]: day for day in days}
+        started_day = (today - timedelta(days=3)).isoformat()
+        assert by_date[started_day] == {
+            "date": started_day,
+            "session_count": 1,
+            "duration_s": 3600.0,
+        }
+        for date, day in by_date.items():
+            if date != started_day:
+                assert day["session_count"] == 0 and day["duration_s"] == 0.0
+
+    def test_session_outside_window_ignored(self, client):
+        owner = UserFactory()
+        profile = AthleteProfileFactory(user=owner)
+        now = timezone.now()
+        started = now - timedelta(days=20)
+        _session(profile, days_ago=20, started_at=started, ended_at=started + timedelta(hours=1))
+
+        response = client.get(_summary_url(profile), **auth_headers(owner))
+        days = response.json()["daily_activity"]["days"]
+        # hors des 14 jours affichés : tout reste à zéro
+        assert all(day["session_count"] == 0 and day["duration_s"] == 0.0 for day in days)
+
+
+class TestSummaryMuscles:
+    def test_groups_muscles_aggregated_and_sorted_desc(self, client):
+        owner = UserFactory()
+        profile = AthleteProfileFactory(user=owner)
+        biceps = _seed_muscle("biceps_brachii")  # groupe upper_arm (« Bras »)
+        quad = _seed_muscle("rectus_femoris")  # groupe thigh (« Cuisse »)
+
+        s1 = _session(profile, days_ago=5)
+        run1 = _run(s1)
+        _channel(s1, 1, muscle=biceps, side="left")
+        _channel(s1, 2, muscle=biceps, side="right")
+        _channel(s1, 3, muscle=quad, side="na")
+        _result(run1, channel_id=1, value=10.0)
+        _result(run1, channel_id=2, value=20.0)
+        _result(run1, channel_id=3, value=40.0)
+
+        s2 = _session(profile, days_ago=2)
+        run2 = _run(s2)
+        _channel(s2, 1, muscle=biceps, side="left")
+        _channel(s2, 2, muscle=biceps, side="right")
+        _channel(s2, 3, muscle=quad, side="na")
+        _result(run2, channel_id=1, value=14.0)
+        _result(run2, channel_id=2, value=6.0)
+        _result(run2, channel_id=3, value=20.0)
+
+        response = client.get(_summary_url(profile), **auth_headers(owner))
+        block = response.json()["muscles"]
+        assert (block["period_days"], block["metric"]) == (30, "rms")
+
+        # Cuisse (40+20)/2 = 30 > Bras (10+20+14+6)/4 = 12.5 → tri décroissant
+        assert [g["code"] for g in block["groups"]] == ["thigh", "upper_arm"]
+        quad_group = block["groups"][0]
+        assert quad_group["name"] == "Cuisse"
+        assert quad_group["body_region"] == "lower_limb"
+        assert quad_group["value"] == 30.0
+        assert quad_group["session_count"] == 2
+        # tendance par séance (moyenne des canaux de la séance, chronologique)
+        assert [(p["session_id"], p["value"]) for p in quad_group["trend"]] == [
+            (str(s1.pk), 40.0),
+            (str(s2.pk), 20.0),
+        ]
+
+        muscles = {m["code"]: m for m in block["muscles"]}
+        assert [m["code"] for m in block["muscles"]] == ["rectus_femoris", "biceps_brachii"]
+        biceps_row = muscles["biceps_brachii"]
+        assert (
+            biceps_row["name"],
+            biceps_row["group_code"],
+            biceps_row["group_name"],
+        ) == ("Biceps brachial", "upper_arm", "Bras")
+        assert biceps_row["value"] == 12.5
+        # moyennes par côté : gauche (10+14)/2 = 12 ; droite (20+6)/2 = 13
+        assert biceps_row["sides"] == {"left": 12.0, "right": 13.0}
+        # |12−13|/13*100 = 7.69… → 7.7
+        assert biceps_row["asymmetry_pct"] == 7.7
+        quad_row = muscles["rectus_femoris"]
+        # muscle médian (côté « na ») : côtés null mais value renseignée
+        assert quad_row["sides"] == {"left": None, "right": None}
+        assert quad_row["asymmetry_pct"] is None
+
+    def test_undeclared_channel_not_attributable(self, client):
+        owner = UserFactory()
+        profile = AthleteProfileFactory(user=owner)
+        biceps = _seed_muscle("biceps_brachii")
+        session = _session(profile, days_ago=2)
+        run = _run(session)
+        _channel(session, 1, muscle=biceps, side="left")
+        _result(run, channel_id=1, value=10.0)
+        _result(run, channel_id=9, value=99.0)  # sans SessionChannel : non attribuable
+
+        response = client.get(_summary_url(profile), **auth_headers(owner))
+        body = response.json()
+        # tendance (sans zone) : tous les canaux à valeur → moyenne des deux
+        assert body["trend"]["points"][0]["value"] == 54.5
+        # muscles : uniquement le canal déclaré
+        biceps_row = body["muscles"]["muscles"][0]
+        assert biceps_row["value"] == 10.0
+        assert biceps_row["sides"] == {"left": 10.0, "right": None}
+        assert biceps_row["asymmetry_pct"] is None
+
+    def test_muscles_fixed_window_and_metric(self, client):
+        owner = UserFactory()
+        profile = AthleteProfileFactory(user=owner)
+        biceps = _seed_muscle("biceps_brachii")
+
+        # il y a 45 j : hors fenêtre muscles (30 j), dans quarter (90 j)
+        old = _session(profile, days_ago=45)
+        run_old = _run(old)
+        _channel(old, 1, muscle=biceps, side="left")
+        _result(run_old, channel_id=1, value=100.0)  # rms
+        _result(run_old, channel_id=1, metric="mav", value=3.0)
+
+        recent = _session(profile, days_ago=2)
+        run_recent = _run(recent)
+        _channel(recent, 1, muscle=biceps, side="left")
+        _result(run_recent, channel_id=1, value=20.0)  # rms
+        _result(run_recent, channel_id=1, metric="mav", value=5.0)
+
+        response = client.get(
+            f"{_summary_url(profile)}?period=quarter&metric=mav", **auth_headers(owner)
+        )
+        body = response.json()
+        # tendance : fenêtre/métrique demandées (90 j / mav) → les deux séances
+        assert [p["value"] for p in body["trend"]["points"]] == [3.0, 5.0]
+        # muscles : fixes 30 j / rms → seule la séance récente compte
+        assert (body["muscles"]["period_days"], body["muscles"]["metric"]) == (30, "rms")
+        biceps_row = body["muscles"]["muscles"][0]
+        assert biceps_row["value"] == 20.0
+
+    def test_muscles_caveats_union_most_recent_first(self, client):
+        owner = UserFactory()
+        profile = AthleteProfileFactory(user=owner)
+        biceps = _seed_muscle("biceps_brachii")
+        recent = _session(profile, days_ago=2)
+        run_recent = _run(recent, caveats=["drift", "low_snr"])
+        _channel(recent, 1, muscle=biceps, side="left")
+        _result(run_recent, channel_id=1, value=1.0)
+        older = _session(profile, days_ago=5)
+        run_older = _run(older, caveats=["short_window"])
+        _channel(older, 1, muscle=biceps, side="left")
+        _result(run_older, channel_id=1, value=2.0)
+
+        response = client.get(_summary_url(profile), **auth_headers(owner))
+        assert response.json()["muscles"]["caveats"] == ["drift", "low_snr", "short_window"]
+
+
+class TestSummaryZoneFilter:
+    def test_points_filtered_to_zone_channels(self, client):
+        owner = UserFactory()
+        profile = AthleteProfileFactory(user=owner)
+        biceps = _seed_muscle("biceps_brachii")  # groupe upper_arm
+        quad = _seed_muscle("rectus_femoris")  # groupe thigh
+
+        s1 = _session(profile, days_ago=2)
+        run1 = _run(s1)
+        _channel(s1, 1, muscle=biceps, side="left")
+        _channel(s1, 2, muscle=quad, side="na")
+        _result(run1, channel_id=1, value=10.0)
+        _result(run1, channel_id=2, value=30.0)
+
+        s2 = _session(profile, days_ago=5)
+        run2 = _run(s2)
+        _channel(s2, 1, muscle=quad, side="na")  # aucun canal du groupe upper_arm
+        _result(run2, channel_id=1, value=40.0)
+
+        # sans zone : moyenne de TOUS les canaux
+        response = client.get(_summary_url(profile), **auth_headers(owner))
+        trend = response.json()["trend"]
+        assert trend["zone"] is None
+        assert [(p["session_id"], p["value"]) for p in trend["points"]] == [
+            (str(s2.pk), 40.0),
+            (str(s1.pk), 20.0),
+        ]
+
+        # zone=upper_arm : s1 → canal bras seul (10.0) ; s2 → pas de point
+        response = client.get(f"{_summary_url(profile)}?zone=upper_arm", **auth_headers(owner))
+        trend = response.json()["trend"]
+        assert trend["zone"] == "upper_arm"
+        assert [(p["session_id"], p["value"]) for p in trend["points"]] == [(str(s1.pk), 10.0)]
+
+    def test_zone_caveats_not_filtered(self, client):
+        owner = UserFactory()
+        profile = AthleteProfileFactory(user=owner)
+        biceps = _seed_muscle("biceps_brachii")
+        quad = _seed_muscle("rectus_femoris")
+
+        s1 = _session(profile, days_ago=2)
+        run1 = _run(s1, caveats=["low_snr"])
+        _channel(s1, 1, muscle=biceps, side="left")
+        _result(run1, channel_id=1, value=10.0)
+
+        s2 = _session(profile, days_ago=5)
+        run2 = _run(s2, caveats=["drift"])
+        _channel(s2, 1, muscle=quad, side="na")  # hors zone
+        _result(run2, channel_id=1, value=40.0)
+
+        response = client.get(f"{_summary_url(profile)}?zone=upper_arm", **auth_headers(owner))
+        trend = response.json()["trend"]
+        assert [(p["session_id"], p["value"]) for p in trend["points"]] == [(str(s1.pk), 10.0)]
+        # caveats : union sur TOUTES les séances de la fenêtre (hors du filtre)
+        assert trend["caveats"] == ["low_snr", "drift"]
+
+    def test_unknown_zone_400(self, client):
+        owner = UserFactory()
+        profile = AthleteProfileFactory(user=owner)
+        response = client.get(f"{_summary_url(profile)}?zone=bogus", **auth_headers(owner))
         assert response.status_code == 400
         body = response.json()["error"]
         assert body["code"] == "validation_error"

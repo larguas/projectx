@@ -88,6 +88,16 @@ DASHBOARD_METRICS: tuple[str, ...] = (
 #: soit l'époque UTC) — défensif, ``auto_now_add`` rend le cas théorique.
 _EPOCH_UTC = datetime(1970, 1, 1, tzinfo=UTC)
 
+#: Bloc ``muscles`` : fenêtre et métrique FIXES (indépendantes de
+#: ``period_days`` / ``metric`` — même principe que le bloc sessions) ; les
+#: visualisations par zone corporelle affichent des agrégats RMS sur 30 jours.
+MUSCLE_PERIOD_DAYS = 30
+MUSCLE_METRIC = "rms"
+
+#: Bloc ``daily_activity`` : nombre de jours UTC les plus récents affichés
+#: (jours vides inclus, à zéro).
+DAILY_ACTIVITY_DAYS = 14
+
 
 def _session_duration_s(session: Session) -> float | None:
     """Durée d'une séance en secondes (frontend ``durationS``).
@@ -147,30 +157,73 @@ def _current_runs_by_session(sessions: Sequence[Session]) -> dict[str, AnalysisR
     return {session_id: pinned.get(session_id, latest[session_id]) for session_id in latest}
 
 
-def get_dashboard_summary(profile: AthleteProfile, period_days: int, metric: str) -> dict:
+def _results_by_run(runs: dict[str, AnalysisRun], metric: str) -> dict[str, list[AnalyticsResult]]:
+    """Résultats de portée ``window`` par run courant, pour l'indicateur donné.
+
+    Une seule requête pour TOUS les runs (pas d'appel par run). Clés :
+    ``str(run_id)``. Le bloc muscles réutilise ces résultats quand la métrique
+    demandée est déjà celle du bloc (``rms``) sur la même fenêtre.
+    """
+    from apps.analytics.models import AnalyticsResult
+
+    results_by_run: dict[str, list[AnalyticsResult]] = {}
+    if not runs:
+        return results_by_run
+    for result in AnalyticsResult.objects.filter(
+        run_id__in=[run.pk for run in runs.values()],
+        scope=AnalyticsResult.Scope.WINDOW,
+        metric=metric,
+        channel_id__isnull=False,
+    ):
+        results_by_run.setdefault(str(result.run_id), []).append(result)
+    return results_by_run
+
+
+def get_dashboard_summary(
+    profile: AthleteProfile, period_days: int, metric: str, zone: str | None = None
+) -> dict:
     """Synthèse du tableau de bord d'un profil sportif (F13).
 
     Reproduit à l'identique l'agrégation côté client (frontend ``aggregate.ts``),
     calculée côté serveur :
 
     - ``sessions`` : compteurs des fenêtres glissantes 7/30/90 jours (séances
-      créées depuis ``now - N`` jours, tous statuts confondus), durée cumulée
-      (début ET fin présents, durée ≥ 0 — ``None`` si aucune séance mesurable),
-      dernière séance (max ``created_at``, sérialisée comme les lignes de liste),
-      séances à examiner (échouées ou avec avertissements, plus récentes d'abord)
-      et leur nombre, séances terminées ;
+      créées depuis ``now - N`` jours, tous statuts confondus), mêmes compteurs
+      sur les fenêtres PRÉCÉDENTES de même longueur (séances terminées —
+      comparaison période sur période : [now−14 j, now−7 j) et
+      [now−60 j, now−30 j)), durée cumulée (début ET fin présents, durée ≥ 0 —
+      ``None`` si aucune séance mesurable), dernière séance (max ``created_at``,
+      sérialisée comme les lignes de liste), séances à examiner (échouées ou avec
+      avertissements, plus récentes d'abord) et leur nombre, séances terminées ;
+    - ``daily_activity`` : TOUJOURS 14 jours UTC les plus récents (du plus ancien
+      au plus récent, jours vides à zéro) — séances terminées démarrées ce jour-là
+      et somme de leurs durées (0.0 si aucune) ;
     - ``trend`` : un point par séance TERMINÉE de la fenêtre (``created_at >=
       now - period_days``) ayant un run réussi ET une valeur calculable — moyenne
       des résultats de portée ``window`` pour l'indicateur demandé, sur les canaux
-      du « run courant » ; tri chronologique croissant. Les réserves sont l'union
-      dédoublonnée des caveats des runs courants (les séances sans run réussi
-      n'en apportent pas).
+      du « run courant » ; tri chronologique croissant. Si ``zone`` est fournie
+      (code d'un groupe musculaire), seuls les canaux dont le muscle appartient au
+      groupe comptent — une séance sans canal dans la zone n'a pas de point
+      (graphique honnête, même principe que l'existant). Les réserves sont
+      l'union dédoublonnée des caveats des runs courants (inchangées par le filtre
+      de zone — les séances sans run réussi n'en apportent pas) ;
+    - ``muscles`` : fenêtre FIXE de 30 jours et métrique FIXE ``rms``
+      (indépendantes de ``period_days`` / ``metric``, comme le bloc sessions).
+      Uniquement les groupes/muscles ayant ≥1 canal mesuré avec run réussi dans la
+      fenêtre : ``value`` = moyenne des résultats de portée ``window`` des canaux
+      du groupe/muscle, ``session_count`` = séances terminées avec ≥1 point,
+      ``groups[].trend`` = valeur par séance (moyenne des canaux de la séance),
+      tri par ``value`` décroissant ; ``muscles[].sides`` = moyennes par côté
+      (``null`` si non mesuré — les muscles médians ont donc {left: null,
+      right: null} mais une ``value`` renseignée) et ``asymmetry_pct`` =
+      |L−R|/max(L,R)*100 arrondi à 1 décimale (``null`` sauf si les deux côtés
+      sont mesurés). Les réserves sont l'union des caveats des runs utilisés.
+      Valeurs flottantes BRUTES — le frontend formate.
 
     Retourne un dict prêt à être sérialisé par ``AthleteSummarySerializer``
     (séances en instances modèle, tendance en valeurs pures).
     """
-    from apps.analytics.models import AnalyticsResult
-    from apps.sessions.models import Session
+    from apps.sessions.models import Session, SessionChannel
 
     now = timezone.now()
     sessions: list[Session] = list(
@@ -182,6 +235,19 @@ def get_dashboard_summary(profile: AthleteProfile, period_days: int, metric: str
     def _count_since(days: int) -> int:
         since = now - timedelta(days=days)
         return sum(1 for s in sessions if s.created_at is not None and s.created_at >= since)
+
+    # Fenêtres PRÉCÉDENTES de même longueur (séances terminées uniquement) :
+    # [now−2N, now−N) — comparaison période sur période du dashboard.
+    def _previous_count(days: int) -> int:
+        start = now - timedelta(days=2 * days)
+        end = now - timedelta(days=days)
+        return sum(
+            1
+            for s in sessions
+            if s.status == Session.Status.COMPLETED
+            and s.created_at is not None
+            and start <= s.created_at < end
+        )
 
     durations = [d for d in (_session_duration_s(s) for s in sessions) if d is not None]
 
@@ -197,39 +263,119 @@ def get_dashboard_summary(profile: AthleteProfile, period_days: int, metric: str
 
     completed_count = sum(1 for s in sessions if s.status == Session.Status.COMPLETED)
 
-    # --- Tendance : séances terminées de la fenêtre et leur run courant.
-    since = now - timedelta(days=period_days)
+    # --- Activité quotidienne : 14 jours UTC les plus récents, du plus ancien au
+    # plus récent (jours vides à zéro).
+    today = now.astimezone(UTC).date()
+    daily: list[dict] = [
+        {"date": today - timedelta(days=offset), "session_count": 0, "duration_s": 0.0}
+        for offset in range(DAILY_ACTIVITY_DAYS - 1, -1, -1)
+    ]
+    day_index = {entry["date"]: i for i, entry in enumerate(daily)}
+    for s in sessions:
+        if s.status != Session.Status.COMPLETED or s.started_at is None:
+            continue
+        index = day_index.get(s.started_at.astimezone(UTC).date())
+        if index is None:
+            continue  # hors des 14 jours affichés
+        daily[index]["session_count"] += 1
+        duration = _session_duration_s(s)
+        if duration is not None:
+            daily[index]["duration_s"] += duration
+
+    # --- Tendance + muscles : séances terminées de leurs fenêtres et runs courants.
+    trend_since = now - timedelta(days=period_days)
+    muscle_since = now - timedelta(days=MUSCLE_PERIOD_DAYS)
     window_completed = [
         s
         for s in sessions
         if s.status == Session.Status.COMPLETED
         and s.created_at is not None
-        and s.created_at >= since
+        and s.created_at >= trend_since
+    ]
+    muscle_window_completed = [
+        s
+        for s in sessions
+        if s.status == Session.Status.COMPLETED
+        and s.created_at is not None
+        and s.created_at >= muscle_since
     ]
     current_runs = _current_runs_by_session(window_completed)
+    muscle_runs = (
+        current_runs
+        if set(s.pk for s in window_completed) == set(s.pk for s in muscle_window_completed)
+        else _current_runs_by_session(muscle_window_completed)
+    )
 
-    results_by_run: dict[str, list[AnalyticsResult]] = {}
-    if current_runs:
-        for result in AnalyticsResult.objects.filter(
-            run_id__in=[run.pk for run in current_runs.values()],
-            scope=AnalyticsResult.Scope.WINDOW,
-            metric=metric,
-            channel_id__isnull=False,
-        ):
-            results_by_run.setdefault(str(result.run_id), []).append(result)
+    # Canaux des séances terminées des deux fenêtres (une seule requête — l'union
+    # couvre la plus large) : {(session_id, channel_id) → (muscle_code, group_code,
+    # side)} + métadonnées d'affichage par muscle/groupe.
+    all_since = min(trend_since, muscle_since)
+    channel_sessions = [
+        s
+        for s in sessions
+        if s.status == Session.Status.COMPLETED
+        and s.created_at is not None
+        and s.created_at >= all_since
+    ]
+    channel_info: dict[tuple[str, int], tuple[str, str, str]] = {}
+    muscle_meta: dict[
+        str, tuple[str, str, str, str]
+    ] = {}  # code → (name, group_code, group_name, body_region)
+    group_meta: dict[str, tuple[str, str]] = {}  # code → (name, body_region)
+    if channel_sessions:
+        for ch in SessionChannel.objects.filter(
+            session__in=[s.pk for s in channel_sessions]
+        ).select_related("muscle", "muscle__muscle_group"):
+            channel_info[(str(ch.session_id), ch.channel_id)] = (
+                ch.muscle.code,
+                ch.muscle.muscle_group.code,
+                ch.side,
+            )
+            muscle_meta.setdefault(
+                ch.muscle.code,
+                (
+                    ch.muscle.name,
+                    ch.muscle.muscle_group.code,
+                    ch.muscle.muscle_group.name,
+                    ch.muscle.muscle_group.body_region,
+                ),
+            )
+            group_meta.setdefault(
+                ch.muscle.muscle_group.code,
+                (ch.muscle.muscle_group.name, ch.muscle.muscle_group.body_region),
+            )
+
+    trend_results_by_run = _results_by_run(current_runs, metric)
+    # Le bloc muscles a besoin de ``rms`` : mêmes résultats que la tendance quand
+    # la métrique demandée est déjà rms sur la même fenêtre (sinon 2e requête).
+    muscle_results_by_run = (
+        trend_results_by_run
+        if metric == MUSCLE_METRIC and muscle_runs is current_runs
+        else _results_by_run(muscle_runs, MUSCLE_METRIC)
+    )
 
     points: list[dict] = []
     for session in sorted(window_completed, key=lambda s: s.created_at):
         run = current_runs.get(str(session.pk))
         if run is None:
             continue  # pas de run réussi : pas de point (graphique honnête)
-        value = _mean_window_metric(results_by_run.get(str(run.pk), []))
+        results = trend_results_by_run.get(str(run.pk), [])
+        if zone is not None:
+            session_id = str(session.pk)
+            results = [
+                r
+                for r in results
+                if channel_info.get((session_id, r.channel_id)) is not None
+                and channel_info[(session_id, r.channel_id)][1] == zone
+            ]
+        value = _mean_window_metric(results)
         if value is None:
             continue  # aucune valeur calculable : pas de point à 0 ni null
         points.append({"session_id": str(session.pk), "date": session.created_at, "value": value})
 
     # Caveats : union des runs courants des séances terminées de la fenêtre —
     # ordre d'apparition = ordre de liste (``-created_at``, comme le frontend).
+    # Inchangées par le filtre de zone (collecte sur TOUTES les séances).
     caveats: dict[str, None] = {}
     for session in window_completed:
         run = current_runs.get(str(session.pk))
@@ -237,6 +383,93 @@ def get_dashboard_summary(profile: AthleteProfile, period_days: int, metric: str
             continue
         for code in (run.input_summary or {}).get("caveats", []):
             caveats.setdefault(code, None)
+
+    # --- Muscles : agrégats par groupe/muscle sur la fenêtre fixe (rms).
+    group_by_session: dict[str, list[tuple[Session, float]]] = {}  # code → [(session, moyenne)]
+    muscle_by_session: dict[str, list[tuple[Session, float]]] = {}
+    group_raw_values: dict[str, list[float]] = {}
+    muscle_raw_values: dict[str, list[float]] = {}
+    muscle_side_values: dict[tuple[str, str], list[float]] = {}  # (muscle_code, side) → valeurs
+    for session in muscle_window_completed:
+        run = muscle_runs.get(str(session.pk))
+        if run is None:
+            continue
+        group_values: dict[str, list[float]] = {}
+        muscle_values: dict[str, list[float]] = {}
+        for result in muscle_results_by_run.get(str(run.pk), []):
+            info = channel_info.get((str(session.pk), result.channel_id))
+            if info is None or result.value is None or not math.isfinite(result.value):
+                continue  # canal non déclaré ou valeur non calculable : non attribuable
+            muscle_code, group_code, side = info
+            group_values.setdefault(group_code, []).append(result.value)
+            muscle_values.setdefault(muscle_code, []).append(result.value)
+            if side in (SessionChannel.Side.LEFT, SessionChannel.Side.RIGHT):
+                muscle_side_values.setdefault((muscle_code, side), []).append(result.value)
+        for group_code, values in group_values.items():
+            group_by_session.setdefault(group_code, []).append((session, sum(values) / len(values)))
+            group_raw_values.setdefault(group_code, []).extend(values)
+        for muscle_code, values in muscle_values.items():
+            muscle_by_session.setdefault(muscle_code, []).append(
+                (session, sum(values) / len(values))
+            )
+            muscle_raw_values.setdefault(muscle_code, []).extend(values)
+
+    groups_payload: list[dict] = []
+    for group_code, entries in group_by_session.items():
+        name, body_region = group_meta[group_code]
+        groups_payload.append(
+            {
+                "code": group_code,
+                "name": name,
+                "body_region": body_region,
+                "value": sum(group_raw_values[group_code]) / len(group_raw_values[group_code]),
+                "session_count": len(entries),
+                "trend": [
+                    {"session_id": str(s.pk), "date": s.created_at, "value": mean}
+                    for s, mean in sorted(entries, key=lambda entry: entry[0].created_at)
+                ],
+            }
+        )
+    groups_payload.sort(key=lambda group: group["value"], reverse=True)
+
+    muscles_payload: list[dict] = []
+    for muscle_code, _entries in muscle_by_session.items():
+        name, group_code, group_name, body_region = muscle_meta[muscle_code]
+        left_values = muscle_side_values.get((muscle_code, SessionChannel.Side.LEFT), [])
+        right_values = muscle_side_values.get((muscle_code, SessionChannel.Side.RIGHT), [])
+        left = sum(left_values) / len(left_values) if left_values else None
+        right = sum(right_values) / len(right_values) if right_values else None
+        if left is not None and right is not None:
+            # max == 0 (RMS nul des deux côtés) : aucune différence mesurable.
+            asymmetry_pct = (
+                round(abs(left - right) / max(left, right) * 100.0, 1)
+                if max(left, right) > 0
+                else 0.0
+            )
+        else:
+            asymmetry_pct = None
+        muscles_payload.append(
+            {
+                "code": muscle_code,
+                "name": name,
+                "group_code": group_code,
+                "group_name": group_name,
+                "body_region": body_region,
+                "value": sum(muscle_raw_values[muscle_code]) / len(muscle_raw_values[muscle_code]),
+                "sides": {"left": left, "right": right},
+                "asymmetry_pct": asymmetry_pct,
+            }
+        )
+    muscles_payload.sort(key=lambda muscle: muscle["value"], reverse=True)
+
+    # Caveats du bloc muscles : union des runs courants de la fenêtre muscles.
+    muscle_caveats: dict[str, None] = {}
+    for session in muscle_window_completed:
+        run = muscle_runs.get(str(session.pk))
+        if run is None:
+            continue
+        for code in (run.input_summary or {}).get("caveats", []):
+            muscle_caveats.setdefault(code, None)
 
     return {
         "athlete": profile,
@@ -249,11 +482,22 @@ def get_dashboard_summary(profile: AthleteProfile, period_days: int, metric: str
             "attention_count": len(attention),
             "completed_count": completed_count,
             "attention": attention,
+            "previous_7d_count": _previous_count(7),
+            "previous_30d_count": _previous_count(30),
         },
+        "daily_activity": {"days": daily},
         "trend": {
             "period_days": period_days,
             "metric": metric,
+            "zone": zone,
             "points": points,
             "caveats": list(caveats),
+        },
+        "muscles": {
+            "period_days": MUSCLE_PERIOD_DAYS,
+            "metric": MUSCLE_METRIC,
+            "groups": groups_payload,
+            "muscles": muscles_payload,
+            "caveats": list(muscle_caveats),
         },
     }

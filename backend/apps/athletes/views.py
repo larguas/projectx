@@ -126,13 +126,15 @@ class AthleteDetailView(generics.RetrieveUpdateAPIView):
 class AthleteSummaryView(generics.GenericAPIView):
     """Synthèse du tableau de bord d'un sportif (F13).
 
-    Lecture seule : compteurs des fenêtres glissantes 7/30/90 jours, durée
-    cumulée, dernière séance, séances à examiner (échouées ou avec
-    avertissements) et tendance par séance sur la fenêtre demandée — même
-    sémantique que l'agrégation frontend (``aggregate.ts``), calculée côté
-    serveur. ``period`` : week (7 j) / month (30 j, défaut) / quarter (90 j) ;
-    ``metric`` : un des indicateurs d'analyse (défaut ``rms``) — valeur
-    inconnue : 400 au format d'erreur unique.
+    Lecture seule : compteurs des fenêtres glissantes 7/30/90 jours (+ fenêtres
+    précédentes), durée cumulée, dernière séance, séances à examiner (échouées
+    ou avec avertissements), activité quotidienne sur 14 jours, tendance par
+    séance sur la fenêtre demandée et agrégats par muscle/zone — même sémantique
+    que l'agrégation frontend (``aggregate.ts``), calculée côté serveur.
+    ``period`` : week (7 j) / month (30 j, défaut) / quarter (90 j) ;
+    ``metric`` : un des indicateurs d'analyse (défaut ``rms``) ; ``zone`` : code
+    d'un groupe musculaire filtrant la tendance (optionnel) — valeur inconnue :
+    400 au format d'erreur unique.
 
     Visibilité selon ``core.access.can_see_athlete`` (404 sinon — l'existence
     n'est pas révélée) ; une lecture par un non-propriétaire émet un événement
@@ -169,6 +171,15 @@ class AthleteSummaryView(generics.GenericAPIView):
                 enum=list(services.DASHBOARD_METRICS),
                 description="Indicateur de la tendance (mêmes identifiants que les résultats d'analyse). Défaut : rms.",
             ),
+            OpenApiParameter(
+                "zone",
+                OpenApiTypes.STR,
+                required=False,
+                description=(
+                    "Code d'un groupe musculaire (``MuscleGroup.code``) : la tendance ne compte "
+                    "alors que les canaux de ce groupe. Valeur inconnue : 400."
+                ),
+            ),
         ],
         responses={status.HTTP_200_OK: serializers.AthleteSummarySerializer},
     )
@@ -183,6 +194,7 @@ class AthleteSummaryView(generics.GenericAPIView):
 
         period = request.query_params.get("period") or "month"
         metric = request.query_params.get("metric") or "rms"
+        zone = request.query_params.get("zone") or None
         if period not in services.DASHBOARD_PERIODS:
             return error_response(
                 status.HTTP_400_BAD_REQUEST,
@@ -201,7 +213,21 @@ class AthleteSummaryView(generics.GenericAPIView):
                     f"Valeurs autorisées : {', '.join(services.DASHBOARD_METRICS)}."
                 ),
             )
+        if zone is not None:
+            from apps.exercises.models import MuscleGroup
 
-        data = services.get_dashboard_summary(profile, services.DASHBOARD_PERIODS[period], metric)
+            zone_codes = sorted(MuscleGroup.objects.values_list("code", flat=True))
+            if zone not in zone_codes:
+                return error_response(
+                    status.HTTP_400_BAD_REQUEST,
+                    code="validation_error",
+                    message=(
+                        f"Zone inconnue : {zone!r}. Valeurs autorisées : {', '.join(zone_codes)}."
+                    ),
+                )
+
+        data = services.get_dashboard_summary(
+            profile, services.DASHBOARD_PERIODS[period], metric, zone
+        )
         output = self.get_serializer(data)
         return Response(output.data)
