@@ -22,12 +22,12 @@ Comparaisons détaillées (F14), vue coach multi-sportifs (F16).
 - **Onboarding** (si peu de données) : étapes à cocher — activer le profil sportif, enregistrer un capteur, installer et autoriser le module PC, réaliser une première séance ; chaque étape a un lien et un état.
 
 ## Tâches
-- [ ] Page et composants du tableau de bord, mise en page responsive.
-- [ ] Données : agréger côté client uniquement sur un petit volume (≤ 50 séances) ; au-delà, signaler le besoin d'un endpoint de synthèse (voir index).
-- [ ] Graphique de tendance avec choix de l'indicateur et de la période ; réserves de comparabilité affichées.
-- [ ] Onboarding dérivé de l'état réel (profil, capteurs, séances), jamais d'un état local arbitraire.
-- [ ] États vide très soignés (première connexion), chargement (squelettes), erreur partielle par carte.
-- [ ] Captures Playwright (nouvel utilisateur vs utilisateur de démonstration).
+- [x] Page et composants du tableau de bord, mise en page responsive.
+- [x] Données : agréger côté client uniquement sur un petit volume (≤ 50 séances) ; au-delà, signaler le besoin d'un endpoint de synthèse (voir index).
+- [x] Graphique de tendance avec choix de l'indicateur et de la période ; réserves de comparabilité affichées.
+- [x] Onboarding dérivé de l'état réel (profil, capteurs, séances), jamais d'un état local arbitraire.
+- [x] États vide très soignés (première connexion), chargement (squelettes), erreur partielle par carte.
+- [x] Captures Playwright (nouvel utilisateur vs utilisateur de démonstration).
 
 ## Tests
 - Rendu avec et sans données, onboarding selon l'état réel, changement d'athlète actif.
