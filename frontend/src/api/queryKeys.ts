@@ -173,6 +173,12 @@ export const queryKeys = {
     window: (sessionId: string, startS: number, endS: number, maxPoints: number) =>
       [...queryKeys.signals.all, sessionId, 'window', startS, endS, maxPoints] as const,
   },
+  dashboard: {
+    all: ['dashboard'] as const,
+    /** Séances de l'athlète consulté (≤ 50, une seule page) ; `null` = aucun profil visible. */
+    sessions: (athleteId: string | null) =>
+      [...queryKeys.dashboard.all, 'sessions', athleteId ?? 'none'] as const,
+  },
 } satisfies Record<string, unknown>
 
 /** Filtres de la liste des calibrations (paramètres réels de `GET /athletes/{id}/calibrations/`). */
@@ -199,4 +205,6 @@ export interface SessionListFilters {
   /** Champ de tri ; sans lui, l'ordre par défaut du backend est conservé. */
   sort_by?: 'created_at' | 'ended_at' | 'session_type' | 'source' | 'started_at' | 'status'
   order?: 'asc' | 'desc'
+  /** Nombre de résultats par page (le tableau de bord demande ≤ 50 en une seule page). */
+  page_size?: number
 }

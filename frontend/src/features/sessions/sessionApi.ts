@@ -47,6 +47,8 @@ export interface SessionListFilters {
   /** Champ de tri ; sans lui, l'ordre par défaut du backend est conservé. */
   sort_by?: SessionSortField
   order?: SessionSortOrder
+  /** Nombre de résultats par page (le tableau de bord demande ≤ 50 en une seule page). */
+  page_size?: number
 }
 
 /**
