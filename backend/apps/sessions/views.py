@@ -625,8 +625,11 @@ class SessionSimulateView(generics.GenericAPIView):
     compte appelant (aucune autre cible, même avec un grant) ; 404 s'il n'en a
     pas. Rejoue sur le VRAI pipeline d'acquisition/analyse (ingestion des blocs
     du protocole v1.0 déterministes, finalisation, run automatique synchrone —
-    ``services.simulate_sessions``). Valeurs hors bornes → 400 ; échec du
-    pipeline → 500 (``simulation_failed``).
+    ``services.simulate_sessions``). Optionnel : ``setup_id`` (placement à
+    rejouer — canaux et rattachement de la séance ; 404 si le setup n'existe
+    pas pour ce sportif), ``exercise_names`` (rotation d'exercices globaux,
+    400 sinon) et ``notes``. Valeurs hors bornes → 400 ; échec du pipeline →
+    500 (``simulation_failed``).
     """
 
     permission_classes = [permissions.IsAuthenticated]
@@ -638,6 +641,9 @@ class SessionSimulateView(generics.GenericAPIView):
         description=(
             "DEV-ONLY : génère ``count`` séances démo terminées ET analysées pour le profil "
             "sportif du compte appelant, horodatées sur les ``span_days`` derniers jours. "
+            "Optionnel : ``setup_id`` (placement à rejouer — canaux et rattachement de la "
+            "séance ; 404 si le setup n'existe pas pour ce sportif), ``exercise_names`` "
+            "(rotation d'exercices globaux sur les séances, 400 sinon) et ``notes``. "
             "Existe uniquement quand ``settings.DEBUG`` est vrai (404 sinon)."
         ),
         request=serializers.SessionSimulateSerializer,
@@ -648,11 +654,15 @@ class SessionSimulateView(generics.GenericAPIView):
             raise exceptions.NotFound()
         serializer = serializers.SessionSimulateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
         try:
             sessions = services.simulate_sessions(
                 request.user,
-                count=serializer.validated_data["count"],
-                span_days=serializer.validated_data["span_days"],
+                count=data["count"],
+                span_days=data["span_days"],
+                setup_id=data.get("setup_id"),
+                exercise_names=data.get("exercise_names") or None,
+                notes=data.get("notes", ""),
             )
         except services.SessionsServiceError as exc:
             return _service_error(exc)

@@ -690,7 +690,15 @@ def _ensure_sim_device(user):
     return device
 
 
-def simulate_sessions(user, count: int, span_days: int) -> list[Session]:
+def simulate_sessions(
+    user,
+    count: int,
+    span_days: int,
+    *,
+    setup_id=None,
+    exercise_names=None,
+    notes: str = "",
+) -> list[Session]:
     """Génère ``count`` séances TERMINÉES ET ANALYSÉES pour l'athlète de ``user`` (dev-only).
 
     Cible : le profil sportif rattaché au compte appelant (404 sinon — aucune
@@ -700,12 +708,16 @@ def simulate_sessions(user, count: int, span_days: int) -> list[Session]:
     que la production, exécutés SYNCHRONEMENT — même approche que la séance
     analysée du seed d'accounts) :
 
-    1. capteur démo du propriétaire + ``SessionDevice`` primaire + 2 canaux
-       EMG_RAW biceps gauche/droite (muscle de la bibliothèque seedée) ;
-    2. ``Session`` créée en ``recording`` (l'ingestion l'exige), ``created_at``
-       et ``started_at`` backdatés par mise à jour ciblée (``auto_now_add``) ;
+    1. capteur démo du propriétaire + ``SessionDevice`` primaire + canaux
+       EMG_RAW : par défaut 2 canaux biceps gauche/droite (muscle de la
+       bibliothèque seedée), ou les canaux du setup quand ``setup_id`` est
+       fourni (muscle/côté par canal, tous rejoués sur le capteur démo) ;
+    2. ``Session`` créée en ``recording`` (l'ingestion l'exige), rattachée au
+       setup si fourni (``setup_declared=True``), ``created_at`` et
+       ``started_at`` backdatés par mise à jour ciblée (``auto_now_add``) ;
     3. blocs du protocole v1.0 DÉTERMINISTES ingérés via ``ingest_block``
-       (``apps.sessions.simulator`` — copie des helpers du seed, inchangé) ;
+       (``apps.sessions.simulator`` — variation d'amplitude DÉTERMINISTE par
+       index de séance : intensité, progression, asymétrie du côté gauche) ;
        un bloc rejeté échoue la génération ;
     4. statut ``completed`` + ``ended_at`` (durée 30–60 min déterministe),
        puis ``finalize_session`` (consolidation des fichiers bruts) ;
@@ -713,11 +725,16 @@ def simulate_sessions(user, count: int, span_days: int) -> list[Session]:
        ``record_run_completion``) — un run non ``succeeded`` échoue la
        génération.
 
+    Exercice : sans ``exercise_names``, le premier exercice global par nom
+    pour toutes les séances ; sinon rotation des exercices demandés (dans
+    l'ordre, en boucle) sur les index de séance. ``notes`` est posé sur
+    chaque séance générée.
+
     Chaque séance vit dans sa PROPRE transaction : un échec ne casse que la
     séance en cours, les précédentes restent valides. Les erreurs lèvent
-    ``SessionsServiceError`` : ``not_found`` (404) ou ``simulation_failed``
-    (500 — ingestion rejetée, muscle absent de la bibliothèque, analyse en
-    échec).
+    ``SessionsServiceError`` : ``not_found`` (404 — profil absent, setup
+    inconnu ou rattaché à un autre sportif) ou ``simulation_failed`` (500 —
+    ingestion rejetée, muscle absent de la bibliothèque, analyse en échec).
     """
     from datetime import timedelta
 
@@ -725,42 +742,100 @@ def simulate_sessions(user, count: int, span_days: int) -> list[Session]:
     from apps.exercises.models import Exercise, Muscle
     from apps.sessions.models import Session, SessionChannel, SessionDevice
     from apps.sessions.simulator import SIM_CHANNELS, build_demo_blocks
+    from apps.setups.models import SensorSetup
 
     profile = AthleteProfile.objects.filter(user=user).first()
     if profile is None:
         raise SessionsServiceError("not_found", "Aucun profil sportif rattaché à ce compte.")
-    exercise = Exercise.objects.filter(is_global=True).order_by("name").first()
-    muscle = Muscle.objects.filter(code=SIM_CHANNELS[0][1]).first()
-    if muscle is None:
-        raise SessionsServiceError(
-            "simulation_failed",
-            f"Muscle « {SIM_CHANNELS[0][1]} » absent de la bibliothèque seedée — "
-            "migrations non appliquées ?",
-        )
+
+    # --- Placement : setup déclaré du profil (404 s'il n'existe pas pour lui),
+    # sinon le placement démo par défaut (biceps gauche/droite).
+    setup: SensorSetup | None = None
+    if setup_id is not None:
+        setup = SensorSetup.objects.filter(pk=setup_id, athlete=profile).first()
+        if setup is None:
+            raise SessionsServiceError(
+                "not_found", "Setup de placement introuvable pour ce sportif."
+            )
+
+    # --- Canaux à rejouer : dérivés du setup (muscle/côté par canal) ou
+    # placement démo biceps bilatéral. Tous sont rejoués sur le capteur démo
+    # — un même numéro de canal déclaré deux fois y serait en conflit.
+    if setup is not None:
+        channel_specs = []
+        seen_channel_ids = set()
+        for setup_channel in setup.channels.select_related("muscle").order_by("channel_id", "pk"):
+            if setup_channel.channel_id in seen_channel_ids:
+                raise SessionsServiceError(
+                    "simulation_failed",
+                    "Ce setup déclare plusieurs canaux au même numéro ; la simulation "
+                    "rejoue tout sur un seul capteur démo.",
+                )
+            seen_channel_ids.add(setup_channel.channel_id)
+            channel_specs.append(
+                (setup_channel.channel_id, setup_channel.muscle, setup_channel.side)
+            )
+    else:
+        muscle = Muscle.objects.filter(code=SIM_CHANNELS[0][1]).first()
+        if muscle is None:
+            raise SessionsServiceError(
+                "simulation_failed",
+                f"Muscle « {SIM_CHANNELS[0][1]} » absent de la bibliothèque seedée — "
+                "migrations non appliquées ?",
+            )
+        channel_specs = [(channel_id, muscle, side) for channel_id, _code, side in SIM_CHANNELS]
+
+    # --- Exercice : rotation des exercices globaux demandés (déjà validés par
+    # le sérialiseur), sinon le premier global par nom (comportement d'origine).
+    exercise: Exercise | None = None
+    exercises: list[Exercise] = []
+    if exercise_names:
+        by_name = {
+            item.name: item
+            for item in Exercise.objects.filter(is_global=True, name__in=exercise_names)
+        }
+        missing = [name for name in dict.fromkeys(exercise_names) if name not in by_name]
+        if missing:
+            raise SessionsServiceError(
+                "simulation_failed", f"Exercices globaux introuvables : {', '.join(missing)}."
+            )
+        exercises = [by_name[name] for name in exercise_names]
+    else:
+        exercise = Exercise.objects.filter(is_global=True).order_by("name").first()
+
     device = _ensure_sim_device(user)
 
     now = timezone.now()
     window_start = now - timedelta(days=span_days)
     window_end = now - timedelta(hours=1)
     if count == 1:
-        start_times = [(window_start + window_end) / 2]
+        # Point médian de la fenêtre (on ne peut pas additionner deux instants).
+        start_times = [window_start + (window_end - window_start) / 2]
     else:
         step = (window_end - window_start) / (count - 1)
         start_times = [window_start + step * i for i in range(count)]
+
+    sim_channels = tuple(
+        (channel_id, muscle.code, side) for channel_id, muscle, side in channel_specs
+    )
 
     sessions: list[Session] = []
     for index, started_at in enumerate(start_times):
         # Durée déterministe dans la fourchette exigée (30–60 min).
         duration_min = 30 + (index * 7) % 31
+        session_exercise = exercises[index % len(exercises)] if exercises else exercise
+        progress = index / (count - 1) if count > 1 else 0.0
         with transaction.atomic():
             session = Session.objects.create(
                 athlete=profile,
                 created_by=user,
                 session_type=Session.SessionType.TRAINING,
-                setup_declared=False,
-                exercise=exercise,
+                setup=setup,
+                setup_declared=setup is not None,
+                exercise=session_exercise,
                 source=Session.Source.MOBILE,
                 status=Session.Status.RECORDING,
+                notes=notes,
                 started_at=started_at,
             )
             # ``created_at`` est ``auto_now_add`` : la valeur posée à la création
@@ -775,7 +850,7 @@ def simulate_sessions(user, count: int, span_days: int) -> list[Session]:
             SessionDevice.objects.create(
                 session=session, device=device, role=SessionDevice.Role.PRIMARY
             )
-            for channel_id, _muscle_code, side in SIM_CHANNELS:
+            for channel_id, muscle, side in channel_specs:
                 SessionChannel.objects.create(
                     session=session,
                     device=device,
@@ -789,7 +864,16 @@ def simulate_sessions(user, count: int, span_days: int) -> list[Session]:
 
             try:
                 report = ingest_block(
-                    session, build_demo_blocks(session, str(device.pk), now), user
+                    session,
+                    build_demo_blocks(
+                        session,
+                        str(device.pk),
+                        now,
+                        channels=sim_channels,
+                        session_index=index,
+                        progress=progress,
+                    ),
+                    user,
                 )
             except IngestError as exc:
                 raise SessionsServiceError(
@@ -828,6 +912,14 @@ def simulate_sessions(user, count: int, span_days: int) -> list[Session]:
                 raise SessionsServiceError(
                     "simulation_failed",
                     f"Analyse en échec sur la séance {session.pk} : {run.error}",
+                )
+
+            if setup is not None and index == 0:
+                # Première utilisation : le setup devient immuable (même
+                # pattern que ``create_session`` — mise à jour EN BASE ciblée,
+                # jamais de ``save()`` ; idempotent via le filtre).
+                SensorSetup.objects.filter(pk=setup.pk, used_at__isnull=True).update(
+                    used_at=timezone.now()
                 )
         sessions.append(session)
     return sessions

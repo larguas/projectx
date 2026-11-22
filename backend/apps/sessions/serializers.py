@@ -458,11 +458,39 @@ class SessionSimulateSerializer(serializers.Serializer):
     - ``count`` : nombre de séances terminées ET analysées à générer pour le
       profil sportif du compte appelant (1–20, défaut 8) ;
     - ``span_days`` : fenêtre sur laquelle sont répartis les horodatages passés
-      des séances, ``[now - span_days jours, now - 1 h]`` (1–365, défaut 90).
+      des séances, ``[now - span_days jours, now - 1 h]`` (1–365, défaut 90) ;
+    - ``setup_id`` (optionnel) : placement à rejouer — les canaux des séances
+      générées suivent ce setup (muscle/côté par canal) et elles y sont
+      rattachées (``setup_declared=True``) ; 404 si le setup n'existe pas pour
+      le sportif de l'appelant ;
+    - ``exercise_names`` (optionnel) : noms d'exercices globaux à ROTER sur les
+      séances générées (dans l'ordre, en boucle) ; chaque nom doit exister dans
+      la bibliothèque globale (400 sinon) — sans lui, le premier exercice global
+      par nom est utilisé pour toutes les séances ;
+    - ``notes`` (optionnel) : note posée sur chaque séance générée.
     """
 
     count = serializers.IntegerField(min_value=1, max_value=20, required=False, default=8)
     span_days = serializers.IntegerField(min_value=1, max_value=365, required=False, default=90)
+    setup_id = serializers.UUIDField(required=False)
+    exercise_names = serializers.ListField(
+        child=serializers.CharField(allow_blank=False), required=False
+    )
+    notes = serializers.CharField(required=False, allow_blank=True, default="")
+
+    def validate_exercise_names(self, value):
+        """Chaque nom doit exister dans la bibliothèque GLOBALE (sinon 400)."""
+        if not value:
+            return value
+        found = set(
+            Exercise.objects.filter(is_global=True, name__in=value).values_list("name", flat=True)
+        )
+        missing = [name for name in dict.fromkeys(value) if name not in found]
+        if missing:
+            raise serializers.ValidationError(
+                f"Exercices globaux introuvables : {', '.join(missing)}."
+            )
+        return value
 
 
 class SessionSimulateItemSerializer(serializers.Serializer):
