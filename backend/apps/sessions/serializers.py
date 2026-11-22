@@ -447,3 +447,33 @@ class SuggestedSetupSerializer(serializers.Serializer):
     """
 
     setup = SessionsSetupReferenceSerializer(allow_null=True)
+
+
+# --- Route dev-only ``POST /sessions/simulate/`` ---------------------------------
+
+
+class SessionSimulateSerializer(serializers.Serializer):
+    """Corps de ``POST /api/v1/sessions/simulate/`` (dev-only).
+
+    - ``count`` : nombre de séances terminées ET analysées à générer pour le
+      profil sportif du compte appelant (1–20, défaut 8) ;
+    - ``span_days`` : fenêtre sur laquelle sont répartis les horodatages passés
+      des séances, ``[now - span_days jours, now - 1 h]`` (1–365, défaut 90).
+    """
+
+    count = serializers.IntegerField(min_value=1, max_value=20, required=False, default=8)
+    span_days = serializers.IntegerField(min_value=1, max_value=365, required=False, default=90)
+
+
+class SessionSimulateItemSerializer(serializers.Serializer):
+    """Une séance générée par la route simulate (réponse 201)."""
+
+    id = serializers.UUIDField()
+    created_at = serializers.DateTimeField()
+    status = serializers.CharField()
+
+
+class SessionSimulateResponseSerializer(serializers.Serializer):
+    """Réponse de ``POST /api/v1/sessions/simulate/`` (201)."""
+
+    sessions = SessionSimulateItemSerializer(many=True)

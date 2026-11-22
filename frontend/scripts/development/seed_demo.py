@@ -72,10 +72,6 @@ def info(message: str) -> None:
     print(f"[seed] {message}", flush=True)
 
 
-def skip(message: str) -> None:
-    print(f"[seed] IGNORÉ : {message}", flush=True)
-
-
 def die(message: str) -> None:
     print(f"[seed] ERREUR : {message}", file=sys.stderr, flush=True)
     sys.exit(1)
@@ -460,36 +456,28 @@ def ensure_channels(athlete_token: str, setup_id: str, device: dict) -> None:
 
 # --- Séances (simulateur, feature 07) --------------------------------------------------
 
-def step_simulator_sessions() -> None:
-    """Séances de démonstration via le simulateur du backend (feature 07).
+def step_simulator_sessions(athlete_token: str) -> None:
+    """Séances de démonstration via la route dev-only du backend (feature 07).
 
-    Absence détectée sur le contrat OpenAPI : si aucune route « simulate »
-    n'est exposée, l'étape est ignorée avec un message explicite.
+    ``POST /api/v1/sessions/simulate/`` génère des séances démo terminées ET
+    analysées pour le profil sportif du compte appelant, rejouées sur le VRAI
+    pipeline d'acquisition/analyse (mêmes services que la production). La route
+    n'existe que quand ``DEBUG`` est vrai : une 404 signale un backend à mettre
+    à jour (route absente) ou non lancé en mode dev.
     """
-    status, body = http("GET", "/api/schema/?format=json")
-    expect(status, body, "lecture du schéma OpenAPI (JSON)")
-    paths = body.get("paths", {}) if isinstance(body, dict) else {}
-    simulate_paths = [p for p in paths if "simulate" in str(p).lower()]
-    if not simulate_paths:
-        skip(
-            "séances via le simulateur : aucune route « simulate » dans le contrat "
-            "OpenAPI — feature 07 du backend pas encore implémentée. "
-            "Relancez 'make demo-data' une fois la feature disponible."
-        )
-        return
-    info(f"simulateur présent ({', '.join(sorted(simulate_paths))}) : lancement.")
-    proc = subprocess.run(
-        ["make", "-C", str(BACKEND_DIR), "simulate"],
-        capture_output=True,
-        text=True,
-        timeout=900,
+    status, body = http(
+        "POST",
+        "/api/v1/sessions/simulate/",
+        token=athlete_token,
+        body={"count": 10, "span_days": 90},
     )
-    if proc.returncode != 0:
-        detail = (proc.stderr or proc.stdout).strip()
-        raise SeedError(f"le simulateur a échoué :\n{detail}")
+    if status == 404:
+        raise SeedError("route /sessions/simulate/ absente — backend à mettre à jour")
+    expect(status, body, "génération des séances démo (POST /sessions/simulate/)")
+    sessions = body.get("sessions", []) if isinstance(body, dict) else []
     info(
-        "simulateur terminé — vérifiez la fin des analyses sur la page "
-        "/_dev/status (features 08/09)."
+        f"{len(sessions)} séances démo terminées et analysées générées — "
+        "vérifiez les résultats sur la page /_dev/status (features 08/09)."
     )
 
 
@@ -516,7 +504,7 @@ def main() -> None:
 
     device = ensure_device(athlete_token)
     ensure_setup(athlete_token, athlete_id, device)
-    step_simulator_sessions()
+    step_simulator_sessions(athlete_token)
 
     print(
         f"""
