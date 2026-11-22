@@ -162,6 +162,17 @@ export const queryKeys = {
     /** Historique des runs (`GET /sessions/{id}/analytics/runs/`). */
     runs: (sessionId: string) => [...queryKeys.analytics.all, sessionId, 'runs'] as const,
   },
+  signals: {
+    all: ['signals'] as const,
+    /**
+     * Séries décimées d'une fenêtre (`GET /sessions/{id}/signals/?start=&end=&max_points=`).
+     * Une seule requête par fenêtre/résolution : l'endpoint renvoie tous les canaux
+     * de la séance en une fois (le paramètre `channel` n'est pas utilisé), le cache
+     * est donc clé par fenêtre + résolution, pas par canal.
+     */
+    window: (sessionId: string, startS: number, endS: number, maxPoints: number) =>
+      [...queryKeys.signals.all, sessionId, 'window', startS, endS, maxPoints] as const,
+  },
 } satisfies Record<string, unknown>
 
 /** Filtres de la liste des calibrations (paramètres réels de `GET /athletes/{id}/calibrations/`). */

@@ -28,6 +28,28 @@ if (typeof window !== 'undefined') {
   Element.prototype.scrollIntoView = () => {}
 }
 
+// jsdom n'implémente pas matchMedia ; uPlot l'appelle dès le chargement du
+// module pour suivre le ratio de pixels. Le stub émule un viewport clair de
+// 1280 px : les requêtes de largeur sont évaluées contre cette valeur, tout le
+// reste (prefers-color-scheme…) est faux — mêmes conditions que les replis
+// clairs de `useMediaQuery` et `ThemeProvider`.
+if (typeof window !== 'undefined' && typeof window.matchMedia === 'undefined') {
+  const TEST_VIEWPORT_PX = 1280
+  window.matchMedia = (query: string) => {
+    const minWidth = query.match(/\(min-width:\s*(\d+(?:\.\d+)?)px\)/)
+    return {
+      matches: minWidth !== null ? TEST_VIEWPORT_PX >= Number(minWidth[1]) : false,
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    }
+  }
+}
+
 // `listen` au niveau module (et non dans `beforeAll`) : openapi-fetch capture
 // `globalThis.fetch` à la création du client, et les tests peuvent créer leur
 // client au chargement du module, avant l'exécution des hooks.
