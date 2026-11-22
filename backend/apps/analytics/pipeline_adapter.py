@@ -117,6 +117,114 @@ def load_streams(session) -> list[Stream]:
     return streams
 
 
+def _live_row_ids(data_type: str, declared: list[int]) -> tuple[str, ...]:
+    """Identifiants de lignes d'un flux en cours — MÊME convention que le fichier
+    consolidé (``_consolidated_ids``, feature 07) : ``x``/``y``/``z`` par ordre de
+    déclaration pour un flux IMU à 3 axes, sinon ``ch_<n>``. Les libellés de la
+    visualisation doivent rester stables entre l'aperçu et les données finales."""
+    if data_type.startswith("imu_") and len(declared) == 3:
+        return ("x", "y", "z")
+    return tuple(f"ch_{n:02d}" for n in declared)
+
+
+def load_live_streams(session) -> list[Stream]:
+    """Streams reconstruits depuis les segments d'ingestion (séance non finalisée).
+
+    Même relecture que la consolidation (feature 07, ``finalize_session``) SANS
+    écriture de fichier : blocs lus par ordre de séquence, lignes alignées sur
+    les canaux DÉCLARÉS (``NaN`` si un canal est absent d'un bloc), matrices
+    concaténées. L'axe temps reste ``i / rate`` — pas d'horodatages absolus,
+    même base que le fichier consolidé : l'aperçu d'une séance en cours et les
+    données finales sont strictement comparables.
+
+    Lecture sûre pendant l'ingestion : les octets d'un bloc sont écrits dans le
+    segment AVANT le commit de sa ligne ``DataBlock`` (même transaction) et un
+    append ne tronque jamais le fichier — tout bloc dont la ligne est visible
+    est intégralement lisible.
+    """
+    from apps.measurements import blocks as block_format
+    from apps.measurements.models import DataBlock
+    from apps.measurements.serializers import CHANNEL_ID_RE
+    from apps.sessions.models import SessionChannel
+
+    store = get_raw_store()
+    streams: list[Stream] = []
+    stream_keys = sorted(
+        set(DataBlock.objects.filter(session=session).values_list("device_id", "data_type"))
+    )
+    for device_id, data_type in stream_keys:
+        # Ordre des lignes : canaux DÉCLARÉS sur la séance (ordre ``channel_id``) —
+        # même règle que la consolidation.
+        declared = list(
+            SessionChannel.objects.filter(session=session, device_id=device_id, data_type=data_type)
+            .order_by("channel_id")
+            .values_list("channel_id", flat=True)
+        )
+        row_index = {n: i for i, n in enumerate(declared)}
+        blocks_ = list(
+            DataBlock.objects.filter(session=session, device_id=device_id, data_type=data_type)
+            .order_by("sequence_number")
+            .select_related("segment")
+        )
+        if not blocks_:
+            continue
+
+        # Relecture des segments (un fichier ouvert par segment).
+        matrix: list[np.ndarray] = []
+        units = ""
+        sample_rate = 0.0
+        open_files: dict[str, object] = {}
+        try:
+            for block in blocks_:
+                fh = open_files.get(block.segment.storage_path)
+                if fh is None:
+                    fh = store.open(block.segment.storage_path)
+                    open_files[block.segment.storage_path] = fh
+                fh.seek(block.offset)
+                decoded = block_format.decode_block(fh.read(block.length))
+                sample_rate = float(block.sample_rate)
+                if not units:
+                    units = decoded["units"][0]
+                n_samp = decoded["samples"].shape[1]
+                row = np.full((len(declared), n_samp), np.nan, dtype=np.float64)
+                for column, channel_id in enumerate(decoded["channel_ids"]):
+                    number = int(CHANNEL_ID_RE.match(channel_id).group(1))
+                    if number in row_index:
+                        row[row_index[number]] = decoded["samples"][column]
+                matrix.append(row)
+        finally:
+            for fh in open_files.values():
+                fh.close()
+
+        consolidated = np.concatenate(matrix, axis=1)  # (n_canal, Σ n_samp)
+        row_ids = _live_row_ids(data_type, declared)
+        streams.append(
+            Stream(
+                device_id=str(device_id),
+                data_type=data_type,
+                signal=Signal(
+                    samples=consolidated,
+                    sample_rate=sample_rate,
+                    data_type=data_type,
+                    units=units,
+                    channel_ids=row_ids,
+                ),
+                channel_numbers=_row_channel_numbers(data_type, row_ids, declared),
+            )
+        )
+    return streams
+
+
+def load_streams_for(session) -> list[Stream]:
+    """Streams de visualisation d'une séance : fichiers consolidés (``completed``)
+    ou relecture des segments d'ingestion (``recording``)."""
+    from apps.sessions.models import Session
+
+    if session.status == Session.Status.COMPLETED:
+        return load_streams(session)
+    return load_live_streams(session)
+
+
 def sync_pulse_offsets(session) -> dict[str, int]:
     """Décalages affinés par les annotations ``sync_pulse`` (par appareil).
 

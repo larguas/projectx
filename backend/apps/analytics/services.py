@@ -36,6 +36,7 @@ from apps.analytics.pipeline_adapter import (
     decimate_minmax,
     effective_offsets,
     load_streams,
+    load_streams_for,
     manual_reps,
     shift_signal,
     time_axis,
@@ -782,6 +783,11 @@ def get_session_signals(
     l'enveloppe de la forme d'onde reste visible. ``channel`` filtre sur un
     numéro de canal de séance (les flux IMU, sans numéro, sont exclus dans ce
     cas) ; ``start``/``end`` bornent la plage en secondes.
+
+    Séances éligibles : ``completed`` (fichiers consolidés de finalisation) et
+    ``recording`` (relecture des segments d'ingestion — aperçu de la séance EN
+    COURS, à l'instant où les blocs ont été reçus ; une séance encore vierge
+    renvoie ``streams: []``, pas d'erreur). Tout autre statut : 409.
     """
     import numpy as np
     from django.conf import settings
@@ -789,16 +795,17 @@ def get_session_signals(
     from apps.sessions.models import Session
 
     session = _get_readable_session(user, session_pk)
-    if session.status != Session.Status.COMPLETED:
+    if session.status not in (Session.Status.COMPLETED, Session.Status.RECORDING):
         raise AnalyticsServiceError(
-            "session_not_completed", "Les signaux ne sont disponibles que sur une séance terminée."
+            "session_not_completed",
+            "Les signaux ne sont disponibles que sur une séance en cours ou terminée.",
         )
     if max_points is None:
         max_points = settings.ANALYTICS_DECIMATE_DEFAULT_POINTS
     max_points = max(1, min(int(max_points), settings.ANALYTICS_DECIMATE_MAX_POINTS_LIMIT))
 
     streams_out = []
-    for stream in load_streams(session):
+    for stream in load_streams_for(session):
         channels_out = []
         labels = stream.signal.channel_ids or tuple(
             f"channel_{i}" for i in range(stream.signal.n_channels)
