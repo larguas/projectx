@@ -77,9 +77,11 @@ Créés par `make demo-data` (idempotent — relancer ne duplique rien) :
 | Coach   | coach@demo.local    | Demo-Coach-2026   |
 
 Le seed crée aussi : le profil sportif, une autorisation coach → sportif (scopes de
-lecture), un capteur `prototype_v1` (série `EMG-DEMO-0001`) et un placement
-« Placement démo » (2 canaux). Les séances via le simulateur attendent les features
-backend 07–09 : tant qu'elles manquent, le script l'affiche explicitement et continue.
+lecture), un capteur `prototype_v1` (série `EMG-DEMO-0001`), un placement
+« Placement démo » (2 canaux) et 10 séances terminées ET analysées, générées via la
+route dev-only `POST /api/v1/sessions/simulate/` (rejouées sur le vrai pipeline
+d'acquisition/analyse — la requête dure ~1 minute ; les séances sont horodatées en
+arrière sur 90 jours). Relancer ajoute un nouveau lot de 10 séances.
 
 Mots de passe de **développement uniquement** — jamais ailleurs.
 
