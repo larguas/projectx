@@ -100,9 +100,4 @@ export function findOwnProfile(athletes: readonly AthleteProfile[]): AthleteProf
   return athletes.find((athlete) => athlete.email !== null)
 }
 
-export type {
-  AthleteProfile,
-  AthleteProfileRequest,
-  AthleteSummary,
-  PatchedAthleteProfileRequest,
-}
+export type { AthleteProfile, AthleteProfileRequest, AthleteSummary, PatchedAthleteProfileRequest }

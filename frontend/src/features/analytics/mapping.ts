@@ -34,7 +34,9 @@ import type {
 } from './types'
 
 /** Id backend de l'indicateur demandé par `GET /athletes/{id}/summary/?metric=`. */
-type SummaryMetricParam = NonNullable<operations['athletes_summary']['parameters']['query']>['metric']
+type SummaryMetricParam = NonNullable<
+  operations['athletes_summary']['parameters']['query']
+>['metric']
 
 /**
  * Ids de métriques backend → identifiants stables d'affichage (les autres sont
