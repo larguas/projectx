@@ -30,8 +30,12 @@ import type {
   SessionAnalytics,
 } from './types'
 
-/** Ids de métriques backend → identifiants stables d'affichage (les autres sont ignorés). */
-const METRIC_ID_BY_BACKEND: Record<string, AllMetricId> = {
+/**
+ * Ids de métriques backend → identifiants stables d'affichage (les autres sont
+ * ignorés). Exporté pour le tableau de bord (F13) : la tendance lit les valeurs
+ * de run via ce même mapping — jamais de table dupliquée.
+ */
+export const METRIC_ID_BY_BACKEND: Record<string, AllMetricId> = {
   rms: 'rms',
   mav: 'mav',
   iemg: 'iemg',
