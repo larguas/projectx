@@ -9,8 +9,9 @@ import { join } from 'node:path'
 // - nouvel utilisateur créé à chaque run (`POST /auth/register/`) : onboarding
 //   dérivé de l'état réel (aucun profil, aucun capteur, aucune séance).
 //
-// Écart assumé : `register` ne renvoie pas de jeton (201 + objet utilisateur) —
-// le refresh token est obtenu par un login classique juste après.
+// `register` renvoie désormais la paire de jetons (201 + profil + access/refresh),
+// mais ce flux obtient le refresh par un login classique juste après : l'auto-connexion
+// à l'inscription reste un choix ouvert (hors périmètre de F13).
 const OUT_DIR = join('.dev', 'screenshots')
 const API = 'http://127.0.0.1:8000'
 

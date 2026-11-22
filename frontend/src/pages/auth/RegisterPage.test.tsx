@@ -3,6 +3,7 @@ import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
+import type { components } from '@/api/schema'
 import { TEST_API_ORIGIN } from '@/test/api-origin'
 import { renderWithProviders } from '@/test/render'
 import { server } from '@/test/server'
@@ -12,6 +13,26 @@ vi.stubEnv('VITE_API_BASE_URL', TEST_API_ORIGIN)
 const { RegisterPage } = await import('@/pages/auth/RegisterPage')
 
 const O = TEST_API_ORIGIN
+
+type Schemas = components['schemas']
+
+/** Réponse d'inscription typée contre le schéma généré (profil aplati + paire de jetons). */
+function registerResponse(
+  overrides?: Partial<Schemas['RegisterResponse']>,
+): Schemas['RegisterResponse'] {
+  return {
+    id: '22222222-2222-4222-8222-222222222222',
+    email: 'alice@exemple.fr',
+    first_name: 'Alice',
+    last_name: 'Martin',
+    is_active: true,
+    date_joined: '2026-11-15T00:00:00Z',
+    email_verified_at: null,
+    access: 'mock-access-token',
+    refresh: 'mock-refresh-token',
+    ...overrides,
+  }
+}
 
 function renderPage() {
   return renderWithProviders([{ path: '/register', element: <RegisterPage /> }], {
@@ -31,18 +52,7 @@ describe('page d’inscription', () => {
   it('affiche l’état « vérifiez votre boîte mail » après une inscription réussie', async () => {
     server.use(
       http.post(`${O}/api/v1/auth/register/`, () =>
-        HttpResponse.json(
-          {
-            id: '22222222-2222-4222-8222-222222222222',
-            email: 'alice@exemple.fr',
-            first_name: 'Alice',
-            last_name: 'Martin',
-            is_active: true,
-            date_joined: '2026-11-15T00:00:00Z',
-            email_verified_at: null,
-          },
-          { status: 201 },
-        ),
+        HttpResponse.json(registerResponse(), { status: 201 }),
       ),
     )
     const user = userEvent.setup()
@@ -107,16 +117,7 @@ describe('page d’inscription', () => {
   it('gère le throttle du renvoi (429) avec un message sobre', async () => {
     server.use(
       http.post(`${O}/api/v1/auth/register/`, () =>
-        HttpResponse.json(
-          {
-            id: '33333333-3333-4333-8333-333333333333',
-            email: 'alice@exemple.fr',
-            is_active: true,
-            date_joined: '2026-11-15T00:00:00Z',
-            email_verified_at: null,
-          },
-          { status: 201 },
-        ),
+        HttpResponse.json(registerResponse(), { status: 201 }),
       ),
       http.post(`${O}/api/v1/auth/email/resend/`, () =>
         HttpResponse.json(
@@ -143,7 +144,7 @@ describe('page d’inscription', () => {
         await new Promise<Response>((r) => {
           resolveRegister = r
         })
-        return HttpResponse.json({ email: 'alice@exemple.fr' }, { status: 201 })
+        return HttpResponse.json(registerResponse(), { status: 201 })
       }),
     )
     const user = userEvent.setup()
@@ -156,7 +157,7 @@ describe('page d’inscription', () => {
 
     const button = await screen.findByRole('button', { name: 'Création du compte…' })
     expect(button).toBeDisabled()
-    resolveRegister?.(HttpResponse.json({ email: 'alice@exemple.fr' }, { status: 201 }))
+    resolveRegister?.(HttpResponse.json(registerResponse(), { status: 201 }))
     await waitFor(() =>
       expect(screen.queryByRole('button', { name: 'Création du compte…' })).toBeNull(),
     )

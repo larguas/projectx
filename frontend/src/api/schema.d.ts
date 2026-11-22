@@ -557,7 +557,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Inscription (publique) : crée le compte et envoie l'email de vérification. */
+        /**
+         * @description Inscription (publique) : crée le compte, envoie l'email de vérification
+         *     et renvoie le profil avec la paire de jetons access + refresh.
+         */
         post: operations["auth_register"];
         delete?: never;
         options?: never;
@@ -3028,6 +3031,45 @@ export interface components {
             password: string;
             first_name?: string;
             last_name?: string;
+        };
+        /**
+         * @description Inscription : profil utilisateur + paire JWT (``access`` + ``refresh``).
+         *
+         *     Forme aplatie (pas d'imbrication) : les champs du profil restent à la
+         *     racine, compatibles avec les consommateurs existants.
+         */
+        RegisterResponse: {
+            /** Format: uuid */
+            readonly id: string;
+            /**
+             * Adresse email
+             * Format: email
+             */
+            readonly email: string;
+            /** Prénom */
+            first_name?: string;
+            /** Nom */
+            last_name?: string;
+            /**
+             * Actif
+             * @description Les comptes inactifs ne peuvent pas se connecter ni créer de compte.
+             */
+            readonly is_active: boolean;
+            /**
+             * Date d'inscription
+             * Format: date-time
+             */
+            readonly date_joined: string;
+            /**
+             * Email vérifié le
+             * Format: date-time
+             */
+            readonly email_verified_at: string | null;
+            locale?: string;
+            /** Fuseau horaire (IANA) */
+            timezone?: string;
+            access: string;
+            refresh: string;
         };
         /**
          * @description Remplacement intégral des canaux (``PUT /sessions/{id}/channels/``).
@@ -6339,7 +6381,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["User"];
+                    "application/json": components["schemas"]["RegisterResponse"];
                 };
             };
             /** @description Erreur de validation. */
