@@ -10,6 +10,7 @@ import {
   deriveOnboarding,
   isAttentionSession,
   meanWindowMetric,
+  trendCaveatCodes,
 } from './aggregate'
 
 /** Référent sportif commun aux fixtures. */
@@ -268,5 +269,34 @@ describe('attentionSessions', () => {
     expect(isAttentionSession(makeSession({ status: 'failed' }))).toBe(true)
     expect(isAttentionSession(makeSession({ warnings: ['setup_not_declared'] }))).toBe(true)
     expect(isAttentionSession(makeSession())).toBe(false)
+  })
+})
+
+describe('trendCaveatCodes', () => {
+  it('réunit les codes de réserves des séances terminées de la fenêtre, sans doublons', () => {
+    const sessions = [
+      makeSession({ id: 'a', created_at: '2026-11-20T10:00:00Z' }),
+      makeSession({ id: 'b', created_at: '2026-11-21T10:00:00Z' }),
+      makeSession({ id: 'old', created_at: '2026-10-01T10:00:00Z' }),
+      makeSession({ id: 'failed', status: 'failed', created_at: '2026-11-21T11:00:00Z' }),
+    ]
+    const runs = new Map([
+      ['a', makeRun({ session_id: 'a', caveats: ['setup_not_declared'] })],
+      [
+        'b',
+        makeRun({ session_id: 'b', caveats: ['setup_not_declared', 'no_applicable_calibration'] }),
+      ],
+      ['old', makeRun({ session_id: 'old', caveats: ['low_signal_quality'] })],
+    ])
+    expect(trendCaveatCodes(sessions, runs, 'week', NOW)).toEqual([
+      'setup_not_declared',
+      'no_applicable_calibration',
+    ])
+  })
+
+  it('ignore les séances sans run réussi et renvoie vide sans réserve', () => {
+    const sessions = [makeSession({ id: 'no-run' }), makeSession({ id: 'null-run' })]
+    const runs = new Map<string, SessionAnalytics | null>([['null-run', null]])
+    expect(trendCaveatCodes(sessions, runs, 'month', NOW)).toEqual([])
   })
 })

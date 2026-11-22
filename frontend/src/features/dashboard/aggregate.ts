@@ -136,6 +136,30 @@ export function buildTrendSeries(
     })
 }
 
+/**
+ * Codes de réserves (backend) des séances terminées de la fenêtre — unis,
+ * pour afficher les conditions de comparabilité sous le graphique. Les
+ * séances sans run réussi n'apportent pas de réserves (pas de run).
+ */
+export function trendCaveatCodes(
+  sessions: readonly SessionListRow[],
+  runs: RunsBySessionId,
+  period: DashboardPeriod,
+  now: Date,
+): string[] {
+  const since = now.getTime() - PERIOD_DAYS[period] * DAY_MS
+  const codes = new Set<string>()
+  for (const session of sessions) {
+    if (session.status !== 'completed') continue
+    const createdMs = createdAtMs(session)
+    if (createdMs === null || createdMs < since) continue
+    const run = runs.get(session.id)
+    if (run === null || run === undefined) continue
+    for (const code of run.caveats ?? []) codes.add(code)
+  }
+  return [...codes]
+}
+
 /** Ordre des étapes de la checklist (parcours de démarrage). */
 const ONBOARDING_STEP_ORDER: readonly OnboardingStepId[] = [
   'profile',
