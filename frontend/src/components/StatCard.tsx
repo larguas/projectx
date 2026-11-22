@@ -34,6 +34,10 @@ interface StatCardProps extends React.ComponentProps<'div'> {
   deltaTone?: 'positive' | 'negative' | 'neutral'
   /** Mini-courbe optionnelle (valeurs récentes, de l'ancien au récent). */
   sparkline?: number[]
+  /** Pastille d'icône au-dessus du libellé (ex. <Activity className="size-4" />). */
+  icon?: React.ReactNode
+  /** Classes de la pastille (couleur de fond + teinte), ex. 'bg-chart-1/15 text-chart-1'. */
+  iconClassName?: string
   /** État chargement : squelette à la place du contenu. */
   loading?: boolean
 }
@@ -105,6 +109,8 @@ function StatCard({
   deltaTrend,
   deltaTone = 'neutral',
   sparkline,
+  icon,
+  iconClassName,
   loading = false,
   ...props
 }: StatCardProps) {
@@ -127,6 +133,11 @@ function StatCard({
   return (
     <Card className={className} {...props}>
       <CardContent className="flex flex-col gap-3 p-6">
+        {icon ? (
+          <div className={cn('grid size-9 place-items-center rounded-full', iconClassName)}>
+            {icon}
+          </div>
+        ) : null}
         <p className="text-sm text-muted-foreground">{label}</p>
         <p className="text-title font-semibold tracking-tight">
           {typeof value === 'number' ? formatValue(value, i18n.language, precision) : value}
