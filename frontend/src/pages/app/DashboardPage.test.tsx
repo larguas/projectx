@@ -1,0 +1,280 @@
+import { http, HttpResponse } from 'msw'
+import { act, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { succeededRunFixture } from '@/features/analytics/fixtures'
+import { useSessionStore, type SessionUser } from '@/features/authentication/sessionStore'
+import {
+  OWN_ATHLETE_ID,
+  SHARED_ATHLETE_ID,
+  SESSION_A_ID,
+  SESSION_B_ID,
+  athleteProfile,
+  daysAgo,
+  paginated,
+  sessionRow,
+} from '@/features/dashboard/fixtures'
+import { TEST_API_ORIGIN } from '@/test/api-origin'
+import { renderWithProviders } from '@/test/render'
+import { server } from '@/test/server'
+import { useActiveAthleteStore } from '@/stores/activeAthleteStore'
+
+vi.stubEnv('VITE_API_BASE_URL', TEST_API_ORIGIN)
+
+// Import dynamique APRÈS le stub : le client d’API résout l’origine au chargement du module.
+const { DashboardPage } = await import('./DashboardPage')
+
+const O = TEST_API_ORIGIN
+
+/** Utilisateur connecté (store de session en mémoire, pas de réseau d'auth). */
+const USER: SessionUser = {
+  id: '11111111-0000-4000-8000-000000000001',
+  email: 'camille.dubois@example.com',
+  first_name: 'Camille',
+  last_name: 'Dubois',
+  is_active: true,
+  date_joined: '2026-01-01T00:00:00Z',
+  email_verified_at: '2026-01-02T00:00:00Z',
+  locale: 'fr',
+  timezone: 'Europe/Paris',
+}
+
+/** Module PC autorisé (champ lu par les signaux d'onboarding : `client_type`). */
+const PC_CLIENT = { id: 'client-pc-1', client_type: 'pc_agent' }
+/** Capteur visible (seul le nombre de résultats compte pour l'onboarding). */
+const DEVICE = { id: 'device-demo-1', name: 'Capteur démo' }
+
+interface DashboardHandlersOptions {
+  sessions?: object[]
+  athletes?: object[]
+  devices?: object[]
+  clients?: object[]
+  /** Réponse de `GET /sessions/{id}/analytics/` par identifiant de séance. */
+  analytics?: Record<string, () => Response>
+  onSessionsRequest?: (url: URL) => void
+  /** La première requête de séances échoue (500), les suivantes réussissent. */
+  sessionsFailFirst?: boolean
+}
+
+/** Handlers MSW des dépendances du tableau de bord (endpoints réels). */
+function dashboardHandlers(options: DashboardHandlersOptions = {}) {
+  const {
+    sessions = [],
+    athletes = [athleteProfile()],
+    devices = [],
+    clients = [],
+    analytics = {},
+    onSessionsRequest,
+    sessionsFailFirst = false,
+  } = options
+
+  let sessionsCalls = 0
+
+  return [
+    http.get(`${O}/api/v1/athletes/`, () => HttpResponse.json(paginated(athletes))),
+    http.get(`${O}/api/v1/devices/`, () => HttpResponse.json(paginated(devices))),
+    http.get(`${O}/api/v1/auth/clients/`, () => HttpResponse.json(paginated(clients))),
+    // Catalogue musculaire : le dialogue de création est monté (fermé) sur la page.
+    http.get(`${O}/api/v1/muscles/`, () => HttpResponse.json(paginated([]))),
+    http.get(`${O}/api/v1/muscle-groups/`, () => HttpResponse.json(paginated([]))),
+    http.get(`${O}/api/v1/sessions/`, ({ request }) => {
+      onSessionsRequest?.(new URL(request.url))
+      if (sessionsFailFirst && ++sessionsCalls === 1) {
+        return HttpResponse.json(
+          { error: { code: 'internal', message: 'Erreur interne.' } },
+          { status: 500 },
+        )
+      }
+      return HttpResponse.json(paginated(sessions))
+    }),
+    ...Object.entries(analytics).map(([sessionId, respond]) =>
+      http.get(`${O}/api/v1/sessions/${sessionId}/analytics/`, () => respond()),
+    ),
+  ]
+}
+
+function renderDashboard() {
+  return renderWithProviders([{ path: '*', element: <DashboardPage /> }], {
+    initialEntries: ['/app'],
+  })
+}
+
+/** Contenu de la carte portant ce libellé (le `<p>` libellé, pas un titre de section). */
+function statCard(label: string): HTMLElement {
+  const labelEl = screen.getAllByText(label).find((el) => el.tagName === 'P') as HTMLElement
+  return labelEl.parentElement as HTMLElement
+}
+
+describe('DashboardPage (F13)', () => {
+  beforeEach(() => {
+    useSessionStore.setState({ accessToken: 'test-access-token', user: USER })
+    useActiveAthleteStore.setState({ activeAthleteId: null })
+  })
+
+  it('avec données : cartes agrégées, dernières séances et réserves du backend en tendance', async () => {
+    const bStart = daysAgo(1)
+    const sessionA = sessionRow({ id: SESSION_A_ID })
+    const sessionB = sessionRow({
+      id: SESSION_B_ID,
+      exercise: null,
+      created_at: bStart,
+      started_at: bStart,
+      ended_at: new Date(Date.parse(bStart) + 42 * 60_000).toISOString(),
+      warnings: ['setup_not_declared'],
+    })
+    server.use(
+      ...dashboardHandlers({
+        sessions: [sessionB, sessionA], // plus récentes d'abord (tri backend)
+        analytics: {
+          [SESSION_A_ID]: () => HttpResponse.json(succeededRunFixture(SESSION_A_ID)),
+          [SESSION_B_ID]: () =>
+            HttpResponse.json(
+              { error: { code: 'no_run', message: 'Aucune analyse disponible.' } },
+              { status: 404 },
+            ),
+        },
+      }),
+    )
+    renderDashboard()
+
+    // Salutation issue du profil de session.
+    expect(await screen.findByText('Bonjour, Camille')).toBeInTheDocument()
+
+    // Fin du chargement des séances (les cartes rendent un squelette avant).
+    await screen.findByText('Séances · 7 derniers jours')
+
+    // Cartes agrégées : 2 séances sur 7 j et 30 j, 2 × 42 min, 1 à examiner.
+    expect(within(statCard('Séances · 7 derniers jours')).getByText('2')).toBeInTheDocument()
+    expect(within(statCard('Séances · 30 derniers jours')).getByText('2')).toBeInTheDocument()
+    expect(within(statCard('Durée cumulée')).getByText('1 h 24')).toBeInTheDocument()
+    expect(within(statCard('À examiner')).getByText('1')).toBeInTheDocument()
+
+    // Dernière séance : la plus récente (B, sans exercice → type de séance).
+    expect(within(statCard('Dernière séance')).getByText('Entraînement')).toBeInTheDocument()
+
+    // Dernières séances : lien vers le détail.
+    const link = await screen.findByRole('link', { name: /Bench Press/ })
+    expect(link).toHaveAttribute('href', `/app/sessions/${SESSION_A_ID}`)
+
+    // Tendance : graphique (pas d'état vide), réserves du run A affichées,
+    // le 404 `no_run` de B n'est pas une erreur.
+    expect(await screen.findByText('Tendance')).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Indicateur' })).toBeInTheDocument()
+    expect(screen.queryByText('Pas encore de tendance')).not.toBeInTheDocument()
+    expect(
+      await screen.findByText('Qualité du signal dégradée sur une partie de la séance.'),
+    ).toBeInTheDocument()
+
+    // « À examiner » : B porte un avertissement backend.
+    expect(await screen.findByText('1 avertissement')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('sans données : états vides soignés et « Créer une séance » ouvre le dialogue', async () => {
+    server.use(
+      ...dashboardHandlers({ sessions: [], devices: [], clients: [] }),
+      // Options chargées à l'ouverture du dialogue.
+      http.get(`${O}/api/v1/exercises/`, () => HttpResponse.json(paginated([]))),
+      http.get(`${O}/api/v1/workouts/`, () => HttpResponse.json(paginated([]))),
+    )
+    renderDashboard()
+
+    // États vides avec action (tendance + dernières séances).
+    expect(await screen.findByText('Aucune séance pour le moment')).toBeInTheDocument()
+    expect(screen.getByText('Pas encore de tendance')).toBeInTheDocument()
+
+    // Onboarding : profil fait, les trois autres étapes restent à faire (les
+    // liens « Voir » n'apparaissent qu'à la fin du chargement des signaux).
+    expect(screen.getByText('Pour commencer')).toBeInTheDocument()
+    expect(await screen.findAllByRole('link', { name: 'Voir' })).toHaveLength(3)
+
+    // L'action de l'état vide ouvre le dialogue de création.
+    const user = userEvent.setup()
+    await user.click(screen.getAllByRole('button', { name: 'Créer une séance' })[0])
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('onboarding : chaque étape est cochée par l’état réel du serveur, masquée si tout est fait', async () => {
+    // État partiel : seul le propre profil existe.
+    server.use(...dashboardHandlers({ sessions: [], devices: [], clients: [] }))
+    const first = renderDashboard()
+
+    expect(await screen.findByText('Pour commencer')).toBeInTheDocument()
+    // Trois étapes en attente → trois liens « Voir » ; l'étape faite n'en a pas.
+    // (Les liens n'apparaissent qu'à la fin du chargement des signaux.)
+    expect(await screen.findAllByRole('link', { name: 'Voir' })).toHaveLength(3)
+    first.unmount()
+
+    // État complet : profil + capteur + module PC + première séance terminée.
+    server.use(
+      ...dashboardHandlers({
+        sessions: [sessionRow()],
+        devices: [DEVICE],
+        clients: [PC_CLIENT],
+        analytics: {
+          [SESSION_A_ID]: () => HttpResponse.json(succeededRunFixture(SESSION_A_ID)),
+        },
+      }),
+    )
+    renderDashboard()
+
+    // La page est chargée…
+    expect(await screen.findByRole('link', { name: /Bench Press/ })).toBeInTheDocument()
+    // …et la checklist a disparu (tout est fait).
+    expect(screen.queryByText('Pour commencer')).not.toBeInTheDocument()
+  })
+
+  it('bascule d’athlète actif : les requêtes de séances suivent le profil consulté', async () => {
+    const athletesRequested: string[] = []
+    server.use(
+      ...dashboardHandlers({
+        athletes: [
+          athleteProfile(),
+          athleteProfile({ id: SHARED_ATHLETE_ID, email: null, display_name: 'Athlète partagé' }),
+        ],
+        onSessionsRequest: (url) => {
+          athletesRequested.push(url.searchParams.get('athlete') ?? '')
+        },
+      }),
+    )
+    renderDashboard()
+
+    // Aucun athlète actif → le propre profil est consulté (email renseigné).
+    expect(await screen.findByText('Bonjour, Camille')).toBeInTheDocument()
+    await waitFor(() => expect(athletesRequested.at(-1)).toBe(OWN_ATHLETE_ID))
+
+    // Bascule sur un athlète partagé : la clé change, une nouvelle requête part.
+    act(() => useActiveAthleteStore.setState({ activeAthleteId: SHARED_ATHLETE_ID }))
+    await waitFor(() => expect(athletesRequested.at(-1)).toBe(SHARED_ATHLETE_ID))
+  })
+
+  it('isolement d’erreur : la panne des séances n’emporte pas actions rapides ni onboarding', async () => {
+    server.use(
+      ...dashboardHandlers({
+        sessions: [sessionRow()],
+        analytics: {
+          [SESSION_A_ID]: () => HttpResponse.json(succeededRunFixture(SESSION_A_ID)),
+        },
+        sessionsFailFirst: true,
+      }),
+    )
+    renderDashboard()
+
+    // Les cinq cartes et les deux sections dépendantes montrent leur état erreur…
+    expect(await screen.findAllByText('Données indisponibles')).toHaveLength(5)
+    expect(screen.getAllByText('Une erreur est survenue')).toHaveLength(2)
+
+    // …mais le reste de la page reste utilisable.
+    expect(screen.getByText('Actions rapides')).toBeInTheDocument()
+    expect(screen.getByText('Pour commencer')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Bench Press/ })).not.toBeInTheDocument()
+
+    // « Réessayer » sur une carte suffit : la requête commune est relancée.
+    const user = userEvent.setup()
+    await user.click(screen.getAllByRole('button', { name: 'Réessayer' })[0])
+
+    expect(await screen.findByRole('link', { name: /Bench Press/ })).toBeInTheDocument()
+    expect(screen.queryAllByRole('alert')).toHaveLength(0)
+  })
+})
