@@ -12,6 +12,7 @@ from drf_spectacular.utils import OpenApiParameter, OpenApiTypes, extend_schema
 from rest_framework import exceptions, generics, permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from apps.accounts import services
@@ -33,6 +34,7 @@ from apps.accounts.serializers import (
     PasswordForgotSerializer,
     PasswordResetSerializer,
     RefreshSerializer,
+    RegisterResponseSerializer,
     RegisterSerializer,
     TokenPairSerializer,
     UserSearchResultSerializer,
@@ -44,7 +46,8 @@ from core.exceptions import error_response
 
 
 class RegisterView(APIView):
-    """Inscription (publique) : crée le compte et envoie l'email de vérification."""
+    """Inscription (publique) : crée le compte, envoie l'email de vérification
+    et renvoie le profil avec la paire de jetons access + refresh."""
 
     authentication_classes = []
     permission_classes = [permissions.AllowAny]
@@ -52,13 +55,19 @@ class RegisterView(APIView):
     @extend_schema(
         operation_id="auth_register",
         request=RegisterSerializer,
-        responses={status.HTTP_201_CREATED: UserSerializer},
+        responses={status.HTTP_201_CREATED: RegisterResponseSerializer},
     )
     def post(self, request):
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
-        return Response(UserSerializer(user).data, status=status.HTTP_201_CREATED)
+        refresh = RefreshToken.for_user(user)
+        payload = {
+            **UserSerializer(user).data,
+            "access": str(refresh.access_token),
+            "refresh": str(refresh),
+        }
+        return Response(RegisterResponseSerializer(payload).data, status=status.HTTP_201_CREATED)
 
 
 # --- Connexion / renouvellement / déconnexion ---------------------------------------

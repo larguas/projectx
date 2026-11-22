@@ -2119,8 +2119,9 @@ paths:
   /api/v1/auth/register/:
     post:
       operationId: auth_register
-      description: 'Inscription (publique) : crée le compte et envoie l''email de
-        vérification.'
+      description: |-
+        Inscription (publique) : crée le compte, envoie l'email de vérification
+        et renvoie le profil avec la paire de jetons access + refresh.
       tags:
       - auth
       requestBody:
@@ -2142,7 +2143,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/User'
+                $ref: '#/components/schemas/RegisterResponse'
           description: ''
         '400':
           description: Erreur de validation.
@@ -9914,6 +9915,67 @@ components:
       required:
       - email
       - password
+    RegisterResponse:
+      type: object
+      description: |-
+        Inscription : profil utilisateur + paire JWT (``access`` + ``refresh``).
+
+        Forme aplatie (pas d'imbrication) : les champs du profil restent à la
+        racine, compatibles avec les consommateurs existants.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        email:
+          type: string
+          format: email
+          readOnly: true
+          title: Adresse email
+        first_name:
+          type: string
+          title: Prénom
+          maxLength: 150
+        last_name:
+          type: string
+          title: Nom
+          maxLength: 150
+        is_active:
+          type: boolean
+          readOnly: true
+          title: Actif
+          description: Les comptes inactifs ne peuvent pas se connecter ni créer de
+            compte.
+        date_joined:
+          type: string
+          format: date-time
+          readOnly: true
+          title: Date d'inscription
+        email_verified_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          title: Email vérifié le
+        locale:
+          type: string
+          maxLength: 35
+        timezone:
+          type: string
+          title: Fuseau horaire (IANA)
+          maxLength: 60
+        access:
+          type: string
+        refresh:
+          type: string
+      required:
+      - access
+      - date_joined
+      - email
+      - email_verified_at
+      - id
+      - is_active
+      - refresh
     ReplaceChannelsRequest:
       type: object
       description: |-
