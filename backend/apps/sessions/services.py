@@ -650,3 +650,184 @@ def delete_annotation(user, annotation_pk: str) -> None:
         _assert_write_access(user, locked.session.athlete)
         _assert_annotation_allowed(locked.session)
         locked.delete()
+
+
+# --- Route dev-only ``POST /sessions/simulate/`` ---------------------------------
+
+
+def _ensure_sim_device(user):
+    """Capteur démo du propriétaire : modèle du catalogue + série STABLE par utilisateur.
+
+    Même pattern que le seed d'accounts (``_ensure_demo_device``) ; la série est
+    dérivée de l'identifiant de l'utilisateur (stable entre relances, distincte
+    d'un utilisateur à l'autre — ``unique_serial_per_device_model``).
+    """
+    from apps.devices.models import Device, DeviceModel
+
+    model, _created = DeviceModel.objects.get_or_create(
+        manufacturer="EMG Labs",
+        name="FlexiPatch 8",
+        defaults={
+            "protocol_version": 1,
+            "connection_types": ["ble"],
+            "capabilities": {
+                "emg_channels_max": 8,
+                "imu": False,
+                "sample_rates": [250, 500, 1000],
+                "resolution_bits": 16,
+            },
+        },
+    )
+    device, _created = Device.objects.get_or_create(
+        device_model=model,
+        serial_number=f"FP8-{user.pk.hex[:8].upper()}",
+        defaults={
+            "owner": user,
+            "name": "FlexiPatch démo",
+            "firmware_version": "1.4.2",
+        },
+    )
+    return device
+
+
+def simulate_sessions(user, count: int, span_days: int) -> list[Session]:
+    """Génère ``count`` séances TERMINÉES ET ANALYSÉES pour l'athlète de ``user`` (dev-only).
+
+    Cible : le profil sportif rattaché au compte appelant (404 sinon — aucune
+    autre cible n'est autorisée, même avec un grant). Pour chaque séance,
+    horodatage passé réparti uniformément sur ``[now - span_days jours,
+    now - 1 h]``, rejouée sur le VRAI pipeline d'acquisition (mêmes services
+    que la production, exécutés SYNCHRONEMENT — même approche que la séance
+    analysée du seed d'accounts) :
+
+    1. capteur démo du propriétaire + ``SessionDevice`` primaire + 2 canaux
+       EMG_RAW biceps gauche/droite (muscle de la bibliothèque seedée) ;
+    2. ``Session`` créée en ``recording`` (l'ingestion l'exige), ``created_at``
+       et ``started_at`` backdatés par mise à jour ciblée (``auto_now_add``) ;
+    3. blocs du protocole v1.0 DÉTERMINISTES ingérés via ``ingest_block``
+       (``apps.sessions.simulator`` — copie des helpers du seed, inchangé) ;
+       un bloc rejeté échoue la génération ;
+    4. statut ``completed`` + ``ended_at`` (durée 30–60 min déterministe),
+       puis ``finalize_session`` (consolidation des fichiers bruts) ;
+    5. run d'analyse automatique (``PENDING`` → ``execute_run`` synchrone →
+       ``record_run_completion``) — un run non ``succeeded`` échoue la
+       génération.
+
+    Chaque séance vit dans sa PROPRE transaction : un échec ne casse que la
+    séance en cours, les précédentes restent valides. Les erreurs lèvent
+    ``SessionsServiceError`` : ``not_found`` (404) ou ``simulation_failed``
+    (500 — ingestion rejetée, muscle absent de la bibliothèque, analyse en
+    échec).
+    """
+    from datetime import timedelta
+
+    from apps.athletes.models import AthleteProfile
+    from apps.exercises.models import Exercise, Muscle
+    from apps.sessions.models import Session, SessionChannel, SessionDevice
+    from apps.sessions.simulator import SIM_CHANNELS, build_demo_blocks
+
+    profile = AthleteProfile.objects.filter(user=user).first()
+    if profile is None:
+        raise SessionsServiceError("not_found", "Aucun profil sportif rattaché à ce compte.")
+    exercise = Exercise.objects.filter(is_global=True).order_by("name").first()
+    muscle = Muscle.objects.filter(code=SIM_CHANNELS[0][1]).first()
+    if muscle is None:
+        raise SessionsServiceError(
+            "simulation_failed",
+            f"Muscle « {SIM_CHANNELS[0][1]} » absent de la bibliothèque seedée — "
+            "migrations non appliquées ?",
+        )
+    device = _ensure_sim_device(user)
+
+    now = timezone.now()
+    window_start = now - timedelta(days=span_days)
+    window_end = now - timedelta(hours=1)
+    if count == 1:
+        start_times = [(window_start + window_end) / 2]
+    else:
+        step = (window_end - window_start) / (count - 1)
+        start_times = [window_start + step * i for i in range(count)]
+
+    sessions: list[Session] = []
+    for index, started_at in enumerate(start_times):
+        # Durée déterministe dans la fourchette exigée (30–60 min).
+        duration_min = 30 + (index * 7) % 31
+        with transaction.atomic():
+            session = Session.objects.create(
+                athlete=profile,
+                created_by=user,
+                session_type=Session.SessionType.TRAINING,
+                setup_declared=False,
+                exercise=exercise,
+                source=Session.Source.MOBILE,
+                status=Session.Status.RECORDING,
+                started_at=started_at,
+            )
+            # ``created_at`` est ``auto_now_add`` : la valeur posée à la création
+            # serait écrasée — mise à jour EN BASE ciblée (même pattern que le
+            # seed d'accounts pour ses transitions de statut).
+            Session.objects.filter(pk=session.pk).update(
+                created_at=started_at, updated_at=started_at
+            )
+            session.refresh_from_db()
+
+            # Appareil + canaux déclarés (invariant « appareils == canaux »).
+            SessionDevice.objects.create(
+                session=session, device=device, role=SessionDevice.Role.PRIMARY
+            )
+            for channel_id, _muscle_code, side in SIM_CHANNELS:
+                SessionChannel.objects.create(
+                    session=session,
+                    device=device,
+                    channel_id=channel_id,
+                    data_type=SessionChannel.DataType.EMG_RAW,
+                    muscle=muscle,
+                    side=side,
+                )
+
+            from apps.measurements.services import IngestError, ingest_block
+
+            try:
+                report = ingest_block(
+                    session, build_demo_blocks(session, str(device.pk), now), user
+                )
+            except IngestError as exc:
+                raise SessionsServiceError(
+                    "simulation_failed", f"Ingestion démo impossible : {exc.message}"
+                ) from None
+            if report["rejected"]:
+                raise SessionsServiceError(
+                    "simulation_failed", f"Blocs démo rejetés à l'ingestion : {report['rejected']}"
+                )
+
+            # Retour au statut « completed » (en production : POST /complete/ +
+            # chaîne Celery — rejouée ci-dessous en synchrone).
+            ended_at = started_at + timedelta(minutes=duration_min)
+            Session.objects.filter(pk=session.pk).update(
+                status=Session.Status.COMPLETED, ended_at=ended_at
+            )
+            session.refresh_from_db()
+
+            # Finalisation + run automatique : mêmes services que la tâche Celery.
+            from apps.analytics.models import AnalysisRun
+            from apps.analytics.services import execute_run, record_run_completion
+            from apps.measurements.services import finalize_session
+            from apps.signal_processing.engine.types import ALGORITHM_VERSION
+
+            finalize_session(session)
+            run = AnalysisRun.objects.create(
+                session=session,
+                status=AnalysisRun.Status.PENDING,
+                algorithm_version=ALGORITHM_VERSION,
+                params={},
+                triggered_by=AnalysisRun.TriggeredBy.AUTO,
+            )
+            execute_run(run)
+            record_run_completion(run)
+            if run.status != AnalysisRun.Status.SUCCEEDED:
+                raise SessionsServiceError(
+                    "simulation_failed",
+                    f"Analyse en échec sur la séance {session.pk} : {run.error}",
+                )
+        sessions.append(session)
+    return sessions

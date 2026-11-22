@@ -16,6 +16,10 @@ from apps.sessions import views
 
 urlpatterns = [
     path("", views.SessionListView.as_view(), name="sessions_list"),
+    # DEV-ONLY (404 si DEBUG faux) : séances démo terminées/analysées pour le
+    # profil du compte appelant. « simulate » n'est pas un UUID — aucun conflit
+    # avec ``<uuid:pk>/`` ; la route est déclarée avant les routes imbriquées.
+    path("simulate/", views.SessionSimulateView.as_view(), name="sessions_simulate"),
     path("<uuid:pk>/", views.SessionDetailView.as_view(), name="sessions_detail"),
     path("<uuid:pk>/start/", views.SessionStartView.as_view(), name="sessions_start"),
     path("<uuid:pk>/complete/", views.SessionCompleteView.as_view(), name="sessions_complete"),

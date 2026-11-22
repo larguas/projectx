@@ -5610,6 +5610,70 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/sessions/simulate/:
+    post:
+      operationId: sessions_simulate
+      description: 'DEV-ONLY : génère ``count`` séances démo terminées ET analysées
+        pour le profil sportif du compte appelant, horodatées sur les ``span_days``
+        derniers jours. Existe uniquement quand ``settings.DEBUG`` est vrai (404 sinon).'
+      tags:
+      - sessions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SessionSimulateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SessionSimulateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SessionSimulateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionSimulateResponse'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v1/setups/:
     get:
       operationId: setups_list
@@ -10783,6 +10847,52 @@ components:
       required:
       - session_id
       - streams
+    SessionSimulateItem:
+      type: object
+      description: Une séance générée par la route simulate (réponse 201).
+      properties:
+        id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        status:
+          type: string
+      required:
+      - created_at
+      - id
+      - status
+    SessionSimulateRequest:
+      type: object
+      description: |-
+        Corps de ``POST /api/v1/sessions/simulate/`` (dev-only).
+
+        - ``count`` : nombre de séances terminées ET analysées à générer pour le
+          profil sportif du compte appelant (1–20, défaut 8) ;
+        - ``span_days`` : fenêtre sur laquelle sont répartis les horodatages passés
+          des séances, ``[now - span_days jours, now - 1 h]`` (1–365, défaut 90).
+      properties:
+        count:
+          type: integer
+          maximum: 20
+          minimum: 1
+          default: 8
+        span_days:
+          type: integer
+          maximum: 365
+          minimum: 1
+          default: 90
+    SessionSimulateResponse:
+      type: object
+      description: Réponse de ``POST /api/v1/sessions/simulate/`` (201).
+      properties:
+        sessions:
+          type: array
+          items:
+            $ref: '#/components/schemas/SessionSimulateItem'
+      required:
+      - sessions
     SessionStatusEnum:
       enum:
       - created

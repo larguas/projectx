@@ -21,7 +21,11 @@
   annotations / marqueurs — autorisées pendant ``recording`` et après
   ``completed``, jamais sur ``cancelled`` (``annotation_blocked``, 409) ;
 - ``GET /api/v1/athletes/{id}/sessions/suggested-setup/`` : setup de la
-  dernière séance du sportif (route imbriquée hébergée par l'app ``athletes``).
+  dernière séance du sportif (route imbriquée hébergée par l'app ``athletes``) ;
+- ``POST /api/v1/sessions/simulate/`` : DEV-ONLY (404 si ``settings.DEBUG`` est
+  faux — la route n'est pas révélée en production) ; génère des séances démo
+  terminées ET analysées pour le profil sportif du compte appelant, rejouées
+  sur le vrai pipeline d'acquisition/analyse (voir ``services.simulate_sessions``).
 
 Audit (même principe que les features 03/04/05b) : toute lecture par un
 NON-propriétaire émet un événement (``session.viewed`` / ``session.listed``)
@@ -32,6 +36,7 @@ donnée personnelle.
 """
 
 import django_filters
+from django.conf import settings
 from drf_spectacular.utils import extend_schema
 from rest_framework import exceptions, generics, permissions, status
 from rest_framework.response import Response
@@ -53,6 +58,7 @@ _ERROR_STATUS = {
     "device_not_in_session": status.HTTP_409_CONFLICT,
     "channels_reference_device": status.HTTP_409_CONFLICT,
     "has_analysis_runs": status.HTTP_409_CONFLICT,
+    "simulation_failed": status.HTTP_500_INTERNAL_SERVER_ERROR,
 }
 
 
@@ -609,3 +615,52 @@ class AthleteSuggestedSetupView(generics.GenericAPIView):
             record_event(request.user, "session.viewed", latest, athlete=profile, request=request)
         setup = latest.setup if latest is not None else None
         return Response(serializers.SuggestedSetupSerializer({"setup": setup}).data)
+
+
+class SessionSimulateView(generics.GenericAPIView):
+    """Génération de séances démo terminées ET analysées (``POST /sessions/simulate/``).
+
+    DEV-ONLY : 404 si ``settings.DEBUG`` est faux — la route n'est ni révélée
+    ni accessible en production. Cible unique : le profil sportif rattaché au
+    compte appelant (aucune autre cible, même avec un grant) ; 404 s'il n'en a
+    pas. Rejoue sur le VRAI pipeline d'acquisition/analyse (ingestion des blocs
+    du protocole v1.0 déterministes, finalisation, run automatique synchrone —
+    ``services.simulate_sessions``). Valeurs hors bornes → 400 ; échec du
+    pipeline → 500 (``simulation_failed``).
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+    queryset = Session.objects.none()  # pour drf-spectacular (inférence modèle)
+    http_method_names = ["post"]
+
+    @extend_schema(
+        operation_id="sessions_simulate",
+        description=(
+            "DEV-ONLY : génère ``count`` séances démo terminées ET analysées pour le profil "
+            "sportif du compte appelant, horodatées sur les ``span_days`` derniers jours. "
+            "Existe uniquement quand ``settings.DEBUG`` est vrai (404 sinon)."
+        ),
+        request=serializers.SessionSimulateSerializer,
+        responses={status.HTTP_201_CREATED: serializers.SessionSimulateResponseSerializer},
+    )
+    def post(self, request, *args, **kwargs):
+        if not settings.DEBUG:
+            raise exceptions.NotFound()
+        serializer = serializers.SessionSimulateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            sessions = services.simulate_sessions(
+                request.user,
+                count=serializer.validated_data["count"],
+                span_days=serializer.validated_data["span_days"],
+            )
+        except services.SessionsServiceError as exc:
+            return _service_error(exc)
+        payload = [
+            {"id": session.pk, "created_at": session.created_at, "status": session.status}
+            for session in sessions
+        ]
+        return Response(
+            serializers.SessionSimulateResponseSerializer({"sessions": payload}).data,
+            status=status.HTTP_201_CREATED,
+        )
