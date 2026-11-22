@@ -392,6 +392,15 @@ export const en: { translation: Translation } = {
         done: 'Done',
         go: 'View',
       },
+      bodyMap: {
+        title: 'Target zones',
+        description: 'Zone activity over the last 30 days',
+        front: 'Front',
+        back: 'Back',
+        legendLow: 'Low',
+        legendHigh: 'High',
+        noData: 'No muscle activity measured yet',
+      },
     },
     // Account settings and PC module activation (F06).
     settings: {

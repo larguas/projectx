@@ -397,6 +397,15 @@ export const fr = {
         done: 'Terminé',
         go: 'Voir',
       },
+      bodyMap: {
+        title: 'Zones ciblées',
+        description: 'Activité des zones sur les 30 derniers jours',
+        front: 'Face avant',
+        back: 'Face arrière',
+        legendLow: 'Faible',
+        legendHigh: 'Intense',
+        noData: 'Pas encore d’activité musculaire mesurée',
+      },
     },
     // Paramètres du compte et activation du module PC (F06).
     settings: {
