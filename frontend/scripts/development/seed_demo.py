@@ -536,7 +536,7 @@ def _purge_demo_sessions(athlete_id: str) -> int:
         "    for setup_pk in setup_pks:\n"
         "        if not Session.objects.filter(setup_id=setup_pk).exists():\n"
         "            SensorSetup.objects.filter(pk=setup_pk, used_at__isnull=False).update(used_at=None)\n"
-        "print('purge ' + str(len(sessions)))\n"
+        "    print('purge ' + str(len(sessions)))\n"
         "else:\n"
         "    print('purge 0')\n"
     )
