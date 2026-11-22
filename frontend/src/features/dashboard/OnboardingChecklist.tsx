@@ -42,7 +42,9 @@ export function OnboardingChecklist({ signals, isPending }: OnboardingChecklistP
           <h2 className="text-subheading font-semibold tracking-tight">
             {t('appDashboard.onboarding.title')}
           </h2>
-          <p className="text-sm text-muted-foreground">{t('appDashboard.onboarding.description')}</p>
+          <p className="text-sm text-muted-foreground">
+            {t('appDashboard.onboarding.description')}
+          </p>
         </div>
 
         {isPending || state === null ? (
