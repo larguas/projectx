@@ -4,7 +4,7 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 
 // F13 : tableau de bord contre le VRAI backend. Deux états contrastés (cf. brief) :
-// - utilisateur de démonstration (camille.dubois@example.com, `make demo-data`) :
+// - utilisateur de démonstration (athlete@demo.local, `make demo-data`) :
 //   cartes agrégées, tendance avec réserves du backend, clic sur une séance ;
 // - nouvel utilisateur créé à chaque run (`POST /auth/register/`) : onboarding
 //   dérivé de l'état réel (aucun profil, aucun capteur, aucune séance).
@@ -21,7 +21,7 @@ const VIEWPORTS = [
 ] as const
 
 // Compte de démonstration (make demo-data), e-mail vérifié.
-const DEMO_USER = { email: 'camille.dubois@example.com', password: 'larguas' }
+const DEMO_USER = { email: 'athlete@demo.local', password: 'Demo-Sportif-2026' }
 
 // Compte neuf créé dans le beforeAll (e-mail unique par run, mot de passe ≥ 10).
 const FRESH_USER = {
@@ -183,8 +183,8 @@ test.describe('F13 : tableau de bord (vrai backend)', () => {
     await seedSession(page, DEMO_USER)
     await gotoDashboard(page)
 
-    // Salutation issue du profil de session.
-    await expect(page.getByText('Bonjour, Camille')).toBeVisible()
+    // Salutation issue du profil de session (prénom « Awa » posé par le seed).
+    await expect(page.getByText('Bonjour, Awa')).toBeVisible()
 
     // Cartes agrégées (libellés).
     for (const label of [
