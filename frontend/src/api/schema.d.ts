@@ -3431,6 +3431,49 @@ export interface components {
             readonly notes: string;
         };
         /**
+         * @description Un canal décimé : enveloppe min/max par bucket (doc 09 — visualisation).
+         *
+         *     ``channel`` est le numéro de canal de séance (``null`` pour une ligne non
+         *     mappée, ex. flux IMU) ; ``start_s``/``end_s`` sont bornes en secondes
+         *     (``null`` si la plage filtrée est vide) ; ``min``/``max`` peuvent porter
+         *     ``null`` sur un point non fini — jamais de ``NaN`` en sortie API
+         *     (cf. ``pipeline_adapter._finite_list``).
+         */
+        SessionSignalChannel: {
+            readonly channel: number | null;
+            readonly label: string;
+            /** Format: double */
+            readonly start_s: number | null;
+            /** Format: double */
+            readonly end_s: number | null;
+            readonly n_points: number;
+            readonly times: number[];
+            readonly min: (number | null)[];
+            readonly max: (number | null)[];
+        };
+        /** @description Un flux consolidé (appareil + type de donnée) et ses canaux décimés. */
+        SessionSignalStream: {
+            /** Format: uuid */
+            readonly device_id: string;
+            readonly data_type: string;
+            /** Format: double */
+            readonly sample_rate: number;
+            readonly units: string | null;
+            readonly channels: components["schemas"]["SessionSignalChannel"][];
+        };
+        /**
+         * @description Réponse de ``GET /sessions/{id}/signals/`` : les flux décimés de la séance.
+         *
+         *     Déclaré pour que le client généré frontend (openapi-typescript) reçoive une
+         *     réponse typée — la vue renvoie directement le dict du service
+         *     (``services.get_session_signals``), dont la forme est exactement celle-ci.
+         */
+        SessionSignals: {
+            /** Format: uuid */
+            readonly session_id: string;
+            readonly streams: components["schemas"]["SessionSignalStream"][];
+        };
+        /**
          * @description * `created` - Créée
          *     * `recording` - Enregistrement
          *     * `completed` - Terminée
@@ -10081,9 +10124,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["SessionSignals"];
                 };
             };
             /** @description Erreur de validation. */
