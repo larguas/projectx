@@ -178,7 +178,12 @@ export function TrendCard({ athleteId, onCreateSession }: TrendCardProps) {
           <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={series} margin={{ top: 8, right: 8, left: -8, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke={chartTheme.grid} vertical={false} />
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  stroke={chartTheme.grid}
+                  vertical={false}
+                  syncWithTicks
+                />
                 <XAxis
                   dataKey="date"
                   tickLine={false}
@@ -191,6 +196,10 @@ export function TrendCard({ athleteId, onCreateSession }: TrendCardProps) {
                   axisLine={false}
                   width={48}
                   domain={['auto', 'auto']}
+                  // Le domaine « auto » pose sa borne inférieure sur le bord du
+                  // tracé : ce padding (en pixels) décale la graduée la plus
+                  // basse au-dessus des dates de l’axe X.
+                  padding={{ bottom: 12 }}
                   tick={{ fill: chartTheme.mutedForeground, fontSize: chartTheme.baseFontSize }}
                 />
                 <RechartsTooltip
