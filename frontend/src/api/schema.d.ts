@@ -264,6 +264,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/athletes/{athlete_pk}/summary/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Synthèse du tableau de bord d'un sportif (F13).
+         * @description Agrégations calculées côté serveur, sémantique identique à l'agrégation frontend : compteurs des fenêtres glissantes 7/30/90 jours, durée cumulée, dernière séance, séances à examiner (échouées ou avec avertissements) et tendance par séance terminée de la fenêtre (moyenne des canaux du run courant pour l'indicateur demandé ; les séances sans valeur calculable n'apparaissent pas).
+         */
+        get: operations["athletes_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/athletes/{id}/": {
         parameters: {
             query?: never;
@@ -1881,6 +1901,59 @@ export interface components {
             readonly id: string;
             /** Sport principal */
             readonly sport: string;
+        };
+        /**
+         * @description Réponse de ``GET /api/v1/athletes/{id}/summary/`` (F13).
+         *
+         *     Agrégations calculées côté serveur, sémantique identique à l'agrégation
+         *     frontend (``aggregate.ts``) : compteurs 7/30/90 jours, durée cumulée,
+         *     dernière séance, séances à examiner et tendance par séance sur la fenêtre.
+         */
+        AthleteSummary: {
+            athlete: components["schemas"]["SessionsAthleteReference"];
+            sessions: components["schemas"]["AthleteSummarySessions"];
+            trend: components["schemas"]["AthleteSummaryTrend"];
+        };
+        /**
+         * @description Bloc ``sessions`` : compteurs de fenêtres glissantes + séances à examiner.
+         *
+         *     ``total_duration_s`` est ``null`` si aucune séance n'est mesurable (début ET
+         *     fin présents, durée ≥ 0) ; ``last_session`` et chaque ligne de ``attention``
+         *     utilisent EXACTEMENT le sérialiseur des lignes de liste des séances
+         *     (``GET /api/v1/sessions/``).
+         */
+        AthleteSummarySessions: {
+            count_7d: number;
+            count_30d: number;
+            count_90d: number;
+            /** Format: double */
+            total_duration_s: number | null;
+            last_session: components["schemas"]["SessionList"] | null;
+            attention_count: number;
+            completed_count: number;
+            attention: components["schemas"]["SessionList"][];
+        };
+        /**
+         * @description Bloc ``trend`` : un point par séance analysée de la fenêtre + réserves.
+         *
+         *     Les séances sans run réussi ou sans valeur pour l'indicateur n'apparaissent
+         *     pas (pas de point à 0 ni null) ; ``caveats`` est l'union dédoublonnée des
+         *     réserves backend des runs courants (conditions de comparabilité).
+         */
+        AthleteSummaryTrend: {
+            period_days: number;
+            metric: string;
+            points: components["schemas"]["AthleteSummaryTrendPoint"][];
+            caveats: string[];
+        };
+        /** @description Un point de tendance : séance terminée avec une valeur calculable. */
+        AthleteSummaryTrendPoint: {
+            /** Format: uuid */
+            session_id: string;
+            /** Format: date-time */
+            date: string;
+            /** Format: double */
+            value: number;
         };
         /** @enum {unknown} */
         BlankEnum: "";
@@ -5014,6 +5087,86 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaginatedSensorSetupList"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    athletes_summary: {
+        parameters: {
+            query?: {
+                /** @description Indicateur de la tendance (mêmes identifiants que les résultats d'analyse). Défaut : rms. */
+                metric?: "iemg" | "mav" | "mean_freq" | "median_freq" | "peak" | "rms" | "waveform_length" | "zero_crossing_rate";
+                /** @description Fenêtre glissante : week (7 j), month (30 j) ou quarter (90 j). Défaut : month. */
+                period?: "month" | "quarter" | "week";
+            };
+            header?: never;
+            path: {
+                athlete_pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AthleteSummary"];
                 };
             };
             /** @description Erreur de validation. */
