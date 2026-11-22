@@ -13,6 +13,7 @@ partagés (sélecteur d'athlète actif) sans repli sur le sport ou l'ID tronqué
 from rest_framework import serializers
 
 from apps.athletes.models import AthleteProfile
+from apps.sessions.serializers import SessionListSerializer, SessionsAthleteReferenceSerializer
 
 
 class AthleteProfileSerializer(serializers.ModelSerializer):
@@ -88,3 +89,60 @@ class CreateAthleteSerializer(serializers.Serializer):
         if value > timezone.now().date():
             raise serializers.ValidationError("La date de naissance ne peut pas être future.")
         return value
+
+
+# --- Synthèse du tableau de bord (F13) ------------------------------------------
+
+
+class AthleteSummaryTrendPointSerializer(serializers.Serializer):
+    """Un point de tendance : séance terminée avec une valeur calculable."""
+
+    session_id = serializers.UUIDField()
+    date = serializers.DateTimeField()
+    value = serializers.FloatField()
+
+
+class AthleteSummaryTrendSerializer(serializers.Serializer):
+    """Bloc ``trend`` : un point par séance analysée de la fenêtre + réserves.
+
+    Les séances sans run réussi ou sans valeur pour l'indicateur n'apparaissent
+    pas (pas de point à 0 ni null) ; ``caveats`` est l'union dédoublonnée des
+    réserves backend des runs courants (conditions de comparabilité).
+    """
+
+    period_days = serializers.IntegerField()
+    metric = serializers.CharField()
+    points = AthleteSummaryTrendPointSerializer(many=True)
+    caveats = serializers.ListField(child=serializers.CharField())
+
+
+class AthleteSummarySessionsSerializer(serializers.Serializer):
+    """Bloc ``sessions`` : compteurs de fenêtres glissantes + séances à examiner.
+
+    ``total_duration_s`` est ``null`` si aucune séance n'est mesurable (début ET
+    fin présents, durée ≥ 0) ; ``last_session`` et chaque ligne de ``attention``
+    utilisent EXACTEMENT le sérialiseur des lignes de liste des séances
+    (``GET /api/v1/sessions/``).
+    """
+
+    count_7d = serializers.IntegerField()
+    count_30d = serializers.IntegerField()
+    count_90d = serializers.IntegerField()
+    total_duration_s = serializers.FloatField(allow_null=True)
+    last_session = SessionListSerializer(allow_null=True)
+    attention_count = serializers.IntegerField()
+    completed_count = serializers.IntegerField()
+    attention = SessionListSerializer(many=True)
+
+
+class AthleteSummarySerializer(serializers.Serializer):
+    """Réponse de ``GET /api/v1/athletes/{id}/summary/`` (F13).
+
+    Agrégations calculées côté serveur, sémantique identique à l'agrégation
+    frontend (``aggregate.ts``) : compteurs 7/30/90 jours, durée cumulée,
+    dernière séance, séances à examiner et tendance par séance sur la fenêtre.
+    """
+
+    athlete = SessionsAthleteReferenceSerializer()
+    sessions = AthleteSummarySessionsSerializer()
+    trend = AthleteSummaryTrendSerializer()
