@@ -78,10 +78,15 @@ Créés par `make demo-data` (idempotent — relancer ne duplique rien) :
 
 Le seed crée aussi : le profil sportif, une autorisation coach → sportif (scopes de
 lecture), un capteur `prototype_v1` (série `EMG-DEMO-0001`), un placement
-« Placement démo » (2 canaux) et 10 séances terminées ET analysées, générées via la
-route dev-only `POST /api/v1/sessions/simulate/` (rejouées sur le vrai pipeline
-d'acquisition/analyse — la requête dure ~1 minute ; les séances sont horodatées en
-arrière sur 90 jours). Relancer ajoute un nouveau lot de 10 séances.
+« Placement démo » (6 canaux sur les muscles du cyclisme — rectus fémoral, grand
+fessier et gastrocnémien, gauche + droite) et 14 séances terminées ET analysées,
+générées via la route dev-only `POST /api/v1/sessions/simulate/` (rejouées sur le
+vrai pipeline d'acquisition/analyse — la requête dure ~1,5 minute ; les séances
+sont horodatées en arrière sur 90 jours, notées « Séance de démonstration » et
+attribuées à tour de rôle aux exercices Cycling Endurance / Cycling Sprint /
+Hill Climb). Relancer **remplace** le lot de démo (l'ancien est supprimé avant la
+nouvelle génération — les séances analysées refusent la suppression API, le
+nettoyage passe par `manage.py shell`).
 
 Mots de passe de **développement uniquement** — jamais ailleurs.
 

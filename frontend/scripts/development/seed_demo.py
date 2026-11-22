@@ -8,11 +8,15 @@ backend), un environnement de démo minimal et réaliste :
 - un utilisateur sportif + son profil sportif ;
 - un utilisateur coach + son profil coach ;
 - une autorisation coach → sportif avec les scopes de lecture (acceptée) ;
-- un capteur ``prototype_v1`` et un placement simple (2 canaux, biceps brachii).
+- un capteur ``prototype_v1`` et un placement de cyclisme (6 canaux : rectus
+  fémoral, grand fessier et gastrocnémien — gauche + droite) ;
+- 14 séances terminées ET analysées (route dev-only du simulateur), notées
+  « Séance de démonstration » avec rotation des exercices de cyclisme.
 
 Garanties :
 - **idempotent** : relancer ne duplique rien (recherche par e-mail, nom
-  d'organisation, numéro de série, nom de setup) ;
+  d'organisation, numéro de série, nom de setup) ; le lot de séances démo est
+  **remplacé** (l'ancien lot est supprimé avant la nouvelle génération) ;
 - **refusé hors dev** : si les réglages du backend ne sont pas ceux de
   développement (``DEBUG`` + module ``config.settings.development``), le
   script s'arrête avant toute écriture ;
@@ -51,7 +55,27 @@ DEMO_COACH_PASSWORD = "Demo-Coach-2026"
 COACH_ORGANIZATION = "Cabinet Démo EMG"
 DEVICE_SERIAL = "EMG-DEMO-0001"
 SETUP_NAME = "Placement démo"
-MUSCLE_CODE = "biceps_brachii"
+# Placement de démo : 6 canaux sur les muscles principaux du cyclisme
+# (gauche + droite). Les codes doivent exister dans le catalogue backend
+# (migration ``exercises.0003_seed_library_v1``).
+SETUP_CHANNELS = [
+    (1, "rectus_femoris", "left"),
+    (2, "rectus_femoris", "right"),
+    (3, "gluteus_maximus", "left"),
+    (4, "gluteus_maximus", "right"),
+    (5, "gastrocnemius", "left"),
+    (6, "gastrocnemius", "right"),
+]
+# Séances de démo (route dev-only du simulateur) : ``count`` séances terminées
+# ET analysées sur les ``span_days`` derniers jours, rejouées sur le placement
+# ci-dessus avec rotation des exercices de cyclisme — noms globaux seedés par
+# la migration ``exercises.0004_seed_cycling_exercises`` (ils doivent rester
+# IDENTIQUES entre les deux). La note sert à reconnaître le lot pour l'effacer
+# au run suivant (idempotence : le lot est remplacé, pas dupliqué).
+SIM_SESSION_COUNT = 14
+SIM_SESSION_SPAN_DAYS = 90
+SIM_SESSION_NOTES = "Séance de démonstration"
+SIM_EXERCISE_NAMES = ["Cycling Endurance", "Cycling Sprint", "Hill Climb"]
 # Scopes de lecture accordés au coach (feature 03 du backend).
 GRANT_SCOPES = [
     "sessions:read",
@@ -129,8 +153,10 @@ def list_items(payload: object) -> list[dict]:
 def django_shell(code: str) -> str:
     """Exécute un bout de Python dans le shell Django du backend (dev).
 
-    Usage autorisé par F02 : marquer les e-mails vérifiés et lire les réglages,
-    sans modifier le code du backend.
+    Usage autorisé par F02 : marquer les e-mails vérifiés, lire les réglages et
+    nettoyer l'ancien lot de séances démo (les séances analysées refusent la
+    suppression API — 409 ``has_analysis_runs``), sans modifier le code du
+    backend.
     """
     if not BACKEND_DIR.is_dir():
         raise SeedError(f"backend introuvable : {BACKEND_DIR}")
@@ -395,7 +421,7 @@ def ensure_device(athlete_token: str) -> dict:
 
 
 def ensure_setup(athlete_token: str, athlete_id: str, device: dict) -> dict:
-    """Placement simple : 2 canaux sur le biceps brachii (gauche + droite)."""
+    """Placement de démo : 6 canaux sur les muscles du cyclisme (``SETUP_CHANNELS``)."""
     status, body = http("GET", "/api/v1/setups/", token=athlete_token)
     expect(status, body, "liste des placements")
     setup = next(
@@ -427,56 +453,131 @@ def ensure_setup(athlete_token: str, athlete_id: str, device: dict) -> dict:
 
 
 def ensure_channels(athlete_token: str, setup_id: str, device: dict) -> None:
-    """Remplace les canaux du placement (idempotent : même liste à chaque run)."""
+    """Remplace les canaux du placement (idempotent : même liste à chaque run).
+
+    La comparaison porte sur le trio ``(channel_id, code muscle, côté)`` de
+    CHAQUE canal : un placement antérieur (ex. l'ancien lot 2 canaux biceps)
+    est donc remplacé au premier run avec la nouvelle configuration.
+    """
     status, body = http("GET", f"/api/v1/setups/{setup_id}/channels/", token=athlete_token)
     expect(status, body, "lecture des canaux du placement")
     current = list_items(body)
     device_id = device.get("id")
-    if len(current) == 2 and all(
+    expected = {(n, code, side) for n, code, side in SETUP_CHANNELS}
+    actual = {
+        (c.get("channel_id"), (c.get("muscle") or {}).get("code"), c.get("side"))
+        for c in current
+    }
+    if len(current) == len(SETUP_CHANNELS) and actual == expected and all(
         (c.get("device") or {}).get("id") == device_id for c in current
     ):
-        info("canaux : déjà configurés (2 canaux sur le capteur de démo).")
+        info(f"canaux : déjà configurés ({len(SETUP_CHANNELS)} canaux sur le capteur de démo).")
         return
-    status, body = http("GET", "/api/v1/muscles/?search=" + MUSCLE_CODE, token=athlete_token)
-    expect(status, body, "catalogue des muscles")
-    muscle = next((m for m in list_items(body) if m.get("code") == MUSCLE_CODE), None)
-    if muscle is None:
-        raise SeedError(
-            f"le muscle {MUSCLE_CODE!r} est absent du catalogue — "
-            "les migrations du backend ont-elles été appliquées ?"
-        )
+    muscles: dict[str, dict] = {}
+    for _channel_id, muscle_code, _side in SETUP_CHANNELS:
+        if muscle_code in muscles:
+            continue
+        status, body = http("GET", "/api/v1/muscles/?search=" + muscle_code, token=athlete_token)
+        expect(status, body, "catalogue des muscles")
+        muscle = next((m for m in list_items(body) if m.get("code") == muscle_code), None)
+        if muscle is None:
+            raise SeedError(
+                f"le muscle {muscle_code!r} est absent du catalogue — "
+                "les migrations du backend ont-elles été appliquées ?"
+            )
+        muscles[muscle_code] = muscle
     payload = {
         "channels": [
-            {"device": device_id, "channel_id": 1, "muscle": muscle["id"], "side": "left"},
-            {"device": device_id, "channel_id": 2, "muscle": muscle["id"], "side": "right"},
+            {
+                "device": device_id,
+                "channel_id": channel_id,
+                "muscle": muscles[muscle_code]["id"],
+                "side": side,
+            }
+            for channel_id, muscle_code, side in SETUP_CHANNELS
         ]
     }
     status, body = http(
         "PUT", f"/api/v1/setups/{setup_id}/channels/", token=athlete_token, body=payload
     )
     expect(status, body, "remplacement des canaux du placement")
-    info("canaux : 2 canaux posés sur le biceps brachii (gauche + droite).")
+    info(f"canaux : {len(SETUP_CHANNELS)} canaux posés sur les muscles du cyclisme (gauche + droite).")
 
 
 # --- Séances (simulateur, feature 07) --------------------------------------------------
 
-def step_simulator_sessions(athlete_token: str) -> None:
+def _purge_demo_sessions(athlete_id: str) -> int:
+    """Supprime l'ancien lot de séances démo (reconnu à sa note) ; renvoie le nombre.
+
+    Les séances simulées sont analysées : la route ``DELETE /sessions/{id}/``
+    les refuse en 409 (``has_analysis_runs`` — aucun endpoint ne supprime un run
+    d'analyse). Le nettoyage passe donc par ``manage.py shell`` (dev uniquement,
+    comme la vérification des e-mails), avec la même sémantique que la
+    suppression API : runs d'analyse d'abord (leurs résultats suivent en
+    CASCADE), signaux bruts du store, séances en cascade, puis défige du
+    placement si plus AUCUNE séance ne le référence.
+    """
+    code = (
+        "from apps.analytics.models import AnalysisRun\n"
+        "from apps.sessions.models import Session\n"
+        "from apps.setups.models import SensorSetup\n"
+        "from core.storage import get_raw_store\n"
+        f"athlete_id = {athlete_id!r}\n"
+        f"notes = {SIM_SESSION_NOTES!r}\n"
+        "sessions = list(Session.objects.filter(athlete_id=athlete_id, notes=notes))\n"
+        "if sessions:\n"
+        "    pks = [s.pk for s in sessions]\n"
+        "    AnalysisRun.objects.filter(session_id__in=pks).delete()\n"
+        "    store = get_raw_store()\n"
+        "    for pk in pks:\n"
+        "        store.delete(str(pk))\n"
+        "    setup_pks = {s.setup_id for s in sessions if s.setup_id}\n"
+        "    Session.objects.filter(athlete_id=athlete_id, notes=notes).delete()\n"
+        "    for setup_pk in setup_pks:\n"
+        "        if not Session.objects.filter(setup_id=setup_pk).exists():\n"
+        "            SensorSetup.objects.filter(pk=setup_pk, used_at__isnull=False).update(used_at=None)\n"
+        "print('purge ' + str(len(sessions)))\n"
+        "else:\n"
+        "    print('purge 0')\n"
+    )
+    try:
+        out = django_shell(code)
+    except SeedError as exc:
+        die(str(exc))
+    lines = [line.strip() for line in out.splitlines() if line.startswith("purge ")]
+    return int(lines[-1].split()[1]) if lines else 0
+
+
+def step_simulator_sessions(athlete_token: str, athlete_id: str, setup_id: str) -> None:
     """Séances de démonstration via la route dev-only du backend (feature 07).
 
     ``POST /api/v1/sessions/simulate/`` génère des séances démo terminées ET
     analysées pour le profil sportif du compte appelant, rejouées sur le VRAI
-    pipeline d'acquisition/analyse (mêmes services que la production). La route
-    n'existe que quand ``DEBUG`` est vrai : une 404 signale un backend à mettre
-    à jour (route absente) ou non lancé en mode dev.
+    pipeline d'acquisition/analyse (mêmes services que la production), avec le
+    placement de démo et rotation des exercices de cyclisme. La route n'existe
+    que quand ``DEBUG`` est vrai : une 404 signale un backend à mettre à jour
+    (route absente) ou non lancé en mode dev.
+
+    Idempotence : l'ancien lot (reconnu à sa note) est supprimé AVANT la
+    nouvelle génération — relancer remplace le lot de démo, ne l'ajoute pas.
 
     Le pipeline tourne SYNCHRONEMENT dans la requête (~6 s par séance en local) :
-    le timeout HTTP doit couvrir les 10 séances, d'où la valeur allongée.
+    le timeout HTTP doit couvrir les 14 séances, d'où la valeur allongée.
     """
+    purged = _purge_demo_sessions(athlete_id)
+    if purged:
+        info(f"séances démo précédentes : {purged} supprimées (lot remplacé).")
     status, body = http(
         "POST",
         "/api/v1/sessions/simulate/",
         token=athlete_token,
-        body={"count": 10, "span_days": 90},
+        body={
+            "count": SIM_SESSION_COUNT,
+            "span_days": SIM_SESSION_SPAN_DAYS,
+            "setup_id": setup_id,
+            "exercise_names": SIM_EXERCISE_NAMES,
+            "notes": SIM_SESSION_NOTES,
+        },
         timeout=600,
     )
     if status == 404:
@@ -511,8 +612,8 @@ def main() -> None:
     ensure_grant(athlete_token, coach_token, athlete_id, coach_profile)
 
     device = ensure_device(athlete_token)
-    ensure_setup(athlete_token, athlete_id, device)
-    step_simulator_sessions(athlete_token)
+    setup = ensure_setup(athlete_token, athlete_id, device)
+    step_simulator_sessions(athlete_token, athlete_id, str(setup["id"]))
 
     print(
         f"""
