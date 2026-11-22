@@ -175,7 +175,14 @@ export const queryKeys = {
   },
   dashboard: {
     all: ['dashboard'] as const,
-    /** Séances de l'athlète consulté (≤ 50, une seule page) ; `null` = aucun profil visible. */
+    /**
+     * Synthèse de l'athlète consulté (`GET /athletes/{id}/summary/?period=&metric=`) ;
+     * `null` = aucun profil visible (requête désactivée). Le bloc `sessions` est
+     * indépendant de `period`/`metric`, seul le bloc `trend` varie avec.
+     */
+    summary: (athleteId: string | null, period: string, metric: string) =>
+      [...queryKeys.dashboard.all, 'summary', athleteId ?? 'none', period, metric] as const,
+    /** Dernières séances de l'athlète consulté (liste compacte, une seule page). */
     sessions: (athleteId: string | null) =>
       [...queryKeys.dashboard.all, 'sessions', athleteId ?? 'none'] as const,
   },

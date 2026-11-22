@@ -15,6 +15,8 @@
  *   secondes via `sample_rates[data_type]` (`null` si la fréquence est inconnue).
  */
 
+import type { operations } from '@/api/schema'
+
 import { ALL_METRICS, CHANNEL_METRICS } from './metrics'
 import type {
   AnalysisLabels,
@@ -23,12 +25,16 @@ import type {
   AnalyticsResult,
   AllMetricId,
   ChannelMetrics,
+  MetricId,
   MetricValue,
   Provenance,
   QualityAlert,
   QualityStream,
   SessionAnalytics,
 } from './types'
+
+/** Id backend de l'indicateur demandé par `GET /athletes/{id}/summary/?metric=`. */
+type SummaryMetricParam = NonNullable<operations['athletes_summary']['parameters']['query']>['metric']
 
 /**
  * Ids de métriques backend → identifiants stables d'affichage (les autres sont
@@ -45,6 +51,16 @@ export const METRIC_ID_BY_BACKEND: Record<string, AllMetricId> = {
   zero_crossing_rate: 'zero_crossing',
   waveform_length: 'waveform_length',
 }
+
+/**
+ * Inverse de `METRIC_ID_BY_BACKEND` (id d'affichage → id backend) : le tableau
+ * de bord (F13) demande la tendance de l'indicateur choisi via cet identifiant.
+ * Dérivé de la même table — jamais dupliqué (le cast est sûr : les 8 entrées
+ * couvrent exactement les ids d'affichage des canaux, injectifs par id backend).
+ */
+export const BACKEND_METRIC_ID_BY_ID: Record<MetricId, SummaryMetricParam> = Object.fromEntries(
+  Object.entries(METRIC_ID_BY_BACKEND).map(([backendId, displayId]) => [displayId, backendId]),
+) as Record<MetricId, SummaryMetricParam>
 
 /** Features d'amplitude normalisées EN PLACE par le moteur quand la calibration s'applique. */
 const NORMALIZABLE_METRICS: ReadonlySet<AllMetricId> = new Set(['rms', 'mav', 'iemg', 'peak'])

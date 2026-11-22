@@ -1,10 +1,20 @@
 import { api, ApiError, toApiError } from '@/api/client'
-import type { components } from '@/api/schema'
+import type { components, operations } from '@/api/schema'
 
 type AthleteProfile = components['schemas']['AthleteProfile']
 type AthleteProfileRequest = components['schemas']['AthleteProfileRequest']
 type PatchedAthleteProfileRequest = components['schemas']['PatchedAthleteProfileRequest']
 type PaginatedAthleteProfileList = components['schemas']['PaginatedAthleteProfileList']
+type AthleteSummary = components['schemas']['AthleteSummary']
+
+/** Fenêtre glissante de la tendance (valeurs backend : `week` / `month` / `quarter`). */
+export type AthleteSummaryPeriod = NonNullable<
+  operations['athletes_summary']['parameters']['query']
+>['period']
+/** Indicateur de la tendance, id backend (`rms`, `mean_freq`, …). */
+export type AthleteSummaryMetric = NonNullable<
+  operations['athletes_summary']['parameters']['query']
+>['metric']
 
 /** Filtres de la liste (paramètres du backend). */
 export interface AthletesQuery {
@@ -50,6 +60,25 @@ export function getAthlete(id: string): Promise<AthleteProfile> {
   return call(() => api.GET('/api/v1/athletes/{id}/', { params: { path: { id } } }))
 }
 
+/**
+ * Synthèse du tableau de bord (`GET /athletes/{id}/summary/`) : agrégations
+ * calculées côté serveur — compteurs des fenêtres glissantes 7/30/90 jours,
+ * durée cumulée, dernière séance, séances à examiner et tendance par séance
+ * terminée de la fenêtre pour l'indicateur demandé. `period` / `metric`
+ * optionnels (défauts backend : `month` / `rms`) ; valeur inconnue : 400
+ * `validation_error`. Profil non visible : 404 (l'existence n'est pas révélée).
+ */
+export function getAthleteSummary(
+  athleteId: string,
+  params: { period?: AthleteSummaryPeriod; metric?: AthleteSummaryMetric } = {},
+): Promise<AthleteSummary> {
+  return call(() =>
+    api.GET('/api/v1/athletes/{athlete_pk}/summary/', {
+      params: { path: { athlete_pk: athleteId }, query: params },
+    }),
+  )
+}
+
 /** Crée le propre profil sportif (un par utilisateur). */
 export function createAthlete(input: AthleteProfileRequest): Promise<AthleteProfile> {
   return call(() => api.POST('/api/v1/athletes/', { body: input }))
@@ -71,4 +100,9 @@ export function findOwnProfile(athletes: readonly AthleteProfile[]): AthleteProf
   return athletes.find((athlete) => athlete.email !== null)
 }
 
-export type { AthleteProfile, AthleteProfileRequest, PatchedAthleteProfileRequest }
+export type {
+  AthleteProfile,
+  AthleteProfileRequest,
+  AthleteSummary,
+  PatchedAthleteProfileRequest,
+}
