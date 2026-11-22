@@ -349,6 +349,8 @@ export const fr = {
         attention: 'À examiner',
         noSessions: 'Aucune séance',
         error: 'Données indisponibles',
+        activeMuscles: 'Groupes musculaires actifs',
+        topZone: 'Zone la plus sollicitée',
       },
       recent: {
         title: 'Dernières séances',
@@ -405,6 +407,31 @@ export const fr = {
         legendLow: 'Faible',
         legendHigh: 'Intense',
         noData: 'Pas encore d’activité musculaire mesurée',
+      },
+      muscleActivity: {
+        title: 'Activité musculaire',
+        description: 'Moyenne par groupe sur les 30 derniers jours (µV)',
+        sessions_one: '{{count}} séance',
+        sessions_other: '{{count}} séances',
+        trendUp: 'en hausse sur la période',
+        trendDown: 'en baisse sur la période',
+        trendFlat: 'stable sur la période',
+        emptyTitle: 'Pas encore d’activité musculaire',
+        emptyMessage:
+          'Terminez une séance avec un placement déclaré pour voir l’activité par groupe.',
+      },
+      balance: {
+        title: 'Équilibre gauche / droite',
+        description: 'Comparaison des amplitudes par muscle sur les 30 derniers jours',
+        left: 'Gauche',
+        right: 'Droite',
+        asymmetry: '{{pct}} % d’écart G/D',
+        balanced: 'équilibré',
+        watch: 'à surveiller',
+        high: 'écart marqué',
+        emptyTitle: 'Pas encore de données d’équilibre',
+        emptyMessage:
+          'Un placement déclaré sur les deux côtés est nécessaire pour comparer gauche et droite.',
       },
     },
     // Paramètres du compte et activation du module PC (F06).
