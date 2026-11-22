@@ -1283,6 +1283,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sessions/simulate/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description DEV-ONLY : génère ``count`` séances démo terminées ET analysées pour le profil sportif du compte appelant, horodatées sur les ``span_days`` derniers jours. Existe uniquement quand ``settings.DEBUG`` est vrai (404 sinon). */
+        post: operations["sessions_simulate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/setups/": {
         parameters: {
             query?: never;
@@ -3472,6 +3489,32 @@ export interface components {
             /** Format: uuid */
             readonly session_id: string;
             readonly streams: components["schemas"]["SessionSignalStream"][];
+        };
+        /** @description Une séance générée par la route simulate (réponse 201). */
+        SessionSimulateItem: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            created_at: string;
+            status: string;
+        };
+        /**
+         * @description Corps de ``POST /api/v1/sessions/simulate/`` (dev-only).
+         *
+         *     - ``count`` : nombre de séances terminées ET analysées à générer pour le
+         *       profil sportif du compte appelant (1–20, défaut 8) ;
+         *     - ``span_days`` : fenêtre sur laquelle sont répartis les horodatages passés
+         *       des séances, ``[now - span_days jours, now - 1 h]`` (1–365, défaut 90).
+         */
+        SessionSimulateRequest: {
+            /** @default 8 */
+            count: number;
+            /** @default 90 */
+            span_days: number;
+        };
+        /** @description Réponse de ``POST /api/v1/sessions/simulate/`` (201). */
+        SessionSimulateResponse: {
+            sessions: components["schemas"]["SessionSimulateItem"][];
         };
         /**
          * @description * `created` - Créée
@@ -10200,6 +10243,85 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SessionDetail"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    sessions_simulate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SessionSimulateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["SessionSimulateRequest"];
+                "multipart/form-data": components["schemas"]["SessionSimulateRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionSimulateResponse"];
                 };
             };
             /** @description Erreur de validation. */
