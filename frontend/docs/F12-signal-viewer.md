@@ -21,7 +21,7 @@ Signal en direct (c'est le rôle du module PC), comparaison de séances (F14).
 - **Canaux empilés** (un graphique par muscle/canal, axes temps synchronisés, curseur commun) ; EMG et IMU dans des panneaux distincts alignés dans le temps.
 - **Aperçu global** (minimap) de toute la séance avec sélection de la plage ; zoom par glisser, molette/pincement, déplacement, double clic pour réinitialiser.
 - **Couches** activables : signal filtré, enveloppe, RMS glissant ; (signal « brut » seulement si le backend l'expose décimé).
-- **Phases d'activation** en bandes translucides ; **répétitions détectées** en marqueurs numérotés ; **annotations** (`rep_start`, `rep_end`, `note`, `set_*`, `sync_pulse`) en marqueurs ; plages `artifact` hachurées.
+- **Phases d'activation** en bandes translucides ; **répétitions détectées** en marqueurs numérotés ; **annotations** (`rep_start`, `rep_end`, `note`, `set_*`, `sync_pulse`, `artifact`) en marqueurs point — le backend ne fournit que `offset_ms` (pas de durée) : les plages hachurées prévues à l'origine pour `artifact` sont impossibles, voir « À corriger côté backend ».
 - **Superposer des canaux** (option de normalisation de l'axe avec avertissement sur ce que cela implique).
 - **Infobulle/curseur** : valeur par canal, unités, temps relatif à la séance.
 - **Indicateur de résolution** (« affichage décimé : min/max par pixel »).
@@ -78,3 +78,7 @@ pas un blocage : le harnais loggue ces avertissements sans faire échouer la sui
 ## Critères d'acceptation
 - Le graphique d'une séance simulée s'affiche en moins de 2 s, le zoom est fluide, répétitions et phases d'activation sont visibles.
 - `make check` passe.
+
+## À corriger côté backend
+
+- **Annotations `artifact`** : le modèle `SessionAnnotation` ne porte que `offset_ms`, pas de durée → seul un marqueur point est possible ; les plages hachurées prévues ici sont impossibles tant que le backend n'expose pas une durée (ex. champ `duration_ms`) sur l'annotation.
