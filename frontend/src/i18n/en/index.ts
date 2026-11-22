@@ -336,6 +336,28 @@ export const en: { translation: Translation } = {
     appDashboard: {
       title: 'Dashboard',
       welcome: 'Hello, {{name}}',
+      stats: {
+        sessionsLast7Days: 'Sessions · last 7 days',
+        sessionsLast30Days: 'Sessions · last 30 days',
+        totalDuration: 'Total duration',
+        lastSession: 'Last session',
+        attention: 'To review',
+        noSessions: 'No sessions',
+        error: 'Data unavailable',
+      },
+      recent: {
+        title: 'Recent sessions',
+        viewAll: 'View all',
+        emptyTitle: 'No sessions yet',
+        emptyMessage: 'Create your first session to follow your activity here.',
+        emptyAction: 'Create a session',
+      },
+      attention: {
+        title: 'To review',
+        failedReason: 'Failed session',
+        warningsCount_one: '{{count}} warning',
+        warningsCount_other: '{{count}} warnings',
+      },
       placeholderTitle: 'Welcome to your space',
       placeholderMessage:
         'The dashboard content arrives in a next step. In the meantime, explore the navigation.',

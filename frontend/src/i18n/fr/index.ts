@@ -341,6 +341,28 @@ export const fr = {
     appDashboard: {
       title: 'Tableau de bord',
       welcome: 'Bonjour, {{name}}',
+      stats: {
+        sessionsLast7Days: 'Séances · 7 derniers jours',
+        sessionsLast30Days: 'Séances · 30 derniers jours',
+        totalDuration: 'Durée cumulée',
+        lastSession: 'Dernière séance',
+        attention: 'À examiner',
+        noSessions: 'Aucune séance',
+        error: 'Données indisponibles',
+      },
+      recent: {
+        title: 'Dernières séances',
+        viewAll: 'Tout voir',
+        emptyTitle: 'Aucune séance pour le moment',
+        emptyMessage: 'Créez votre première séance pour suivre votre activité ici.',
+        emptyAction: 'Créer une séance',
+      },
+      attention: {
+        title: 'À examiner',
+        failedReason: 'Séance en échec',
+        warningsCount_one: '{{count}} avertissement',
+        warningsCount_other: '{{count}} avertissements',
+      },
       placeholderTitle: 'Bienvenue dans votre espace',
       placeholderMessage:
         'Le contenu du tableau de bord arrive dans une prochaine étape. En attendant, explorez la navigation.',

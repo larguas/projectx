@@ -24,6 +24,8 @@ interface StatCardProps extends React.ComponentProps<'div'> {
   precision?: number
   /** Unité affichée après la valeur (« min », « W », « % MVC »…). */
   unit?: string
+  /** Ligne secondaire sous la valeur (ex. exercice de la dernière séance). */
+  sub?: string
   /** Variation pré-formatée (« +12 % vs semaine dernière »). */
   delta?: string
   /** Direction de la variation (flèche) ; défaut : aucune flèche. */
@@ -98,6 +100,7 @@ function StatCard({
   value,
   precision,
   unit,
+  sub,
   delta,
   deltaTrend,
   deltaTone = 'neutral',
@@ -131,6 +134,7 @@ function StatCard({
             <span className="ml-1.5 text-subheading font-normal text-muted-foreground">{unit}</span>
           ) : null}
         </p>
+        {sub ? <p className="-mt-1 truncate text-sm text-muted-foreground">{sub}</p> : null}
         {delta && TrendIcon ? (
           <p
             className={cn('inline-flex items-center gap-1.5 text-sm', TREND_TONE_CLASS[deltaTone])}
