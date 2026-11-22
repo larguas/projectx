@@ -5,6 +5,7 @@ from datetime import timedelta
 import pytest
 from django.core import mail, signing
 from django.utils import timezone
+from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.accounts.models import User
 from apps.accounts.tests.factories import UserFactory
@@ -40,8 +41,27 @@ class TestRegister:
         assert data["timezone"] == "UTC"
         assert "password" not in data
 
+        # La paire de jetons est renvoyée à plat, aux côtés du profil.
+        assert isinstance(data["access"], str) and data["access"]
+        assert isinstance(data["refresh"], str) and data["refresh"]
+
         user = User.objects.get(email="new.user@example.com")
+        assert data["id"] == str(user.id)
         assert user.check_password(VALID_PASSWORD)
+
+    def test_register_returns_usable_token_pair(self, client):
+        response = post_json(
+            client, REGISTER_URL, {"email": "pair@example.com", "password": VALID_PASSWORD}
+        )
+        assert response.status_code == 201, response.data
+        data = response.json()
+        # L'access token est un JWT valide accepté par l'API.
+        me = client.get("/api/v1/users/me/", HTTP_AUTHORIZATION=f"Bearer {data['access']}")
+        assert me.status_code == 200, me.data
+        assert me.json()["email"] == "pair@example.com"
+        # Le refresh token est décodable et produit un access token.
+        refresh = RefreshToken(data["refresh"])
+        assert str(refresh.access_token)
 
     def test_register_sends_verification_email(self, client):
         post_json(client, REGISTER_URL, {"email": "mail@example.com", "password": VALID_PASSWORD})

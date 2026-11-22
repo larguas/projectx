@@ -53,6 +53,20 @@ class UserSerializer(serializers.ModelSerializer):
         read_only_fields = ("id", "email", "is_active", "date_joined", "email_verified_at")
 
 
+class RegisterResponseSerializer(UserSerializer):
+    """Inscription : profil utilisateur + paire JWT (``access`` + ``refresh``).
+
+    Forme aplatie (pas d'imbrication) : les champs du profil restent à la
+    racine, compatibles avec les consommateurs existants.
+    """
+
+    access = serializers.CharField()
+    refresh = serializers.CharField()
+
+    class Meta(UserSerializer.Meta):
+        fields = UserSerializer.Meta.fields + ("access", "refresh")
+
+
 class UserSearchResultSerializer(serializers.ModelSerializer):
     """Résultat de recherche d'utilisateur (invitations, feature 03).
 
