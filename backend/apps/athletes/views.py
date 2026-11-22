@@ -7,7 +7,11 @@
   l'utilisateur connecté (pas à l'inscription) ;
 - ``GET/PATCH /api/v1/athletes/{id}/`` : détail visible selon
   ``core.access.can_see_athlete`` (404 sinon — l'existence n'est pas révélée),
-  mise à jour réservée au propriétaire.
+  mise à jour réservée au propriétaire ;
+- ``GET /api/v1/athletes/{id}/summary/?period=&metric=`` (F13) : synthèse du
+  tableau de bord — compteurs de fenêtres glissantes, durée cumulée, séances à
+  examiner et tendance par séance, sémantique identique à l'agrégation frontend
+  (``aggregate.ts``), calculée côté serveur.
 
 Audit : toute lecture par un non-propriétaire (coach ou membre d'équipe)
 émet un événement (``athlete.viewed`` / ``athlete.listed``) via
@@ -15,7 +19,7 @@ Audit : toute lecture par un non-propriétaire (coach ou membre d'équipe)
 compteurs, aucune donnée personnelle.
 """
 
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiParameter, OpenApiTypes, extend_schema
 from rest_framework import exceptions, generics, permissions, status
 from rest_framework.response import Response
 
@@ -116,4 +120,88 @@ class AthleteDetailView(generics.RetrieveUpdateAPIView):
         except services.AthletesServiceError as exc:
             return _service_error(exc)
         output = serializers.AthleteProfileSerializer(profile, context={"request": request})
+        return Response(output.data)
+
+
+class AthleteSummaryView(generics.GenericAPIView):
+    """Synthèse du tableau de bord d'un sportif (F13).
+
+    Lecture seule : compteurs des fenêtres glissantes 7/30/90 jours, durée
+    cumulée, dernière séance, séances à examiner (échouées ou avec
+    avertissements) et tendance par séance sur la fenêtre demandée — même
+    sémantique que l'agrégation frontend (``aggregate.ts``), calculée côté
+    serveur. ``period`` : week (7 j) / month (30 j, défaut) / quarter (90 j) ;
+    ``metric`` : un des indicateurs d'analyse (défaut ``rms``) — valeur
+    inconnue : 400 au format d'erreur unique.
+
+    Visibilité selon ``core.access.can_see_athlete`` (404 sinon — l'existence
+    n'est pas révélée) ; une lecture par un non-propriétaire émet un événement
+    d'audit (``athlete.viewed``), comme le détail du profil.
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+    serializer_class = serializers.AthleteSummarySerializer
+    http_method_names = ["get"]
+
+    @extend_schema(
+        operation_id="athletes_summary",
+        summary="Synthèse du tableau de bord d'un sportif (F13).",
+        description=(
+            "Agrégations calculées côté serveur, sémantique identique à l'agrégation "
+            "frontend : compteurs des fenêtres glissantes 7/30/90 jours, durée cumulée, "
+            "dernière séance, séances à examiner (échouées ou avec avertissements) et "
+            "tendance par séance terminée de la fenêtre (moyenne des canaux du run "
+            "courant pour l'indicateur demandé ; les séances sans valeur calculable "
+            "n'apparaissent pas)."
+        ),
+        parameters=[
+            OpenApiParameter(
+                "period",
+                OpenApiTypes.STR,
+                required=False,
+                enum=list(services.DASHBOARD_PERIODS),
+                description="Fenêtre glissante : week (7 j), month (30 j) ou quarter (90 j). Défaut : month.",
+            ),
+            OpenApiParameter(
+                "metric",
+                OpenApiTypes.STR,
+                required=False,
+                enum=list(services.DASHBOARD_METRICS),
+                description="Indicateur de la tendance (mêmes identifiants que les résultats d'analyse). Défaut : rms.",
+            ),
+        ],
+        responses={status.HTTP_200_OK: serializers.AthleteSummarySerializer},
+    )
+    def get(self, request, *args, **kwargs):
+        from apps.athletes.models import AthleteProfile
+
+        profile = AthleteProfile.objects.filter(pk=kwargs["athlete_pk"]).first()
+        if profile is None or not access.can_see_athlete(request.user, profile):
+            raise exceptions.NotFound("Profil introuvable.")
+        if profile.user_id != request.user.pk:
+            record_event(request.user, "athlete.viewed", profile, athlete=profile, request=request)
+
+        period = request.query_params.get("period") or "month"
+        metric = request.query_params.get("metric") or "rms"
+        if period not in services.DASHBOARD_PERIODS:
+            return error_response(
+                status.HTTP_400_BAD_REQUEST,
+                code="validation_error",
+                message=(
+                    f"Période invalide : {period!r}. "
+                    f"Valeurs autorisées : {', '.join(services.DASHBOARD_PERIODS)}."
+                ),
+            )
+        if metric not in services.DASHBOARD_METRICS:
+            return error_response(
+                status.HTTP_400_BAD_REQUEST,
+                code="validation_error",
+                message=(
+                    f"Indicateur inconnu : {metric!r}. "
+                    f"Valeurs autorisées : {', '.join(services.DASHBOARD_METRICS)}."
+                ),
+            )
+
+        data = services.get_dashboard_summary(profile, services.DASHBOARD_PERIODS[period], metric)
+        output = self.get_serializer(data)
         return Response(output.data)

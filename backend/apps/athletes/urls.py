@@ -15,6 +15,12 @@ from apps.setups import views as setups_views
 urlpatterns = [
     path("", views.AthleteListView.as_view(), name="athletes_list"),
     path("<uuid:pk>/", views.AthleteDetailView.as_view(), name="athletes_detail"),
+    # Feature 13 : synthèse du tableau de bord (vue de l'app ``athletes``).
+    path(
+        "<uuid:athlete_pk>/summary/",
+        views.AthleteSummaryView.as_view(),
+        name="athletes_summary",
+    ),
     path(
         "<uuid:athlete_pk>/setups/current/",
         setups_views.AthleteCurrentSetupsView.as_view(),

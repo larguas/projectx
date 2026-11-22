@@ -1033,6 +1033,95 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/athletes/{athlete_pk}/summary/:
+    get:
+      operationId: athletes_summary
+      description: 'Agrégations calculées côté serveur, sémantique identique à l''agrégation
+        frontend : compteurs des fenêtres glissantes 7/30/90 jours, durée cumulée,
+        dernière séance, séances à examiner (échouées ou avec avertissements) et tendance
+        par séance terminée de la fenêtre (moyenne des canaux du run courant pour
+        l''indicateur demandé ; les séances sans valeur calculable n''apparaissent
+        pas).'
+      summary: Synthèse du tableau de bord d'un sportif (F13).
+      parameters:
+      - in: path
+        name: athlete_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: metric
+        schema:
+          type: string
+          enum:
+          - iemg
+          - mav
+          - mean_freq
+          - median_freq
+          - peak
+          - rms
+          - waveform_length
+          - zero_crossing_rate
+        description: 'Indicateur de la tendance (mêmes identifiants que les résultats
+          d''analyse). Défaut : rms.'
+      - in: query
+        name: period
+        schema:
+          type: string
+          enum:
+          - month
+          - quarter
+          - week
+        description: 'Fenêtre glissante : week (7 j), month (30 j) ou quarter (90
+          j). Défaut : month.'
+      tags:
+      - athletes
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AthleteSummary'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v1/athletes/{id}/:
     get:
       operationId: athletes_retrieve
@@ -7829,6 +7918,109 @@ components:
       required:
       - id
       - sport
+    AthleteSummary:
+      type: object
+      description: |-
+        Réponse de ``GET /api/v1/athletes/{id}/summary/`` (F13).
+
+        Agrégations calculées côté serveur, sémantique identique à l'agrégation
+        frontend (``aggregate.ts``) : compteurs 7/30/90 jours, durée cumulée,
+        dernière séance, séances à examiner et tendance par séance sur la fenêtre.
+      properties:
+        athlete:
+          $ref: '#/components/schemas/SessionsAthleteReference'
+        sessions:
+          $ref: '#/components/schemas/AthleteSummarySessions'
+        trend:
+          $ref: '#/components/schemas/AthleteSummaryTrend'
+      required:
+      - athlete
+      - sessions
+      - trend
+    AthleteSummarySessions:
+      type: object
+      description: |-
+        Bloc ``sessions`` : compteurs de fenêtres glissantes + séances à examiner.
+
+        ``total_duration_s`` est ``null`` si aucune séance n'est mesurable (début ET
+        fin présents, durée ≥ 0) ; ``last_session`` et chaque ligne de ``attention``
+        utilisent EXACTEMENT le sérialiseur des lignes de liste des séances
+        (``GET /api/v1/sessions/``).
+      properties:
+        count_7d:
+          type: integer
+        count_30d:
+          type: integer
+        count_90d:
+          type: integer
+        total_duration_s:
+          type: number
+          format: double
+          nullable: true
+        last_session:
+          allOf:
+          - $ref: '#/components/schemas/SessionList'
+          nullable: true
+        attention_count:
+          type: integer
+        completed_count:
+          type: integer
+        attention:
+          type: array
+          items:
+            $ref: '#/components/schemas/SessionList'
+      required:
+      - attention
+      - attention_count
+      - completed_count
+      - count_30d
+      - count_7d
+      - count_90d
+      - last_session
+      - total_duration_s
+    AthleteSummaryTrend:
+      type: object
+      description: |-
+        Bloc ``trend`` : un point par séance analysée de la fenêtre + réserves.
+
+        Les séances sans run réussi ou sans valeur pour l'indicateur n'apparaissent
+        pas (pas de point à 0 ni null) ; ``caveats`` est l'union dédoublonnée des
+        réserves backend des runs courants (conditions de comparabilité).
+      properties:
+        period_days:
+          type: integer
+        metric:
+          type: string
+        points:
+          type: array
+          items:
+            $ref: '#/components/schemas/AthleteSummaryTrendPoint'
+        caveats:
+          type: array
+          items:
+            type: string
+      required:
+      - caveats
+      - metric
+      - period_days
+      - points
+    AthleteSummaryTrendPoint:
+      type: object
+      description: 'Un point de tendance : séance terminée avec une valeur calculable.'
+      properties:
+        session_id:
+          type: string
+          format: uuid
+        date:
+          type: string
+          format: date-time
+        value:
+          type: number
+          format: double
+      required:
+      - date
+      - session_id
+      - value
     BlankEnum:
       enum:
       - ''
