@@ -209,7 +209,9 @@ class SessionSignalsView(generics.GenericAPIView):
                 "max_points", OpenApiTypes.INT, description="Nombre de buckets (plafonné)."
             ),
         ],
-        responses={status.HTTP_200_OK: OpenApiTypes.OBJECT},
+        # Réponse typée (correction 22) : le dict du service a exactement cette
+        # forme — le client généré frontend ne doit plus la lire non typée.
+        responses={status.HTTP_200_OK: serializers.SessionSignalsSerializer},
     )
     def get(self, request, *args, **kwargs):
         try:

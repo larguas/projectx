@@ -123,3 +123,45 @@ class ReprocessReportSerializer(serializers.Serializer):
     succeeded = serializers.IntegerField()
     failed = serializers.IntegerField()
     batch_size = serializers.IntegerField()
+
+
+class SessionSignalChannelSerializer(serializers.Serializer):
+    """Un canal décimé : enveloppe min/max par bucket (doc 09 — visualisation).
+
+    ``channel`` est le numéro de canal de séance (``null`` pour une ligne non
+    mappée, ex. flux IMU) ; ``start_s``/``end_s`` sont bornes en secondes
+    (``null`` si la plage filtrée est vide) ; ``min``/``max`` peuvent porter
+    ``null`` sur un point non fini — jamais de ``NaN`` en sortie API
+    (cf. ``pipeline_adapter._finite_list``).
+    """
+
+    channel = serializers.IntegerField(allow_null=True, read_only=True)
+    label = serializers.CharField(read_only=True)
+    start_s = serializers.FloatField(allow_null=True, read_only=True)
+    end_s = serializers.FloatField(allow_null=True, read_only=True)
+    n_points = serializers.IntegerField(read_only=True)
+    times = serializers.ListField(child=serializers.FloatField(), read_only=True)
+    min = serializers.ListField(child=serializers.FloatField(allow_null=True), read_only=True)
+    max = serializers.ListField(child=serializers.FloatField(allow_null=True), read_only=True)
+
+
+class SessionSignalStreamSerializer(serializers.Serializer):
+    """Un flux consolidé (appareil + type de donnée) et ses canaux décimés."""
+
+    device_id = serializers.UUIDField(read_only=True)
+    data_type = serializers.CharField(read_only=True)
+    sample_rate = serializers.FloatField(read_only=True)
+    units = serializers.CharField(allow_null=True, read_only=True)
+    channels = SessionSignalChannelSerializer(many=True, read_only=True)
+
+
+class SessionSignalsSerializer(serializers.Serializer):
+    """Réponse de ``GET /sessions/{id}/signals/`` : les flux décimés de la séance.
+
+    Déclaré pour que le client généré frontend (openapi-typescript) reçoive une
+    réponse typée — la vue renvoie directement le dict du service
+    (``services.get_session_signals``), dont la forme est exactement celle-ci.
+    """
+
+    session_id = serializers.UUIDField(read_only=True)
+    streams = SessionSignalStreamSerializer(many=True, read_only=True)

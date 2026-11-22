@@ -5514,8 +5514,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                additionalProperties: {}
+                $ref: '#/components/schemas/SessionSignals'
           description: ''
         '400':
           description: Erreur de validation.
@@ -10673,6 +10672,117 @@ components:
       - status
       - warnings
       - workout
+    SessionSignalChannel:
+      type: object
+      description: |-
+        Un canal décimé : enveloppe min/max par bucket (doc 09 — visualisation).
+
+        ``channel`` est le numéro de canal de séance (``null`` pour une ligne non
+        mappée, ex. flux IMU) ; ``start_s``/``end_s`` sont bornes en secondes
+        (``null`` si la plage filtrée est vide) ; ``min``/``max`` peuvent porter
+        ``null`` sur un point non fini — jamais de ``NaN`` en sortie API
+        (cf. ``pipeline_adapter._finite_list``).
+      properties:
+        channel:
+          type: integer
+          readOnly: true
+          nullable: true
+        label:
+          type: string
+          readOnly: true
+        start_s:
+          type: number
+          format: double
+          readOnly: true
+          nullable: true
+        end_s:
+          type: number
+          format: double
+          readOnly: true
+          nullable: true
+        n_points:
+          type: integer
+          readOnly: true
+        times:
+          type: array
+          items:
+            type: number
+            format: double
+          readOnly: true
+        min:
+          type: array
+          items:
+            type: number
+            format: double
+            nullable: true
+          readOnly: true
+        max:
+          type: array
+          items:
+            type: number
+            format: double
+            nullable: true
+          readOnly: true
+      required:
+      - channel
+      - end_s
+      - label
+      - max
+      - min
+      - n_points
+      - start_s
+      - times
+    SessionSignalStream:
+      type: object
+      description: Un flux consolidé (appareil + type de donnée) et ses canaux décimés.
+      properties:
+        device_id:
+          type: string
+          format: uuid
+          readOnly: true
+        data_type:
+          type: string
+          readOnly: true
+        sample_rate:
+          type: number
+          format: double
+          readOnly: true
+        units:
+          type: string
+          readOnly: true
+          nullable: true
+        channels:
+          type: array
+          items:
+            $ref: '#/components/schemas/SessionSignalChannel'
+          readOnly: true
+      required:
+      - channels
+      - data_type
+      - device_id
+      - sample_rate
+      - units
+    SessionSignals:
+      type: object
+      description: |-
+        Réponse de ``GET /sessions/{id}/signals/`` : les flux décimés de la séance.
+
+        Déclaré pour que le client généré frontend (openapi-typescript) reçoive une
+        réponse typée — la vue renvoie directement le dict du service
+        (``services.get_session_signals``), dont la forme est exactement celle-ci.
+      properties:
+        session_id:
+          type: string
+          format: uuid
+          readOnly: true
+        streams:
+          type: array
+          items:
+            $ref: '#/components/schemas/SessionSignalStream'
+          readOnly: true
+      required:
+      - session_id
+      - streams
     SessionStatusEnum:
       enum:
       - created
