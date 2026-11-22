@@ -1,9 +1,9 @@
 """Tests des catalogues ``GET /api/v1/muscle-groups/`` et ``GET /api/v1/muscles/``.
 
 Les catalogues sont en lecture seule pour tout utilisateur authentifié (la
-gestion passe par l'admin + le seed). La migration de données 0003 doit avoir
-seedé la bibliothèque dans la base de tests : intégrité vérifiée ici
-(critère d'acceptation « bibliothèque seedée consultable »).
+gestion passe par l'admin + le seed). Les migrations de données 0003/0004
+doivent avoir seedé la bibliothèque dans la base de tests : intégrité vérifiée
+ici (critère d'acceptation « bibliothèque seedée consultable »).
 """
 
 from apps.accounts.tests.factories import UserFactory
@@ -12,7 +12,7 @@ from apps.exercises.models import Exercise, ExerciseMuscle, Muscle, MuscleGroup
 
 
 def _seeded(name: str) -> Exercise:
-    """Exercice global seedé par la migration 0003 (nom stable)."""
+    """Exercice global seedé par les migrations 0003/0004 (nom stable)."""
     return Exercise.objects.get(name=name, is_global=True)
 
 
@@ -89,14 +89,15 @@ class TestMuscleList:
 
 
 class TestSeedIntegrity:
-    """La migration 0003 doit avoir seedé un catalogue complet et cohérent."""
+    """Les migrations 0003/0004 doivent avoir seedé un catalogue complet et cohérent."""
 
     def test_seed_counts(self):
         assert MuscleGroup.objects.count() == 10
         assert Muscle.objects.count() == 30
-        # 15 exercices globaux seedés (les factories de test n'ont pas tourné ici).
+        # 18 exercices globaux seedés : 15 (migration 0003) + 3 cyclisme
+        # (migration 0004). Les factories de test n'ont pas tourné ici.
         global_exercises = Exercise.objects.filter(is_global=True)
-        assert global_exercises.count() == 15
+        assert global_exercises.count() == 18
 
     def test_every_muscle_belongs_to_a_seeded_group(self):
         for muscle in Muscle.objects.all():
@@ -107,13 +108,20 @@ class TestSeedIntegrity:
             assert exercise.muscle_links.count() > 0
 
     def test_seed_link_count_and_roles(self):
-        # 58 liens au total (somme des liens de la migration 0003).
-        assert ExerciseMuscle.objects.count() == 58
+        # 73 liens au total : 58 (migration 0003) + 15 (migration 0004, cyclisme).
+        assert ExerciseMuscle.objects.count() == 73
         biceps = _seeded("Bicep Curl")
         roles = {
             link.muscle.code: link.role for link in biceps.muscle_links.select_related("muscle")
         }
         assert roles == {"biceps_brachii": "primary", "forearm_flexors": "secondary"}
+
+    def test_seed_cycling_exercises(self):
+        """La migration 0004 seede les 3 exercices de cyclisme (noms stables)."""
+        for name in ("Cycling Endurance", "Cycling Sprint", "Hill Climb"):
+            exercise = _seeded(name)
+            assert exercise.movement_type == "compound"
+            assert exercise.muscle_links.count() > 0
 
     def test_seed_muscles_reference_only_seeded_groups(self):
         seeded_group_codes = set(MuscleGroup.objects.values_list("code", flat=True))
