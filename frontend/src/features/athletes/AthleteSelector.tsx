@@ -15,6 +15,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useAuth } from '@/features/authentication/useAuth'
 import { listGrants } from '@/features/sharing/grantsApi'
 import { hasWriteAccess } from '@/features/sharing/scopes'
 import { useActiveAthleteStore, validateActiveAthlete } from '@/stores/activeAthleteStore'
@@ -51,11 +52,16 @@ export function AthleteSelector() {
   const activeAthleteId = useActiveAthleteStore((s) => s.activeAthleteId)
   const setActiveAthlete = useActiveAthleteStore((s) => s.setActiveAthlete)
 
+  // Le backend refuse la liste des partages sans e-mail vérifié (403, feature 02) ;
+  // un tel utilisateur ne peut détenir aucun grant : on ne demande donc rien.
+  const { isEmailVerified } = useAuth()
+
   const { data: athletes, isPending, isError, refetch } = useAuthorizedAthletes()
   // Partages, pour le badge de niveau d'accès par athlète (requête partagée avec les écrans F07).
   const { data: grantsPage } = useQuery({
     queryKey: queryKeys.grants.list(1),
     queryFn: () => listGrants(1),
+    enabled: isEmailVerified,
   })
 
   // Athlète persisté plus autorisé (partage révoqué, autre session) : retour sur soi.

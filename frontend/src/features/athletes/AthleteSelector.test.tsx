@@ -3,6 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { useSessionStore, type SessionUser } from '@/features/authentication/sessionStore'
 import { TEST_API_ORIGIN } from '@/test/api-origin'
 import { renderWithProviders } from '@/test/render'
 import { server } from '@/test/server'
@@ -13,6 +14,22 @@ vi.stubEnv('VITE_API_BASE_URL', TEST_API_ORIGIN)
 const { AthleteSelector } = await import('./AthleteSelector')
 
 const O = TEST_API_ORIGIN
+
+/** Utilisateur connecté, e-mail vérifié (les partages sont alors lisibles). */
+const USER: SessionUser = {
+  id: '55555555-5555-4555-8555-555555555555',
+  email: 'coach@demo.local',
+  first_name: 'Coach',
+  last_name: 'Démo',
+  is_active: true,
+  date_joined: '2026-01-01T00:00:00Z',
+  email_verified_at: '2026-01-02T00:00:00Z',
+  locale: 'fr',
+  timezone: 'Europe/Paris',
+}
+
+/** Même utilisateur, e-mail non vérifié (le backend refuserait les partages). */
+const USER_UNVERIFIED: SessionUser = { ...USER, email_verified_at: null }
 
 /** Profil « soi » : `email` renseigné (marqueur de propriété côté backend). */
 const OWN = {
@@ -98,6 +115,8 @@ async function openMenu(user: ReturnType<typeof userEvent.setup>) {
 describe('sélecteur d’athlète actif (F07)', () => {
   beforeEach(() => {
     useActiveAthleteStore.setState({ activeAthleteId: null })
+    // Session connectée vérifiée par défaut : la requête de partages est autorisée.
+    useSessionStore.setState({ accessToken: 'test-access-token', user: USER })
   })
 
   it('liste uniquement les sportifs autorisés, avec le niveau d’accès de chacun', async () => {
@@ -183,5 +202,26 @@ describe('sélecteur d’athlète actif (F07)', () => {
 
     const trigger = await screen.findByRole('button', { name: TRIGGER })
     expect(trigger).toBeDisabled()
+  })
+
+  it('ne demande pas les partages sans e-mail vérifié (le backend répondrait 403)', async () => {
+    useSessionStore.setState({ user: USER_UNVERIFIED })
+    let grantsCalls = 0
+    server.use(
+      http.get(`${O}/api/v1/athletes/`, () =>
+        HttpResponse.json({ count: 1, next: null, previous: null, results: [OWN] }),
+      ),
+      http.get(`${O}/api/v1/access-grants/`, () => {
+        grantsCalls += 1
+        return HttpResponse.json({ count: 0, next: null, previous: null, results: [] })
+      }),
+    )
+    renderSelector()
+
+    // Le sélecteur fonctionne normalement sur le propre profil.
+    expect(await screen.findByRole('button', { name: /Athlète actif.*Moi/ })).toBeTruthy()
+    // Laisse le temps à une requête de partages (indûment) émise au montage d'arriver.
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(grantsCalls).toBe(0)
   })
 })
