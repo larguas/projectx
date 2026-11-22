@@ -64,7 +64,8 @@ export function RecentSessionsList({
           <h2 className="text-subheading font-semibold tracking-tight">
             {t('appDashboard.recent.title')}
           </h2>
-          <Link to="/app/sessions" className="text-sm font-medium text-primary hover:underline">
+          {/* `text-link` (et non `text-primary`) : AA en texte sur fonds sombres. */}
+          <Link to="/app/sessions" className="text-sm font-medium text-link hover:underline">
             {t('appDashboard.recent.viewAll')}
           </Link>
         </div>

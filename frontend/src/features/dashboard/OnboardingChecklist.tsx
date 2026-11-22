@@ -75,9 +75,10 @@ export function OnboardingChecklist({ signals, isPending }: OnboardingChecklistP
                 {step.done ? (
                   <span className="sr-only">{t('appDashboard.onboarding.done')}</span>
                 ) : (
+                  // `text-link` (et non `text-primary`) : AA en texte sur fonds sombres.
                   <Link
                     to={STEP_HREF[step.id]}
-                    className="shrink-0 text-sm font-medium text-primary hover:underline"
+                    className="shrink-0 text-sm font-medium text-link hover:underline"
                   >
                     {t('appDashboard.onboarding.go')}
                   </Link>
