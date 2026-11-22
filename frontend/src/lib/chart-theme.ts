@@ -91,6 +91,35 @@ export function chartAxisFontSize(theme: ChartTheme): number {
   return Math.max(10, Math.round(theme.baseFontSize * 0.75))
 }
 
+/**
+ * Dérive une couleur à alpha donné depuis une couleur résolue (hex `#rgb`/
+ * `#rrggbb` ou `rgb()/rgba()`). Couleurs illisibles → renvoyée telle quelle.
+ * (Canvas : `var(--…)` n'y fonctionne pas.)
+ */
+export function withAlpha(color: string, alpha: number): string {
+  const hex = color.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i)
+  if (hex) {
+    let h = hex[1]
+    if (h.length === 3)
+      h = h
+        .split('')
+        .map((c) => c + c)
+        .join('')
+    return `rgba(${parseInt(h.slice(0, 2), 16)}, ${parseInt(h.slice(2, 4), 16)}, ${parseInt(
+      h.slice(4, 6),
+      16,
+    )}, ${alpha})`
+  }
+  const rgb = color.match(/^rgba?\(([^)]+)\)$/)
+  if (rgb) {
+    const parts = rgb[1].split(/[\s,/]+/).filter(Boolean)
+    if (parts.length >= 3) {
+      return `rgba(${parts[0]}, ${parts[1]}, ${parts[2]}, ${alpha})`
+    }
+  }
+  return color
+}
+
 /** Police canvas pour les axes uPlot (taille + pile du token). */
 export function chartAxisFont(theme: ChartTheme): string {
   return `${chartAxisFontSize(theme)}px ${theme.font}`
