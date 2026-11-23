@@ -28,6 +28,7 @@ Comparaisons détaillées (F14), vue coach multi-sportifs (F16).
 - [x] Onboarding dérivé de l'état réel (profil, capteurs, séances), jamais d'un état local arbitraire.
 - [x] États vide très soignés (première connexion), chargement (squelettes), erreur partielle par carte.
 - [x] Captures Playwright (nouvel utilisateur vs utilisateur de démonstration).
+- [x] Phase 2 : synthèse étendue branchée — activité quotidienne (14 j), groupes/muscles avec équilibre G/D et schéma anatomique cliquable (zone ciblée filtrant la tendance), cartes statistiques enrichies (delta fenêtre précédente, zone la plus sollicitée).
 
 ## Tests
 - Rendu avec et sans données, onboarding selon l'état réel, changement d'athlète actif.

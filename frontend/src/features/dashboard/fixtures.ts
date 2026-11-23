@@ -25,6 +25,16 @@ export function daysAgo(days: number): string {
   return new Date(Date.now() - days * 86_400_000).toISOString()
 }
 
+/** Date seule ('YYYY-MM-DD') à `days` jours avant « maintenant ». */
+export function dateOnly(days: number): string {
+  return daysAgo(days).slice(0, 10)
+}
+
+/** Les 14 dates UTC du bloc `daily_activity` (de l'ancienne à la récente). */
+export function last14Dates(): string[] {
+  return Array.from({ length: 14 }, (_, i) => dateOnly(13 - i))
+}
+
 /** Ligne de liste avec valeurs connues : terminée, exercice déclaré, 42 min. */
 export function sessionRow(overrides: Partial<SessionListRow> = {}): SessionListRow {
   const startedAt = daysAgo(2)
@@ -55,7 +65,9 @@ export function sessionRow(overrides: Partial<SessionListRow> = {}): SessionList
 
 /**
  * Synthèse du tableau de bord (`GET /athletes/{id}/summary/`) : valeurs vides
- * par défaut (compte sans séance), à enrichir via `overrides`.
+ * par défaut (compte sans séance), à enrichir via `overrides`. Les nouveaux
+ * blocs conservent leur forme backend réelle : 14 jours à zéro et agrégats
+ * muscles vides.
  */
 export function athleteSummary(overrides: Partial<AthleteSummary> = {}): AthleteSummary {
   return {
@@ -69,8 +81,172 @@ export function athleteSummary(overrides: Partial<AthleteSummary> = {}): Athlete
       attention_count: 0,
       completed_count: 0,
       attention: [],
+      previous_7d_count: 0,
+      previous_30d_count: 0,
     },
-    trend: { period_days: 30, metric: 'rms', points: [], caveats: [] },
+    daily_activity: {
+      days: last14Dates().map((date) => ({ date, session_count: 0, duration_s: 0 })),
+    },
+    trend: { period_days: 30, metric: 'rms', points: [], caveats: [], zone: null },
+    muscles: { period_days: 30, metric: 'rms', groups: [], muscles: [], caveats: [] },
+    ...overrides,
+  }
+}
+
+/**
+ * Synthèse riche et variée (démo cyclisme) : 14 séances sur 90 jours, activité
+ * quotidienne sur les 14 derniers jours et bloc `muscles` à trois groupes
+ * (`thigh` / `glutes` / `calf`, triés par value décroissant) — pour les tests
+ * de page des nouvelles cartes. Les valeurs restent typées contre le schéma
+ * régénéré ; `overrides` permet d'ajuster bloc par bloc.
+ */
+export function athleteSummaryWithMuscles(overrides: Partial<AthleteSummary> = {}): AthleteSummary {
+  const base = athleteSummary()
+  return {
+    ...base,
+    sessions: {
+      ...base.sessions,
+      count_7d: 5,
+      previous_7d_count: 2,
+      count_30d: 14,
+      previous_30d_count: 6,
+      count_90d: 14,
+      total_duration_s: 14 * 55 * 60,
+      last_session: sessionRow(),
+      completed_count: 14,
+    },
+    daily_activity: {
+      days: [1, 0, 2, 0, 1, 0, 0, 3, 1, 0, 2, 0, 1, 1].map((count, index) => ({
+        date: last14Dates()[index],
+        session_count: count,
+        duration_s: count * 55 * 60,
+      })),
+    },
+    trend: {
+      period_days: 30,
+      metric: 'rms',
+      zone: null,
+      points: [
+        { session_id: SESSION_A_ID, date: daysAgo(26), value: 41 },
+        { session_id: SESSION_B_ID, date: daysAgo(23), value: 44.5 },
+        { session_id: SESSION_A_ID, date: daysAgo(19), value: 39 },
+        { session_id: SESSION_B_ID, date: daysAgo(15), value: 47 },
+        { session_id: SESSION_A_ID, date: daysAgo(11), value: 50.5 },
+        { session_id: SESSION_B_ID, date: daysAgo(8), value: 46 },
+        { session_id: SESSION_A_ID, date: daysAgo(4), value: 52 },
+        { session_id: SESSION_B_ID, date: daysAgo(1), value: 49.5 },
+      ],
+      caveats: [],
+    },
+    muscles: {
+      period_days: 30,
+      metric: 'rms',
+      groups: [
+        {
+          code: 'thigh',
+          name: 'Cuisse',
+          body_region: 'lower_limb',
+          value: 46.8,
+          session_count: 9,
+          trend: [
+            { session_id: SESSION_A_ID, date: daysAgo(28), value: 38 },
+            { session_id: SESSION_B_ID, date: daysAgo(25), value: 41.5 },
+            { session_id: SESSION_A_ID, date: daysAgo(21), value: 39 },
+            { session_id: SESSION_B_ID, date: daysAgo(17), value: 45 },
+            { session_id: SESSION_A_ID, date: daysAgo(13), value: 48.5 },
+            { session_id: SESSION_B_ID, date: daysAgo(9), value: 44 },
+            { session_id: SESSION_A_ID, date: daysAgo(6), value: 51 },
+            { session_id: SESSION_B_ID, date: daysAgo(3), value: 53.5 },
+            { session_id: SESSION_A_ID, date: daysAgo(1), value: 49 },
+          ],
+        },
+        {
+          code: 'glutes',
+          name: 'Fessiers',
+          body_region: 'trunk',
+          value: 33.4,
+          session_count: 7,
+          trend: [
+            { session_id: SESSION_A_ID, date: daysAgo(27), value: 29 },
+            { session_id: SESSION_B_ID, date: daysAgo(22), value: 31.5 },
+            { session_id: SESSION_A_ID, date: daysAgo(18), value: 30 },
+            { session_id: SESSION_B_ID, date: daysAgo(14), value: 34 },
+            { session_id: SESSION_A_ID, date: daysAgo(10), value: 35.5 },
+            { session_id: SESSION_B_ID, date: daysAgo(5), value: 33 },
+            { session_id: SESSION_A_ID, date: daysAgo(2), value: 36 },
+          ],
+        },
+        {
+          code: 'calf',
+          name: 'Mollet',
+          body_region: 'lower_limb',
+          value: 21.9,
+          session_count: 6,
+          trend: [
+            { session_id: SESSION_A_ID, date: daysAgo(26), value: 18 },
+            { session_id: SESSION_B_ID, date: daysAgo(20), value: 20.5 },
+            { session_id: SESSION_A_ID, date: daysAgo(16), value: 19 },
+            { session_id: SESSION_B_ID, date: daysAgo(12), value: 23 },
+            { session_id: SESSION_A_ID, date: daysAgo(7), value: 24.5 },
+            { session_id: SESSION_B_ID, date: daysAgo(2), value: 22 },
+          ],
+        },
+      ],
+      muscles: [
+        {
+          code: 'vastus_lateralis',
+          name: 'Vaste latéral',
+          group_code: 'thigh',
+          group_name: 'Cuisse',
+          body_region: 'lower_limb',
+          value: 47.1,
+          sides: { left: 52.3, right: 41.8 },
+          asymmetry_pct: 20.1,
+        },
+        {
+          code: 'rectus_femoris',
+          name: 'Rectus fémoral',
+          group_code: 'thigh',
+          group_name: 'Cuisse',
+          body_region: 'lower_limb',
+          value: 43.5,
+          sides: { left: 44.1, right: 42.9 },
+          asymmetry_pct: 2.7,
+        },
+        {
+          code: 'gluteus_medius',
+          name: 'Moyen fessier',
+          group_code: 'glutes',
+          group_name: 'Fessiers',
+          body_region: 'trunk',
+          value: 33.4,
+          sides: { left: 35.6, right: 31.2 },
+          asymmetry_pct: 12.4,
+        },
+        {
+          code: 'gluteus_maximus',
+          name: 'Grand fessier',
+          group_code: 'glutes',
+          group_name: 'Fessiers',
+          body_region: 'trunk',
+          value: 33.0,
+          sides: { left: null, right: 33.0 },
+          asymmetry_pct: null,
+        },
+        {
+          code: 'gastrocnemius',
+          name: 'Gastrocnémien',
+          group_code: 'calf',
+          group_name: 'Mollet',
+          body_region: 'lower_limb',
+          value: 21.9,
+          sides: { left: 24.8, right: 19.1 },
+          asymmetry_pct: 23.0,
+        },
+      ],
+      // Même réserve que les données de démo (séances sans calibration).
+      caveats: ['no_applicable_calibration'],
+    },
     ...overrides,
   }
 }

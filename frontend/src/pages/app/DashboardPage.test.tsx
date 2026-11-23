@@ -12,6 +12,7 @@ import {
   SESSION_B_ID,
   athleteProfile,
   athleteSummary,
+  athleteSummaryWithMuscles,
   daysAgo,
   paginated,
   sessionRow,
@@ -136,6 +137,8 @@ describe('DashboardPage (F13)', () => {
             count_7d: 2,
             count_30d: 2,
             count_90d: 2,
+            previous_7d_count: 0,
+            previous_30d_count: 0,
             total_duration_s: 42 * 60 * 2,
             last_session: sessionB,
             attention_count: 1,
@@ -145,6 +148,7 @@ describe('DashboardPage (F13)', () => {
           trend: {
             period_days: 30,
             metric: 'rms',
+            zone: null,
             points: [{ session_id: SESSION_A_ID, date: daysAgo(2), value: 50 }],
             caveats: ['low_signal_quality'],
           },
@@ -183,6 +187,61 @@ describe('DashboardPage (F13)', () => {
     // « À examiner » : B porte un avertissement backend.
     expect(await screen.findByText('1 avertissement')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('nouvelles cartes : statistiques enrichies, muscles et sélection de zone', async () => {
+    const summaryUrls: URL[] = []
+    server.use(
+      ...dashboardHandlers({
+        summary: athleteSummaryWithMuscles(),
+        onSummaryRequest: (url) => summaryUrls.push(url),
+      }),
+    )
+    renderDashboard()
+
+    // Cartes statistiques enrichies : groupes actifs, zone la plus sollicitée
+    // (premier groupe du backend, tri value desc) et delta 7 j (5 vs 2 → +150 %).
+    // Les libellés s'affichent avant l'arrivée des données : on attend les valeurs.
+    const activeCard = statCard('Groupes musculaires actifs')
+    expect(await within(activeCard).findByText('3')).toBeInTheDocument()
+    const topZone = statCard('Zone la plus sollicitée')
+    expect(await within(topZone).findByText('Cuisse')).toBeInTheDocument()
+    expect(within(topZone).getByText('46,8 µV')).toBeInTheDocument()
+    expect(
+      within(statCard('Séances · 7 derniers jours')).getByText('+150 % vs 7 j précédents'),
+    ).toBeInTheDocument()
+
+    // Activité quotidienne : les 14 jours de la synthèse.
+    expect(await screen.findByText('Activité quotidienne')).toBeInTheDocument()
+
+    // Activité musculaire : groupes backend triés par value (Cuisse en tête).
+    expect(await screen.findByText('Activité musculaire')).toBeInTheDocument()
+
+    // Équilibre : top 3 par asymétrie décroissante (Gastrocnémien 23, Vaste
+    // latéral 20,1, Moyen fessier 12,4) — Rectus fémoral (2,7) écarté.
+    expect(await screen.findByText('Gastrocnémien')).toBeInTheDocument()
+    expect(screen.getByText('Vaste latéral')).toBeInTheDocument()
+    expect(screen.getByText('Moyen fessier')).toBeInTheDocument()
+    expect(screen.queryByText('Rectus fémoral')).not.toBeInTheDocument()
+
+    // Réserves du bloc muscles (calibration) affichées sous schéma/équilibre.
+    expect(
+      await screen.findByText('Aucune calibration applicable : valeurs non exprimées en % MVC.'),
+    ).toBeInTheDocument()
+
+    // Sélection d'une zone sur le schéma → requête summary avec `zone` et
+    // badge de zone dans la tendance ; re-cliquer retire la cible.
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Cuisse' }))
+    expect(await screen.findByText('Zone ciblée : Cuisse')).toBeInTheDocument()
+    await waitFor(() => {
+      expect(summaryUrls.some((url) => url.searchParams.get('zone') === 'thigh')).toBe(true)
+    })
+
+    await user.click(screen.getByRole('button', { name: 'Cuisse' }))
+    await waitFor(() => {
+      expect(screen.queryByText('Zone ciblée : Cuisse')).not.toBeInTheDocument()
+    })
   })
 
   it('sans données : états vides soignés et « Créer une séance » ouvre le dialogue', async () => {
@@ -303,6 +362,7 @@ describe('DashboardPage (F13)', () => {
           trend: {
             period_days: 30,
             metric: 'rms',
+            zone: null,
             points: [{ session_id: SESSION_A_ID, date: daysAgo(2), value: 50 }],
             caveats: [],
           },
@@ -312,10 +372,10 @@ describe('DashboardPage (F13)', () => {
     )
     renderDashboard()
 
-    // Les cinq cartes et la tendance montrent leur état erreur (même requête de
-    // synthèse)…
-    expect(await screen.findAllByText('Données indisponibles')).toHaveLength(5)
-    expect(screen.getAllByText('Une erreur est survenue')).toHaveLength(1)
+    // Les sept cartes, la tendance et l'activité quotidienne montrent leur état
+    // erreur (même requête de synthèse)…
+    expect(await screen.findAllByText('Données indisponibles')).toHaveLength(7)
+    expect(screen.getAllByText('Une erreur est survenue')).toHaveLength(2)
 
     // …mais le reste de la page reste utilisable : la liste compacte est une
     // requête indépendante et se charge, comme l'onboarding et les actions.

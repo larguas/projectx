@@ -11,6 +11,7 @@
  */
 
 import { useMemo, useState, type ReactNode } from 'react'
+import { X } from 'lucide-react'
 import {
   CartesianGrid,
   Line,
@@ -25,6 +26,7 @@ import { useTranslation } from 'react-i18next'
 import { CaveatList } from '@/components/CaveatList'
 import { EmptyState } from '@/components/EmptyState'
 import { ErrorState } from '@/components/ErrorState'
+import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import {
   Select,
@@ -44,6 +46,13 @@ import type { DashboardPeriod } from './types'
 interface TrendCardProps {
   /** ID du profil consulté (`null` = compte neuf, requête désactivée). */
   athleteId: string | null
+  /** Zone ciblée (code de groupe musculaire) : la tendance ne compte alors que
+   * ses canaux (paramètre `zone` de la synthèse). */
+  zone?: string | null
+  /** Libellé backend de la zone (affiché dans le badge, si fourni). */
+  zoneLabel?: string
+  /** Retire la zone ciblée (revenir à la tendance globale). */
+  onZoneClear?: () => void
   /** Action de l'état vide (« Créer une séance »). */
   onCreateSession?: () => void
 }
@@ -81,14 +90,21 @@ function TrendSelect({
   )
 }
 
-/** Carte « Tendance » : indicateur + période choisis, réserves du backend. */
-export function TrendCard({ athleteId, onCreateSession }: TrendCardProps) {
+/** Carte « Tendance » : indicateur + période choisis, zone ciblée éventuelle,
+ * réserves du backend. */
+export function TrendCard({
+  athleteId,
+  zone = null,
+  zoneLabel,
+  onZoneClear,
+  onCreateSession,
+}: TrendCardProps) {
   const { t, i18n } = useTranslation()
   const chartTheme = useChartTheme()
 
   const [metricId, setMetricId] = useState<MetricId>('rms')
   const [period, setPeriod] = useState<DashboardPeriod>('month')
-  const summaryQuery = useAthleteSummary(athleteId, period, metricId)
+  const summaryQuery = useAthleteSummary(athleteId, period, metricId, zone)
 
   // Compte neuf : la requête est désactivée et resterait « pending »
   // indéfiniment — on ne montre pas de squelette infini.
@@ -132,6 +148,21 @@ export function TrendCard({ athleteId, onCreateSession }: TrendCardProps) {
               {metricLabel}
               {unit ? ` (${unit})` : ''} — {t('appDashboard.trend.description')}
             </p>
+            {zone ? (
+              <Badge variant="secondary" className="mt-2 gap-1">
+                {t('appDashboard.trend.zonePrefix')} {zoneLabel ?? zone}
+                {onZoneClear ? (
+                  <button
+                    type="button"
+                    onClick={onZoneClear}
+                    aria-label={t('appDashboard.trend.clearZone')}
+                    className="-mr-1 rounded-full p-0.5 hover:bg-secondary-foreground/10"
+                  >
+                    <X aria-hidden="true" className="size-3" />
+                  </button>
+                ) : null}
+              </Badge>
+            ) : null}
           </div>
           <div className="flex flex-wrap gap-3">
             <TrendSelect

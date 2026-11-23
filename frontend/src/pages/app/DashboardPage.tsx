@@ -1,9 +1,15 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { PageHeader } from '@/components/PageHeader'
+import { CaveatList } from '@/components/CaveatList'
+import { Card, CardContent } from '@/components/ui/card'
 import { useAuth } from '@/features/authentication/useAuth'
 import { AttentionList } from '@/features/dashboard/AttentionList'
+import { BalanceCard } from '@/features/dashboard/BalanceCard'
+import { BodyMap } from '@/features/dashboard/BodyMap'
+import { DailyActivityCard } from '@/features/dashboard/DailyActivityCard'
+import { MuscleActivityCard } from '@/features/dashboard/MuscleActivityCard'
 import { OnboardingChecklist } from '@/features/dashboard/OnboardingChecklist'
 import { QuickActions } from '@/features/dashboard/QuickActions'
 import { RecentSessionsList } from '@/features/dashboard/RecentSessionsList'
@@ -15,6 +21,7 @@ import {
   useDashboardRecentSessions,
   useOnboardingSignals,
 } from '@/features/dashboard/hooks'
+import { toMuscleGroups, topBalanceMuscles, toMuscles } from '@/features/dashboard/summary-mapping'
 import { SessionCreateDialog } from '@/features/sessions/SessionCreateDialog'
 
 /**
@@ -23,6 +30,12 @@ import { SessionCreateDialog } from '@/features/sessions/SessionCreateDialog'
  * erreur / vide, pour qu'une indisponibilité partielle n'emporte pas le reste
  * de la page. Le dialogue de création de séance est géré ici (actions rapides,
  * états vides).
+ *
+ * Phase 2 : la synthèse apporte les blocs `daily_activity` et `muscles`. La
+ * sélection d'une zone sur le schéma anatomique (`zone`, état local de page)
+ * filtre la tendance uniquement — les autres blocs en sont indépendants. Le
+ * frontend ne recalcule aucune agrégation : mapping pur vers les types
+ * d'affichage (summary-mapping).
  */
 export function DashboardPage() {
   const { t } = useTranslation()
@@ -30,18 +43,45 @@ export function DashboardPage() {
   const firstName = user?.first_name?.trim() || ''
 
   const athleteId = useActiveAthleteId()
-  // Synthèse par défaut (month/rms) : partagée avec l'onboarding (même clé).
+  // Synthèse par défaut (month/rms, sans zone) : partagée avec l'onboarding
+  // (même clé). La tendance refait sa propre requête quand une zone est cible.
   const summaryQuery = useAthleteSummary(athleteId)
   const recentSessionsQuery = useDashboardRecentSessions()
   const onboarding = useOnboardingSignals()
 
   const [isCreateOpen, setCreateOpen] = useState(false)
   const openCreateSession = () => setCreateOpen(true)
+  // Zone ciblée (code de groupe musculaire) : sélection sur le schéma, reprise
+  // par la tendance. Re-cliquer une zone active retire la cible.
+  const [zone, setZone] = useState<string | null>(null)
   // Compte neuf (aucun profil visible) : les requêtes sont désactivées et
   // resteraient « pending » indéfiniment — on les traite comme des états vides
   // déjà résolus, pas comme un chargement en cours.
   const summaryPending = athleteId !== null && summaryQuery.isPending
-  const sessionsPending = athleteId !== null && recentSessionsQuery.isPending
+
+  // Mapping pur backend → types d'affichage (valeurs et tri du backend).
+  const muscleGroups = useMemo(
+    () => toMuscleGroups(summaryQuery.data?.muscles.groups ?? []),
+    [summaryQuery.data],
+  )
+  const balanceMuscles = useMemo(
+    () => topBalanceMuscles(toMuscles(summaryQuery.data?.muscles.muscles ?? [])),
+    [summaryQuery.data],
+  )
+  const zoneLabel = muscleGroups.find((group) => group.code === zone)?.name
+  // Réserves du bloc muscles (codes backend, localisés comme les réserves de
+  // tendance) : affichées sous le schéma / l'équilibre quand non vides.
+  const muscleCaveats = useMemo(
+    () =>
+      (summaryQuery.data?.muscles.caveats ?? []).map((code) =>
+        t(`analytics.caveats.${code}`, {
+          defaultValue: t('analytics.caveats.unknown', { code }),
+        }),
+      ),
+    [summaryQuery.data, t],
+  )
+
+  const handleZoneSelect = (code: string) => setZone((current) => (current === code ? null : code))
 
   return (
     <div className="flex flex-col gap-8">
@@ -55,15 +95,62 @@ export function DashboardPage() {
         isPending={summaryPending}
         isError={summaryQuery.isError}
         sessions={summaryQuery.data?.sessions}
+        muscles={summaryQuery.data?.muscles}
         onRetry={() => void summaryQuery.refetch()}
       />
 
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        {/* Colonne 1 : schéma anatomique (sélection de zone) + équilibre G/D. */}
+        <div className="flex min-w-0 flex-col gap-6">
+          <Card>
+            <CardContent className="flex flex-col gap-4 p-4 sm:p-6">
+              <div>
+                <h2 className="text-subheading font-semibold tracking-tight">
+                  {t('appDashboard.bodyMap.title')}
+                </h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {t('appDashboard.bodyMap.description')}
+                </p>
+              </div>
+              <BodyMap
+                groups={muscleGroups}
+                activeGroupCode={zone}
+                loading={summaryPending}
+                onZoneSelect={handleZoneSelect}
+              />
+            </CardContent>
+          </Card>
+          <BalanceCard muscles={balanceMuscles} loading={summaryPending} />
+          {muscleCaveats.length > 0 ? <CaveatList items={muscleCaveats} /> : null}
+        </div>
+
+        {/* Colonnes 2-3 : tendance (zone ciblée éventuelle), activité
+            quotidienne, activité musculaire par groupe. */}
+        <div className="flex min-w-0 flex-col gap-6 lg:col-span-2">
+          <TrendCard
+            athleteId={athleteId}
+            zone={zone}
+            zoneLabel={zoneLabel}
+            onZoneClear={() => setZone(null)}
+            onCreateSession={openCreateSession}
+          />
+          <DailyActivityCard
+            days={summaryQuery.data?.daily_activity.days ?? []}
+            loading={summaryPending}
+            isError={summaryQuery.isError}
+            onRetry={() => void summaryQuery.refetch()}
+            onCreateSession={openCreateSession}
+          />
+          <MuscleActivityCard groups={muscleGroups} loading={summaryPending} />
+        </div>
+      </div>
+
+      {/* Sections existantes, inchangées. */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <div className="flex min-w-0 flex-col gap-6 xl:col-span-2">
-          <TrendCard athleteId={athleteId} onCreateSession={openCreateSession} />
           <AttentionList sessions={summaryQuery.data?.sessions} />
           <RecentSessionsList
-            isPending={sessionsPending}
+            isPending={athleteId !== null && recentSessionsQuery.isPending}
             isError={recentSessionsQuery.isError}
             sessions={recentSessionsQuery.data?.results}
             onRetry={() => void recentSessionsQuery.refetch()}
