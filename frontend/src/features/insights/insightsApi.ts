@@ -223,6 +223,13 @@ export function isAssistantGeneralAnswer(data: unknown): data is AssistantGenera
 /** Équilibre G/D en contexte période : même payload que `GET /athletes/{id}/balance/`. */
 export type AssistantBalancePeriod = AthleteBalance
 
+export function isAssistantBalanceData(data: unknown): data is AssistantBalancePeriod {
+  if (!isRecord(data) || typeof data.metric !== 'string' || !Array.isArray(data.muscles)) return false
+  return (data.muscles as unknown[]).every(
+    (muscle) => isRecord(muscle) && typeof muscle.code === 'string',
+  )
+}
+
 // --- Requête -----------------------------------------------------------------------
 
 /** Corps de `POST /assistant/query/` (ids amis ; converti au schéma généré). */
