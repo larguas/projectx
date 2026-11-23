@@ -28,6 +28,16 @@ export function formatDuration(
   return t('sessions.duration.minutes', { m: minutes })
 }
 
+/** Durée cumulée en secondes → libellé localisé (« 3 h 15 » / « 45 min »). */
+export function formatTotalSeconds(totalS: number | null, t: TFunction): string {
+  if (totalS === null) return '—'
+  const totalMinutes = Math.round(totalS / 60)
+  const hours = Math.floor(totalMinutes / 60)
+  const minutes = totalMinutes % 60
+  if (hours > 0) return t('sessions.duration.hours', { h: hours, m: minutes })
+  return t('sessions.duration.minutes', { m: minutes })
+}
+
 /** Décalage d'annotation en `mm:ss` (ou `h:mm:ss`) depuis le début d'acquisition. */
 export function formatOffsetMs(ms: number): string {
   if (!Number.isFinite(ms) || ms < 0) return '—'
