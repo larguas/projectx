@@ -18,6 +18,8 @@ message) — la vue les traduit en réponses HTTP (``core.exceptions``).
 
 from __future__ import annotations
 
+import math
+import uuid
 from collections.abc import Mapping
 
 import structlog
@@ -939,6 +941,407 @@ def compare_sessions(user, athlete_pk, session_a_pk, session_b_pk) -> dict:
         "setup_comparison": setup_comparison,
         "calibrations": calibrations,
         "device_model_match": device_model_match,
+        "caveats": caveats,
+    }
+
+
+# --- Progression et équilibre (feature 12) ------------------------------------------
+
+#: Fenêtre par défaut de l'équilibre G/D : 30 derniers jours (même valeur que la
+#: fenêtre fixe du bloc ``muscles`` du tableau de bord).
+BALANCE_PERIOD_DAYS = 30
+
+
+def _parse_uuid_param(value: str, field: str) -> uuid.UUID:
+    """Identifiant UUID en paramètre de requête — 400 si le format est invalide."""
+    try:
+        return uuid.UUID(str(value))
+    except ValueError:
+        raise AnalyticsServiceError(
+            "invalid_criteria", f"Valeur invalide pour {field} : {value!r}."
+        ) from None
+
+
+def get_athlete_progress(
+    profile,
+    *,
+    metric: str = "rms",
+    exercise=None,
+    period_from=None,
+    period_to=None,
+    baseline_session_id=None,
+) -> dict:
+    """Progression d'un indicateur sur les séances terminées (feature 12).
+
+    Un point par séance TERMINÉE de la période ayant un run réussi courant ET
+    une valeur calculable — moyenne des résultats de portée ``window`` pour
+    l'indicateur demandé, sur le « run courant » (même sélection que la
+    synthèse du tableau de bord) ; tri chronologique croissant. Les séances
+    sans valeur n'apparaissent pas (pas de point à 0 ni null).
+
+    - ``baseline`` : séance de référence des niveaux de comparabilité — par
+      défaut la plus ancienne des séances analysées de la période ; le
+      paramètre ``baseline_session_id`` l'épingle explicitement (la séance doit
+      appartenir au sportif, sinon 404) ;
+    - chaque point porte son niveau de comparabilité avec la baseline
+      (``compare_setups``, cinq niveaux), sa calibration applicable et son
+      drapeau ``artifact`` (≥1 annotation « artefact »). Le backend MARQUE,
+      n'exclut pas : l'exclusion de la courbe est une règle d'affichage ;
+    - ``caveats`` stables : ``mixed_comparability_levels``,
+      ``baseline_setup_not_declared``, ``artifact_sessions_present``.
+
+    Erreurs : 404 (séance baseline inconnue), 400 (indicateur, exercice,
+    baseline ou bornes de période invalides). L'accès au profil est vérifié
+    par la vue (scope ``analytics:read``, 404 sinon).
+    """
+    from apps.athletes.services import DASHBOARD_METRICS
+    from apps.exercises.models import Exercise
+    from apps.sessions.models import Session, SessionAnnotation
+    from apps.setups.services import applicable_calibrations, compare_setups
+
+    if metric not in DASHBOARD_METRICS:
+        raise AnalyticsServiceError(
+            "invalid_criteria",
+            f"Indicateur inconnu : {metric!r}. "
+            f"Valeurs autorisées : {', '.join(DASHBOARD_METRICS)}.",
+        )
+
+    exercise_obj = None
+    if exercise is not None:
+        exercise_obj = Exercise.objects.filter(pk=_parse_uuid_param(exercise, "exercise")).first()
+        if exercise_obj is None:
+            raise AnalyticsServiceError("invalid_criteria", f"Exercice inconnu : {exercise!r}.")
+
+    period_start = _parse_period_bound(period_from, is_end=False) if period_from else None
+    period_end = _parse_period_bound(period_to, is_end=True) if period_to else None
+    if period_start is not None and period_end is not None and period_start > period_end:
+        raise AnalyticsServiceError(
+            "invalid_criteria", "Période invalide : la borne haute précède la borne basse."
+        )
+
+    qs = Session.objects.filter(athlete=profile, status=Session.Status.COMPLETED)
+    if exercise_obj is not None:
+        qs = qs.filter(exercise=exercise_obj)
+    if period_start is not None:
+        qs = qs.filter(created_at__gte=period_start)
+    if period_end is not None:
+        qs = qs.filter(created_at__lte=period_end)
+    sessions = list(qs.order_by("created_at").select_related("setup", "exercise"))
+
+    baseline = None
+    if baseline_session_id is not None:
+        candidate = Session.objects.filter(
+            pk=_parse_uuid_param(baseline_session_id, "baseline"), athlete=profile
+        ).first()
+        if candidate is None:
+            raise AnalyticsServiceError("not_found", "Ressource introuvable.")
+        baseline = candidate
+
+    # Runs courants + résultats : mêmes helpers que la synthèse du tableau de bord
+    # (sélection « run épinglé sinon plus récent réussi » — jamais redéfinie ici).
+    from apps.athletes.services import (
+        _current_runs_by_session,
+        _mean_window_metric,
+        _results_by_run,
+    )
+
+    current_runs = _current_runs_by_session(sessions)
+    results_by_run = _results_by_run(current_runs, metric)
+
+    artifact_ids: set = set()
+    if sessions:
+        artifact_ids = set(
+            SessionAnnotation.objects.filter(
+                session__in=[s.pk for s in sessions], kind=SessionAnnotation.Kind.ARTIFACT
+            ).values_list("session_id", flat=True)
+        )
+
+    # Calibrations applicables par setup distinct (une seule requête par setup).
+    calibrated_setups: set = set()
+    for setup in {s.setup for s in sessions if s.setup is not None}:
+        if any(applicable_calibrations(setup)):
+            calibrated_setups.add(setup.pk)
+
+    raw_points: list[tuple] = []  # (session, valeur moyenne) — ordre croissant
+    for session in sessions:
+        if session.created_at is None:
+            continue  # défensif : auto_now_add rend le cas théorique
+        run = current_runs.get(str(session.pk))
+        if run is None:
+            continue  # pas de run réussi courant : pas de point (courbe honnête)
+        value = _mean_window_metric(results_by_run.get(str(run.pk), []))
+        if value is None:
+            continue  # aucune valeur calculable : pas de point à 0 ni null
+        raw_points.append((session, value))
+
+    if baseline is None and raw_points:
+        baseline = raw_points[0][0]  # la plus ancienne séance analysée de la période
+
+    points: list[dict] = []
+    levels: set[str] = set()
+    for session, value in raw_points:
+        level = compare_setups(baseline.setup, session.setup)["level"]
+        levels.add(level)
+        setup = session.setup
+        points.append(
+            {
+                "session_id": str(session.pk),
+                "date": session.created_at.date(),
+                "value": value,
+                "exercise_name": session.exercise.name if session.exercise is not None else None,
+                "setup_declared": session.setup_declared,
+                "setup_name": setup.name if setup is not None else None,
+                "setup_version": setup.version if setup is not None else None,
+                "calibration_applicable": (
+                    setup.pk in calibrated_setups if setup is not None else False
+                ),
+                "comparability_level": level,
+                "artifact": session.pk in artifact_ids,
+            }
+        )
+
+    caveats: list[str] = []
+    if len(levels) > 1:
+        caveats.append("mixed_comparability_levels")
+    if baseline is not None and baseline.setup is None:
+        caveats.append("baseline_setup_not_declared")
+    if any(point["artifact"] for point in points):
+        caveats.append("artifact_sessions_present")
+
+    return {
+        "metric": metric,
+        "exercise": str(exercise_obj.pk) if exercise_obj is not None else None,
+        "period": {
+            "start": period_start.date() if period_start is not None else None,
+            "end": period_end.date() if period_end is not None else None,
+        },
+        "baseline": (
+            {"session_id": str(baseline.pk), "date": baseline.created_at.date()}
+            if baseline is not None
+            else None
+        ),
+        "points": points,
+        "caveats": caveats,
+    }
+
+
+def get_athlete_balance(
+    profile,
+    *,
+    metric: str = "rms",
+    group=None,
+    period_from=None,
+    period_to=None,
+) -> dict:
+    """Équilibre gauche/droite par muscle (feature 12).
+
+    Moyennes par côté des résultats de portée ``window`` de la période (défaut :
+    30 derniers jours), sur les séances terminées ayant un run réussi courant —
+    mêmes règles d'agrégation que le bloc ``muscles`` du tableau de bord
+    (moyenne brute, ``asymmetry_pct`` = |L−R|/max(L,R)*100 arrondi à 1 décimale,
+    ``null`` si un côté n'a pas été mesuré, 0.0 si les deux moyennes sont nulles).
+
+    Les CONDITIONS de mesure sont toujours renvoyées (``conditions``) :
+    placement déclaré / détaillé, calibrations MVC applicables aux DEUX côtés
+    (par setup distinct de la période ; restreintes au groupe demandé s'il y en
+    a un) et couverture des côtés par les mesures. ``comparable`` est vrai
+    UNIQUEMENT si toutes les conditions sont réunies — sinon les ``caveats``
+    stables s'empilent (``no_setup_declared``, ``setup_not_detailed``,
+    ``no_mvc_calibration``, ``one_side_only``) et le frontend ne formule aucune
+    conclusion. Période sans séance : agrégats vides, conditions fausses, aucun
+    caveat (l'état « pas assez de données » est porté par ``session_count``).
+
+    Erreurs : 400 (indicateur, groupe ou bornes de période invalides). L'accès
+    au profil est vérifié par la vue (scope ``analytics:read``, 404 sinon).
+    """
+    from datetime import timedelta
+
+    from apps.athletes.services import DASHBOARD_METRICS, _current_runs_by_session, _results_by_run
+    from apps.exercises.models import MuscleGroup
+    from apps.sessions.models import Session, SessionChannel
+    from apps.setups.models import Calibration, SensorSetup, SetupChannel
+    from apps.setups.services import applicable_calibrations
+
+    if metric not in DASHBOARD_METRICS:
+        raise AnalyticsServiceError(
+            "invalid_criteria",
+            f"Indicateur inconnu : {metric!r}. "
+            f"Valeurs autorisées : {', '.join(DASHBOARD_METRICS)}.",
+        )
+
+    group_obj = None
+    if group is not None:
+        group_obj = MuscleGroup.objects.filter(code=group).first()
+        if group_obj is None:
+            raise AnalyticsServiceError(
+                "invalid_criteria", f"Groupe musculaire inconnu : {group!r}."
+            )
+
+    now = timezone.now()
+    period_end = _parse_period_bound(period_to, is_end=True) if period_to else now
+    period_start = (
+        _parse_period_bound(period_from, is_end=False)
+        if period_from
+        else now - timedelta(days=BALANCE_PERIOD_DAYS)
+    )
+    if period_start > period_end:
+        raise AnalyticsServiceError(
+            "invalid_criteria", "Période invalide : la borne haute précède la borne basse."
+        )
+
+    sessions = list(
+        Session.objects.filter(
+            athlete=profile,
+            status=Session.Status.COMPLETED,
+            created_at__gte=period_start,
+            created_at__lte=period_end,
+        )
+        .order_by("created_at")
+        .select_related("setup")
+    )
+
+    current_runs = _current_runs_by_session(sessions)
+    contributing = [s for s in sessions if current_runs.get(str(s.pk)) is not None]
+    results_by_run = _results_by_run(current_runs, metric)
+
+    # Canaux des séances de la période : {(session_id, channel_id) →
+    # (muscle_code, group_code, side)} + métadonnées d'affichage par muscle.
+    channel_info: dict[tuple[str, int], tuple[str, str, str]] = {}
+    muscle_meta: dict[str, tuple[str, str, str]] = {}  # code → (name, group_code, group_name)
+    if sessions:
+        for ch in SessionChannel.objects.filter(
+            session__in=[s.pk for s in sessions]
+        ).select_related("muscle", "muscle__muscle_group"):
+            channel_info[(str(ch.session_id), ch.channel_id)] = (
+                ch.muscle.code,
+                ch.muscle.muscle_group.code,
+                ch.side,
+            )
+            muscle_meta.setdefault(
+                ch.muscle.code,
+                (ch.muscle.name, ch.muscle.muscle_group.code, ch.muscle.muscle_group.name),
+            )
+
+    muscle_raw_values: dict[str, list[float]] = {}
+    muscle_side_values: dict[tuple[str, str], list[float]] = {}  # (muscle_code, side) → valeurs
+    muscle_sessions: dict[str, set] = {}  # muscle_code → séances avec ≥1 mesure
+    for session in contributing:
+        run = current_runs[str(session.pk)]
+        seen_muscles: set[str] = set()
+        for result in results_by_run.get(str(run.pk), []):
+            info = channel_info.get((str(session.pk), result.channel_id))
+            if info is None or result.value is None or not math.isfinite(result.value):
+                continue  # canal non déclaré ou valeur non calculable : non attribuable
+            muscle_code, group_code, side = info
+            if group_obj is not None and group_code != group_obj.code:
+                continue
+            muscle_raw_values.setdefault(muscle_code, []).append(result.value)
+            seen_muscles.add(muscle_code)
+            if side in (SessionChannel.Side.LEFT, SessionChannel.Side.RIGHT):
+                muscle_side_values.setdefault((muscle_code, side), []).append(result.value)
+        for code in seen_muscles:
+            muscle_sessions.setdefault(code, set()).add(session.pk)
+
+    muscles_payload: list[dict] = []
+    for muscle_code, values in muscle_raw_values.items():
+        name, group_code, group_name = muscle_meta[muscle_code]
+        left_values = muscle_side_values.get((muscle_code, SessionChannel.Side.LEFT), [])
+        right_values = muscle_side_values.get((muscle_code, SessionChannel.Side.RIGHT), [])
+        left = sum(left_values) / len(left_values) if left_values else None
+        right = sum(right_values) / len(right_values) if right_values else None
+        if left is not None and right is not None:
+            # max == 0 (valeurs nulles des deux côtés) : aucune différence mesurable.
+            asymmetry_pct = (
+                round(abs(left - right) / max(left, right) * 100.0, 1)
+                if max(left, right) > 0
+                else 0.0
+            )
+        else:
+            asymmetry_pct = None
+        muscles_payload.append(
+            {
+                "code": muscle_code,
+                "name": name,
+                "group_code": group_code,
+                "group_name": group_name,
+                "value": sum(values) / len(values),
+                "sides": {"left": left, "right": right},
+                "asymmetry_pct": asymmetry_pct,
+                "session_count": len(muscle_sessions.get(muscle_code, set())),
+            }
+        )
+    muscles_payload.sort(key=lambda muscle: muscle["value"], reverse=True)
+
+    caveats: list[str] = []
+    if not contributing:
+        setup_declared = setup_detailed = mvc_ok = False
+        left_covered = right_covered = False
+    else:
+        setup_declared = all(s.setup is not None for s in contributing)
+        setup_detailed = setup_declared and all(
+            s.setup.detail_level == SensorSetup.DetailLevel.DETAILED for s in contributing
+        )
+
+        def _mvc_sides(setup) -> set[str]:
+            """Côtés couverts par des calibrations MVC applicables au ``setup``.
+
+            Une calibration n'apporte que le côté de SON canal de setup ; avec
+            un groupe demandé, seules les calibrations des muscles du groupe
+            comptent (une MVC d'un autre muscle ne normalise pas ce groupe).
+            """
+            sides: set[str] = set()
+            for cal in applicable_calibrations(setup):
+                if cal.type != Calibration.Type.MVC:
+                    continue
+                channel = cal.setup_channel
+                if group_obj is not None and channel.muscle.muscle_group_id != group_obj.pk:
+                    continue
+                if channel.side in (SetupChannel.Side.LEFT, SetupChannel.Side.RIGHT):
+                    sides.add(channel.side)
+            return sides
+
+        mvc_ok = setup_declared and all(
+            {SetupChannel.Side.LEFT, SetupChannel.Side.RIGHT} <= _mvc_sides(setup)
+            for setup in {s.setup for s in contributing}
+        )
+        left_covered = any(side == SessionChannel.Side.LEFT for (_code, side) in muscle_side_values)
+        right_covered = any(
+            side == SessionChannel.Side.RIGHT for (_code, side) in muscle_side_values
+        )
+
+        if not setup_declared:
+            caveats.append("no_setup_declared")
+        if not setup_detailed:
+            caveats.append("setup_not_detailed")
+        if not mvc_ok:
+            caveats.append("no_mvc_calibration")
+        if not (left_covered and right_covered):
+            # Au moins un côté n'est pas couvert par les mesures de la période
+            # (un seul côté, ou aucun côté gauche/droite — muscles médians).
+            caveats.append("one_side_only")
+
+    comparable = (
+        bool(contributing)
+        and setup_declared
+        and setup_detailed
+        and mvc_ok
+        and left_covered
+        and right_covered
+    )
+
+    return {
+        "metric": metric,
+        "group": group_obj.code if group_obj is not None else None,
+        "period": {"start": period_start.date(), "end": period_end.date()},
+        "session_count": len(contributing),
+        "muscles": muscles_payload,
+        "conditions": {
+            "setup_declared": setup_declared,
+            "setup_detailed": setup_detailed,
+            "mvc_calibration_applicable": mvc_ok,
+            "sides_covered": {"left": left_covered, "right": right_covered},
+        },
+        "comparable": comparable,
         "caveats": caveats,
     }
 

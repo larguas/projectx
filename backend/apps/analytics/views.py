@@ -22,6 +22,9 @@ from rest_framework.response import Response
 
 from apps.analytics import serializers, services
 from apps.analytics.models import AnalysisRun
+from apps.athletes.services import (
+    DASHBOARD_METRICS,  # mêmes identifiants que le tableau de bord (F13)
+)
 from core.exceptions import error_response
 
 _ERROR_STATUS = {
@@ -36,6 +39,32 @@ _ERROR_STATUS = {
 
 def _service_error(exc: services.AnalyticsServiceError) -> Response:
     return error_response(_ERROR_STATUS[exc.code], code=exc.code, message=exc.message)
+
+
+def _readable_profile(request, athlete_pk):
+    """Profil du sportif lisible au scope ``analytics:read`` — sinon 404.
+
+    Conventions partagées : un profil inconnu OU non accessible renvoie 404
+    sans révéler son existence ; les lectures d'un NON propriétaire sont
+    tracées (``record_event``, jamais bloquantes).
+    """
+    from apps.athletes.models import AthleteProfile
+    from apps.audit.services import record_event
+    from core.access import can_access_athlete
+    from core.scopes import ANALYTICS_READ
+
+    profile = AthleteProfile.objects.filter(pk=athlete_pk).select_related("user").first()
+    if profile is None or not can_access_athlete(request.user, profile, ANALYTICS_READ.name):
+        raise exceptions.NotFound("Ressource introuvable.")
+    if profile.user_id != request.user.pk:
+        record_event(
+            request.user,
+            "athlete.viewed",
+            profile,
+            athlete=profile,
+            request=request,
+        )
+    return profile
 
 
 class SessionAnalyticsView(generics.GenericAPIView):
@@ -266,6 +295,116 @@ class AthleteComparabilityView(generics.GenericAPIView):
             )
         except services.AnalyticsServiceError as exc:
             return _service_error(exc)
+
+
+class AthleteProgressView(generics.GenericAPIView):
+    """Progression d'un indicateur (``GET /athletes/{pk}/progress/``, feature 12).
+
+    Un point par séance terminée de la période ayant un run réussi courant et
+    une valeur calculable (moyenne des résultats de portée ``window``), tri
+    chronologique croissant. Chaque point porte son niveau de comparabilité
+    avec la baseline (par défaut la plus ancienne séance analysée — épinglable
+    via ``baseline``), sa calibration applicable et son drapeau ``artifact`` :
+    le backend MARQUE, l'exclusion de la courbe est une règle d'affichage.
+
+    Paramètres : ``metric`` (indicateur du tableau de bord), ``exercise``
+    (uuid), ``from``/``to`` (dates ISO), ``baseline`` (uuid de séance).
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+    queryset = AnalysisRun.objects.none()  # pour drf-spectacular (inférence modèle)
+    http_method_names = ["get"]
+
+    @extend_schema(
+        operation_id="athletes_progress",
+        parameters=[
+            OpenApiParameter(
+                "metric",
+                OpenApiTypes.STR,
+                enum=list(DASHBOARD_METRICS),
+                description="Indicateur suivi (mêmes identifiants que le tableau de bord).",
+            ),
+            OpenApiParameter("exercise", OpenApiTypes.UUID, description="Exercice filtrant."),
+            OpenApiParameter(
+                "from", OpenApiTypes.STR, description="Borne basse de période (date ISO)."
+            ),
+            OpenApiParameter(
+                "to", OpenApiTypes.STR, description="Borne haute de période (date ISO)."
+            ),
+            OpenApiParameter(
+                "baseline",
+                OpenApiTypes.UUID,
+                description="Séance de référence des niveaux de comparabilité.",
+            ),
+        ],
+        responses={status.HTTP_200_OK: serializers.AthleteProgressSerializer},
+    )
+    def get(self, request, *args, **kwargs):
+        params = request.query_params
+        try:
+            data = services.get_athlete_progress(
+                _readable_profile(request, self.kwargs["athlete_pk"]),
+                metric=params.get("metric", "rms"),
+                exercise=params.get("exercise"),
+                period_from=params.get("from"),
+                period_to=params.get("to"),
+                baseline_session_id=params.get("baseline"),
+            )
+        except services.AnalyticsServiceError as exc:
+            return _service_error(exc)
+        return Response(data)
+
+
+class AthleteBalanceView(generics.GenericAPIView):
+    """Équilibre gauche/droite par muscle (``GET /athletes/{pk}/balance/``, feature 12).
+
+    Moyennes par côté des résultats de portée ``window`` de la période (défaut :
+    30 derniers jours), avec TOUJOURS les conditions de mesure (placement
+    déclaré/détaillé, calibrations MVC applicables aux deux côtés, couverture
+    des côtés). ``comparable`` est vrai uniquement si toutes les conditions
+    sont réunies — sinon les caveats stables s'empilent et le frontend ne
+    formule aucune conclusion.
+
+    Paramètres : ``metric``, ``group`` (code de groupe musculaire),
+    ``from``/``to`` (dates ISO).
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+    queryset = AnalysisRun.objects.none()  # pour drf-spectacular (inférence modèle)
+    http_method_names = ["get"]
+
+    @extend_schema(
+        operation_id="athletes_balance",
+        parameters=[
+            OpenApiParameter(
+                "metric",
+                OpenApiTypes.STR,
+                enum=list(DASHBOARD_METRICS),
+                description="Indicateur suivi (mêmes identifiants que le tableau de bord).",
+            ),
+            OpenApiParameter("group", OpenApiTypes.STR, description="Groupe musculaire filtrant."),
+            OpenApiParameter(
+                "from", OpenApiTypes.STR, description="Borne basse de période (date ISO)."
+            ),
+            OpenApiParameter(
+                "to", OpenApiTypes.STR, description="Borne haute de période (date ISO)."
+            ),
+        ],
+        responses={status.HTTP_200_OK: serializers.AthleteBalanceSerializer},
+    )
+    def get(self, request, *args, **kwargs):
+        params = request.query_params
+        try:
+            data = services.get_athlete_balance(
+                _readable_profile(request, self.kwargs["athlete_pk"]),
+                metric=params.get("metric", "rms"),
+                group=params.get("group"),
+                period_from=params.get("from"),
+                period_to=params.get("to"),
+            )
+        except services.AnalyticsServiceError as exc:
+            return _service_error(exc)
+        return Response(data)
 
 
 class AnalysisRunDetailView(generics.GenericAPIView):

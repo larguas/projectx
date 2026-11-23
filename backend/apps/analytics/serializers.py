@@ -165,3 +165,151 @@ class SessionSignalsSerializer(serializers.Serializer):
 
     session_id = serializers.UUIDField(read_only=True)
     streams = SessionSignalStreamSerializer(many=True, read_only=True)
+
+
+# --- Progression et équilibre (feature 12) ------------------------------------------
+
+#: Cinq niveaux de ``compare_setups`` (doc 05b) — mêmes valeurs que la réponse
+#: de comparabilité ; le frontend ne les recalcule jamais.
+COMPARABILITY_LEVELS: tuple[str, ...] = (
+    "identical",
+    "equivalent",
+    "approximate",
+    "different",
+    "unknown",
+)
+
+
+class AthleteProgressPeriodSerializer(serializers.Serializer):
+    """Période effective échoée — bornes ``null`` si le paramètre était absent."""
+
+    start = serializers.DateField(allow_null=True, read_only=True)
+    end = serializers.DateField(allow_null=True, read_only=True)
+
+
+class AthleteProgressBaselineSerializer(serializers.Serializer):
+    """Séance de référence des niveaux de comparabilité.
+
+    Par défaut la plus ancienne des séances analysées de la période ; épinglable
+    via le paramètre ``baseline`` (``null`` si aucune séance analysée).
+    """
+
+    session_id = serializers.UUIDField(read_only=True)
+    date = serializers.DateField(read_only=True)
+
+
+class AthleteProgressPointSerializer(serializers.Serializer):
+    """Un point de progression : séance terminée avec une valeur calculable.
+
+    ``comparability_level`` : niveau du setup de la séance PAR RAPPORT À LA
+    BASELINE (cinq niveaux) ; ``calibration_applicable`` : au moins une
+    calibration applicable au setup de la séance ; ``artifact`` : ≥1 annotation
+    « artefact » — le backend MARQUE, n'exclut pas (l'exclusion de la courbe est
+    une règle d'affichage).
+    """
+
+    session_id = serializers.UUIDField(read_only=True)
+    date = serializers.DateField(read_only=True)
+    value = serializers.FloatField(read_only=True)
+    exercise_name = serializers.CharField(allow_null=True, read_only=True)
+    setup_declared = serializers.BooleanField(read_only=True)
+    setup_name = serializers.CharField(allow_null=True, read_only=True)
+    setup_version = serializers.IntegerField(allow_null=True, read_only=True)
+    calibration_applicable = serializers.BooleanField(read_only=True)
+    comparability_level = serializers.ChoiceField(choices=COMPARABILITY_LEVELS, read_only=True)
+    artifact = serializers.BooleanField(read_only=True)
+
+
+class AthleteProgressSerializer(serializers.Serializer):
+    """Réponse de ``GET /athletes/{id}/progress/`` (feature 12).
+
+    Un point par séance terminée de la période ayant un run réussi courant et
+    une valeur calculable (moyenne des résultats de portée ``window`` pour
+    l'indicateur, tri chronologique croissant) — pas de point à 0 ni null.
+    ``caveats`` stables : ``mixed_comparability_levels``,
+    ``baseline_setup_not_declared``, ``artifact_sessions_present``.
+    """
+
+    metric = serializers.CharField(read_only=True)
+    exercise = serializers.UUIDField(allow_null=True, read_only=True)
+    period = AthleteProgressPeriodSerializer(read_only=True)
+    baseline = AthleteProgressBaselineSerializer(allow_null=True, read_only=True)
+    points = AthleteProgressPointSerializer(many=True, read_only=True)
+    caveats = serializers.ListField(child=serializers.CharField(), read_only=True)
+
+
+class AthleteBalancePeriodSerializer(serializers.Serializer):
+    """Période effective (défaut : 30 derniers jours)."""
+
+    start = serializers.DateField(read_only=True)
+    end = serializers.DateField(read_only=True)
+
+
+class AthleteBalanceSidesSerializer(serializers.Serializer):
+    """Moyennes par côté — ``null`` si le côté n'a pas été mesuré."""
+
+    left = serializers.FloatField(allow_null=True, read_only=True)
+    right = serializers.FloatField(allow_null=True, read_only=True)
+
+
+class AthleteBalanceMuscleSerializer(serializers.Serializer):
+    """Agrégat d'un muscle sur la période : valeur, moyennes par côté, asymétrie.
+
+    ``asymmetry_pct`` = |L−R|/max(L,R)*100 arrondi à 1 décimale (``null`` sauf si
+    les deux côtés sont mesurés ; 0.0 si les deux moyennes sont nulles).
+    ``session_count`` : séances de la période avec ≥1 mesure du muscle.
+    Valeurs flottantes BRUTES — le frontend formate.
+    """
+
+    code = serializers.CharField(read_only=True)
+    name = serializers.CharField(read_only=True)
+    group_code = serializers.CharField(read_only=True)
+    group_name = serializers.CharField(read_only=True)
+    value = serializers.FloatField(read_only=True)
+    sides = AthleteBalanceSidesSerializer(read_only=True)
+    asymmetry_pct = serializers.FloatField(allow_null=True, read_only=True)
+    session_count = serializers.IntegerField(read_only=True)
+
+
+class AthleteBalanceSidesCoveredSerializer(serializers.Serializer):
+    """Côtés effectivement couverts par les mesures de la période."""
+
+    left = serializers.BooleanField(read_only=True)
+    right = serializers.BooleanField(read_only=True)
+
+
+class AthleteBalanceConditionsSerializer(serializers.Serializer):
+    """CONDITIONS de mesure — toujours renvoyées avec l'équilibre.
+
+    ``mvc_calibration_applicable`` : chaque setup distinct de la période porte au
+    moins une calibration MVC applicable couvrant les DEUX côtés (restreinte aux
+    muscles du groupe demandé s'il y en a un). ``comparable`` n'est vrai que si
+    TOUTES ces conditions sont réunies — sinon le frontend présente les réserves
+    et ne formule aucune conclusion.
+    """
+
+    setup_declared = serializers.BooleanField(read_only=True)
+    setup_detailed = serializers.BooleanField(read_only=True)
+    mvc_calibration_applicable = serializers.BooleanField(read_only=True)
+    sides_covered = AthleteBalanceSidesCoveredSerializer(read_only=True)
+
+
+class AthleteBalanceSerializer(serializers.Serializer):
+    """Réponse de ``GET /athletes/{id}/balance/`` (feature 12).
+
+    Moyennes par muscle et par côté sur la période (défaut : 30 derniers jours),
+    mêmes règles d'agrégation que le bloc ``muscles`` du tableau de bord.
+    Période sans séance : ``muscles`` vide, conditions fausses, aucun caveat —
+    l'état « pas assez de données » est porté par ``session_count``.
+    ``caveats`` stables : ``no_setup_declared``, ``setup_not_detailed``,
+    ``no_mvc_calibration``, ``one_side_only``.
+    """
+
+    metric = serializers.CharField(read_only=True)
+    group = serializers.CharField(allow_null=True, read_only=True)
+    period = AthleteBalancePeriodSerializer(read_only=True)
+    session_count = serializers.IntegerField(read_only=True)
+    muscles = AthleteBalanceMuscleSerializer(many=True, read_only=True)
+    conditions = AthleteBalanceConditionsSerializer(read_only=True)
+    comparable = serializers.BooleanField(read_only=True)
+    caveats = serializers.ListField(child=serializers.CharField(), read_only=True)

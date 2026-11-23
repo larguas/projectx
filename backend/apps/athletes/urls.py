@@ -42,4 +42,15 @@ urlpatterns = [
         analytics_views.AthleteComparabilityView.as_view(),
         name="athletes_comparability",
     ),
+    # Feature 12 : progression et équilibre G/D (vues de l'app ``analytics``).
+    path(
+        "<uuid:athlete_pk>/progress/",
+        analytics_views.AthleteProgressView.as_view(),
+        name="athletes_progress",
+    ),
+    path(
+        "<uuid:athlete_pk>/balance/",
+        analytics_views.AthleteBalanceView.as_view(),
+        name="athletes_balance",
+    ),
 ]
