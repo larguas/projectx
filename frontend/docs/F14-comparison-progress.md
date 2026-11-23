@@ -20,11 +20,11 @@ Insights textuels et assistant (F15), suivi d'objectifs (aucun modèle backend, 
 - Libellés : jamais « force » ou « performance musculaire » déduite d'une amplitude ; « activité mesurée dans ces conditions ».
 
 ## Tâches
-- [ ] Hooks et clés de requêtes pour comparabilité, progression, équilibre.
-- [ ] Composants : `SessionPicker`, `ComparisonSummary`, `ProgressChart`, `BalanceChart`, utilisation systématique de `CaveatList`.
-- [ ] Règle d'affichage centralisée (`canShowDifference(comparability)`) alimentée uniquement par la réponse du backend.
-- [ ] Filtres liés à l'URL (métrique, exercice, dates) ; états vide/insuffisant (« pas assez de données »).
-- [ ] Captures Playwright de chaque niveau de comparabilité (données mockées si besoin, marquées `MOCK` selon `AGENTS.md`).
+- [x] Hooks et clés de requêtes pour comparabilité, progression, équilibre.
+- [x] Composants : `SessionPicker`, `ComparisonSummary`, `ProgressChart`, `BalanceChart`, utilisation systématique de `CaveatList`.
+- [x] Règle d'affichage centralisée (`canShowDifference(comparability)`) alimentée uniquement par la réponse du backend.
+- [x] Filtres liés à l'URL (métrique, exercice, dates) ; états vide/insuffisant (« pas assez de données »).
+- [x] Captures Playwright de chaque niveau de comparabilité (données mockées si besoin, marquées `MOCK` selon `AGENTS.md`).
 
 ## Tests
 - Les cinq niveaux de comparabilité : affichage correct, absence de chiffres de différence quand non comparable.
