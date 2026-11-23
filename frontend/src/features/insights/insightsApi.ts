@@ -130,14 +130,18 @@ export function isInsightFatigueData(data: unknown): data is InsightFatigueData 
   const direction = data.direction
   return (
     isNullableNumber(data.drift_pct) &&
-    (direction === null || direction === 'increase' || direction === 'decrease' || direction === 'stable') &&
+    (direction === null ||
+      direction === 'increase' ||
+      direction === 'decrease' ||
+      direction === 'stable') &&
     isNullableNumber(data.windows_used)
   )
 }
 
 /** `balance` : paires G/D + `comparable` (jamais d'écart chiffré si faux). */
 export function isInsightBalanceData(data: unknown): data is InsightBalanceData {
-  if (!isRecord(data) || !Array.isArray(data.pairs) || typeof data.comparable !== 'boolean') return false
+  if (!isRecord(data) || !Array.isArray(data.pairs) || typeof data.comparable !== 'boolean')
+    return false
   return (data.pairs as unknown[]).every((pair) => {
     if (!isRecord(pair)) return false
     return (
@@ -201,7 +205,8 @@ export function isAssistantActivityEvolution(data: unknown): data is AssistantAc
 }
 
 export function isAssistantMuscleLoadPeriod(data: unknown): data is AssistantMuscleLoadPeriod {
-  if (!isRecord(data) || typeof data.metric !== 'string' || !Array.isArray(data.muscles)) return false
+  if (!isRecord(data) || typeof data.metric !== 'string' || !Array.isArray(data.muscles))
+    return false
   return (data.muscles as unknown[]).every((muscle) => {
     if (!isRecord(muscle)) return false
     return (
@@ -224,7 +229,8 @@ export function isAssistantGeneralAnswer(data: unknown): data is AssistantGenera
 export type AssistantBalancePeriod = AthleteBalance
 
 export function isAssistantBalanceData(data: unknown): data is AssistantBalancePeriod {
-  if (!isRecord(data) || typeof data.metric !== 'string' || !Array.isArray(data.muscles)) return false
+  if (!isRecord(data) || typeof data.metric !== 'string' || !Array.isArray(data.muscles))
+    return false
   return (data.muscles as unknown[]).every(
     (muscle) => isRecord(muscle) && typeof muscle.code === 'string',
   )
@@ -266,7 +272,9 @@ async function call<TData>(fn: () => Promise<ApiResult<TData>>): Promise<TData> 
  * Erreurs stables : `session_not_completed` (409), `no_run` / inconnu (404).
  */
 export function getInsights(sessionId: string): Promise<SessionInsights> {
-  return call(() => api.GET('/api/v1/sessions/{id}/insights/', { params: { path: { id: sessionId } } }))
+  return call(() =>
+    api.GET('/api/v1/sessions/{id}/insights/', { params: { path: { id: sessionId } } }),
+  )
 }
 
 /**

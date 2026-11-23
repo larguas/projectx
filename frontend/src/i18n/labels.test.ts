@@ -27,18 +27,15 @@ describe('libellés i18n — règle « fatigue = indicateur indirect »', () => 
   it.each([
     ['fr', fr.translation],
     ['en', en.translation],
-  ] as const)(
-    '%s : aucune formule interdite (%s)',
-    (locale, dictionary) => {
-      const offenders: string[] = []
-      for (const phrase of FORBIDDEN_PHRASES) {
-        for (const value of collectStrings(dictionary)) {
-          if (value.toLowerCase().includes(phrase)) offenders.push(value)
-        }
+  ] as const)('%s : aucune formule interdite (%s)', (locale, dictionary) => {
+    const offenders: string[] = []
+    for (const phrase of FORBIDDEN_PHRASES) {
+      for (const value of collectStrings(dictionary)) {
+        if (value.toLowerCase().includes(phrase)) offenders.push(value)
       }
-      expect(offenders, `${locale} : libellés interdits trouvés\n${offenders.join('\n')}`).toEqual([])
-    },
-  )
+    }
+    expect(offenders, `${locale} : libellés interdits trouvés\n${offenders.join('\n')}`).toEqual([])
+  })
 
   it('fr : le résumé de la carte fatigue rappelle explicitement « indicateur indirect »', () => {
     const summary = fr.translation.insights.cards.fatigue.summary

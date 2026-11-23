@@ -46,9 +46,7 @@ export function InsightCard({ insight, muscleNames = null }: InsightCardProps) {
       </CardHeader>
       <CardContent className="space-y-4">
         {insight.sufficiency === 'insufficient' ? (
-          <p className="text-sm font-medium text-foreground">
-            {t('insights.insufficientMessage')}
-          </p>
+          <p className="text-sm font-medium text-foreground">{t('insights.insufficientMessage')}</p>
         ) : (
           <InsightBody insight={insight} muscleNames={muscleNames} />
         )}
@@ -68,21 +66,15 @@ function InsightBody({ insight, muscleNames }: { insight: Insight; muscleNames: 
         <MuscleChannels channels={insight.data.channels} muscleNames={muscleNames} />
       ) : null
     case 'movement':
-      return isInsightMovementData(insight.data) ? (
-        <MovementMetrics data={insight.data} />
-      ) : null
+      return isInsightMovementData(insight.data) ? <MovementMetrics data={insight.data} /> : null
     case 'fatigue':
-      return isInsightFatigueData(insight.data) ? (
-        <FatigueMetrics data={insight.data} />
-      ) : null
+      return isInsightFatigueData(insight.data) ? <FatigueMetrics data={insight.data} /> : null
     case 'balance':
       return isInsightBalanceData(insight.data) ? (
         <BalancePairs data={insight.data} muscleNames={muscleNames} />
       ) : null
     case 'progress':
-      return isInsightProgressData(insight.data) ? (
-        <ProgressBody insight={insight} />
-      ) : null
+      return isInsightProgressData(insight.data) ? <ProgressBody insight={insight} /> : null
     default:
       // Type inconnu (évolution du contrat) : jamais de silence, repli neutre.
       return t('insights.insufficientMessage')
@@ -95,7 +87,9 @@ function ProgressBody({ insight }: { insight: Insight }) {
   const data = isInsightProgressData(insight.data) ? insight.data : null
 
   if (!data || data.previous_session_id === null) {
-    return <p className="text-sm text-muted-foreground">{t('insights.cards.progress.noPrevious')}</p>
+    return (
+      <p className="text-sm text-muted-foreground">{t('insights.cards.progress.noPrevious')}</p>
+    )
   }
 
   const level = data.level ?? 'unknown'

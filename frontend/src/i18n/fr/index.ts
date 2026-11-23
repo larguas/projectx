@@ -342,7 +342,8 @@ export const fr = {
       errors: {
         notCompleted:
           'La séance n’est pas terminée : les insights seront disponibles une fois l’analyse effectuée.',
-        noRun: 'Aucune analyse disponible pour cette séance : les insights ne peuvent pas être calculés.',
+        noRun:
+          'Aucune analyse disponible pour cette séance : les insights ne peuvent pas être calculés.',
       },
       cards: {
         muscle: {
@@ -419,10 +420,8 @@ export const fr = {
         title: 'Assistant',
         description:
           'Posez une question sur vos données d’entraînement : réponses structurées, jamais de texte libre.',
-        disclaimer:
-          'Cet assistant aide à lire vos mesures. Il ne fournit pas de conseil médical.',
-        privacyReminder:
-          'Vous interrogez les données de {{name}}, pas les vôtres.',
+        disclaimer: 'Cet assistant aide à lire vos mesures. Il ne fournit pas de conseil médical.',
+        privacyReminder: 'Vous interrogez les données de {{name}}, pas les vôtres.',
         placeholder: 'Posez une question sur votre entraînement…',
         submit: 'Poser la question',
         suggestionsTitle: 'Questions suggérées',

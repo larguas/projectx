@@ -47,7 +47,9 @@ export function MuscleChannels({
               : null
         return (
           <li key={channel.channel_id} className="flex flex-wrap items-baseline gap-x-2 text-sm">
-            <span className="font-medium">{name ?? t('insights.cards.muscle.noMuscleDeclared')}</span>
+            <span className="font-medium">
+              {name ?? t('insights.cards.muscle.noMuscleDeclared')}
+            </span>
             {sideLabel ? (
               <Badge variant="secondary" className="text-xs">
                 {sideLabel}

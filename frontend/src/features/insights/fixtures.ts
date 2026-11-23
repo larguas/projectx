@@ -24,8 +24,20 @@ export function muscleInsight(overrides: Partial<Insight> = {}): Insight {
     caveats: ['no_applicable_calibration'],
     data: {
       channels: [
-        { channel_id: 1, muscle_code: 'biceps_brachii', side: 'left', mean_rms: 42.7, share_pct: 38.2 },
-        { channel_id: 2, muscle_code: 'deltoid_anterior', side: 'right', mean_rms: 31.5, share_pct: 28.1 },
+        {
+          channel_id: 1,
+          muscle_code: 'biceps_brachii',
+          side: 'left',
+          mean_rms: 42.7,
+          share_pct: 38.2,
+        },
+        {
+          channel_id: 2,
+          muscle_code: 'deltoid_anterior',
+          side: 'right',
+          mean_rms: 31.5,
+          share_pct: 28.1,
+        },
         { channel_id: 3, muscle_code: null, side: null, mean_rms: 19.4, share_pct: 23.7 },
       ],
     },
@@ -96,19 +108,40 @@ export function progressInsight(overrides: Partial<Insight> = {}): Insight {
 export function insufficientInsight(type: Insight['type']): Insight {
   switch (type) {
     case 'muscle':
-      return muscleInsight({ sufficiency: 'insufficient', caveats: ['insufficient_windows'], data: { channels: [] } })
+      return muscleInsight({
+        sufficiency: 'insufficient',
+        caveats: ['insufficient_windows'],
+        data: { channels: [] },
+      })
     case 'movement':
       return movementInsight({
         sufficiency: 'insufficient',
         caveats: ['insufficient_windows'],
-        data: { repetition_count: null, angular_speed_mean: null, accel_norm_mean: null, duration_s: null },
+        data: {
+          repetition_count: null,
+          angular_speed_mean: null,
+          accel_norm_mean: null,
+          duration_s: null,
+        },
       })
     case 'fatigue':
-      return fatigueInsight({ sufficiency: 'insufficient', caveats: ['insufficient_windows'], data: { drift_pct: null, direction: null, windows_used: null } })
+      return fatigueInsight({
+        sufficiency: 'insufficient',
+        caveats: ['insufficient_windows'],
+        data: { drift_pct: null, direction: null, windows_used: null },
+      })
     case 'balance':
-      return balanceInsight({ sufficiency: 'insufficient', caveats: ['one_side_only'], data: { comparable: false, pairs: [] } })
+      return balanceInsight({
+        sufficiency: 'insufficient',
+        caveats: ['one_side_only'],
+        data: { comparable: false, pairs: [] },
+      })
     default:
-      return progressInsight({ sufficiency: 'insufficient', caveats: ['no_previous_session'], data: { previous_session_id: null, level: null, reasons: [] } })
+      return progressInsight({
+        sufficiency: 'insufficient',
+        caveats: ['no_previous_session'],
+        data: { previous_session_id: null, level: null, reasons: [] },
+      })
   }
 }
 
@@ -117,7 +150,13 @@ export function sessionInsightsFixture(overrides: Partial<SessionInsights> = {})
   return {
     run_id: MOCK_RUN_ID,
     algorithm_version: '1.0.0',
-    insights: [muscleInsight(), movementInsight(), fatigueInsight(), balanceInsight(), progressInsight()],
+    insights: [
+      muscleInsight(),
+      movementInsight(),
+      fatigueInsight(),
+      balanceInsight(),
+      progressInsight(),
+    ],
     ...overrides,
   }
 }
@@ -128,20 +167,39 @@ export function sessionInsightsFixture(overrides: Partial<SessionInsights> = {})
 export function assistantStatusFixture(overrides: Partial<AssistantStatus> = {}): AssistantStatus {
   return {
     enabled: true,
-    suggested_questions: ['muscle_load', 'activity_evolution', 'fatigue_trend', 'left_right_balance'],
+    suggested_questions: [
+      'muscle_load',
+      'activity_evolution',
+      'fatigue_trend',
+      'left_right_balance',
+    ],
     ...overrides,
   }
 }
 
 /** Réponse 200 de `POST /assistant/query/` (formes par intention). */
-export function assistantAnswerFixture(overrides: Partial<AssistantQueryResponse> = {}): AssistantQueryResponse {
+export function assistantAnswerFixture(
+  overrides: Partial<AssistantQueryResponse> = {},
+): AssistantQueryResponse {
   return {
     intent: 'muscle_load',
     refusal: null,
     answer: {
       channels: [
-        { channel_id: 1, muscle_code: 'biceps_brachii', side: 'left', mean_rms: 42.7, share_pct: 38.2 },
-        { channel_id: 2, muscle_code: 'deltoid_anterior', side: 'right', mean_rms: 31.5, share_pct: 28.1 },
+        {
+          channel_id: 1,
+          muscle_code: 'biceps_brachii',
+          side: 'left',
+          mean_rms: 42.7,
+          share_pct: 38.2,
+        },
+        {
+          channel_id: 2,
+          muscle_code: 'deltoid_anterior',
+          side: 'right',
+          mean_rms: 31.5,
+          share_pct: 28.1,
+        },
       ],
     },
     caveats: ['no_applicable_calibration'],
@@ -177,7 +235,13 @@ export function activityEvolutionFixture(): AssistantQueryResponse {
   return {
     intent: 'activity_evolution',
     refusal: null,
-    answer: { metric: 'rms', points_count: 12, first_value: 38.4, last_value: 44.9, delta_pct: 16.9 },
+    answer: {
+      metric: 'rms',
+      points_count: 12,
+      first_value: 38.4,
+      last_value: 44.9,
+      delta_pct: 16.9,
+    },
     caveats: ['artifact_sessions_present'],
     sources: ['progress'],
   }
@@ -205,7 +269,12 @@ export function balancePeriodFixture(): AssistantQueryResponse {
           session_count: 6,
         },
       ],
-      conditions: { setup_declared: true, setup_detailed: true, mvc_calibration_applicable: false, sides_covered: { left: true, right: true } },
+      conditions: {
+        setup_declared: true,
+        setup_detailed: true,
+        mvc_calibration_applicable: false,
+        sides_covered: { left: true, right: true },
+      },
       comparable: true,
       caveats: ['no_applicable_calibration'],
     },

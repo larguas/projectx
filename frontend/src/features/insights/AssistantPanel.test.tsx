@@ -62,9 +62,7 @@ const SHARED_PROFILE: components['schemas']['AthleteProfile'] = {
 }
 
 function renderPanel() {
-  return renderWithProviders([
-    { path: '*', element: <AssistantPanel sessionId={SESSION_ID} /> },
-  ])
+  return renderWithProviders([{ path: '*', element: <AssistantPanel sessionId={SESSION_ID} /> }])
 }
 
 /** Statut actif par défaut + catalogue ; les tests surchargent `POST /query/`. */
@@ -114,7 +112,9 @@ describe('AssistantPanel — réponses', () => {
 
     renderPanel()
     const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: 'Quels muscles ont été les plus sollicités ?' }))
+    await user.click(
+      await screen.findByRole('button', { name: 'Quels muscles ont été les plus sollicités ?' }),
+    )
 
     // Corps de la réponse (noms du catalogue, valeurs du backend).
     expect(await screen.findByText('Biceps brachial')).toBeInTheDocument()
@@ -143,7 +143,9 @@ describe('AssistantPanel — réponses', () => {
     renderPanel()
     const user = userEvent.setup()
     await user.click(await screen.findByRole('radio', { name: '30 derniers jours' }))
-    await user.click(await screen.findByRole('button', { name: 'Comment mon activité a-t-elle évolué ?' }))
+    await user.click(
+      await screen.findByRole('button', { name: 'Comment mon activité a-t-elle évolué ?' }),
+    )
 
     expect(await screen.findByText('Séances analysées : 12')).toBeInTheDocument()
     expect(screen.getByText(/16[.,]9 %/)).toBeInTheDocument() // variation, signe explicite
@@ -159,11 +161,13 @@ describe('AssistantPanel — réponses', () => {
     renderPanel()
     const user = userEvent.setup()
     await user.click(await screen.findByRole('radio', { name: '30 derniers jours' }))
-    await user.click(await screen.findByRole('button', { name: 'Mon équilibre gauche/droite est-il bon ?' }))
+    await user.click(
+      await screen.findByRole('button', { name: 'Mon équilibre gauche/droite est-il bon ?' }),
+    )
 
     expect(await screen.findByText('Biceps brachial')).toBeInTheDocument()
-    const row = screen.getByText((_content, element) =>
-      element?.tagName === 'DD' && /Écart/.test(element.textContent ?? ''),
+    const row = screen.getByText(
+      (_content, element) => element?.tagName === 'DD' && /Écart/.test(element.textContent ?? ''),
     )
     expect(row).toHaveTextContent(/Gauche 41[.,]2/)
     expect(row).toHaveTextContent(/Droit 39[.,]8/)
@@ -176,7 +180,9 @@ describe('AssistantPanel — réponses', () => {
 
     renderPanel()
     const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: 'Quels muscles ont été les plus sollicités ?' }))
+    await user.click(
+      await screen.findByRole('button', { name: 'Quels muscles ont été les plus sollicités ?' }),
+    )
 
     expect(
       await screen.findByText(/ne peux pas répondre aux questions de santé/i),
@@ -190,7 +196,9 @@ describe('AssistantPanel — réponses', () => {
 
     renderPanel()
     const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: 'Quels muscles ont été les plus sollicités ?' }))
+    await user.click(
+      await screen.findByRole('button', { name: 'Quels muscles ont été les plus sollicités ?' }),
+    )
 
     expect(
       await screen.findByText(/Je ne réponds qu’aux questions sur vos données/i),
@@ -207,9 +215,11 @@ describe('AssistantPanel — réponses', () => {
 
     renderPanel()
     const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: 'Quels muscles ont été les plus sollicités ?' }))
+    await user.click(
+      await screen.findByRole('button', { name: 'Quels muscles ont été les plus sollicités ?' }),
+    )
 
-    expect(await screen.findByText("Votre question n’a pas pu être traitée.")).toBeInTheDocument()
+    expect(await screen.findByText('Votre question n’a pas pu être traitée.')).toBeInTheDocument()
     fail = false
     await user.click(screen.getByRole('button', { name: 'Réessayer' }))
 

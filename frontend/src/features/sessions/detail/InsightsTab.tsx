@@ -49,7 +49,10 @@ export function InsightsTab({ sessionId }: { sessionId: string }) {
   if (insightsQuery.isError) {
     const error = insightsQuery.error
     // Séance non terminée (409) ou aucun run (404) : état vide honnête, pas d'erreur technique.
-    if (error instanceof ApiError && (error.code === 'session_not_completed' || error.code === 'no_run')) {
+    if (
+      error instanceof ApiError &&
+      (error.code === 'session_not_completed' || error.code === 'no_run')
+    ) {
       return (
         <EmptyState
           title={t('insights.title')}

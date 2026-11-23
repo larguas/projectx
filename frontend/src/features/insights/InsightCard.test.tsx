@@ -48,9 +48,7 @@ describe('InsightCard — rendu par type (formes réelles feature 12)', () => {
   it('fatigue : dérive + direction, toujours « indicateur indirect »', () => {
     renderCard(fatigueInsight())
     expect(screen.getByRole('heading', { name: 'Indicateur de fatigue' })).toBeInTheDocument()
-    expect(
-      screen.getByText(/indirect/i),
-    ).toBeInTheDocument() // résumé explicite : ce n’est pas une mesure
+    expect(screen.getByText(/indirect/i)).toBeInTheDocument() // résumé explicite : ce n’est pas une mesure
     expect(screen.getByText('Dérive de fréquence médiane')).toBeInTheDocument()
     expect(screen.getByText(/−0[.,]4 %/)).toBeInTheDocument()
     expect(screen.getByText('Stable')).toBeInTheDocument()
@@ -75,15 +73,15 @@ describe('InsightCard — rendu par type (formes réelles feature 12)', () => {
 
   it('balance non comparable : aucune différence chiffrée', () => {
     renderCard(balanceInsight({ data: { comparable: false, pairs: [] } }))
-    expect(
-      screen.getByText(/ne permet pas de comparer les deux côtés/i),
-    ).toBeInTheDocument()
+    expect(screen.getByText(/ne permet pas de comparer les deux côtés/i)).toBeInTheDocument()
     expect(screen.queryByText(/Écart/)).not.toBeInTheDocument()
   })
 
   it('progress : niveau de comparabilité + raisons fournies par le backend', () => {
     renderCard(progressInsight())
-    expect(screen.getByRole('heading', { name: /Progression vs séance précédente/ })).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: /Progression vs séance précédente/ }),
+    ).toBeInTheDocument()
     expect(screen.getByText('Comparabilité')).toBeInTheDocument()
     // Niveaux traduits via les libellés de comparabilité existants (feature 09).
     expect(screen.getAllByText(/identique/i).length).toBeGreaterThan(0)
@@ -92,9 +90,7 @@ describe('InsightCard — rendu par type (formes réelles feature 12)', () => {
 
   it('progress sans séance précédente : message dédié', () => {
     renderCard(progressInsight({ data: { previous_session_id: null, level: null, reasons: [] } }))
-    expect(
-      screen.getByText(/Aucune séance analysée antérieure à comparer/i),
-    ).toBeInTheDocument()
+    expect(screen.getByText(/Aucune séance analysée antérieure à comparer/i)).toBeInTheDocument()
   })
 })
 
@@ -110,24 +106,22 @@ describe('InsightCard — données insuffisantes', () => {
       ).toBeInTheDocument()
       // Aucune valeur chiffrée ni direction interprétative.
       expect(screen.queryByText(/Écart/)).not.toBeInTheDocument()
-      expect(screen.queryByText(/Stable|Dérive ascendante|Dérive descendante/)).not.toBeInTheDocument()
+      expect(
+        screen.queryByText(/Stable|Dérive ascendante|Dérive descendante/),
+      ).not.toBeInTheDocument()
     },
   )
 
   it('insufficient : les réserves du backend restent visibles', () => {
     renderCard(insufficientInsight('movement'))
-    expect(
-      screen.getByText(/Pas assez de fenêtres temporelles/i),
-    ).toBeInTheDocument()
+    expect(screen.getByText(/Pas assez de fenêtres temporelles/i)).toBeInTheDocument()
   })
 })
 
 describe('InsightCard — réserves (CaveatList)', () => {
   it('caveats localisés par code stable, jamais de silence', () => {
     renderCard(muscleInsight({ caveats: ['no_applicable_calibration', 'low_signal_quality'] }))
-    expect(
-      screen.getByText(/Aucune calibration applicable/i),
-    ).toBeInTheDocument()
+    expect(screen.getByText(/Aucune calibration applicable/i)).toBeInTheDocument()
     expect(screen.getByText(/Qualité du signal dégradée/i)).toBeInTheDocument()
   })
 

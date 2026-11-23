@@ -91,7 +91,10 @@ describe('InsightsTab — états sans données', () => {
   it('404 no_run : message dédié', async () => {
     server.use(
       http.get(INSIGHTS_URL, () =>
-        HttpResponse.json({ error: { code: 'no_run', message: 'Aucune analyse.' } }, { status: 404 }),
+        HttpResponse.json(
+          { error: { code: 'no_run', message: 'Aucune analyse.' } },
+          { status: 404 },
+        ),
       ),
     )
 
@@ -117,8 +120,6 @@ describe('InsightsTab — états sans données', () => {
     fail = false
     await user.click(screen.getByRole('button', { name: 'Réessayer' }))
 
-    await waitFor(() =>
-      expect(screen.getAllByRole('heading', { level: 3 }).length).toBe(5),
-    )
+    await waitFor(() => expect(screen.getAllByRole('heading', { level: 3 }).length).toBe(5))
   })
 })

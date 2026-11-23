@@ -177,7 +177,10 @@ export function AssistantPanel({ sessionId }: { sessionId: string }) {
         {/* Rappel de confidentialité : athlète actif ≠ propre profil (F07). */}
         {viewedAthlete ? (
           <p className="flex items-start gap-2 rounded-md border border-border bg-muted/50 p-3 text-sm">
-            <UserRound aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+            <UserRound
+              aria-hidden="true"
+              className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+            />
             {t('insights.assistant.privacyReminder', {
               name: athleteDisplayName(viewedAthlete),
             })}
@@ -337,10 +340,13 @@ function AnswerBody({
         return (
           <ul className="space-y-2">
             {answer.muscles.map((muscle) => (
-              <li key={muscle.muscle_code ?? 'unknown'} className="flex items-baseline gap-2 text-sm">
+              <li
+                key={muscle.muscle_code ?? 'unknown'}
+                className="flex items-baseline gap-2 text-sm"
+              >
                 <span className="font-medium">
                   {muscle.muscle_code !== null
-                    ? muscleNames?.get(muscle.muscle_code) ?? muscle.muscle_code
+                    ? (muscleNames?.get(muscle.muscle_code) ?? muscle.muscle_code)
                     : t('insights.cards.muscle.noMuscleDeclared')}
                 </span>
                 <span className="ml-auto tabular-nums text-muted-foreground">
@@ -433,8 +439,7 @@ function BalancePeriodView({ data, locale }: { data: AssistantBalancePeriod; loc
               {data.comparable && muscle.asymmetry_pct !== null ? (
                 <>
                   {' '}
-                  · {t('insights.cards.balance.diff')}{' '}
-                  {formatPercent(muscle.asymmetry_pct, locale)}
+                  · {t('insights.cards.balance.diff')} {formatPercent(muscle.asymmetry_pct, locale)}
                 </>
               ) : null}
             </dd>
