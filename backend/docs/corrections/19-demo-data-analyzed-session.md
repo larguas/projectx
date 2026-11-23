@@ -14,9 +14,10 @@ que sur du vide : `GET /api/v1/sessions/{id}/analytics/` répondait 404
 
 ## Correction
 
-La séance **Bench Press** de Camille Dubois (`ANALYZED_SESSION` dans
-`apps/accounts/management/commands/seed_demo_data.py`) est désormais rejouée
-sur le **vrai pipeline d'acquisition et d'analyse**, en synchrones :
+La séance **Bench Press** de Camille Dubois (spec dans `ANALYZED_SESSIONS` de
+`apps/accounts/management/commands/seed_demo_data.py` — généralisée depuis en
+15 séances analysées, 3 par sportif) est désormais rejouée sur le
+**vrai pipeline d'acquisition et d'analyse**, en synchrones :
 
 1. **Capteur + canaux déclarés** — modèle de catalogue `DeviceModel` « EMG
    Labs / FlexiPatch 8 » (capacités EMG : 8 canaux max, 16 bits, taux

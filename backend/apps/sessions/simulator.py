@@ -12,10 +12,10 @@ d'activation) — mêmes entrées → mêmes échantillons → même checksum.
 Variation par séance DÉTERMINISTE, dérivée de l'index de la séance dans la
 génération (LCG salée par cet index) : intensité globale ~[0,85–1,20],
 amplitude progressive du premier au dernier horodatage (+~10 %) et asymétrie
-du côté gauche variable ~[0,78–1,02] (le seed d'accounts garde son 0,85 fixe).
-Sans setup, les deux canaux portent le biceps brachii gauche/droite (même
-convention de côtés que ``DEMO_CHANNELS`` du seed) ; avec un setup, les canaux
-suivent le placement déclaré (muscle/côté par canal).
+du côté gauche variable ~[0,78–1,02] (le seed d'accounts applique une asymétrie
+par sportif — ``SIDE_ASYMMETRY``). Sans setup, les deux canaux portent le
+biceps brachii (canal 1 = droite, canal 2 = gauche) ; avec un setup, les
+canaux suivent le placement déclaré (muscle/côté par canal).
 """
 
 from __future__ import annotations
