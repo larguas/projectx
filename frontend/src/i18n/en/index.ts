@@ -335,6 +335,11 @@ export const en: { translation: Translation } = {
       },
       insufficientMessage:
         'There is not enough data to compute this indicator. No interpretation is possible.',
+      errors: {
+        notCompleted:
+          'The session is not completed yet: insights will be available once the analysis is done.',
+        noRun: 'No analysis available for this session: insights cannot be computed.',
+      },
       cards: {
         muscle: {
           title: 'Muscle activity',
@@ -355,6 +360,7 @@ export const en: { translation: Translation } = {
           summary:
             'Indirect indicator based on the median frequency drift between the first and second half of the session — it is not a physiological measurement.',
           drift: 'Median frequency drift',
+          directionLabel: 'Drift direction',
           windowsUsed: 'Windows analyzed (per half)',
           direction: {
             increase: 'Upward drift',
@@ -415,9 +421,10 @@ export const en: { translation: Translation } = {
         submit: 'Ask the question',
         suggestionsTitle: 'Suggested questions',
         suggestion: {
+          // Libellés calibrés sur les mots-clés de classification FR/EN du backend.
           muscle_load: 'Which muscles were the most active?',
-          activity_evolution: 'How has my activity evolved?',
-          fatigue_trend: 'What is my fatigue trend?',
+          activity_evolution: 'How has my activity changed?',
+          fatigue_trend: 'What is my current fatigue?',
           left_right_balance: 'Is my left/right balance good?',
           general: 'Summarize my last analyzed session',
         },
@@ -439,6 +446,7 @@ export const en: { translation: Translation } = {
           insights: 'Insights',
           progress: 'Progression',
           balance: 'Balance',
+          muscles: 'Muscles',
           fatigue: 'Fatigue indicator',
           unknown: '{{source}}',
         },
@@ -451,6 +459,7 @@ export const en: { translation: Translation } = {
           pointsCount: 'Analyzed sessions: {{count}}',
           fatigueTrend: 'Fatigue trend (indirect indicator)',
           balance: 'Left/right balance',
+          balancePeriod: 'Period: from {{start}} to {{end}}',
           general: 'Summary of the last analyzed session',
         },
       },

@@ -339,6 +339,11 @@ export const fr = {
       },
       insufficientMessage:
         'Il n’y a pas assez de données pour calculer cet indicateur. Aucune interprétation n’est possible.',
+      errors: {
+        notCompleted:
+          'La séance n’est pas terminée : les insights seront disponibles une fois l’analyse effectuée.',
+        noRun: 'Aucune analyse disponible pour cette séance : les insights ne peuvent pas être calculés.',
+      },
       cards: {
         muscle: {
           title: 'Activité musculaire',
@@ -359,6 +364,7 @@ export const fr = {
           summary:
             'Indicateur indirect fondé sur la dérive de fréquence médiane entre première et deuxième moitié de séance — ce n’est pas une mesure physiologique.',
           drift: 'Dérive de fréquence médiane',
+          directionLabel: 'Direction de la dérive',
           windowsUsed: 'Fenêtres analysées (par moitié)',
           direction: {
             increase: 'Dérive ascendante',
@@ -445,6 +451,7 @@ export const fr = {
           insights: 'Insights',
           progress: 'Progression',
           balance: 'Équilibre',
+          muscles: 'Muscles',
           fatigue: 'Indicateur de fatigue',
           unknown: '{{source}}',
         },
@@ -457,6 +464,7 @@ export const fr = {
           pointsCount: 'Séances analysées : {{count}}',
           fatigueTrend: 'Tendance de fatigue (indicateur indirect)',
           balance: 'Équilibre gauche/droite',
+          balancePeriod: 'Période : du {{start}} au {{end}}',
           general: 'Synthèse de la dernière séance analysée',
         },
       },
