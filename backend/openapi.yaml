@@ -552,6 +552,136 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/assistant/:
+    get:
+      operationId: assistant_status
+      description: |-
+        Statut de l'assistant structuré (``GET /api/v1/assistant/``, F12).
+
+        Derrière le réglage ``AI_ASSISTANT_ENABLED`` : désactivé, les deux routes
+        assistant renvoient 404 (la fonctionnalité est absente, pas désactivée).
+        ``suggested_questions`` porte les identifiants d'intentions — le frontend
+        les affine en libellés.
+      tags:
+      - assistant
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssistantStatus'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/assistant/query/:
+    post:
+      operationId: assistant_query
+      description: |-
+        Question à l'assistant structuré (``POST /api/v1/assistant/query/``, F12).
+
+        L'assistant ne reçoit que des résultats structurés déjà calculés (jamais de
+        brut) et ne renvoie que des données lisibles au scope ``analytics:read``.
+        Ordre des contrôles : validation du corps → contexte mutuellement exclusif
+        (400 ``invalid_context``) → sportif lisible (404 sinon, existence non
+        révélée) → REFUS MÉDICAL avant la classification d'intention. La réponse ne
+        contient jamais de texte libre : ``answer`` est un payload structuré ou
+        ``null``, les ``caveats`` stables portent les réserves. Lecture d'un non
+        propriétaire tracée (``assistant.query``).
+      tags:
+      - assistant
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssistantQueryRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AssistantQueryRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AssistantQueryRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssistantQueryResponse'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v1/athletes/:
     get:
       operationId: athletes_list
@@ -5693,6 +5823,73 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/sessions/{id}/insights/:
+    get:
+      operationId: sessions_insights
+      description: |-
+        Insights structurés d'une séance (``GET /sessions/{pk}/insights/``, F12).
+
+        Cinq types TOUJOURS présents, ordre fixe (muscle, movement, fatigue,
+        balance, progress) ; chaque insight porte sa suffisance de données et ses
+        caveats stables — un insight ``insufficient`` a ses champs numériques à
+        ``null``. Run affiché : le plus récent épinglé, sinon le plus récent réussi
+        (même règle que ``get_session_analytics``). Erreurs : 409 si la séance n'est
+        pas terminée, 404 si aucun run réussi (ou séance inconnue/inaccessible —
+        l'existence n'est pas révélée). Lecture d'un non propriétaire tracée.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - sessions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionInsights'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v1/sessions/{id}/raw-files/:
     get:
       operationId: sessions_raw_files_list
@@ -8060,6 +8257,103 @@ components:
       required:
       - kind
       - offset_ms
+    AssistantQueryRequestRequest:
+      type: object
+      description: |-
+        Corps de ``POST /api/v1/assistant/query/`` (feature 12).
+
+        ``session_id`` et ``period`` sont MUTUELLEMENT EXCLUSIFS (400
+        ``invalid_context``) ; sans aucun des deux, la période par défaut est les
+        30 derniers jours. ``period.from``/``period.to`` : date ISO 8601
+        (``YYYY-MM-DD``) ou datetime — même format que les bornes de période des
+        endpoints progress/balance.
+      properties:
+        athlete_id:
+          type: string
+          format: uuid
+        question:
+          type: string
+          minLength: 1
+          maxLength: 500
+        session_id:
+          type: string
+          format: uuid
+          nullable: true
+        period:
+          type: object
+          additionalProperties:
+            type: string
+            minLength: 1
+          nullable: true
+          description: 'Période optionnelle : {"from": date/datetime ISO, "to": ...}.
+            Mutuellement exclusive avec session_id.'
+      required:
+      - athlete_id
+      - question
+    AssistantQueryResponse:
+      type: object
+      description: |-
+        Réponse de ``POST /api/v1/assistant/query/`` (feature 12).
+
+        Jamais de texte libre : ``answer`` est un payload structuré (forme dépendant
+        de l'intention et du contexte — cf. docs/12-ai-engine.md) ou ``null`` ;
+        ``refusal`` = ``{"code": "medical"}`` quand la question porte sur la santé
+        (testé AVANT la classification d'intention, ``answer`` alors ``null``).
+        ``intent`` : ``muscle_load``, ``activity_evolution``, ``fatigue_trend``,
+        ``left_right_balance``, ``general`` ou ``unsupported``.
+      properties:
+        intent:
+          type: string
+          readOnly: true
+        refusal:
+          type: object
+          additionalProperties: {}
+          readOnly: true
+          nullable: true
+        answer:
+          type: object
+          additionalProperties: {}
+          readOnly: true
+          nullable: true
+        caveats:
+          type: array
+          items:
+            type: string
+          description: 'Codes stables possibles (union des calculs sous-jacents) :
+            setup_not_declared, no_applicable_calibration, low_signal_quality, artifact_sessions_present,
+            insufficient_windows, setup_not_detailed, one_side_only, no_previous_session,
+            setup_not_declared_a, setup_not_declared_b, no_applicable_calibration_a,
+            no_applicable_calibration_b, device_model_mismatch, no_analyzed_session.'
+        sources:
+          type: array
+          items:
+            type: string
+          readOnly: true
+      required:
+      - answer
+      - caveats
+      - intent
+      - refusal
+      - sources
+    AssistantStatus:
+      type: object
+      description: |-
+        Réponse de ``GET /api/v1/assistant/`` (feature 12).
+
+        ``suggested_questions`` : identifiants d'intentions, pas de questions
+        littérales — le frontend les affine en libellés.
+      properties:
+        enabled:
+          type: boolean
+          readOnly: true
+        suggested_questions:
+          type: array
+          items:
+            type: string
+          readOnly: true
+      required:
+      - enabled
+      - suggested_questions
     AthleteBalance:
       type: object
       description: |-
@@ -9875,6 +10169,65 @@ components:
       - missing_sequences
       - n_segments
       - sealed_segments
+    Insight:
+      type: object
+      description: |-
+        Un insight structuré (l'un des cinq types, TOUJOURS présent).
+
+        ``sufficiency`` : ``sufficient`` / ``limited`` / ``insufficient`` — un
+        insight ``insufficient`` a ses champs numériques à ``null`` et le frontend
+        ne formule aucune conclusion. ``data`` suit la forme propre au ``type``
+        (documentée dans docs/12-ai-engine.md) :
+
+        - ``muscle`` : ``{"channels": [{channel_id, muscle_code, side, mean_rms,
+          share_pct} × ≤3]}`` ;
+        - ``movement`` : ``{"repetition_count", "angular_speed_mean",
+          "accel_norm_mean", "duration_s"}`` ;
+        - ``fatigue`` : ``{"drift_pct", "direction" ("increase"|"decrease"|"stable"),
+          "windows_used"}`` — indicateur INDIRECT, jamais de texte libre ;
+        - ``balance`` : ``{"pairs": [{muscle_code, left, right, diff_pct}],
+          "comparable"}`` ;
+        - ``progress`` : ``{"previous_session_id", "level", "reasons"}``.
+      properties:
+        type:
+          allOf:
+          - $ref: '#/components/schemas/InsightTypeEnum'
+          readOnly: true
+        sufficiency:
+          allOf:
+          - $ref: '#/components/schemas/SufficiencyEnum'
+          readOnly: true
+        caveats:
+          type: array
+          items:
+            type: string
+          description: 'Codes stables possibles : setup_not_declared, no_applicable_calibration,
+            low_signal_quality, artifact_sessions_present, insufficient_windows, setup_not_detailed,
+            one_side_only, no_previous_session, setup_not_declared_a, setup_not_declared_b,
+            no_applicable_calibration_a, no_applicable_calibration_b, device_model_mismatch.'
+        data:
+          type: object
+          additionalProperties: {}
+          readOnly: true
+      required:
+      - caveats
+      - data
+      - sufficiency
+      - type
+    InsightTypeEnum:
+      enum:
+      - muscle
+      - movement
+      - fatigue
+      - balance
+      - progress
+      type: string
+      description: |-
+        * `muscle` - muscle
+        * `movement` - movement
+        * `fatigue` - fatigue
+        * `balance` - balance
+        * `progress` - progress
     InvalidateCalibrationRequest:
       type: object
       description: |-
@@ -11583,6 +11936,30 @@ components:
       description: |-
         * `primary` - Primaire
         * `secondary` - Secondaire
+    SessionInsights:
+      type: object
+      description: |-
+        Réponse de ``GET /sessions/{pk}/insights/`` (feature 12).
+
+        Les cinq types d'insights sont TOUJOURS présents, dans l'ordre fixe
+        ``muscle``, ``movement``, ``fatigue``, ``balance``, ``progress``.
+      properties:
+        run_id:
+          type: string
+          format: uuid
+          readOnly: true
+        algorithm_version:
+          type: string
+          readOnly: true
+        insights:
+          type: array
+          items:
+            $ref: '#/components/schemas/Insight'
+          readOnly: true
+      required:
+      - algorithm_version
+      - insights
+      - run_id
     SessionList:
       type: object
       description: |-
@@ -12274,6 +12651,16 @@ components:
         * `mobile` - Mobile
         * `pc` - PC
         * `import` - Import
+    SufficiencyEnum:
+      enum:
+      - sufficient
+      - limited
+      - insufficient
+      type: string
+      description: |-
+        * `sufficient` - sufficient
+        * `limited` - limited
+        * `insufficient` - insufficient
     SuggestedSetup:
       type: object
       description: |-
