@@ -28,12 +28,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 
 import { formatDateTime } from './format'
 import { AnnotationsTab } from './detail/AnnotationsTab'
+import { InsightsTab } from './detail/InsightsTab'
 import { IntegrityTab } from './detail/IntegrityTab'
 import { SummaryTab } from './detail/SummaryTab'
 import { cancelSession, completeSession, getSession, startSession } from './sessionApi'
 
-/** Onglets du détail (F10) : Signaux (F12), Analyse (F11). */
-const TABS = ['summary', 'analysis', 'signals', 'annotations', 'integrity'] as const
+/** Onglets du détail (F10) : Signaux (F12), Analyse (F11), Insights (F15). */
+const TABS = ['summary', 'analysis', 'insights', 'signals', 'annotations', 'integrity'] as const
 type TabId = (typeof TABS)[number]
 
 /** Actions d'état possibles par statut (`created → recording | cancelled`, …). */
@@ -208,6 +209,11 @@ export function SessionDetailPanel({ sessionId }: { sessionId: string }) {
         {activeTab === 'analysis' ? (
           <TabsContent value="analysis">
             <AnalyticsTab sessionId={sessionId} session={session} />
+          </TabsContent>
+        ) : null}
+        {activeTab === 'insights' ? (
+          <TabsContent value="insights">
+            <InsightsTab sessionId={sessionId} />
           </TabsContent>
         ) : null}
         {activeTab === 'signals' ? (
