@@ -1315,7 +1315,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description DEV-ONLY : génère ``count`` séances démo terminées ET analysées pour le profil sportif du compte appelant, horodatées sur les ``span_days`` derniers jours. Existe uniquement quand ``settings.DEBUG`` est vrai (404 sinon). */
+        /** @description DEV-ONLY : génère ``count`` séances démo terminées ET analysées pour le profil sportif du compte appelant, horodatées sur les ``span_days`` derniers jours. Optionnel : ``setup_id`` (placement à rejouer — canaux et rattachement de la séance ; 404 si le setup n'existe pas pour ce sportif), ``exercise_names`` (rotation d'exercices globaux sur les séances, 400 sinon) et ``notes``. Existe uniquement quand ``settings.DEBUG`` est vrai (404 sinon). */
         post: operations["sessions_simulate"];
         delete?: never;
         options?: never;
@@ -1906,13 +1906,95 @@ export interface components {
          * @description Réponse de ``GET /api/v1/athletes/{id}/summary/`` (F13).
          *
          *     Agrégations calculées côté serveur, sémantique identique à l'agrégation
-         *     frontend (``aggregate.ts``) : compteurs 7/30/90 jours, durée cumulée,
-         *     dernière séance, séances à examiner et tendance par séance sur la fenêtre.
+         *     frontend (``aggregate.ts``) : compteurs 7/30/90 jours (+ fenêtres
+         *     précédentes), durée cumulée, dernière séance, séances à examiner, activité
+         *     quotidienne sur 14 jours, tendance par séance sur la fenêtre et agrégats
+         *     par muscle/zone corporelle (fenêtre fixe 30 j / rms).
          */
         AthleteSummary: {
             athlete: components["schemas"]["SessionsAthleteReference"];
             sessions: components["schemas"]["AthleteSummarySessions"];
+            daily_activity: components["schemas"]["AthleteSummaryDailyActivity"];
             trend: components["schemas"]["AthleteSummaryTrend"];
+            muscles: components["schemas"]["AthleteSummaryMuscles"];
+        };
+        /**
+         * @description Bloc ``daily_activity`` : 14 jours UTC les plus récents.
+         *
+         *     Toujours 14 entrées, du plus ancien au plus récent (jours vides à zéro) ;
+         *     ``duration_s`` est la somme des durées mesurables du jour (0.0 si aucune).
+         */
+        AthleteSummaryDailyActivity: {
+            days: components["schemas"]["AthleteSummaryDailyActivityDay"][];
+        };
+        /** @description Un jour d'activité : séances terminées démarrées ce jour-là (UTC). */
+        AthleteSummaryDailyActivityDay: {
+            /** Format: date */
+            date: string;
+            session_count: number;
+            /** Format: double */
+            duration_s: number;
+        };
+        /**
+         * @description Agrégat d'un muscle : valeur, moyennes par côté et asymétrie G/D.
+         *
+         *     ``asymmetry_pct`` = |L−R|/max(L,R)*100 arrondi à 1 décimale (``null`` sauf
+         *     si les deux côtés sont mesurés). Valeurs brutes — le frontend formate.
+         */
+        AthleteSummaryMuscle: {
+            code: string;
+            name: string;
+            group_code: string;
+            group_name: string;
+            body_region: string;
+            /** Format: double */
+            value: number;
+            sides: components["schemas"]["AthleteSummaryMuscleSides"];
+            /** Format: double */
+            asymmetry_pct: number | null;
+        };
+        /**
+         * @description Agrégat d'un groupe musculaire sur la fenêtre fixe du bloc muscles.
+         *
+         *     ``value`` : moyenne des résultats de portée window (rms) des canaux du
+         *     groupe ; ``trend`` : valeur par séance (moyenne des canaux de la séance),
+         *     même shape que ``trend.points`` — tri chronologique croissant.
+         */
+        AthleteSummaryMuscleGroup: {
+            code: string;
+            name: string;
+            body_region: string;
+            /** Format: double */
+            value: number;
+            session_count: number;
+            trend: components["schemas"]["AthleteSummaryTrendPoint"][];
+        };
+        /**
+         * @description Moyennes par côté — ``null`` si le côté n'a pas été mesuré.
+         *
+         *     Les muscles médians (côté « na ») ont donc {left: null, right: null} mais
+         *     une ``value`` renseignée sur le muscle parent.
+         */
+        AthleteSummaryMuscleSides: {
+            /** Format: double */
+            left: number | null;
+            /** Format: double */
+            right: number | null;
+        };
+        /**
+         * @description Bloc ``muscles`` : agrégats par groupe/muscle (fenêtre 30 j, rms — fixes).
+         *
+         *     Indépendants de ``period`` / ``metric`` (comme le bloc sessions) ; seuls les
+         *     groupes/muscles ayant ≥1 canal mesuré avec run réussi dans la fenêtre
+         *     apparaissent, triés par ``value`` décroissant. ``caveats`` : union des
+         *     réserves des runs utilisés (même source que ``trend.caveats``).
+         */
+        AthleteSummaryMuscles: {
+            period_days: number;
+            metric: string;
+            groups: components["schemas"]["AthleteSummaryMuscleGroup"][];
+            muscles: components["schemas"]["AthleteSummaryMuscle"][];
+            caveats: string[];
         };
         /**
          * @description Bloc ``sessions`` : compteurs de fenêtres glissantes + séances à examiner.
@@ -1920,7 +2002,9 @@ export interface components {
          *     ``total_duration_s`` est ``null`` si aucune séance n'est mesurable (début ET
          *     fin présents, durée ≥ 0) ; ``last_session`` et chaque ligne de ``attention``
          *     utilisent EXACTEMENT le sérialiseur des lignes de liste des séances
-         *     (``GET /api/v1/sessions/``).
+         *     (``GET /api/v1/sessions/``). ``previous_7d_count`` / ``previous_30d_count`` :
+         *     mêmes compteurs sur les fenêtres PRÉCÉDENTES de même longueur (séances
+         *     terminées uniquement — comparaison période sur période).
          */
         AthleteSummarySessions: {
             count_7d: number;
@@ -1932,6 +2016,8 @@ export interface components {
             attention_count: number;
             completed_count: number;
             attention: components["schemas"]["SessionList"][];
+            previous_7d_count: number;
+            previous_30d_count: number;
         };
         /**
          * @description Bloc ``trend`` : un point par séance analysée de la fenêtre + réserves.
@@ -1939,12 +2025,16 @@ export interface components {
          *     Les séances sans run réussi ou sans valeur pour l'indicateur n'apparaissent
          *     pas (pas de point à 0 ni null) ; ``caveats`` est l'union dédoublonnée des
          *     réserves backend des runs courants (conditions de comparabilité).
+         *     ``zone`` échoit le paramètre de filtre éventuel (code du groupe musculaire,
+         *     ``null`` si absent) — quand il est fourni, seuls les canaux du groupe
+         *     comptent dans les points.
          */
         AthleteSummaryTrend: {
             period_days: number;
             metric: string;
             points: components["schemas"]["AthleteSummaryTrendPoint"][];
             caveats: string[];
+            zone: string | null;
         };
         /** @description Un point de tendance : séance terminée avec une valeur calculable. */
         AthleteSummaryTrendPoint: {
@@ -3619,13 +3709,27 @@ export interface components {
          *     - ``count`` : nombre de séances terminées ET analysées à générer pour le
          *       profil sportif du compte appelant (1–20, défaut 8) ;
          *     - ``span_days`` : fenêtre sur laquelle sont répartis les horodatages passés
-         *       des séances, ``[now - span_days jours, now - 1 h]`` (1–365, défaut 90).
+         *       des séances, ``[now - span_days jours, now - 1 h]`` (1–365, défaut 90) ;
+         *     - ``setup_id`` (optionnel) : placement à rejouer — les canaux des séances
+         *       générées suivent ce setup (muscle/côté par canal) et elles y sont
+         *       rattachées (``setup_declared=True``) ; 404 si le setup n'existe pas pour
+         *       le sportif de l'appelant ;
+         *     - ``exercise_names`` (optionnel) : noms d'exercices globaux à ROTER sur les
+         *       séances générées (dans l'ordre, en boucle) ; chaque nom doit exister dans
+         *       la bibliothèque globale (400 sinon) — sans lui, le premier exercice global
+         *       par nom est utilisé pour toutes les séances ;
+         *     - ``notes`` (optionnel) : note posée sur chaque séance générée.
          */
         SessionSimulateRequest: {
             /** @default 8 */
             count: number;
             /** @default 90 */
             span_days: number;
+            /** Format: uuid */
+            setup_id?: string;
+            exercise_names?: string[];
+            /** @default  */
+            notes: string;
         };
         /** @description Réponse de ``POST /api/v1/sessions/simulate/`` (201). */
         SessionSimulateResponse: {
@@ -5152,6 +5256,8 @@ export interface operations {
                 metric?: "iemg" | "mav" | "mean_freq" | "median_freq" | "peak" | "rms" | "waveform_length" | "zero_crossing_rate";
                 /** @description Fenêtre glissante : week (7 j), month (30 j) ou quarter (90 j). Défaut : month. */
                 period?: "month" | "quarter" | "week";
+                /** @description Code d'un groupe musculaire (``MuscleGroup.code``) : la tendance ne compte alors que les canaux de ce groupe. Valeur inconnue : 400. */
+                zone?: string;
             };
             header?: never;
             path: {
