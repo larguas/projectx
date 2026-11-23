@@ -5,6 +5,8 @@ import os
 # En développement : DEBUG activé par défaut, environnement Sentry "development".
 os.environ.setdefault("DEBUG", "True")
 os.environ.setdefault("SENTRY_ENVIRONMENT", "development")
+# Assistant structuré (feature 12) : activé par défaut en local.
+os.environ.setdefault("AI_ASSISTANT_ENABLED", "true")
 
 from config.settings.base import *  # noqa: E402,F401,F403
 

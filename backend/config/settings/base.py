@@ -198,6 +198,12 @@ ANALYTICS_RUN_MAX_RETRIES = env.int("ANALYTICS_RUN_MAX_RETRIES", default=3)
 RAW_SEGMENT_MAX_BLOCKS = env.int("RAW_SEGMENT_MAX_BLOCKS", default=100)
 RAW_SEGMENT_MAX_BYTES = env.int("RAW_SEGMENT_MAX_BYTES", default=8_388_608)  # 8 Mo
 
+# --- Feature 12 : assistant structuré ----------------------------------------------
+# Désactivé, les deux routes ``/api/v1/assistant/`` renvoient 404 (la
+# fonctionnalité est absente, pas désactivée). Activé par défaut en
+# développement (config/settings/development.py).
+AI_ASSISTANT_ENABLED = env.bool("AI_ASSISTANT_ENABLED", default=False)
+
 # Taille maximale du corps de requête : le pire cas valide (blocs max × taille
 # max + marge JSON). Au-delà → 413 avant même le parsing.
 DATA_UPLOAD_MAX_MEMORY_SIZE = INGEST_MAX_BLOCKS_PER_REQUEST * (INGEST_MAX_BLOCK_BYTES + 4096) + 4096
