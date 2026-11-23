@@ -715,6 +715,104 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/athletes/{athlete_pk}/balance/:
+    get:
+      operationId: athletes_balance
+      description: |-
+        Équilibre gauche/droite par muscle (``GET /athletes/{pk}/balance/``, feature 12).
+
+        Moyennes par côté des résultats de portée ``window`` de la période (défaut :
+        30 derniers jours), avec TOUJOURS les conditions de mesure (placement
+        déclaré/détaillé, calibrations MVC applicables aux deux côtés, couverture
+        des côtés). ``comparable`` est vrai uniquement si toutes les conditions
+        sont réunies — sinon les caveats stables s'empilent et le frontend ne
+        formule aucune conclusion.
+
+        Paramètres : ``metric``, ``group`` (code de groupe musculaire),
+        ``from``/``to`` (dates ISO).
+      parameters:
+      - in: path
+        name: athlete_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: from
+        schema:
+          type: string
+        description: Borne basse de période (date ISO).
+      - in: query
+        name: group
+        schema:
+          type: string
+        description: Groupe musculaire filtrant.
+      - in: query
+        name: metric
+        schema:
+          type: string
+          enum:
+          - iemg
+          - mav
+          - mean_freq
+          - median_freq
+          - peak
+          - rms
+          - waveform_length
+          - zero_crossing_rate
+        description: Indicateur suivi (mêmes identifiants que le tableau de bord).
+      - in: query
+        name: to
+        schema:
+          type: string
+        description: Borne haute de période (date ISO).
+      tags:
+      - athletes
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AthleteBalance'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v1/athletes/{athlete_pk}/calibrations/:
     get:
       operationId: athletes_calibrations_list
@@ -854,6 +952,111 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Comparability'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/athletes/{athlete_pk}/progress/:
+    get:
+      operationId: athletes_progress
+      description: |-
+        Progression d'un indicateur (``GET /athletes/{pk}/progress/``, feature 12).
+
+        Un point par séance terminée de la période ayant un run réussi courant et
+        une valeur calculable (moyenne des résultats de portée ``window``), tri
+        chronologique croissant. Chaque point porte son niveau de comparabilité
+        avec la baseline (par défaut la plus ancienne séance analysée — épinglable
+        via ``baseline``), sa calibration applicable et son drapeau ``artifact`` :
+        le backend MARQUE, l'exclusion de la courbe est une règle d'affichage.
+
+        Paramètres : ``metric`` (indicateur du tableau de bord), ``exercise``
+        (uuid), ``from``/``to`` (dates ISO), ``baseline`` (uuid de séance).
+      parameters:
+      - in: path
+        name: athlete_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: baseline
+        schema:
+          type: string
+          format: uuid
+        description: Séance de référence des niveaux de comparabilité.
+      - in: query
+        name: exercise
+        schema:
+          type: string
+          format: uuid
+        description: Exercice filtrant.
+      - in: query
+        name: from
+        schema:
+          type: string
+        description: Borne basse de période (date ISO).
+      - in: query
+        name: metric
+        schema:
+          type: string
+          enum:
+          - iemg
+          - mav
+          - mean_freq
+          - median_freq
+          - peak
+          - rms
+          - waveform_length
+          - zero_crossing_rate
+        description: Indicateur suivi (mêmes identifiants que le tableau de bord).
+      - in: query
+        name: to
+        schema:
+          type: string
+        description: Borne haute de période (date ISO).
+      tags:
+      - athletes
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AthleteProgress'
           description: ''
         '400':
           description: Erreur de validation.
@@ -7857,6 +8060,179 @@ components:
       required:
       - kind
       - offset_ms
+    AthleteBalance:
+      type: object
+      description: |-
+        Réponse de ``GET /athletes/{id}/balance/`` (feature 12).
+
+        Moyennes par muscle et par côté sur la période (défaut : 30 derniers jours),
+        mêmes règles d'agrégation que le bloc ``muscles`` du tableau de bord.
+        Période sans séance : ``muscles`` vide, conditions fausses, aucun caveat —
+        l'état « pas assez de données » est porté par ``session_count``.
+        ``caveats`` stables : ``no_setup_declared``, ``setup_not_detailed``,
+        ``no_mvc_calibration``, ``one_side_only``.
+      properties:
+        metric:
+          type: string
+          readOnly: true
+        group:
+          type: string
+          readOnly: true
+          nullable: true
+        period:
+          allOf:
+          - $ref: '#/components/schemas/AthleteBalancePeriod'
+          readOnly: true
+        session_count:
+          type: integer
+          readOnly: true
+        muscles:
+          type: array
+          items:
+            $ref: '#/components/schemas/AthleteBalanceMuscle'
+          readOnly: true
+        conditions:
+          allOf:
+          - $ref: '#/components/schemas/AthleteBalanceConditions'
+          readOnly: true
+        comparable:
+          type: boolean
+          readOnly: true
+        caveats:
+          type: array
+          items:
+            type: string
+          readOnly: true
+      required:
+      - caveats
+      - comparable
+      - conditions
+      - group
+      - metric
+      - muscles
+      - period
+      - session_count
+    AthleteBalanceConditions:
+      type: object
+      description: |-
+        CONDITIONS de mesure — toujours renvoyées avec l'équilibre.
+
+        ``mvc_calibration_applicable`` : chaque setup distinct de la période porte au
+        moins une calibration MVC applicable couvrant les DEUX côtés (restreinte aux
+        muscles du groupe demandé s'il y en a un). ``comparable`` n'est vrai que si
+        TOUTES ces conditions sont réunies — sinon le frontend présente les réserves
+        et ne formule aucune conclusion.
+      properties:
+        setup_declared:
+          type: boolean
+          readOnly: true
+        setup_detailed:
+          type: boolean
+          readOnly: true
+        mvc_calibration_applicable:
+          type: boolean
+          readOnly: true
+        sides_covered:
+          allOf:
+          - $ref: '#/components/schemas/AthleteBalanceSidesCovered'
+          readOnly: true
+      required:
+      - mvc_calibration_applicable
+      - setup_declared
+      - setup_detailed
+      - sides_covered
+    AthleteBalanceMuscle:
+      type: object
+      description: |-
+        Agrégat d'un muscle sur la période : valeur, moyennes par côté, asymétrie.
+
+        ``asymmetry_pct`` = |L−R|/max(L,R)*100 arrondi à 1 décimale (``null`` sauf si
+        les deux côtés sont mesurés ; 0.0 si les deux moyennes sont nulles).
+        ``session_count`` : séances de la période avec ≥1 mesure du muscle.
+        Valeurs flottantes BRUTES — le frontend formate.
+      properties:
+        code:
+          type: string
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        group_code:
+          type: string
+          readOnly: true
+        group_name:
+          type: string
+          readOnly: true
+        value:
+          type: number
+          format: double
+          readOnly: true
+        sides:
+          allOf:
+          - $ref: '#/components/schemas/AthleteBalanceSides'
+          readOnly: true
+        asymmetry_pct:
+          type: number
+          format: double
+          readOnly: true
+          nullable: true
+        session_count:
+          type: integer
+          readOnly: true
+      required:
+      - asymmetry_pct
+      - code
+      - group_code
+      - group_name
+      - name
+      - session_count
+      - sides
+      - value
+    AthleteBalancePeriod:
+      type: object
+      description: 'Période effective (défaut : 30 derniers jours).'
+      properties:
+        start:
+          type: string
+          format: date
+          readOnly: true
+        end:
+          type: string
+          format: date
+          readOnly: true
+      required:
+      - end
+      - start
+    AthleteBalanceSides:
+      type: object
+      description: Moyennes par côté — ``null`` si le côté n'a pas été mesuré.
+      properties:
+        left:
+          type: number
+          format: double
+          readOnly: true
+          nullable: true
+        right:
+          type: number
+          format: double
+          readOnly: true
+          nullable: true
+      required:
+      - left
+      - right
+    AthleteBalanceSidesCovered:
+      type: object
+      description: Côtés effectivement couverts par les mesures de la période.
+      properties:
+        left:
+          type: boolean
+          readOnly: true
+        right:
+          type: boolean
+          readOnly: true
+      required:
+      - left
+      - right
     AthleteProfile:
       type: object
       description: |-
@@ -7977,6 +8353,147 @@ components:
           type: string
       required:
       - date_of_birth
+    AthleteProgress:
+      type: object
+      description: |-
+        Réponse de ``GET /athletes/{id}/progress/`` (feature 12).
+
+        Un point par séance terminée de la période ayant un run réussi courant et
+        une valeur calculable (moyenne des résultats de portée ``window`` pour
+        l'indicateur, tri chronologique croissant) — pas de point à 0 ni null.
+        ``caveats`` stables : ``mixed_comparability_levels``,
+        ``baseline_setup_not_declared``, ``artifact_sessions_present``.
+      properties:
+        metric:
+          type: string
+          readOnly: true
+        exercise:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        period:
+          allOf:
+          - $ref: '#/components/schemas/AthleteProgressPeriod'
+          readOnly: true
+        baseline:
+          allOf:
+          - $ref: '#/components/schemas/AthleteProgressBaseline'
+          readOnly: true
+          nullable: true
+        points:
+          type: array
+          items:
+            $ref: '#/components/schemas/AthleteProgressPoint'
+          readOnly: true
+        caveats:
+          type: array
+          items:
+            type: string
+          readOnly: true
+      required:
+      - baseline
+      - caveats
+      - exercise
+      - metric
+      - period
+      - points
+    AthleteProgressBaseline:
+      type: object
+      description: |-
+        Séance de référence des niveaux de comparabilité.
+
+        Par défaut la plus ancienne des séances analysées de la période ; épinglable
+        via le paramètre ``baseline`` (``null`` si aucune séance analysée).
+      properties:
+        session_id:
+          type: string
+          format: uuid
+          readOnly: true
+        date:
+          type: string
+          format: date
+          readOnly: true
+      required:
+      - date
+      - session_id
+    AthleteProgressPeriod:
+      type: object
+      description: Période effective échoée — bornes ``null`` si le paramètre était
+        absent.
+      properties:
+        start:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        end:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+      required:
+      - end
+      - start
+    AthleteProgressPoint:
+      type: object
+      description: |-
+        Un point de progression : séance terminée avec une valeur calculable.
+
+        ``comparability_level`` : niveau du setup de la séance PAR RAPPORT À LA
+        BASELINE (cinq niveaux) ; ``calibration_applicable`` : au moins une
+        calibration applicable au setup de la séance ; ``artifact`` : ≥1 annotation
+        « artefact » — le backend MARQUE, n'exclut pas (l'exclusion de la courbe est
+        une règle d'affichage).
+      properties:
+        session_id:
+          type: string
+          format: uuid
+          readOnly: true
+        date:
+          type: string
+          format: date
+          readOnly: true
+        value:
+          type: number
+          format: double
+          readOnly: true
+        exercise_name:
+          type: string
+          readOnly: true
+          nullable: true
+        setup_declared:
+          type: boolean
+          readOnly: true
+        setup_name:
+          type: string
+          readOnly: true
+          nullable: true
+        setup_version:
+          type: integer
+          readOnly: true
+          nullable: true
+        calibration_applicable:
+          type: boolean
+          readOnly: true
+        comparability_level:
+          allOf:
+          - $ref: '#/components/schemas/ComparabilityLevelEnum'
+          readOnly: true
+        artifact:
+          type: boolean
+          readOnly: true
+      required:
+      - artifact
+      - calibration_applicable
+      - comparability_level
+      - date
+      - exercise_name
+      - session_id
+      - setup_declared
+      - setup_name
+      - setup_version
+      - value
     AthleteReference:
       type: object
       description: Référence compacte d'un profil sportif (``id`` + ``sport``).
@@ -8554,6 +9071,20 @@ components:
       - device_model_match
       - sessions
       - setup_comparison
+    ComparabilityLevelEnum:
+      enum:
+      - identical
+      - equivalent
+      - approximate
+      - different
+      - unknown
+      type: string
+      description: |-
+        * `identical` - identical
+        * `equivalent` - equivalent
+        * `approximate` - approximate
+        * `different` - different
+        * `unknown` - unknown
     CreateDeviceRequest:
       type: object
       description: Création d'un capteur pour l'utilisateur connecté.
