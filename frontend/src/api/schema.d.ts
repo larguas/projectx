@@ -145,6 +145,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/assistant/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Statut de l'assistant structuré (``GET /api/v1/assistant/``, F12).
+         *
+         *     Derrière le réglage ``AI_ASSISTANT_ENABLED`` : désactivé, les deux routes
+         *     assistant renvoient 404 (la fonctionnalité est absente, pas désactivée).
+         *     ``suggested_questions`` porte les identifiants d'intentions — le frontend
+         *     les affine en libellés.
+         */
+        get: operations["assistant_status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assistant/query/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Question à l'assistant structuré (``POST /api/v1/assistant/query/``, F12).
+         *
+         *     L'assistant ne reçoit que des résultats structurés déjà calculés (jamais de
+         *     brut) et ne renvoie que des données lisibles au scope ``analytics:read``.
+         *     Ordre des contrôles : validation du corps → contexte mutuellement exclusif
+         *     (400 ``invalid_context``) → sportif lisible (404 sinon, existence non
+         *     révélée) → REFUS MÉDICAL avant la classification d'intention. La réponse ne
+         *     contient jamais de texte libre : ``answer`` est un payload structuré ou
+         *     ``null``, les ``caveats`` stables portent les réserves. Lecture d'un non
+         *     propriétaire tracée (``assistant.query``).
+         */
+        post: operations["assistant_query"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/athletes/": {
         parameters: {
             query?: never;
@@ -1301,6 +1353,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sessions/{id}/insights/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Insights structurés d'une séance (``GET /sessions/{pk}/insights/``, F12).
+         *
+         *     Cinq types TOUJOURS présents, ordre fixe (muscle, movement, fatigue,
+         *     balance, progress) ; chaque insight porte sa suffisance de données et ses
+         *     caveats stables — un insight ``insufficient`` a ses champs numériques à
+         *     ``null``. Run affiché : le plus récent épinglé, sinon le plus récent réussi
+         *     (même règle que ``get_session_analytics``). Erreurs : 409 si la séance n'est
+         *     pas terminée, 404 si aucun run réussi (ou séance inconnue/inaccessible —
+         *     l'existence n'est pas révélée). Lecture d'un non propriétaire tracée.
+         */
+        get: operations["sessions_insights"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sessions/{id}/raw-files/": {
         parameters: {
             query?: never;
@@ -1884,6 +1963,58 @@ export interface components {
             /** @default  */
             text: string;
             metadata?: unknown;
+        };
+        /**
+         * @description Corps de ``POST /api/v1/assistant/query/`` (feature 12).
+         *
+         *     ``session_id`` et ``period`` sont MUTUELLEMENT EXCLUSIFS (400
+         *     ``invalid_context``) ; sans aucun des deux, la période par défaut est les
+         *     30 derniers jours. ``period.from``/``period.to`` : date ISO 8601
+         *     (``YYYY-MM-DD``) ou datetime — même format que les bornes de période des
+         *     endpoints progress/balance.
+         */
+        AssistantQueryRequestRequest: {
+            /** Format: uuid */
+            athlete_id: string;
+            question: string;
+            /** Format: uuid */
+            session_id?: string | null;
+            /** @description Période optionnelle : {"from": date/datetime ISO, "to": ...}. Mutuellement exclusive avec session_id. */
+            period?: {
+                [key: string]: string;
+            } | null;
+        };
+        /**
+         * @description Réponse de ``POST /api/v1/assistant/query/`` (feature 12).
+         *
+         *     Jamais de texte libre : ``answer`` est un payload structuré (forme dépendant
+         *     de l'intention et du contexte — cf. docs/12-ai-engine.md) ou ``null`` ;
+         *     ``refusal`` = ``{"code": "medical"}`` quand la question porte sur la santé
+         *     (testé AVANT la classification d'intention, ``answer`` alors ``null``).
+         *     ``intent`` : ``muscle_load``, ``activity_evolution``, ``fatigue_trend``,
+         *     ``left_right_balance``, ``general`` ou ``unsupported``.
+         */
+        AssistantQueryResponse: {
+            readonly intent: string;
+            readonly refusal: {
+                [key: string]: unknown;
+            } | null;
+            readonly answer: {
+                [key: string]: unknown;
+            } | null;
+            /** @description Codes stables possibles (union des calculs sous-jacents) : setup_not_declared, no_applicable_calibration, low_signal_quality, artifact_sessions_present, insufficient_windows, setup_not_detailed, one_side_only, no_previous_session, setup_not_declared_a, setup_not_declared_b, no_applicable_calibration_a, no_applicable_calibration_b, device_model_mismatch, no_analyzed_session. */
+            caveats: string[];
+            readonly sources: string[];
+        };
+        /**
+         * @description Réponse de ``GET /api/v1/assistant/`` (feature 12).
+         *
+         *     ``suggested_questions`` : identifiants d'intentions, pas de questions
+         *     littérales — le frontend les affine en libellés.
+         */
+        AssistantStatus: {
+            readonly enabled: boolean;
+            readonly suggested_questions: string[];
         };
         /**
          * @description Réponse de ``GET /athletes/{id}/balance/`` (feature 12).
@@ -2813,6 +2944,42 @@ export interface components {
             /** @description Estimation du décalage d'horloge de l'appareil (ms) — None si < 2 blocs. */
             clock_offset_ms: number | null;
         };
+        /**
+         * @description Un insight structuré (l'un des cinq types, TOUJOURS présent).
+         *
+         *     ``sufficiency`` : ``sufficient`` / ``limited`` / ``insufficient`` — un
+         *     insight ``insufficient`` a ses champs numériques à ``null`` et le frontend
+         *     ne formule aucune conclusion. ``data`` suit la forme propre au ``type``
+         *     (documentée dans docs/12-ai-engine.md) :
+         *
+         *     - ``muscle`` : ``{"channels": [{channel_id, muscle_code, side, mean_rms,
+         *       share_pct} × ≤3]}`` ;
+         *     - ``movement`` : ``{"repetition_count", "angular_speed_mean",
+         *       "accel_norm_mean", "duration_s"}`` ;
+         *     - ``fatigue`` : ``{"drift_pct", "direction" ("increase"|"decrease"|"stable"),
+         *       "windows_used"}`` — indicateur INDIRECT, jamais de texte libre ;
+         *     - ``balance`` : ``{"pairs": [{muscle_code, left, right, diff_pct}],
+         *       "comparable"}`` ;
+         *     - ``progress`` : ``{"previous_session_id", "level", "reasons"}``.
+         */
+        Insight: {
+            readonly type: components["schemas"]["InsightTypeEnum"];
+            readonly sufficiency: components["schemas"]["SufficiencyEnum"];
+            /** @description Codes stables possibles : setup_not_declared, no_applicable_calibration, low_signal_quality, artifact_sessions_present, insufficient_windows, setup_not_detailed, one_side_only, no_previous_session, setup_not_declared_a, setup_not_declared_b, no_applicable_calibration_a, no_applicable_calibration_b, device_model_mismatch. */
+            caveats: string[];
+            readonly data: {
+                [key: string]: unknown;
+            };
+        };
+        /**
+         * @description * `muscle` - muscle
+         *     * `movement` - movement
+         *     * `fatigue` - fatigue
+         *     * `balance` - balance
+         *     * `progress` - progress
+         * @enum {string}
+         */
+        InsightTypeEnum: "muscle" | "movement" | "fatigue" | "balance" | "progress";
         /**
          * @description Invalidation d'une calibration (``POST /calibrations/{id}/invalidate/``).
          *
@@ -3797,6 +3964,18 @@ export interface components {
          */
         SessionDeviceRoleEnum: "primary" | "secondary";
         /**
+         * @description Réponse de ``GET /sessions/{pk}/insights/`` (feature 12).
+         *
+         *     Les cinq types d'insights sont TOUJOURS présents, dans l'ordre fixe
+         *     ``muscle``, ``movement``, ``fatigue``, ``balance``, ``progress``.
+         */
+        SessionInsights: {
+            /** Format: uuid */
+            readonly run_id: string;
+            readonly algorithm_version: string;
+            readonly insights: components["schemas"]["Insight"][];
+        };
+        /**
          * @description Séance en liste : références compactes, sans canaux ni annotations.
          *
          *     ``warnings`` est calculé ici aussi (et pas seulement dans le détail) : un
@@ -4147,6 +4326,13 @@ export interface components {
          * @enum {string}
          */
         SourceEnum: "mobile" | "pc" | "import";
+        /**
+         * @description * `sufficient` - sufficient
+         *     * `limited` - limited
+         *     * `insufficient` - insufficient
+         * @enum {string}
+         */
+        SufficiencyEnum: "sufficient" | "limited" | "insufficient";
         /**
          * @description Réponse de ``GET /athletes/{id}/sessions/suggested-setup/``.
          *
@@ -4904,6 +5090,158 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AnalysisRun"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    assistant_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantStatus"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    assistant_query: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantQueryRequestRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["AssistantQueryRequestRequest"];
+                "multipart/form-data": components["schemas"]["AssistantQueryRequestRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantQueryResponse"];
                 };
             };
             /** @description Erreur de validation. */
@@ -10677,6 +11015,81 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IngestionStats"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    sessions_insights: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionInsights"];
                 };
             };
             /** @description Erreur de validation. */
