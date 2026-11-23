@@ -37,6 +37,9 @@ describe('BodyMap', () => {
   it('rend la vue face par défaut (silhouette male) avec les slugs des groupes', () => {
     const { container } = render(<BodyMap groups={[THIGH, GLUTES]} />)
     expect(container.querySelector('svg[aria-label="male-body-front"]')).not.toBeNull()
+    // Silhouette décorative : conteneur masqué de l'arbre d'accessibilité
+    // (la librairie met `aria-label` sur des <path> sans rôle → axe).
+    expect(container.querySelector('div[aria-hidden="true"] svg')).not.toBeNull()
     // Cuisse → quadriceps en face ; fessiers (dos uniquement) absent de la vue.
     expect(firstPath(container, 'quadriceps')).not.toBeNull()
     expect(container.querySelector('path[id="gluteal"]')).toBeNull()

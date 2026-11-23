@@ -124,8 +124,14 @@ export function BodyMap({
         className="self-center"
       />
       {/* La librairie fixe width/height en attributs ; le CSS les remplace pour
-          suivre la colonne (ratio 1:2 du viewBox, centré). */}
-      <div className="mx-auto w-full max-w-[300px] [&_svg]:h-auto [&_svg]:w-full">
+          suivre la colonne (ratio 1:2 du viewBox, centré).
+          aria-hidden : la librairie met `aria-label` sur des <path> sans rôle
+          (violation axe `aria-prohibited-attr`) — la silhouette est décorative,
+          la légende interactive ci-dessous reste le chemin d'accès clavier. */}
+      <div
+        aria-hidden="true"
+        className="mx-auto w-full max-w-[300px] [&_svg]:h-auto [&_svg]:w-full"
+      >
         <Body
           colors={theme.sequential}
           data={data}
