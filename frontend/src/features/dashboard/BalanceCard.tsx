@@ -15,6 +15,7 @@ import { EmptyState } from '@/components/EmptyState'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
+import { BALANCE_BANDS, bandFor } from '@/lib/balance-bands'
 import type { ChartTheme } from '@/lib/chart-theme'
 import { useChartTheme } from '@/lib/chart-theme'
 
@@ -24,24 +25,6 @@ interface BalanceCardProps extends React.ComponentProps<'div'> {
   /** Muscles à afficher, choisis par l'appelant (ex. top N). Ordre conservé. */
   muscles: DashboardMuscle[]
   loading?: boolean
-}
-
-type BalanceBand = 'balanced' | 'watch' | 'high'
-
-/** Seuils d'affichage de l'écart G/D (confort de lecture, pas de logique métier). */
-const BALANCE_BANDS: Record<
-  BalanceBand,
-  { maxPct: number; badgeVariant: 'success' | 'warning' | 'destructive' }
-> = {
-  balanced: { maxPct: 10, badgeVariant: 'success' },
-  watch: { maxPct: 25, badgeVariant: 'warning' },
-  high: { maxPct: Number.POSITIVE_INFINITY, badgeVariant: 'destructive' },
-}
-
-function bandFor(pct: number): BalanceBand {
-  if (pct < BALANCE_BANDS.balanced.maxPct) return 'balanced'
-  if (pct <= BALANCE_BANDS.watch.maxPct) return 'watch'
-  return 'high'
 }
 
 function formatValue(value: number, language: string): string {
