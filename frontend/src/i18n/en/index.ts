@@ -346,6 +346,7 @@ export const en: { translation: Translation } = {
         error: 'Data unavailable',
         activeMuscles: 'Active muscle groups',
         topZone: 'Most worked zone',
+        deltaVsPrevious: '{{pct}} % vs previous 7 days',
       },
       recent: {
         title: 'Recent sessions',
@@ -363,6 +364,8 @@ export const en: { translation: Translation } = {
       trend: {
         title: 'Trend',
         description: 'per-session channel average',
+        zonePrefix: 'Targeted zone:',
+        clearZone: 'Remove targeted zone',
         metricLabel: 'Metric',
         periodLabel: 'Period',
         period: {
@@ -413,6 +416,17 @@ export const en: { translation: Translation } = {
         trendFlat: 'stable over the period',
         emptyTitle: 'No muscle activity yet',
         emptyMessage: 'Complete a session with a declared setup to see activity per group.',
+      },
+      dailyActivity: {
+        title: 'Daily activity',
+        description: 'Completed sessions over the last 14 days',
+        sessionsLabel: 'Sessions',
+        sessions_one: '{{count}} session',
+        sessions_other: '{{count}} sessions',
+        duration: 'Day duration',
+        emptyTitle: 'No daily activity yet',
+        emptyMessage: 'Complete a session to follow your activity day by day.',
+        emptyAction: 'Create a session',
       },
       balance: {
         title: 'Left / right balance',

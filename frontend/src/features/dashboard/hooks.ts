@@ -39,21 +39,28 @@ export function useActiveAthleteId(): string | null {
 }
 
 /**
- * Synthèse de l'athlète consulté (`GET /athletes/{id}/summary/`). Le bloc
- * `sessions` est indépendant de la période et de l'indicateur (fenêtres
- * glissantes 7/30/90 jours) ; seul le bloc `trend` varie avec ces deux
- * paramètres. Désactivée sans profil visible (compte neuf).
+ * Synthèse de l'athlète consulté (`GET /athletes/{id}/summary/`). Les blocs
+ * `sessions` et `muscles` sont indépendants de la période et de l'indicateur
+ * (fenêtres glissantes 7/30/90 jours ; fenêtre fixe 30 j) ; seul le bloc
+ * `trend` varie avec ces deux paramètres et avec la zone ciblée. Désactivée
+ * sans profil visible (compte neuf).
  */
 export function useAthleteSummary(
   athleteId: string | null,
   period: DashboardPeriod = 'month',
   metric: MetricId = 'rms',
+  zone?: string | null,
 ) {
   // `enabled` garantit que `athleteId` est non nul quand `queryFn` s'exécute.
   const id = athleteId ?? ''
   return useQuery({
-    queryKey: queryKeys.dashboard.summary(athleteId, period, metric),
-    queryFn: () => getAthleteSummary(id, { period, metric: BACKEND_METRIC_ID_BY_ID[metric] }),
+    queryKey: queryKeys.dashboard.summary(athleteId, period, metric, zone),
+    queryFn: () =>
+      getAthleteSummary(id, {
+        period,
+        metric: BACKEND_METRIC_ID_BY_ID[metric],
+        ...(zone ? { zone } : {}),
+      }),
     enabled: athleteId !== null,
   })
 }

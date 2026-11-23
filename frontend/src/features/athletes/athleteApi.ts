@@ -63,14 +63,17 @@ export function getAthlete(id: string): Promise<AthleteProfile> {
 /**
  * Synthèse du tableau de bord (`GET /athletes/{id}/summary/`) : agrégations
  * calculées côté serveur — compteurs des fenêtres glissantes 7/30/90 jours,
- * durée cumulée, dernière séance, séances à examiner et tendance par séance
- * terminée de la fenêtre pour l'indicateur demandé. `period` / `metric`
- * optionnels (défauts backend : `month` / `rms`) ; valeur inconnue : 400
- * `validation_error`. Profil non visible : 404 (l'existence n'est pas révélée).
+ * durée cumulée, dernière séance, séances à examiner, activité quotidienne sur
+ * 14 jours, agrégats muscles/groupes (fenêtre fixe 30 j) et tendance par
+ * séance terminée de la fenêtre pour l'indicateur demandé. `period` / `metric`
+ * optionnels (défauts backend : `month` / `rms`) ; `zone` optionnel (code d'un
+ * groupe musculaire : la tendance ne compte alors que les canaux du groupe).
+ * Valeur inconnue : 400 `validation_error`. Profil non visible : 404
+ * (l'existence n'est pas révélée).
  */
 export function getAthleteSummary(
   athleteId: string,
-  params: { period?: AthleteSummaryPeriod; metric?: AthleteSummaryMetric } = {},
+  params: { period?: AthleteSummaryPeriod; metric?: AthleteSummaryMetric; zone?: string } = {},
 ): Promise<AthleteSummary> {
   return call(() =>
     api.GET('/api/v1/athletes/{athlete_pk}/summary/', {

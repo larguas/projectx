@@ -32,8 +32,13 @@ export interface OnboardingState {
   allDone: boolean
 }
 
-/** Régions du corps (vocabulaire backend). */
-export type MuscleGroupRegion = 'trunk' | 'upper_limb' | 'lower_limb'
+/**
+ * Régions du corps (vocabulaire backend : `trunk`, `upper_limb`, `lower_limb`).
+ * Le schéma généré produit un simple `string` : l'union conserve le vocabulaire
+ * connu pour l'autocomplétion sans rejeter une région inattendue — le mapping
+ * copie la valeur du backend telle quelle (jamais de valeur inventée).
+ */
+export type MuscleGroupRegion = 'trunk' | 'upper_limb' | 'lower_limb' | (string & {})
 
 /** Groupe musculaire avec activité sur 30 jours (bloc `muscles.groups[]`). */
 export interface DashboardMuscleGroup {

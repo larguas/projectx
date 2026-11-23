@@ -351,6 +351,7 @@ export const fr = {
         error: 'Données indisponibles',
         activeMuscles: 'Groupes musculaires actifs',
         topZone: 'Zone la plus sollicitée',
+        deltaVsPrevious: '{{pct}} % vs 7 j précédents',
       },
       recent: {
         title: 'Dernières séances',
@@ -368,6 +369,8 @@ export const fr = {
       trend: {
         title: 'Tendance',
         description: 'moyenne des canaux par séance',
+        zonePrefix: 'Zone ciblée :',
+        clearZone: 'Retirer la zone ciblée',
         metricLabel: 'Indicateur',
         periodLabel: 'Période',
         period: {
@@ -419,6 +422,17 @@ export const fr = {
         emptyTitle: 'Pas encore d’activité musculaire',
         emptyMessage:
           'Terminez une séance avec un placement déclaré pour voir l’activité par groupe.',
+      },
+      dailyActivity: {
+        title: 'Activité quotidienne',
+        description: 'Séances terminées sur les 14 derniers jours',
+        sessionsLabel: 'Séances',
+        sessions_one: '{{count}} séance',
+        sessions_other: '{{count}} séances',
+        duration: 'Durée du jour',
+        emptyTitle: 'Pas encore d’activité quotidienne',
+        emptyMessage: 'Terminez une séance pour suivre votre activité jour par jour.',
+        emptyAction: 'Créer une séance',
       },
       balance: {
         title: 'Équilibre gauche / droite',
