@@ -29,6 +29,7 @@ Comparaisons détaillées (F14), vue coach multi-sportifs (F16).
 - [x] États vide très soignés (première connexion), chargement (squelettes), erreur partielle par carte.
 - [x] Captures Playwright (nouvel utilisateur vs utilisateur de démonstration).
 - [x] Phase 2 : synthèse étendue branchée — activité quotidienne (14 j), groupes/muscles avec équilibre G/D et schéma anatomique cliquable (zone ciblée filtrant la tendance), cartes statistiques enrichies (delta fenêtre précédente, zone la plus sollicitée).
+- [x] Refonte visuelle : schéma anatomique rendu par `react-muscle-highlighter` (une vue à la fois — onglets Face/Dos —, intensité par cran de 1 à 5, silhouette selon le genre du profil), mapping pur groupes ↔ slugs testé (`body-map-mapping.ts`), légende accessible au clavier (`aria-pressed`), delta 30 jours sur les cartes de séances.
 
 ## Tests
 - Rendu avec et sans données, onboarding selon l'état réel, changement d'athlète actif.

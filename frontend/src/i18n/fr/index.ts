@@ -471,6 +471,7 @@ export const fr = {
         activeMuscles: 'Groupes musculaires actifs',
         topZone: 'Zone la plus sollicitée',
         deltaVsPrevious: '{{pct}} % vs 7 j précédents',
+        deltaVsPrevious30: '{{pct}} % vs 30 j précédents',
       },
       recent: {
         title: 'Dernières séances',
@@ -524,8 +525,10 @@ export const fr = {
       bodyMap: {
         title: 'Zones ciblées',
         description: 'Activité des zones sur les 30 derniers jours',
-        front: 'Face avant',
-        back: 'Face arrière',
+        view: 'Vue du corps',
+        front: 'Face',
+        back: 'Dos',
+        legend: 'Groupes musculaires',
         legendLow: 'Faible',
         legendHigh: 'Intense',
         noData: 'Pas encore d’activité musculaire mesurée',

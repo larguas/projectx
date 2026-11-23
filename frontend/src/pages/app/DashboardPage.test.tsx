@@ -201,14 +201,20 @@ describe('DashboardPage (F13)', () => {
 
     // Cartes statistiques enrichies : groupes actifs, zone la plus sollicitée
     // (premier groupe du backend, tri value desc) et delta 7 j (5 vs 2 → +150 %).
-    // Les libellés s'affichent avant l'arrivée des données : on attend les valeurs.
+    // Les cartes rendent un squelette jusqu'à l'arrivée des données : on attend
+    // le libellé (présent avec les valeurs dans le même rendu), puis on lit celles-ci.
+    await screen.findByText('Groupes musculaires actifs')
     const activeCard = statCard('Groupes musculaires actifs')
-    expect(await within(activeCard).findByText('3')).toBeInTheDocument()
+    expect(within(activeCard).getByText('3')).toBeInTheDocument()
     const topZone = statCard('Zone la plus sollicitée')
-    expect(await within(topZone).findByText('Cuisse')).toBeInTheDocument()
+    expect(within(topZone).getByText('Cuisse')).toBeInTheDocument()
     expect(within(topZone).getByText('46,8 µV')).toBeInTheDocument()
     expect(
       within(statCard('Séances · 7 derniers jours')).getByText('+150 % vs 7 j précédents'),
+    ).toBeInTheDocument()
+    // Delta 30 j (14 vs 6 → +133 %) sur la carte « 30 derniers jours ».
+    expect(
+      within(statCard('Séances · 30 derniers jours')).getByText('+133 % vs 30 j précédents'),
     ).toBeInTheDocument()
 
     // Activité quotidienne : les 14 jours de la synthèse.

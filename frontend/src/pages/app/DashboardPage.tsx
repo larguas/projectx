@@ -5,6 +5,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { CaveatList } from '@/components/CaveatList'
 import { Card, CardContent } from '@/components/ui/card'
 import { useAuth } from '@/features/authentication/useAuth'
+import { useAuthorizedAthletes } from '@/features/athletes/useAuthorizedAthletes'
 import { AttentionList } from '@/features/dashboard/AttentionList'
 import { BalanceCard } from '@/features/dashboard/BalanceCard'
 import { BodyMap } from '@/features/dashboard/BodyMap'
@@ -46,6 +47,10 @@ export function DashboardPage() {
   // Synthèse par défaut (month/rms, sans zone) : partagée avec l'onboarding
   // (même clé). La tendance refait sa propre requête quand une zone est cible.
   const summaryQuery = useAthleteSummary(athleteId)
+  // Le sexe n'est pas dans la synthèse : il vient du profil de l'athlète actif.
+  // Seuls 'male'/'female' sont passés (silhouettes de la librairie) ; sinon
+  // undefined → silhouette par défaut (male).
+  const authorizedAthletesQuery = useAuthorizedAthletes()
   const recentSessionsQuery = useDashboardRecentSessions()
   const onboarding = useOnboardingSignals()
 
@@ -54,20 +59,33 @@ export function DashboardPage() {
   // Zone ciblée (code de groupe musculaire) : sélection sur le schéma, reprise
   // par la tendance. Re-cliquer une zone active retire la cible.
   const [zone, setZone] = useState<string | null>(null)
-  // Compte neuf (aucun profil visible) : les requêtes sont désactivées et
-  // resteraient « pending » indéfiniment — on les traite comme des états vides
-  // déjà résolus, pas comme un chargement en cours.
-  const summaryPending = athleteId !== null && summaryQuery.isPending
+  // Squelettes tant qu'on ne sait pas quel profil afficher (liste des sportifs
+  // autorisés en cours de chargement) ou que la synthèse charge — sinon les
+  // libellés vides « flasheraient » avant l'arrivée des données. Compte neuf :
+  // une fois la liste résolue (vide), `athleteId` reste `null` et la requête
+  // désactivée ne serait jamais « pending » → états vides déjà résolus, pas un
+  // chargement en cours.
+  const summaryPending =
+    (athleteId === null && authorizedAthletesQuery.isPending) ||
+    (athleteId !== null && summaryQuery.isPending)
 
   // Mapping pur backend → types d'affichage (valeurs et tri du backend).
   const muscleGroups = useMemo(
     () => toMuscleGroups(summaryQuery.data?.muscles.groups ?? []),
     [summaryQuery.data],
   )
-  const balanceMuscles = useMemo(
-    () => topBalanceMuscles(toMuscles(summaryQuery.data?.muscles.muscles ?? [])),
+  // Découpe G/D par muscle : équilibre + schéma anatomique (côtés mesurés).
+  const muscles = useMemo(
+    () => toMuscles(summaryQuery.data?.muscles.muscles ?? []),
     [summaryQuery.data],
   )
+  const balanceMuscles = useMemo(() => topBalanceMuscles(muscles), [muscles])
+  const athleteGender = useMemo<'male' | 'female' | undefined>(() => {
+    if (athleteId === null) return undefined
+    const profile = authorizedAthletesQuery.data?.find((athlete) => athlete.id === athleteId)
+    const sex = profile?.sex
+    return sex === 'male' || sex === 'female' ? sex : undefined
+  }, [athleteId, authorizedAthletesQuery.data])
   const zoneLabel = muscleGroups.find((group) => group.code === zone)?.name
   // Réserves du bloc muscles (codes backend, localisés comme les réserves de
   // tendance) : affichées sous le schéma / l'équilibre quand non vides.
@@ -114,8 +132,10 @@ export function DashboardPage() {
               </div>
               <BodyMap
                 groups={muscleGroups}
+                muscles={muscles}
                 activeGroupCode={zone}
                 loading={summaryPending}
+                gender={athleteGender}
                 onZoneSelect={handleZoneSelect}
               />
             </CardContent>

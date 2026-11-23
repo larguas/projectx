@@ -1,11 +1,13 @@
 /**
- * F13 — Tests du schéma anatomique (composant présentatif, phase 1).
+ * F13 — Tests du schéma anatomique (wrapper de `react-muscle-highlighter`).
  *
  * Sous jsdom les tokens CSS ne sont pas résolus : on n'assert jamais sur des
- * couleurs, uniquement sur les attributs `data-*`, les `<title>` et le texte.
+ * couleurs, uniquement sur la structure (aria, ids des paths, textes) et le
+ * comportement (onglets Face/Dos, sélection schéma + légende clavier, états).
  */
 
 import { fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
 import { BodyMap } from './BodyMap'
@@ -22,50 +24,125 @@ function group(overrides: Partial<DashboardMuscleGroup> & { code: string }): Das
   }
 }
 
-const THIGH = group({ code: 'thigh', name: 'Cuisse', value: 600, session_count: 8 })
-const GLUTES = group({ code: 'glutes', name: 'Fessiers', value: 300, session_count: 4 })
+const THIGH = group({ code: 'thigh', name: 'Cuisse', value: 46.8, session_count: 9 })
+const GLUTES = group({ code: 'glutes', name: 'Fessiers', value: 33.4, session_count: 7 })
+const SHIN = group({ code: 'shin', name: 'Tibia', value: 10, session_count: 2 })
+
+/** Path du schéma portant ce slug (la librairie rend un path par segment). */
+function firstPath(container: HTMLElement, slug: string): SVGPathElement | null {
+  return container.querySelector<SVGPathElement>(`path[id="${slug}"]`)
+}
 
 describe('BodyMap', () => {
-  it('affiche les zones des groupes fournis, avec le libellé dans le <title>', () => {
+  it('rend la vue face par défaut (silhouette male) avec les slugs des groupes', () => {
     const { container } = render(<BodyMap groups={[THIGH, GLUTES]} />)
-    expect(container.querySelector('[data-zone="thigh"]')).not.toBeNull()
-    expect(container.querySelector('[data-zone="glutes"]')).not.toBeNull()
-    const titles = Array.from(container.querySelectorAll('[data-zone="thigh"] title'))
-    expect(titles.length).toBeGreaterThan(0)
-    expect(titles[0]?.textContent).toContain('Cuisse')
+    expect(container.querySelector('svg[aria-label="male-body-front"]')).not.toBeNull()
+    // Cuisse → quadriceps en face ; fessiers (dos uniquement) absent de la vue.
+    expect(firstPath(container, 'quadriceps')).not.toBeNull()
+    expect(container.querySelector('path[id="gluteal"]')).toBeNull()
   })
 
-  it('rend une zone bilatérale en deux formes gauche / droite (avant et arrière)', () => {
-    const { container } = render(<BodyMap groups={[THIGH]} />)
-    // La cuisse est présente sur les deux silhouettes : une paire G/D chacune.
-    expect(container.querySelectorAll('[data-zone="thigh"][data-side="left"]')).toHaveLength(2)
-    expect(container.querySelectorAll('[data-zone="thigh"][data-side="right"]')).toHaveLength(2)
+  it('bascule vers le dos : la vue change et les slugs du dos apparaissent', async () => {
+    const user = userEvent.setup()
+    const { container } = render(<BodyMap groups={[THIGH, GLUTES]} />)
+    expect(screen.getByRole('radiogroup', { name: 'Vue du corps' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('radio', { name: 'Dos' }))
+
+    expect(container.querySelector('svg[aria-label="male-body-back"]')).not.toBeNull()
+    expect(container.querySelector('svg[aria-label="male-body-front"]')).toBeNull()
+    // Fessiers → gluteal en dos ; cuisse (quadriceps) absente de la vue.
+    expect(firstPath(container, 'gluteal')).not.toBeNull()
+    expect(container.querySelector('path[id="quadriceps"]')).toBeNull()
   })
 
-  it('marque la zone active sans toucher aux autres', () => {
-    const { container } = render(<BodyMap groups={[THIGH, GLUTES]} activeGroupCode="glutes" />)
-    expect(container.querySelector('[data-zone="glutes"][data-active="true"]')).not.toBeNull()
-    expect(container.querySelector('[data-zone="thigh"][data-active]')).toBeNull()
+  it('la zone ciblée reste visible et marquée sur les deux vues', async () => {
+    const user = userEvent.setup()
+    const { container } = render(<BodyMap groups={[THIGH, GLUTES, SHIN]} activeGroupCode="thigh" />)
+    // Face : quadriceps marqué (stroke épaissie), tibialis non marqué.
+    expect(firstPath(container, 'quadriceps')?.getAttribute('stroke-width')).toBe('2.5')
+    expect(firstPath(container, 'tibialis')?.getAttribute('stroke-width')).toBe('0')
+
+    await user.click(screen.getByRole('radio', { name: 'Dos' }))
+
+    // Dos : la même zone ciblée est rendue sur le slug du dos (hamstring)…
+    expect(firstPath(container, 'hamstring')?.getAttribute('stroke-width')).toBe('2.5')
+    // …et les autres zones de la vue restent non marquées.
+    expect(firstPath(container, 'gluteal')?.getAttribute('stroke-width')).toBe('0')
   })
 
-  it('rend les zones sélectionnables au clavier quand onZoneSelect est fourni', () => {
+  it('clic sur un path du schéma : mapping inverse slug → groupe', async () => {
+    const user = userEvent.setup()
     const onZoneSelect = vi.fn()
     const { container } = render(<BodyMap groups={[THIGH, GLUTES]} onZoneSelect={onZoneSelect} />)
-    const shape = container.querySelector('[data-zone="glutes"]')
-    expect(shape).not.toBeNull()
-    const zone = shape?.closest('g') as SVGElement | null
-    expect(zone?.getAttribute('role')).toBe('button')
-    fireEvent.keyDown(zone as Element, { key: 'Enter' })
-    expect(onZoneSelect).toHaveBeenCalledWith('glutes')
+
+    fireEvent.click(firstPath(container, 'quadriceps') as SVGPathElement)
+    expect(onZoneSelect).toHaveBeenCalledWith('thigh')
+
+    await user.click(screen.getByRole('radio', { name: 'Dos' }))
+    fireEvent.click(firstPath(container, 'gluteal') as SVGPathElement)
+    expect(onZoneSelect).toHaveBeenLastCalledWith('glutes')
   })
 
-  it('affiche le message vide quand aucun groupe n’est fourni', () => {
-    render(<BodyMap groups={[]} />)
-    expect(screen.getByText('Pas encore d’activité musculaire mesurée')).toBeInTheDocument()
+  it('clic sur un slug non mappé : aucune sélection', () => {
+    const onZoneSelect = vi.fn()
+    const { container } = render(<BodyMap groups={[THIGH]} onZoneSelect={onZoneSelect} />)
+    // `knees` est dans l'asset de la vue face mais ne correspond à aucun groupe.
+    fireEvent.click(firstPath(container, 'knees') as SVGPathElement)
+    expect(onZoneSelect).not.toHaveBeenCalled()
+  })
+
+  it('légende : le clic sélectionne le groupe', async () => {
+    const user = userEvent.setup()
+    const onZoneSelect = vi.fn()
+    render(<BodyMap groups={[THIGH, GLUTES]} onZoneSelect={onZoneSelect} />)
+
+    await user.click(screen.getByRole('button', { name: 'Cuisse' }))
+    expect(onZoneSelect).toHaveBeenCalledWith('thigh')
+  })
+
+  it('légende : navigable au clavier (Entrée et Espace)', async () => {
+    const user = userEvent.setup()
+    const onZoneSelect = vi.fn()
+    render(<BodyMap groups={[THIGH, GLUTES]} onZoneSelect={onZoneSelect} />)
+
+    const button = screen.getByRole('button', { name: 'Fessiers' })
+    button.focus()
+    await user.keyboard('{Enter}')
+    expect(onZoneSelect).toHaveBeenLastCalledWith('glutes')
+    // Espace en caractère littéral : le jeton « {Space} » ne déclenche pas le
+    // clic au keyup sous jsdom (quirk user-event 14.6.x).
+    await user.keyboard(' ')
+    expect(onZoneSelect).toHaveBeenCalledTimes(2)
+  })
+
+  it('légende : aria-pressed sur le groupe actif seulement', () => {
+    render(<BodyMap groups={[THIGH, GLUTES]} activeGroupCode="thigh" onZoneSelect={() => {}} />)
+    expect(screen.getByRole('button', { name: 'Cuisse' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Fessiers' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    )
+  })
+
+  it('rend la silhouette féminine quand gender est « female »', () => {
+    const { container } = render(<BodyMap groups={[THIGH]} gender="female" />)
+    expect(container.querySelector('svg[aria-label="female-body-front"]')).not.toBeNull()
   })
 
   it('affiche un squelette en chargement', () => {
     const { container } = render(<BodyMap groups={[THIGH]} loading />)
-    expect(container.querySelector('[data-skeleton]')).not.toBeNull()
+    expect(container.querySelectorAll('[data-skeleton]').length).toBeGreaterThan(0)
+  })
+
+  it('affiche le message vide quand aucun groupe n’est fourni (pas de légende)', () => {
+    render(<BodyMap groups={[]} onZoneSelect={() => {}} />)
+    expect(screen.getByText('Pas encore d’activité musculaire mesurée')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Cuisse' })).toBeNull()
+  })
+
+  it('sans onZoneSelect : la légende n’est pas rendue (composant présentatif)', () => {
+    const { container } = render(<BodyMap groups={[THIGH]} />)
+    expect(container.querySelector('[role="list"]')).toBeNull()
   })
 })

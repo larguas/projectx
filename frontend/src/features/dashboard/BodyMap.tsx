@@ -1,279 +1,197 @@
 /**
  * F13 — Schéma anatomique du tableau de bord (style Apple Santé).
  *
- * Une seule SVG à deux silhouettes frontales (face avant + face arrière) :
- * les zones ciblées sont colorées en séquentiel selon l'activité du groupe
- * sur 30 jours (`groups`, bloc `muscles.groups[]` de la synthèse), la zone
- * active est soulignée. Les couleurs passent par le thème de graphiques
- * (tokens résolus) — aucune couleur en dur. Phase 1 : composant purement
- * présentatif, `onZoneSelect` sera branché en phase 2.
+ * Wrapper de la librairie `react-muscle-highlighter` (v1.2.0) : elle rend UNE
+ * vue à la fois, d'où les onglets segmentés « Face » / « Dos ». Les zones sont
+ * colorées en séquentiel selon l'activité du groupe sur 30 jours (`groups`,
+ * bloc `muscles.groups[]` de la synthèse), la zone ciblée est marquée en accent
+ * (visible quel que soit l'onglet). Le mapping pur groupe ↔ slug vit dans
+ * `body-map-mapping`. Les paths de la librairie ne sont pas focusables : la
+ * légende interactive (un bouton par groupe, navigable au clavier) est le
+ * chemin d'accès clavier. Couleurs via le thème de graphiques (tokens résolus)
+ * — aucune couleur en dur.
  */
 
 import { useState } from 'react'
 import type * as React from 'react'
+import Body, { type ExtendedBodyPart } from 'react-muscle-highlighter'
+import { ArrowDownRight, ArrowUpRight, Minus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { SegmentedControl, type SegmentedOption } from '@/components/ui/segmented-control'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useChartTheme, withAlpha } from '@/lib/chart-theme'
 import { cn } from '@/lib/utils'
 
-import type { DashboardMuscleGroup } from './types'
+import {
+  buildBodyPartData,
+  groupForSlugInView,
+  trendDirection,
+  type BodyMapView,
+} from './body-map-mapping'
+import type { DashboardMuscle, DashboardMuscleGroup } from './types'
 
 interface BodyMapProps extends React.ComponentProps<'div'> {
   groups: DashboardMuscleGroup[]
+  /** Découpe G/D du bloc `muscles.muscles[]` (côtés mesurés par groupe). */
+  muscles?: DashboardMuscle[]
   /** Code du groupe mis en évidence (zone ciblée). */
   activeGroupCode?: string | null
   loading?: boolean
-  /** Optionnel (utilisé en phase 2) : sélection de zone au clic/clavier. */
+  /** Silhouette de la librairie ; `undefined` → défaut librairie (male). */
+  gender?: 'male' | 'female'
+  /** Optionnel : sélection de zone (clic sur le schéma ou légende clavier). */
   onZoneSelect?: (code: string) => void
 }
 
-type Side = 'left' | 'right'
-
-/** Forme du viewBox 460×520 : cercle ou rectangle arrondi. */
-interface ShapeDef {
-  kind: 'circle' | 'rect'
-  cx?: number
-  cy?: number
-  r?: number
-  x?: number
-  y?: number
-  width?: number
-  height?: number
-  rx?: number
-  /** Code du groupe musculaire (zone) ; absent = forme neutre du squelette. */
-  zone?: string
-  side?: Side
-}
-
-/** Décale une forme de la silhouette avant vers la silhouette arrière. */
-const BACK_SHIFT_X = 230
-function toBack(shape: ShapeDef): ShapeDef {
-  return shape.cx !== undefined
-    ? { ...shape, cx: shape.cx + BACK_SHIFT_X }
-    : { ...shape, x: (shape.x ?? 0) + BACK_SHIFT_X }
-}
-
-/* ——— Géométrie de base (capsules arrondies régulières) ——— */
-
-/** Squelette neutre de la silhouette avant (tête, cou, bassin, mains, pieds). */
-const FRONT_NEUTRALS: readonly ShapeDef[] = [
-  { kind: 'circle', cx: 115, cy: 40, r: 26 },
-  { kind: 'rect', x: 103, y: 64, width: 24, height: 16, rx: 8 },
-  { kind: 'rect', x: 74, y: 224, width: 82, height: 16, rx: 8 },
-  { kind: 'circle', cx: 57, cy: 258, r: 9 },
-  { kind: 'circle', cx: 173, cy: 258, r: 9 },
-  { kind: 'rect', x: 76, y: 438, width: 36, height: 14, rx: 7 },
-  { kind: 'rect', x: 108, y: 438, width: 36, height: 14, rx: 7 },
-]
-
-/** Squelette neutre de la silhouette arrière (même squelette, décalé de +230). */
-const BACK_NEUTRALS: readonly ShapeDef[] = FRONT_NEUTRALS.map(toBack)
-
-/** Zones de la silhouette avant (torse + membres ; le mollet est à l'arrière). */
-const FRONT_ZONES: readonly ShapeDef[] = [
-  { kind: 'rect', zone: 'chest', x: 70, y: 80, width: 90, height: 76, rx: 26 },
-  { kind: 'rect', zone: 'abdomen', x: 74, y: 160, width: 82, height: 60, rx: 22 },
-  { kind: 'circle', zone: 'shoulder', side: 'left', cx: 56, cy: 96, r: 16 },
-  { kind: 'circle', zone: 'shoulder', side: 'right', cx: 174, cy: 96, r: 16 },
-  { kind: 'rect', zone: 'upper_arm', side: 'left', x: 42, y: 110, width: 28, height: 68, rx: 14 },
-  { kind: 'rect', zone: 'upper_arm', side: 'right', x: 160, y: 110, width: 28, height: 68, rx: 14 },
-  { kind: 'rect', zone: 'forearm', side: 'left', x: 45, y: 184, width: 23, height: 62, rx: 11.5 },
-  { kind: 'rect', zone: 'forearm', side: 'right', x: 162, y: 184, width: 23, height: 62, rx: 11.5 },
-  { kind: 'rect', zone: 'thigh', side: 'left', x: 79, y: 246, width: 32, height: 92, rx: 15 },
-  { kind: 'rect', zone: 'thigh', side: 'right', x: 109, y: 246, width: 32, height: 92, rx: 15 },
-  { kind: 'rect', zone: 'shin', side: 'left', x: 81, y: 344, width: 28, height: 90, rx: 13 },
-  { kind: 'rect', zone: 'shin', side: 'right', x: 111, y: 344, width: 28, height: 90, rx: 13 },
-]
-
-/** Zones de la silhouette arrière : dos + fessiers, membres décalés de +230. */
-const BACK_ZONES: readonly ShapeDef[] = [
-  { kind: 'rect', zone: 'back', x: 300, y: 80, width: 90, height: 128, rx: 26 },
-  { kind: 'rect', zone: 'glutes', x: 304, y: 212, width: 82, height: 48, rx: 20 },
-  ...FRONT_ZONES.filter(
-    (s) =>
-      s.zone === 'shoulder' || s.zone === 'upper_arm' || s.zone === 'forearm' || s.zone === 'thigh',
-  ).map(toBack),
-  { kind: 'rect', zone: 'calf', side: 'left', x: 311, y: 344, width: 28, height: 90, rx: 13 },
-  { kind: 'rect', zone: 'calf', side: 'right', x: 341, y: 344, width: 28, height: 90, rx: 13 },
-]
-
-/** Regroupe les formes par code de zone (ordre = ordre d'apparition). */
-function groupShapes(shapes: readonly ShapeDef[]): Array<{ code: string; shapes: ShapeDef[] }> {
-  const order: string[] = []
-  const byCode = new Map<string, ShapeDef[]>()
-  for (const shape of shapes) {
-    if (!shape.zone) continue
-    const list = byCode.get(shape.zone)
-    if (list) list.push(shape)
-    else {
-      byCode.set(shape.zone, [shape])
-      order.push(shape.zone)
-    }
-  }
-  return order.map((code) => ({ code, shapes: byCode.get(code)! }))
-}
-
-const ZONE_GROUPS = groupShapes([...FRONT_ZONES, ...BACK_ZONES])
+const TREND_ICON = {
+  up: ArrowUpRight,
+  down: ArrowDownRight,
+  flat: Minus,
+} as const
 
 function formatValue(value: number, language: string): string {
   return new Intl.NumberFormat(language, { maximumFractionDigits: 1 }).format(value)
 }
 
-/** Schéma anatomique : deux silhouettes, zones colorées par activité. */
+/** Schéma anatomique : une vue (face/dos) colorée par activité + légende. */
 export function BodyMap({
   groups,
+  muscles = [],
   activeGroupCode = null,
   loading = false,
+  gender,
   onZoneSelect,
   className,
   ...props
 }: BodyMapProps) {
   const { t, i18n } = useTranslation()
   const theme = useChartTheme()
-  const [focusedZone, setFocusedZone] = useState<string | null>(null)
+  const [view, setView] = useState<BodyMapView>('front')
 
   if (loading) {
     return (
-      <div className={cn('flex flex-col gap-3', className)} {...props}>
-        <Skeleton className="aspect-[1/1.15] w-full" />
+      <div className={cn('flex flex-col gap-4', className)} {...props}>
+        <Skeleton className="h-10 w-full max-w-[240px] self-center rounded-full" />
+        <Skeleton className="mx-auto aspect-[1/2] w-full max-w-[300px]" />
+        <div aria-hidden="true" className="grid grid-cols-2 gap-1.5">
+          {[0, 1, 2, 3].map((index) => (
+            <Skeleton key={index} className="h-8" />
+          ))}
+        </div>
       </div>
     )
   }
 
-  const groupByCode = new Map(groups.map((group) => [group.code, group]))
-  const maxValue = Math.max(0, ...groups.map((group) => group.value))
   const interactive = onZoneSelect !== undefined
 
-  /** Couleurs d'une zone : séquentiel par ratio, neutre sans donnée. */
-  function zoneStyle(code: string) {
-    const emphasized = code === activeGroupCode || focusedZone === code
-    const stroke = emphasized ? theme.categorical[0] : theme.border
-    const strokeWidth = emphasized ? 2.5 : 1
-    const group = groupByCode.get(code)
-    if (!group || maxValue <= 0) {
-      return { fill: withAlpha(theme.mutedForeground, 0.12), stroke, strokeWidth }
-    }
-    const ratio = Math.min(1, Math.max(0, group.value / maxValue))
-    const color = theme.sequential[Math.min(4, Math.floor(ratio * 5))]
-    // La zone active est pleine opacité ; les autres vont de 30 % à 100 %.
-    const alpha = code === activeGroupCode ? 1 : 0.3 + 0.7 * ratio
-    return { fill: withAlpha(color, alpha), stroke, strokeWidth }
+  // Entrées de la librairie : une par slug (garanti par le mapping), vue courante.
+  const data: ExtendedBodyPart[] = buildBodyPartData(view, groups, muscles, activeGroupCode).map(
+    (entry) => {
+      if (entry.active) {
+        // Zone ciblée : accent sur les deux côtés (prioritaire sur l'intensité).
+        return {
+          slug: entry.slug,
+          styles: { fill: theme.categorical[0], stroke: theme.categorical[0], strokeWidth: 2.5 },
+        }
+      }
+      const part: ExtendedBodyPart = { slug: entry.slug }
+      if (entry.intensity !== undefined) part.intensity = entry.intensity
+      if (entry.side) part.side = entry.side
+      return part
+    },
+  )
+
+  /** Clic sur un path de la librairie → mapping inverse slug → groupe. */
+  function handleBodyPartPress(part: ExtendedBodyPart) {
+    if (!part.slug || !onZoneSelect) return
+    const code = groupForSlugInView(view, part.slug)
+    if (code) onZoneSelect(code)
   }
 
-  /** Info-bulle native : libellé backend + valeur formatée (aucun des deux sans donnée). */
-  function zoneTitle(code: string): string | null {
-    const group = groupByCode.get(code)
-    if (!group) return null
-    return `${group.name} — ${formatValue(group.value, i18n.language)} µV`
-  }
-
-  function renderShape(shape: ShapeDef, index: number) {
-    // Forme neutre : code vide → style du squelette, pas d'attributs de zone.
-    const code = shape.zone ?? ''
-    const style = zoneStyle(code)
-    const title = zoneTitle(code)
-    const dataAttributes: Record<string, string> = {}
-    if (shape.zone) {
-      dataAttributes['data-zone'] = shape.zone
-      if (shape.side) dataAttributes['data-side'] = shape.side
-      if (shape.zone === activeGroupCode) dataAttributes['data-active'] = 'true'
-    }
-    const child = title ? <title>{title}</title> : null
-    return shape.kind === 'circle' ? (
-      <circle
-        key={index}
-        {...dataAttributes}
-        cx={shape.cx}
-        cy={shape.cy}
-        r={shape.r}
-        fill={style.fill}
-        stroke={style.stroke}
-        strokeWidth={style.strokeWidth}
-      >
-        {child}
-      </circle>
-    ) : (
-      <rect
-        key={index}
-        {...dataAttributes}
-        x={shape.x}
-        y={shape.y}
-        width={shape.width}
-        height={shape.height}
-        rx={shape.rx}
-        fill={style.fill}
-        stroke={style.stroke}
-        strokeWidth={style.strokeWidth}
-      >
-        {child}
-      </rect>
-    )
-  }
+  const viewOptions: ReadonlyArray<SegmentedOption<BodyMapView>> = [
+    { value: 'front', label: t('appDashboard.bodyMap.front') },
+    { value: 'back', label: t('appDashboard.bodyMap.back') },
+  ]
 
   return (
-    <div className={cn('flex flex-col gap-3', className)} {...props}>
-      <svg
-        viewBox="0 0 460 520"
-        role="img"
-        aria-label={t('appDashboard.bodyMap.description')}
-        className="h-auto w-full"
-      >
-        {FRONT_NEUTRALS.map((shape, index) => renderShape({ ...shape }, index))}
-        {BACK_NEUTRALS.map((shape, index) =>
-          renderShape({ ...shape }, index + FRONT_NEUTRALS.length),
-        )}
-        {ZONE_GROUPS.map((zone) => {
-          const isActive = zone.code === activeGroupCode
-          return (
-            <g
-              key={zone.code}
-              role={interactive ? 'button' : undefined}
-              tabIndex={interactive ? 0 : undefined}
-              aria-label={interactive ? (groupByCode.get(zone.code)?.name ?? zone.code) : undefined}
-              aria-pressed={interactive ? (isActive ? 'true' : 'false') : undefined}
-              className={cn(interactive && 'cursor-pointer')}
-              onClick={interactive ? () => onZoneSelect?.(zone.code) : undefined}
-              onKeyDown={
-                interactive
-                  ? (event) => {
-                      if (event.key === 'Enter' || event.key === ' ') {
-                        event.preventDefault()
-                        onZoneSelect?.(zone.code)
-                      }
-                    }
-                  : undefined
-              }
-              onFocus={interactive ? () => setFocusedZone(zone.code) : undefined}
-              onBlur={interactive ? () => setFocusedZone(null) : undefined}
-            >
-              {zone.shapes.map((shape, index) => renderShape(shape, index))}
-            </g>
-          )
-        })}
-        <text x={115} y={492} textAnchor="middle" fontSize={13} fill={theme.mutedForeground}>
-          {t('appDashboard.bodyMap.front')}
-        </text>
-        <text x={345} y={492} textAnchor="middle" fontSize={13} fill={theme.mutedForeground}>
-          {t('appDashboard.bodyMap.back')}
-        </text>
-      </svg>
-      <div className="flex items-center gap-3 text-xs text-muted-foreground">
-        <span>{t('appDashboard.bodyMap.legendLow')}</span>
-        <div
-          aria-hidden="true"
-          className="h-2 flex-1 rounded-full"
-          style={{
-            background: `linear-gradient(90deg, ${withAlpha(theme.sequential[0], 0.3)}, ${theme.sequential[4]})`,
-          }}
+    <div className={cn('flex flex-col gap-4', className)} {...props}>
+      <SegmentedControl
+        aria-label={t('appDashboard.bodyMap.view')}
+        options={viewOptions}
+        value={view}
+        onValueChange={setView}
+        className="self-center"
+      />
+      {/* La librairie fixe width/height en attributs ; le CSS les remplace pour
+          suivre la colonne (ratio 1:2 du viewBox, centré). */}
+      <div className="mx-auto w-full max-w-[300px] [&_svg]:h-auto [&_svg]:w-full">
+        <Body
+          colors={theme.sequential}
+          data={data}
+          side={view}
+          gender={gender}
+          border={theme.border}
+          defaultFill={withAlpha(theme.mutedForeground, 0.12)}
+          onBodyPartPress={interactive ? handleBodyPartPress : undefined}
         />
-        <span>{t('appDashboard.bodyMap.legendHigh')}</span>
       </div>
       {groups.length === 0 ? (
         <p className="text-center text-sm text-muted-foreground">
           {t('appDashboard.bodyMap.noData')}
         </p>
-      ) : null}
+      ) : (
+        <>
+          {/* Une seule colonne : la carte est étroite en desktop (1/3 de rangée)
+              et deux colonnes tronquaient les noms (« F… »). */}
+          {interactive ? (
+            <ul aria-label={t('appDashboard.bodyMap.legend')} className="flex flex-col gap-1">
+              {groups.map((group) => {
+                const direction = trendDirection(group.trend)
+                const TrendIcon = direction ? TREND_ICON[direction] : null
+                return (
+                  <li key={group.code}>
+                    <button
+                      type="button"
+                      aria-pressed={group.code === activeGroupCode}
+                      onClick={() => onZoneSelect?.(group.code)}
+                      className={cn(
+                        'flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm',
+                        'transition-colors duration-(--duration-fast)',
+                        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+                        group.code === activeGroupCode
+                          ? 'bg-accent font-medium text-foreground'
+                          : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                      )}
+                    >
+                      <span className="truncate">{group.name}</span>
+                      <span
+                        aria-hidden="true"
+                        className="flex shrink-0 items-center gap-1 tabular-nums"
+                      >
+                        {formatValue(group.value, i18n.language)}
+                        <span className="text-xs text-muted-foreground">µV</span>
+                        {TrendIcon ? <TrendIcon className="size-3.5" /> : null}
+                      </span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          ) : null}
+          <div className="flex items-center gap-3 text-xs text-muted-foreground">
+            <span>{t('appDashboard.bodyMap.legendLow')}</span>
+            <div
+              aria-hidden="true"
+              className="h-2 flex-1 rounded-full"
+              style={{
+                background: `linear-gradient(90deg, ${withAlpha(theme.sequential[0], 0.3)}, ${theme.sequential[4]})`,
+              }}
+            />
+            <span>{t('appDashboard.bodyMap.legendHigh')}</span>
+          </div>
+        </>
+      )}
     </div>
   )
 }

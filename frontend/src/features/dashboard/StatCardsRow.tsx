@@ -143,11 +143,21 @@ export function StatCardsRow({
     ? (lastSession.exercise?.name ?? t(`sessions.types.${lastSession.session_type}`))
     : t('appDashboard.stats.noSessions')
 
-  // Delta 7 j (fenêtre précédente en base) — teinte neutre, jamais sémantique.
+  // Deltas 7 j et 30 j (fenêtre précédente en base) — teinte neutre, jamais
+  // sémantique ; absents sans base comparable (précédent = 0).
   const weekDelta = previousWindowDelta(sessions?.count_7d ?? 0, sessions?.previous_7d_count ?? 0)
+  const monthDelta = previousWindowDelta(
+    sessions?.count_30d ?? 0,
+    sessions?.previous_30d_count ?? 0,
+  )
   const weekDeltaLabel = weekDelta
     ? t('appDashboard.stats.deltaVsPrevious', {
         pct: formatSignedPct(weekDelta.pct, i18n.language),
+      })
+    : undefined
+  const monthDeltaLabel = monthDelta
+    ? t('appDashboard.stats.deltaVsPrevious30', {
+        pct: formatSignedPct(monthDelta.pct, i18n.language),
       })
     : undefined
 
@@ -175,6 +185,8 @@ export function StatCardsRow({
         value={sessions?.count_30d ?? 0}
         icon={<CalendarRange aria-hidden="true" className="size-4" />}
         iconClassName="bg-chart-2/15 text-chart-2"
+        delta={monthDeltaLabel}
+        deltaTrend={monthDelta?.trend}
         onRetry={onRetry}
       />
       <DashboardStatCard

@@ -465,6 +465,7 @@ export const en: { translation: Translation } = {
         activeMuscles: 'Active muscle groups',
         topZone: 'Most worked zone',
         deltaVsPrevious: '{{pct}} % vs previous 7 days',
+        deltaVsPrevious30: '{{pct}} % vs previous 30 days',
       },
       recent: {
         title: 'Recent sessions',
@@ -518,8 +519,10 @@ export const en: { translation: Translation } = {
       bodyMap: {
         title: 'Target zones',
         description: 'Zone activity over the last 30 days',
+        view: 'Body view',
         front: 'Front',
         back: 'Back',
+        legend: 'Muscle groups',
         legendLow: 'Low',
         legendHigh: 'High',
         noData: 'No muscle activity measured yet',
