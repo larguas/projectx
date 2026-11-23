@@ -59,6 +59,18 @@ urlpatterns = [
         analytics_views.AdminReprocessReportView.as_view(),
         name="admin_reprocess_report",
     ),
+    # Feature 12 : assistant structuré (derrière AI_ASSISTANT_ENABLED — 404 si
+    # désactivé ; résultats structurés uniquement, jamais de brut).
+    path(
+        "api/v1/assistant/",
+        analytics_views.AssistantStatusView.as_view(),
+        name="assistant_status",
+    ),
+    path(
+        "api/v1/assistant/query/",
+        analytics_views.AssistantQueryView.as_view(),
+        name="assistant_query",
+    ),
     # Contrat OpenAPI versionné dans le repo (décision n°14) : `make schema`.
     path(
         "api/schema/",

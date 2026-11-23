@@ -86,4 +86,10 @@ urlpatterns = [
         analytics_views.SessionSignalsView.as_view(),
         name="sessions_signals",
     ),
+    # Feature 12 : insights structurés (cinq types toujours présents, ordre fixe).
+    path(
+        "<uuid:pk>/insights/",
+        analytics_views.SessionInsightsView.as_view(),
+        name="sessions_insights",
+    ),
 ]

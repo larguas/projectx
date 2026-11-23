@@ -20,7 +20,7 @@ from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import exceptions, generics, permissions, status
 from rest_framework.response import Response
 
-from apps.analytics import serializers, services
+from apps.analytics import assistant, insights, serializers, services
 from apps.analytics.models import AnalysisRun
 from apps.athletes.services import (
     DASHBOARD_METRICS,  # mêmes identifiants que le tableau de bord (F13)
@@ -34,6 +34,7 @@ _ERROR_STATUS = {
     "run_not_succeeded": status.HTTP_409_CONFLICT,
     "invalid_params": status.HTTP_400_BAD_REQUEST,
     "invalid_criteria": status.HTTP_400_BAD_REQUEST,
+    "invalid_context": status.HTTP_400_BAD_REQUEST,
 }
 
 
@@ -407,6 +408,50 @@ class AthleteBalanceView(generics.GenericAPIView):
         return Response(data)
 
 
+class SessionInsightsView(generics.GenericAPIView):
+    """Insights structurés d'une séance (``GET /sessions/{pk}/insights/``, F12).
+
+    Cinq types TOUJOURS présents, ordre fixe (muscle, movement, fatigue,
+    balance, progress) ; chaque insight porte sa suffisance de données et ses
+    caveats stables — un insight ``insufficient`` a ses champs numériques à
+    ``null``. Run affiché : le plus récent épinglé, sinon le plus récent réussi
+    (même règle que ``get_session_analytics``). Erreurs : 409 si la séance n'est
+    pas terminée, 404 si aucun run réussi (ou séance inconnue/inaccessible —
+    l'existence n'est pas révélée). Lecture d'un non propriétaire tracée.
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+    queryset = AnalysisRun.objects.none()  # pour drf-spectacular (inférence modèle)
+    http_method_names = ["get"]
+
+    @extend_schema(
+        operation_id="sessions_insights",
+        responses={status.HTTP_200_OK: serializers.SessionInsightsSerializer},
+    )
+    def get(self, request, *args, **kwargs):
+        from apps.audit.services import record_event
+
+        user = request.user
+        try:
+            data = insights.get_session_insights(user, self.kwargs["pk"])
+        except services.AnalyticsServiceError as exc:
+            return _service_error(exc)
+        if data["session"].athlete.user_id != user.pk:
+            record_event(
+                user,
+                "session.insights_viewed",
+                data["run"],
+                athlete=data["session"].athlete,
+                request=request,
+            )
+        payload = {
+            "run_id": data["run_id"],
+            "algorithm_version": data["algorithm_version"],
+            "insights": data["insights"],
+        }
+        return Response(payload)
+
+
 class AnalysisRunDetailView(generics.GenericAPIView):
     """Un run par son identifiant (``GET /api/v1/analytics/{id}/``, route du spec).
 
@@ -493,3 +538,90 @@ class AdminReprocessReportView(generics.GenericAPIView):
             return Response(services.reprocess_report(self.kwargs["pk"]))
         except services.AnalyticsServiceError as exc:
             return _service_error(exc)
+
+
+class AssistantStatusView(generics.GenericAPIView):
+    """Statut de l'assistant structuré (``GET /api/v1/assistant/``, F12).
+
+    Derrière le réglage ``AI_ASSISTANT_ENABLED`` : désactivé, les deux routes
+    assistant renvoient 404 (la fonctionnalité est absente, pas désactivée).
+    ``suggested_questions`` porte les identifiants d'intentions — le frontend
+    les affine en libellés.
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+    queryset = AnalysisRun.objects.none()  # pour drf-spectacular (inférence modèle)
+    http_method_names = ["get"]
+
+    @extend_schema(
+        operation_id="assistant_status",
+        responses={status.HTTP_200_OK: serializers.AssistantStatusSerializer},
+    )
+    def get(self, request, *args, **kwargs):
+        if not _assistant_enabled():
+            raise exceptions.NotFound("Ressource introuvable.")
+        return Response(
+            {
+                "enabled": True,
+                "suggested_questions": list(assistant.SUGGESTED_QUESTIONS),
+            }
+        )
+
+
+class AssistantQueryView(generics.GenericAPIView):
+    """Question à l'assistant structuré (``POST /api/v1/assistant/query/``, F12).
+
+    L'assistant ne reçoit que des résultats structurés déjà calculés (jamais de
+    brut) et ne renvoie que des données lisibles au scope ``analytics:read``.
+    Ordre des contrôles : validation du corps → contexte mutuellement exclusif
+    (400 ``invalid_context``) → sportif lisible (404 sinon, existence non
+    révélée) → REFUS MÉDICAL avant la classification d'intention. La réponse ne
+    contient jamais de texte libre : ``answer`` est un payload structuré ou
+    ``null``, les ``caveats`` stables portent les réserves. Lecture d'un non
+    propriétaire tracée (``assistant.query``).
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+    queryset = AnalysisRun.objects.none()  # pour drf-spectacular (inférence modèle)
+    http_method_names = ["post"]
+
+    @extend_schema(
+        operation_id="assistant_query",
+        request=serializers.AssistantQueryRequestSerializer,
+        responses={status.HTTP_200_OK: serializers.AssistantQueryResponseSerializer},
+    )
+    def post(self, request, *args, **kwargs):
+        from apps.audit.services import record_event
+
+        if not _assistant_enabled():
+            raise exceptions.NotFound("Ressource introuvable.")
+        payload = serializers.AssistantQueryRequestSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        data = payload.validated_data
+        try:
+            result = assistant.run_assistant_query(
+                request.user,
+                athlete_id=data["athlete_id"],
+                question=data["question"],
+                session_id=data.get("session_id"),
+                period=data.get("period") or None,
+            )
+        except services.AnalyticsServiceError as exc:
+            return _service_error(exc)
+        profile = result.pop("profile")
+        if profile.user_id != request.user.pk:
+            record_event(
+                request.user,
+                "assistant.query",
+                profile,
+                athlete=profile,
+                metadata={"intent": result["intent"], "refusal": result["refusal"] is not None},
+                request=request,
+            )
+        return Response(result)
+
+
+def _assistant_enabled() -> bool:
+    from django.conf import settings
+
+    return bool(getattr(settings, "AI_ASSISTANT_ENABLED", False))

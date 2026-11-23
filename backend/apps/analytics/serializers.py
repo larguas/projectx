@@ -7,6 +7,7 @@ les services, jamais par un sérialiseur). Entrée : création d'un run manuel
 
 from rest_framework import serializers
 
+from apps.analytics.insights import INSIGHT_TYPES, INSUFFICIENT, LIMITED, SUFFICIENT
 from apps.analytics.models import AnalysisRun, AnalyticsResult
 from apps.sessions.models import Session
 
@@ -313,3 +314,133 @@ class AthleteBalanceSerializer(serializers.Serializer):
     conditions = AthleteBalanceConditionsSerializer(read_only=True)
     comparable = serializers.BooleanField(read_only=True)
     caveats = serializers.ListField(child=serializers.CharField(), read_only=True)
+
+
+# --- Insights structurés (feature 12 — « analyses avancées ») ----------------------
+
+#: Codes de caveat émis par les insights (snake_case stables — le frontend les
+#: traduit ; la liste est exhaustive pour cette route).
+INSIGHT_CAVEAT_CODES: tuple[str, ...] = (
+    "setup_not_declared",
+    "no_applicable_calibration",
+    "low_signal_quality",
+    "artifact_sessions_present",
+    "insufficient_windows",
+    "setup_not_detailed",
+    "one_side_only",
+    "no_previous_session",
+    # Comparabilité fusionnée depuis ``compare_sessions`` (insight ``progress``) :
+    "setup_not_declared_a",
+    "setup_not_declared_b",
+    "no_applicable_calibration_a",
+    "no_applicable_calibration_b",
+    "device_model_mismatch",
+)
+
+_INSIGHT_CAVEATS_HELP = "Codes stables possibles : " + ", ".join(INSIGHT_CAVEAT_CODES) + "."
+
+
+class InsightSerializer(serializers.Serializer):
+    """Un insight structuré (l'un des cinq types, TOUJOURS présent).
+
+    ``sufficiency`` : ``sufficient`` / ``limited`` / ``insufficient`` — un
+    insight ``insufficient`` a ses champs numériques à ``null`` et le frontend
+    ne formule aucune conclusion. ``data`` suit la forme propre au ``type``
+    (documentée dans docs/12-ai-engine.md) :
+
+    - ``muscle`` : ``{"channels": [{channel_id, muscle_code, side, mean_rms,
+      share_pct} × ≤3]}`` ;
+    - ``movement`` : ``{"repetition_count", "angular_speed_mean",
+      "accel_norm_mean", "duration_s"}`` ;
+    - ``fatigue`` : ``{"drift_pct", "direction" ("increase"|"decrease"|"stable"),
+      "windows_used"}`` — indicateur INDIRECT, jamais de texte libre ;
+    - ``balance`` : ``{"pairs": [{muscle_code, left, right, diff_pct}],
+      "comparable"}`` ;
+    - ``progress`` : ``{"previous_session_id", "level", "reasons"}``.
+    """
+
+    type = serializers.ChoiceField(choices=INSIGHT_TYPES, read_only=True)
+    sufficiency = serializers.ChoiceField(
+        choices=(SUFFICIENT, LIMITED, INSUFFICIENT), read_only=True
+    )
+    caveats = serializers.ListField(child=serializers.CharField(), help_text=_INSIGHT_CAVEATS_HELP)
+    data = serializers.DictField(read_only=True)
+
+
+class SessionInsightsSerializer(serializers.Serializer):
+    """Réponse de ``GET /sessions/{pk}/insights/`` (feature 12).
+
+    Les cinq types d'insights sont TOUJOURS présents, dans l'ordre fixe
+    ``muscle``, ``movement``, ``fatigue``, ``balance``, ``progress``.
+    """
+
+    run_id = serializers.UUIDField(read_only=True)
+    algorithm_version = serializers.CharField(read_only=True)
+    insights = InsightSerializer(many=True, read_only=True)
+
+
+# --- Assistant structuré (feature 12 — « analyses avancées + assistant ») ----------
+
+#: Codes de caveat émis par l'assistant (union des calculs sous-jacents).
+ASSISTANT_CAVEAT_CODES: tuple[str, ...] = INSIGHT_CAVEAT_CODES + (
+    "no_analyzed_session",  # intention ``general`` : aucune séance analysée en contexte
+)
+
+_ASSISTANT_CAVEATS_HELP = (
+    "Codes stables possibles (union des calculs sous-jacents) : "
+    + ", ".join(ASSISTANT_CAVEAT_CODES)
+    + "."
+)
+
+
+class AssistantStatusSerializer(serializers.Serializer):
+    """Réponse de ``GET /api/v1/assistant/`` (feature 12).
+
+    ``suggested_questions`` : identifiants d'intentions, pas de questions
+    littérales — le frontend les affine en libellés.
+    """
+
+    enabled = serializers.BooleanField(read_only=True)
+    suggested_questions = serializers.ListField(child=serializers.CharField(), read_only=True)
+
+
+class AssistantQueryRequestSerializer(serializers.Serializer):
+    """Corps de ``POST /api/v1/assistant/query/`` (feature 12).
+
+    ``session_id`` et ``period`` sont MUTUELLEMENT EXCLUSIFS (400
+    ``invalid_context``) ; sans aucun des deux, la période par défaut est les
+    30 derniers jours. ``period.from``/``period.to`` : date ISO 8601
+    (``YYYY-MM-DD``) ou datetime — même format que les bornes de période des
+    endpoints progress/balance.
+    """
+
+    athlete_id = serializers.UUIDField()
+    question = serializers.CharField(min_length=1, max_length=500)
+    session_id = serializers.UUIDField(required=False, allow_null=True)
+    period = serializers.DictField(
+        child=serializers.CharField(),
+        required=False,
+        allow_null=True,
+        help_text='Période optionnelle : {"from": date/datetime ISO, "to": ...}. '
+        "Mutuellement exclusive avec session_id.",
+    )
+
+
+class AssistantQueryResponseSerializer(serializers.Serializer):
+    """Réponse de ``POST /api/v1/assistant/query/`` (feature 12).
+
+    Jamais de texte libre : ``answer`` est un payload structuré (forme dépendant
+    de l'intention et du contexte — cf. docs/12-ai-engine.md) ou ``null`` ;
+    ``refusal`` = ``{"code": "medical"}`` quand la question porte sur la santé
+    (testé AVANT la classification d'intention, ``answer`` alors ``null``).
+    ``intent`` : ``muscle_load``, ``activity_evolution``, ``fatigue_trend``,
+    ``left_right_balance``, ``general`` ou ``unsupported``.
+    """
+
+    intent = serializers.CharField(read_only=True)
+    refusal = serializers.DictField(allow_null=True, read_only=True)
+    answer = serializers.DictField(allow_null=True, read_only=True)
+    caveats = serializers.ListField(
+        child=serializers.CharField(), help_text=_ASSISTANT_CAVEATS_HELP
+    )
+    sources = serializers.ListField(child=serializers.CharField(), read_only=True)
