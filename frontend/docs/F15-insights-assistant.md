@@ -26,10 +26,10 @@ Entraînement de modèles, recommandations d'entraînement non justifiées.
 - Confidentialité : l'assistant n'utilise que les données auxquelles l'utilisateur a accès ; l'interface le rappelle quand on consulte les données d'un autre sportif.
 
 ## Tâches
-- [ ] Hooks et composants (`InsightCard`, `DataSufficiency`, `AssistantPanel`, `AnswerSources`).
-- [ ] Respect des règles de libellé de `AGENTS.md` (centralisées dans les fichiers i18n).
-- [ ] Persistance locale minimale de la conversation en mémoire de page seulement (pas de stockage de données de santé dans le navigateur).
-- [ ] Captures Playwright.
+- [x] Hooks et composants (`InsightCard`, `DataSufficiency`, `AssistantPanel`, `AnswerSources`).
+- [x] Respect des règles de libellé de `AGENTS.md` (centralisées dans les fichiers i18n).
+- [x] Persistance locale minimale de la conversation en mémoire de page seulement (pas de stockage de données de santé dans le navigateur).
+- [x] Captures Playwright.
 
 ## Tests
 - Chaque type d'insight, données insuffisantes, réserves affichées.
