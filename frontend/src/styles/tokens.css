@@ -28,6 +28,9 @@
   --accent-foreground: #1d1d1f;
   --destructive: #b91c1c;
   --destructive-foreground: #ffffff;
+  /* Texte des badges destructifs : = destructive en clair (AA sur les teintes /10,
+     vérifié par contrast.test.ts). */
+  --destructive-badge: #b91c1c;
   /* Sémantiques : assombries pour rester AA (4,5:1) en texte sur fond ET sur
      les teintes /10 des badges ; vérifié par contrast.test.ts. */
   --success: #166534;
@@ -145,6 +148,9 @@
   --accent-foreground: #f5f5f7;
   --destructive: #ff453a;
   --destructive-foreground: #ffffff;
+  /* Le rouge vif ne fait pas AA en texte sur sa teinte /10 (carte sombre) :
+     le badge passe au blanc — même précédent que --link séparé de --primary. */
+  --destructive-badge: #ffffff;
   --success: #4ade80;
   --warning: #ffb454;
 
@@ -198,6 +204,8 @@
     --accent-foreground: #f5f5f7;
     --destructive: #ff453a;
     --destructive-foreground: #ffffff;
+    /* Rouge vif non AA en texte sur teinte /10 : badge en blanc (cf. thème sombre). */
+    --destructive-badge: #ffffff;
     --success: #4ade80;
     --warning: #ffb454;
     --border: rgb(255 255 255 / 14%);

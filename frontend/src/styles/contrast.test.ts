@@ -141,6 +141,22 @@ describe('contrastes AA — thème sombre', () => {
       expect(ratio, `badge ${semantic} = ${ratio.toFixed(2)}`).toBeGreaterThanOrEqual(AA_TEXT)
     })
   }
+
+  // Badge destructif sombre : le texte passe par --destructive-badge (blanc), car
+  // #ff453a ne fait pas AA sur sa teinte /10 posée sur une carte. La surface la
+  // plus défavorable est vérifiée en premier (carte, puis fond de page).
+  for (const surface of ['card', 'background']) {
+    it(`badge destructive sombre (texte sur teinte /10 de ${surface}) ≥ ${AA_TEXT}:1`, () => {
+      const ratio = contrast(
+        token(dark, 'destructive-badge'),
+        tintOver(token(dark, 'destructive'), token(dark, surface)),
+      )
+      expect(
+        ratio,
+        `badge destructive sombre sur ${surface} = ${ratio.toFixed(2)}`,
+      ).toBeGreaterThanOrEqual(AA_TEXT)
+    })
+  }
 })
 
 describe('contrastes AA — sections inversées de la vitrine (F04)', () => {

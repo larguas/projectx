@@ -30,6 +30,7 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-badge: var(--destructive-badge);
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-border: var(--border);

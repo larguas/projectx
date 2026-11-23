@@ -6,6 +6,8 @@ import { cn } from '@/lib/utils'
 /**
  * Pastille — pilule compacte. Les variantes sémantiques (succès, alerte,
  * erreur) sont en teinte douce + texte de la couleur du token : aucun hexa.
+ * Le texte destructif passe par `--destructive-badge` : en thème sombre le
+ * rouge vif ne fait pas AA sur sa teinte /10, d'où un blanc dédié (tokens.css).
  */
 const badgeVariants = cva(
   'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors duration-(--duration-fast)',
@@ -18,7 +20,7 @@ const badgeVariants = cva(
         outline: 'border-border text-foreground',
         success: 'border-transparent bg-success/10 text-success',
         warning: 'border-transparent bg-warning/10 text-warning',
-        destructive: 'border-transparent bg-destructive/10 text-destructive',
+        destructive: 'border-transparent bg-destructive/10 text-destructive-badge',
       },
     },
     defaultVariants: {
