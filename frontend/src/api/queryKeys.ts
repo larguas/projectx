@@ -173,6 +173,37 @@ export const queryKeys = {
     window: (sessionId: string, startS: number, endS: number, maxPoints: number) =>
       [...queryKeys.signals.all, sessionId, 'window', startS, endS, maxPoints] as const,
   },
+  comparison: {
+    all: ['comparison'] as const,
+    /** Séances terminées de l'athlète consulté (sélecteur de comparaison, une seule page). */
+    sessions: (athleteId: string | null) =>
+      [...queryKeys.comparison.all, 'sessions', athleteId ?? 'none'] as const,
+    /** Comparabilité de deux séances (`GET /athletes/{id}/comparability/?a=&b=`). */
+    comparability: (athleteId: string | null, a: string | null, b: string | null) =>
+      [
+        ...queryKeys.comparison.all,
+        'comparability',
+        athleteId ?? 'none',
+        a ?? 'none',
+        b ?? 'none',
+      ] as const,
+    /** Progression (`GET /athletes/{id}/progress/`), filtres sérialisés en clé stable JSON. */
+    progress: (athleteId: string | null, filters?: ComparisonProgressFilters) =>
+      [
+        ...queryKeys.comparison.all,
+        'progress',
+        athleteId ?? 'none',
+        JSON.stringify(filters ?? {}),
+      ] as const,
+    /** Équilibre G/D (`GET /athletes/{id}/balance/`), filtres sérialisés en clé stable JSON. */
+    balance: (athleteId: string | null, filters?: ComparisonBalanceFilters) =>
+      [
+        ...queryKeys.comparison.all,
+        'balance',
+        athleteId ?? 'none',
+        JSON.stringify(filters ?? {}),
+      ] as const,
+  },
   dashboard: {
     all: ['dashboard'] as const,
     /**
@@ -204,6 +235,30 @@ export interface CalibrationListFilters {
   type?: 'mvc' | 'rest_baseline'
   /** Non invalidée et non expirée. */
   applicable?: boolean
+}
+
+/** Filtres de progression (paramètres réels de `GET /athletes/{id}/progress/`). */
+export interface ComparisonProgressFilters {
+  /** Indicateur suivi, id backend (`rms`, `mean_freq`, …). */
+  metric?: string
+  /** UUID d'exercice filtrant. */
+  exercise?: string
+  /** Borne basse de période (date ISO). */
+  from?: string
+  /** Borne haute de période (date ISO). */
+  to?: string
+}
+
+/** Filtres d'équilibre G/D (paramètres réels de `GET /athletes/{id}/balance/`). */
+export interface ComparisonBalanceFilters {
+  /** Indicateur suivi, id backend (`rms`, `mean_freq`, …). */
+  metric?: string
+  /** Code d'un groupe musculaire filtrant. */
+  group?: string
+  /** Borne basse de période (date ISO). */
+  from?: string
+  /** Borne haute de période (date ISO). */
+  to?: string
 }
 
 /** Filtres de la liste des séances (paramètres réels de `GET /sessions/`). */
