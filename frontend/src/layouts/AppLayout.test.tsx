@@ -63,10 +63,10 @@ describe('coque d’application (AppLayout)', () => {
     expect(screen.getByRole('link', { name: 'Placements' })).toBeTruthy()
     // F10 : les séances ont leur page (liste + détail).
     expect(screen.getByRole('link', { name: 'Séances' })).toBeTruthy()
+    // F14 : les comparaisons ont leur page (comparer / progression / équilibre).
+    expect(screen.getByRole('link', { name: 'Comparaisons' })).toBeTruthy()
     // Les autres features n’ont pas encore de page : aucune entrée fantôme.
-    for (const label of ['Comparaisons', 'Rapports']) {
-      expect(screen.queryByRole('link', { name: label })).toBeNull()
-    }
+    expect(screen.queryByRole('link', { name: 'Rapports' })).toBeNull()
   })
 
   it('replie puis déplie la barre latérale (préférence persistée)', async () => {

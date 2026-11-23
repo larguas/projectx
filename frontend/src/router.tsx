@@ -97,6 +97,9 @@ const SessionsPage = lazy(() =>
 const SessionsDetailPage = lazy(() =>
   import('@/pages/app/SessionsDetailPage').then((m) => ({ default: m.SessionsDetailPage })),
 )
+const ComparisonsPage = lazy(() =>
+  import('@/pages/app/ComparisonsPage').then((m) => ({ default: m.ComparisonsPage })),
+)
 
 /** Routes publiques du site vitrine (F04) : en-tête et pied de page partagés. */
 const marketingRoutes: RouteObject[] = [
@@ -188,6 +191,8 @@ const appRoutes: RouteObject[] = [
       // Séances : liste filtrable + détail à onglets (F10).
       { path: 'sessions', element: <SessionsPage /> },
       { path: 'sessions/:id', element: <SessionsDetailPage /> },
+      // Comparaison, progression et équilibre G/D (F14).
+      { path: 'comparisons', element: <ComparisonsPage /> },
       // Paramètres du compte (F06) : coque partagée + sections en différé.
       {
         path: 'settings',
