@@ -204,6 +204,19 @@ export const queryKeys = {
         JSON.stringify(filters ?? {}),
       ] as const,
   },
+  insights: {
+    all: ['insights'] as const,
+    /** Insights structurés d'une séance (`GET /sessions/{id}/insights/`, feature 12). */
+    session: (sessionId: string) => [...queryKeys.insights.all, sessionId] as const,
+  },
+  assistant: {
+    all: ['assistant'] as const,
+    /**
+     * Statut de l'assistant structuré (`GET /assistant/`) : 404 = fonctionnalité
+     * absente. La question elle-même est une mutation (pas de cache à maintenir).
+     */
+    status: () => [...queryKeys.assistant.all, 'status'] as const,
+  },
   dashboard: {
     all: ['dashboard'] as const,
     /**
