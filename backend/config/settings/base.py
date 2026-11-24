@@ -129,7 +129,13 @@ CELERY_TASK_EAGER_PROPAGATES = True
 # en cours n'est accusée qu'après exécution, donc un worker qui tombe relance
 # le run (les runs sont idempotents — jamais de double résultat).
 CELERY_TASK_DEFAULT_QUEUE = "default"
-CELERY_TASK_QUEUES = ["default", "processing"]
+# Celery attend un mapping nom → kwargs de ``kombu.Queue`` (une liste de
+# chaînes fait planter le worker au démarrage : 'str' object has no attribute
+# 'name' dans ``celery.app.amqp``).
+CELERY_TASK_QUEUES = {
+    "default": {"exchange": "default", "routing_key": "default"},
+    "processing": {"exchange": "processing", "routing_key": "processing"},
+}
 CELERY_TASK_ROUTES = {"analytics.*": {"queue": "processing"}}
 CELERY_TASK_ACKS_LATE = True
 CELERY_WORKER_PREFETCH_MULTIPLIER = 1
