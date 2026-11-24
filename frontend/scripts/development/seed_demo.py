@@ -6,12 +6,18 @@ pour marquer les e-mails vérifiés en dev — sans modifier le code du
 backend), un environnement de démo minimal et réaliste :
 
 - un utilisateur sportif + son profil sportif ;
+- un deuxième utilisateur sportif + son profil sportif (F16 : le coach démo a
+  plusieurs sportifs — sport et placement différents pour montrer les écrans
+  multi-sportifs) ;
 - un utilisateur coach + son profil coach ;
-- une autorisation coach → sportif avec les scopes de lecture (acceptée) ;
-- un capteur ``prototype_v1`` et un placement de cyclisme (6 canaux : rectus
-  fémoral, grand fessier et gastrocnémien — gauche + droite) ;
-- 14 séances terminées ET analysées (route dev-only du simulateur), notées
-  « Séance de démonstration » avec rotation des exercices de cyclisme.
+- une autorisation coach → sportif par sportif, avec les scopes de lecture
+  (acceptée) ;
+- pour chaque sportif : un capteur ``prototype_v1`` et un placement
+  (cyclisme : 6 canaux rectus fémoral / grand fessier / gastrocnémien gauche +
+  droite ; haltérophilie : 4 canaux biceps / triceps gauche + droite) ;
+- des séances terminées ET analysées (route dev-only du simulateur), notées
+  « Séance de démonstration » / « Séance de démonstration 2 » avec rotation
+  des exercices propres à chaque sport.
 
 Garanties :
 - **idempotent** : relancer ne duplique rien (recherche par e-mail, nom
@@ -47,42 +53,91 @@ BACKEND_DIR = FRONTEND_DIR.parent / "backend"
 
 API_BASE = os.environ.get("SEED_API_BASE", "http://127.0.0.1:8000").rstrip("/")
 
-DEMO_ATHLETE_EMAIL = "athlete@demo.local"
-DEMO_ATHLETE_PASSWORD = "Demo-Sportif-2026"
 DEMO_COACH_EMAIL = "coach@demo.local"
 DEMO_COACH_PASSWORD = "Demo-Coach-2026"
-
 COACH_ORGANIZATION = "Cabinet Démo EMG"
-DEVICE_SERIAL = "EMG-DEMO-0001"
-SETUP_NAME = "Placement démo"
-# Placement de démo : 6 canaux sur les muscles principaux du cyclisme
-# (gauche + droite). Les codes doivent exister dans le catalogue backend
-# (migration ``exercises.0003_seed_library_v1``).
-SETUP_CHANNELS = [
-    (1, "rectus_femoris", "left"),
-    (2, "rectus_femoris", "right"),
-    (3, "gluteus_maximus", "left"),
-    (4, "gluteus_maximus", "right"),
-    (5, "gastrocnemius", "left"),
-    (6, "gastrocnemius", "right"),
-]
-# Séances de démo (route dev-only du simulateur) : ``count`` séances terminées
-# ET analysées sur les ``span_days`` derniers jours, rejouées sur le placement
-# ci-dessus avec rotation des exercices de cyclisme — noms globaux seedés par
-# la migration ``exercises.0004_seed_cycling_exercises`` (ils doivent rester
-# IDENTIQUES entre les deux). La note sert à reconnaître le lot pour l'effacer
-# au run suivant (idempotence : le lot est remplacé, pas dupliqué).
-SIM_SESSION_COUNT = 14
-SIM_SESSION_SPAN_DAYS = 90
-SIM_SESSION_NOTES = "Séance de démonstration"
-SIM_EXERCISE_NAMES = ["Cycling Endurance", "Cycling Sprint", "Hill Climb"]
-# Scopes de lecture accordés au coach (feature 03 du backend).
+# Scopes de lecture accordés au coach (feature 03 du backend) — identiques pour
+# tous les sportifs de la démo.
 GRANT_SCOPES = [
     "sessions:read",
     "analytics:read",
     "reports:read",
     "devices:read",
     "setups:read",
+]
+
+# Un sportif de démonstration : compte, profil, capteur, placement et lot de
+# séances. Les codes musculaires doivent exister dans le catalogue backend
+# (migration ``exercises.0003_seed_library_v1``) ; les noms d'exercices sont
+# validés par la route du simulateur contre la bibliothèque globale (les
+# exercices de cyclisme proviennent de ``exercises.0004_seed_cycling_exercises``).
+DEMO_ATHLETES: list[dict] = [
+    {
+        "email": "athlete@demo.local",
+        "password": "Demo-Sportif-2026",
+        "first_name": "Awa",
+        "last_name": "Sportive",
+        "profile": {
+            "date_of_birth": "1992-05-14",
+            "sex": "male",
+            "height_cm": 178,
+            "weight_kg": 72,
+            "dominant_side": "right",
+            "sport": "cyclisme",
+        },
+        "device_serial": "EMG-DEMO-0001",
+        "device_name": "Capteur de démo",
+        # Placement de cyclisme : 6 canaux sur les muscles principaux (gauche + droite).
+        "setup_name": "Placement démo",
+        "channels": [
+            (1, "rectus_femoris", "left"),
+            (2, "rectus_femoris", "right"),
+            (3, "gluteus_maximus", "left"),
+            (4, "gluteus_maximus", "right"),
+            (5, "gastrocnemius", "left"),
+            (6, "gastrocnemius", "right"),
+        ],
+        # Lot de séances démo : la note sert à reconnaître le lot pour l'effacer
+        # au run suivant (idempotence : le lot est remplacé, pas dupliqué).
+        "sim": {
+            "count": 14,
+            "span_days": 90,
+            "notes": "Séance de démonstration",
+            "exercise_names": ["Cycling Endurance", "Cycling Sprint", "Hill Climb"],
+        },
+    },
+    {
+        # F16 : deuxième sportif du même coach — sport et muscles différents
+        # pour les écrans multi-sportifs (tableau de bord, comparaison).
+        "email": "athlete2@demo.local",
+        "password": "Demo-Sportif2-2026",
+        "first_name": "Lucas",
+        "last_name": "Haltérophile",
+        "profile": {
+            "date_of_birth": "1988-03-27",
+            "sex": "male",
+            "height_cm": 183,
+            "weight_kg": 84,
+            "dominant_side": "left",
+            "sport": "haltérophilie",
+        },
+        "device_serial": "EMG-DEMO-0002",
+        "device_name": "Capteur de démo 2",
+        # Placement d'haltérophilie : 4 canaux bras (gauche + droite).
+        "setup_name": "Placement démo 2",
+        "channels": [
+            (1, "biceps_brachii", "left"),
+            (2, "biceps_brachii", "right"),
+            (3, "triceps_brachii", "left"),
+            (4, "triceps_brachii", "right"),
+        ],
+        "sim": {
+            "count": 10,
+            "span_days": 60,
+            "notes": "Séance de démonstration 2",
+            "exercise_names": ["Squat", "Bench Press", "Deadlift"],
+        },
+    },
 ]
 
 
@@ -282,29 +337,19 @@ def verify_emails(emails: list[str]) -> None:
 
 # --- Profils ----------------------------------------------------------------------
 
-def ensure_athlete_profile(token: str) -> dict:
+def ensure_athlete_profile(token: str, email: str, profile_payload: dict) -> dict:
     """Profil sportif de l'utilisateur connecté (créé si absent)."""
     status, body = http("GET", "/api/v1/athletes/", token=token)
     expect(status, body, "liste des profils sportifs")
     for profile in list_items(body):
-        if profile.get("email") == DEMO_ATHLETE_EMAIL:
-            info("profil sportif : déjà présent.")
+        if profile.get("email") == email:
+            info(f"profil sportif {email} : déjà présent.")
             return profile
     status, body = http(
-        "POST",
-        "/api/v1/athletes/",
-        token=token,
-        body={
-            "date_of_birth": "1992-05-14",
-            "sex": "male",
-            "height_cm": 178,
-            "weight_kg": 72,
-            "dominant_side": "right",
-            "sport": "cyclisme",
-        },
+        "POST", "/api/v1/athletes/", token=token, body=profile_payload
     )
-    expect(status, body, "création du profil sportif")
-    info("profil sportif : créé.")
+    expect(status, body, f"création du profil sportif ({email})")
+    info(f"profil sportif {email} : créé.")
     return body if isinstance(body, dict) else {}
 
 
@@ -387,7 +432,7 @@ def ensure_grant(athlete_token: str, coach_token: str, athlete_id: str, coach_pr
 
 # --- Capteur et placement -----------------------------------------------------------
 
-def ensure_device(athlete_token: str) -> dict:
+def ensure_device(athlete_token: str, serial: str, name: str) -> dict:
     """Capteur ``prototype_v1`` (modèle seedé par les migrations du backend)."""
     status, body = http("GET", "/api/v1/device-models/?manufacturer=EMG", token=athlete_token)
     expect(status, body, "catalogue des modèles de capteurs")
@@ -402,8 +447,8 @@ def ensure_device(athlete_token: str) -> dict:
     status, body = http("GET", "/api/v1/devices/", token=athlete_token)
     expect(status, body, "liste des capteurs")
     for device in list_items(body):
-        if device.get("serial_number") == DEVICE_SERIAL:
-            info(f"capteur : déjà présent (n° {DEVICE_SERIAL}).")
+        if device.get("serial_number") == serial:
+            info(f"capteur : déjà présent (n° {serial}).")
             return device
     status, body = http(
         "POST",
@@ -411,17 +456,17 @@ def ensure_device(athlete_token: str) -> dict:
         token=athlete_token,
         body={
             "device_model": model["id"],
-            "serial_number": DEVICE_SERIAL,
-            "name": "Capteur de démo",
+            "serial_number": serial,
+            "name": name,
         },
     )
     expect(status, body, "création du capteur")
-    info(f"capteur : créé (prototype_v1, n° {DEVICE_SERIAL}).")
+    info(f"capteur : créé (prototype_v1, n° {serial}).")
     return body if isinstance(body, dict) else {}
 
 
-def ensure_setup(athlete_token: str, athlete_id: str, device: dict) -> dict:
-    """Placement de démo : 6 canaux sur les muscles du cyclisme (``SETUP_CHANNELS``)."""
+def ensure_setup(athlete_token: str, athlete_id: str, device: dict, setup_name: str, channels: list[tuple[int, str, str]]) -> dict:
+    """Placement de démo : canaux sur les muscles du sport (``channels``)."""
     status, body = http("GET", "/api/v1/setups/", token=athlete_token)
     expect(status, body, "liste des placements")
     setup = next(
@@ -429,7 +474,7 @@ def ensure_setup(athlete_token: str, athlete_id: str, device: dict) -> dict:
             s
             for s in list_items(body)
             if (s.get("athlete") or {}).get("id") == athlete_id
-            and s.get("name") == SETUP_NAME
+            and s.get("name") == setup_name
         ),
         None,
     )
@@ -438,7 +483,7 @@ def ensure_setup(athlete_token: str, athlete_id: str, device: dict) -> dict:
             "POST",
             "/api/v1/setups/",
             token=athlete_token,
-            body={"name": SETUP_NAME, "athlete": athlete_id},
+            body={"name": setup_name, "athlete": athlete_id},
         )
         expect(status, body, "création du placement")
         info("placement : créé.")
@@ -448,11 +493,11 @@ def ensure_setup(athlete_token: str, athlete_id: str, device: dict) -> dict:
     setup_id = setup.get("id")
     if not setup_id:
         raise SeedError(f"identifiant de placement manquant : {setup!r}")
-    ensure_channels(athlete_token, str(setup_id), device)
+    ensure_channels(athlete_token, str(setup_id), device, channels)
     return setup
 
 
-def ensure_channels(athlete_token: str, setup_id: str, device: dict) -> None:
+def ensure_channels(athlete_token: str, setup_id: str, device: dict, channels: list[tuple[int, str, str]]) -> None:
     """Remplace les canaux du placement (idempotent : même liste à chaque run).
 
     La comparaison porte sur le trio ``(channel_id, code muscle, côté)`` de
@@ -463,18 +508,18 @@ def ensure_channels(athlete_token: str, setup_id: str, device: dict) -> None:
     expect(status, body, "lecture des canaux du placement")
     current = list_items(body)
     device_id = device.get("id")
-    expected = {(n, code, side) for n, code, side in SETUP_CHANNELS}
+    expected = {(n, code, side) for n, code, side in channels}
     actual = {
         (c.get("channel_id"), (c.get("muscle") or {}).get("code"), c.get("side"))
         for c in current
     }
-    if len(current) == len(SETUP_CHANNELS) and actual == expected and all(
+    if len(current) == len(channels) and actual == expected and all(
         (c.get("device") or {}).get("id") == device_id for c in current
     ):
-        info(f"canaux : déjà configurés ({len(SETUP_CHANNELS)} canaux sur le capteur de démo).")
+        info(f"canaux : déjà configurés ({len(channels)} canaux sur le capteur).")
         return
     muscles: dict[str, dict] = {}
-    for _channel_id, muscle_code, _side in SETUP_CHANNELS:
+    for _channel_id, muscle_code, _side in channels:
         if muscle_code in muscles:
             continue
         status, body = http("GET", "/api/v1/muscles/?search=" + muscle_code, token=athlete_token)
@@ -494,19 +539,19 @@ def ensure_channels(athlete_token: str, setup_id: str, device: dict) -> None:
                 "muscle": muscles[muscle_code]["id"],
                 "side": side,
             }
-            for channel_id, muscle_code, side in SETUP_CHANNELS
+            for channel_id, muscle_code, side in channels
         ]
     }
     status, body = http(
         "PUT", f"/api/v1/setups/{setup_id}/channels/", token=athlete_token, body=payload
     )
     expect(status, body, "remplacement des canaux du placement")
-    info(f"canaux : {len(SETUP_CHANNELS)} canaux posés sur les muscles du cyclisme (gauche + droite).")
+    info(f"canaux : {len(channels)} canaux posés sur les muscles du sport (gauche + droite).")
 
 
 # --- Séances (simulateur, feature 07) --------------------------------------------------
 
-def _purge_demo_sessions(athlete_id: str) -> int:
+def _purge_demo_sessions(athlete_id: str, notes: str) -> int:
     """Supprime l'ancien lot de séances démo (reconnu à sa note) ; renvoie le nombre.
 
     Les séances simulées sont analysées : la route ``DELETE /sessions/{id}/``
@@ -525,7 +570,7 @@ def _purge_demo_sessions(athlete_id: str) -> int:
         "from apps.setups.models import SensorSetup\n"
         "from core.storage import get_raw_store\n"
         f"athlete_id = {athlete_id!r}\n"
-        f"notes = {SIM_SESSION_NOTES!r}\n"
+        f"notes = {notes!r}\n"
         "sessions = list(Session.objects.filter(athlete_id=athlete_id, notes=notes))\n"
         "if sessions:\n"
         "    pks = [s.pk for s in sessions]\n"
@@ -554,13 +599,13 @@ def _purge_demo_sessions(athlete_id: str) -> int:
     return int(lines[-1].split()[1]) if lines else 0
 
 
-def step_simulator_sessions(athlete_token: str, athlete_id: str, setup_id: str) -> None:
+def step_simulator_sessions(athlete_token: str, athlete_id: str, setup_id: str, sim: dict) -> None:
     """Séances de démonstration via la route dev-only du backend (feature 07).
 
     ``POST /api/v1/sessions/simulate/`` génère des séances démo terminées ET
     analysées pour le profil sportif du compte appelant, rejouées sur le VRAI
     pipeline d'acquisition/analyse (mêmes services que la production), avec le
-    placement de démo et rotation des exercices de cyclisme. La route n'existe
+    placement de démo et rotation des exercices du sport. La route n'existe
     que quand ``DEBUG`` est vrai : une 404 signale un backend à mettre à jour
     (route absente) ou non lancé en mode dev.
 
@@ -568,9 +613,9 @@ def step_simulator_sessions(athlete_token: str, athlete_id: str, setup_id: str) 
     nouvelle génération — relancer remplace le lot de démo, ne l'ajoute pas.
 
     Le pipeline tourne SYNCHRONEMENT dans la requête (~6 s par séance en local) :
-    le timeout HTTP doit couvrir les 14 séances, d'où la valeur allongée.
+    le timeout HTTP doit couvrir toutes les séances, d'où la valeur allongée.
     """
-    purged = _purge_demo_sessions(athlete_id)
+    purged = _purge_demo_sessions(athlete_id, str(sim["notes"]))
     if purged:
         info(f"séances démo précédentes : {purged} supprimées (lot remplacé).")
     status, body = http(
@@ -578,11 +623,11 @@ def step_simulator_sessions(athlete_token: str, athlete_id: str, setup_id: str) 
         "/api/v1/sessions/simulate/",
         token=athlete_token,
         body={
-            "count": SIM_SESSION_COUNT,
-            "span_days": SIM_SESSION_SPAN_DAYS,
+            "count": sim["count"],
+            "span_days": sim["span_days"],
             "setup_id": setup_id,
-            "exercise_names": SIM_EXERCISE_NAMES,
-            "notes": SIM_SESSION_NOTES,
+            "exercise_names": sim["exercise_names"],
+            "notes": sim["notes"],
         },
         timeout=600,
     )
@@ -590,10 +635,7 @@ def step_simulator_sessions(athlete_token: str, athlete_id: str, setup_id: str) 
         raise SeedError("route /sessions/simulate/ absente — backend à mettre à jour")
     expect(status, body, "génération des séances démo (POST /sessions/simulate/)")
     sessions = body.get("sessions", []) if isinstance(body, dict) else []
-    info(
-        f"{len(sessions)} séances démo terminées et analysées générées — "
-        "vérifiez les résultats sur la page /_dev/status (features 08/09)."
-    )
+    info(f"{len(sessions)} séances démo terminées et analysées générées.")
 
 
 # --- Orchestration ---------------------------------------------------------------------
@@ -602,31 +644,41 @@ def main() -> None:
     info(f"API : {API_BASE}")
     require_dev_config()
 
-    athlete_token = ensure_user(
-        DEMO_ATHLETE_EMAIL, DEMO_ATHLETE_PASSWORD, "Awa", "Sportive"
-    )
     coach_token = ensure_user(
         DEMO_COACH_EMAIL, DEMO_COACH_PASSWORD, "Camille", "Coach"
     )
-    verify_emails([DEMO_ATHLETE_EMAIL, DEMO_COACH_EMAIL])
-
-    athlete_profile = ensure_athlete_profile(athlete_token)
-    athlete_id = str(athlete_profile.get("id") or "")
-    if not athlete_id:
-        raise SeedError(f"identifiant du profil sportif manquant : {athlete_profile!r}")
+    athlete_tokens = {
+        athlete["email"]: ensure_user(
+            athlete["email"], athlete["password"],
+            athlete["first_name"], athlete["last_name"],
+        )
+        for athlete in DEMO_ATHLETES
+    }
+    verify_emails([DEMO_COACH_EMAIL] + list(athlete_tokens))
     coach_profile = ensure_coach_profile(coach_token)
-    ensure_grant(athlete_token, coach_token, athlete_id, coach_profile)
 
-    device = ensure_device(athlete_token)
-    setup = ensure_setup(athlete_token, athlete_id, device)
-    step_simulator_sessions(athlete_token, athlete_id, str(setup["id"]))
+    accounts: list[tuple[str, str]] = []
+    for athlete in DEMO_ATHLETES:
+        label = athlete["email"]
+        info(f"--- sportif {label} ---")
+        token = athlete_tokens[label]
+        profile = ensure_athlete_profile(token, athlete["email"], athlete["profile"])
+        athlete_id = str(profile.get("id") or "")
+        if not athlete_id:
+            raise SeedError(f"identifiant du profil sportif manquant : {profile!r}")
+        ensure_grant(token, coach_token, athlete_id, coach_profile)
+
+        device = ensure_device(token, athlete["device_serial"], athlete["device_name"])
+        setup = ensure_setup(
+            token, athlete_id, device, athlete["setup_name"], athlete["channels"]
+        )
+        step_simulator_sessions(token, athlete_id, str(setup["id"]), athlete["sim"])
+        accounts.append((label, athlete["password"]))
 
     print(
-        f"""
-[seed] Terminé. Comptes de démonstration (dev uniquement) :
-  Sportif : {DEMO_ATHLETE_EMAIL} / {DEMO_ATHLETE_PASSWORD}
-  Coach   : {DEMO_COACH_EMAIL} / {DEMO_COACH_PASSWORD}
-""",
+        "\n[seed] Terminé. Comptes de démonstration (dev uniquement) :\n"
+        + "".join(f"  Sportif : {email} / {password}\n" for email, password in accounts)
+        + f"  Coach   : {DEMO_COACH_EMAIL} / {DEMO_COACH_PASSWORD}\n",
         flush=True,
     )
 
