@@ -1630,6 +1630,10 @@ export const en: { translation: Translation } = {
           title: 'Reports',
           description: 'Summary views to prepare feedback for the athlete.',
         },
+        reportsSectionTitle: 'Reports & exports',
+        latestSessionLabel: 'Latest completed session',
+        noCompletedSession:
+          'No completed session for this athlete yet: reports and exports will appear after the first one.',
         missingScope: 'Requires the “{{scope}}” right, not granted by this share.',
       },
       compare: {
@@ -1695,27 +1699,6 @@ export const en: { translation: Translation } = {
         clientsEmpty: 'No connected application yet.',
         lastSessionTitle: 'Last received session',
         lastSessionNone: 'No completed session yet.',
-      },
-      reports: {
-        title: 'Reports',
-        description:
-          'Existing summary views to review before giving feedback to the athlete. Automatic report generation arrives with feature F17.',
-        dashboardCard: {
-          title: 'Dashboard',
-          description: 'Recent activity, trend and attention points of the viewed athlete.',
-        },
-        sessionsCard: {
-          title: 'Sessions',
-          description: 'Filterable session list and full detail (signals, analytics).',
-        },
-        comparisonsCard: {
-          title: 'Progression & balance',
-          description: 'Session-by-session metrics and left/right averages.',
-        },
-        coachCard: {
-          title: 'Coach space',
-          description: 'Overview of all your authorized athletes.',
-        },
       },
     },
     devices: {
@@ -2569,6 +2552,64 @@ export const en: { translation: Translation } = {
         unsupportedDataType: 'The signal type is not supported with a declared placement.',
         validation: 'The submitted data are invalid.',
         forbidden: 'You do not have the required permissions.',
+      },
+    },
+    // Session reports & exports (F17).
+    reports: {
+      title: 'Reports',
+      description: 'Generate, track and download reports for the consulted athlete’s sessions.',
+      noAthleteTitle: 'No athlete selected',
+      noAthleteMessage: 'Select an athlete in the top bar to view their reports.',
+      format: {
+        json: 'JSON',
+        csv: 'CSV',
+        pdf: 'PDF',
+      },
+      status: {
+        pending: 'Pending',
+        processing: 'Generating',
+        completed: 'Completed',
+        failed: 'Failed',
+      },
+      list: {
+        emptyTitle: 'No report yet',
+        emptyMessage: 'Generate a report from a completed session.',
+        columns: {
+          date: 'Date',
+          session: 'Session',
+          format: 'Format',
+          status: 'Status',
+        },
+        download: 'Download',
+      },
+      detail: {
+        title: 'Session report',
+        notFoundTitle: 'Report not found or inaccessible',
+        notFoundMessage:
+          'This report does not exist, you no longer have access to it, or its generation failed.',
+        back: 'Back to reports',
+        session: 'Session',
+        format: 'Format',
+        status: 'Status',
+        createdAt: 'Created at',
+        startedAt: 'Generation started',
+        finishedAt: 'Finished at',
+        errorTitle: 'Generation failed',
+        download: 'Download report',
+      },
+      actions: {
+        title: 'Reports & exports',
+        generate: 'Generate a report',
+        generating: 'Generating…',
+        noAnalysis: 'This session has no successful analysis: a report cannot be generated.',
+        error: 'Report generation failed. Please try again.',
+        forbidden: 'You do not have the required permissions to generate this report.',
+        trackingTitle: 'Report tracking',
+        download: 'Download report',
+        exportsTitle: 'CSV exports',
+        exportMetrics: 'Metrics (CSV)',
+        exportSignals: 'Signals (CSV)',
+        exportsNote: 'The file header states the algorithm version and the parameters used.',
       },
     },
   },

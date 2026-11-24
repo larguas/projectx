@@ -101,6 +101,9 @@ const PcModuleGuidePage = lazy(() =>
 const ReportsPage = lazy(() =>
   import('@/pages/app/ReportsPage').then((m) => ({ default: m.ReportsPage })),
 )
+const ReportDetailPage = lazy(() =>
+  import('@/pages/app/ReportDetailPage').then((m) => ({ default: m.ReportDetailPage })),
+)
 const ImportsPage = lazy(() =>
   import('@/pages/app/ImportsPage').then((m) => ({ default: m.ImportsPage })),
 )
@@ -237,8 +240,9 @@ const appRoutes: RouteObject[] = [
           { path: 'module', element: <PcModuleGuidePage /> },
         ],
       },
-      // Raccourcis de rapports (F16) ; la génération automatique arrive avec F17.
+      // Rapports (F17) : liste des rapports de l'athlète actif + détail (suivi et téléchargement).
       { path: 'reports', element: <ReportsPage /> },
+      { path: 'reports/:reportId', element: <ReportDetailPage /> },
       // Import CSV sans capteur (F17).
       { path: 'imports', element: <ImportsPage /> },
       // Paramètres du compte (F06) : coque partagée + sections en différé.

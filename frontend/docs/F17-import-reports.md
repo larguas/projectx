@@ -27,8 +27,8 @@ La documentation du format attendu est accessible depuis l'assistant.
 ## Tâches
 - [x] Assistant d'import en étapes (accessible au clavier), validations Zod, erreurs serveur lisibles.
 - [x] Composant de téléchargement authentifié et de suivi d'état réutilisable.
-- [ ] Pages liste/détail des rapports ; boutons de génération dans le détail d'une séance et dans l'espace coach.
-- [ ] Droits (`reports:read`), états vide/erreur, annulation d'un suivi.
+- [x] Pages liste/détail des rapports ; boutons de génération dans le détail d'une séance et dans l'espace coach.
+- [x] Droits (`reports:read`), états vide/erreur, annulation d'un suivi.
 - [x] Captures Playwright.
 
 ## Tests

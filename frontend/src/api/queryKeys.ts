@@ -153,6 +153,14 @@ export const queryKeys = {
     /** Détail d'un job d'import pour le suivi (`GET /imports/{id}/`). */
     detail: (id: string) => [...queryKeys.imports.all, 'detail', id] as const,
   },
+  reports: {
+    all: ['reports'] as const,
+    /** Rapports d'un sportif : liste paginée (`GET /reports/?athlete_id=…`). */
+    list: (athleteId: string | null, page: number) =>
+      [...queryKeys.reports.all, 'list', athleteId ?? 'none', page] as const,
+    /** Détail d'un rapport pour le suivi et le téléchargement (`GET /reports/{id}/`). */
+    detail: (id: string) => [...queryKeys.reports.all, 'detail', id] as const,
+  },
   placementGuides: {
     all: ['placement-guides'] as const,
     /** Guide de placement d'un muscle (`GET /muscles/{id}/placement-guide/`). */

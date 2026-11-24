@@ -1654,6 +1654,10 @@ export const fr = {
           title: 'Rapports',
           description: 'Vues de synthèse pour préparer un retour au sportif.',
         },
+        reportsSectionTitle: 'Rapports & exports',
+        latestSessionLabel: 'Dernière séance terminée',
+        noCompletedSession:
+          'Aucune séance terminée pour ce sportif : les rapports et exports apparaîtront après une première séance.',
         missingScope: 'Requiert le droit « {{scope}} », non accordé par ce partage.',
       },
       compare: {
@@ -1719,27 +1723,6 @@ export const fr = {
         clientsEmpty: 'Aucune application connectée pour le moment.',
         lastSessionTitle: 'Dernière séance reçue',
         lastSessionNone: 'Aucune séance terminée pour l’instant.',
-      },
-      reports: {
-        title: 'Rapports',
-        description:
-          'Vues de synthèse existantes, à consulter avant un retour au sportif. La génération automatique de rapports arrive avec la feature F17.',
-        dashboardCard: {
-          title: 'Tableau de bord',
-          description: 'Activité récente, tendance et points d’attention du sportif consulté.',
-        },
-        sessionsCard: {
-          title: 'Séances',
-          description: 'Liste filtrable des séances et détail complet (signaux, analyse).',
-        },
-        comparisonsCard: {
-          title: 'Progression & équilibre',
-          description: 'Indicateurs séance par séance et moyennes gauche/droite.',
-        },
-        coachCard: {
-          title: 'Espace coach',
-          description: 'Vue d’ensemble de tous vos sportifs autorisés.',
-        },
       },
     },
     devices: {
@@ -2604,6 +2587,66 @@ export const fr = {
         unsupportedDataType: "Le type de signal n'est pas supporté avec un placement déclaré.",
         validation: 'Les données envoyées sont invalides.',
         forbidden: 'Vous ne disposez pas des droits nécessaires.',
+      },
+    },
+    // Rapports de séance et exports (F17).
+    reports: {
+      title: 'Rapports',
+      description: 'Générez, suivez et téléchargez les rapports des séances de l’athlète consulté.',
+      noAthleteTitle: 'Aucun sportif sélectionné',
+      noAthleteMessage:
+        'Sélectionnez un sportif dans la barre supérieure pour consulter ses rapports.',
+      format: {
+        json: 'JSON',
+        csv: 'CSV',
+        pdf: 'PDF',
+      },
+      status: {
+        pending: 'En attente',
+        processing: 'Génération en cours',
+        completed: 'Terminé',
+        failed: 'Échoué',
+      },
+      list: {
+        emptyTitle: 'Aucun rapport',
+        emptyMessage: 'Générez un rapport depuis une séance terminée.',
+        columns: {
+          date: 'Date',
+          session: 'Séance',
+          format: 'Format',
+          status: 'État',
+        },
+        download: 'Télécharger',
+      },
+      detail: {
+        title: 'Rapport de séance',
+        notFoundTitle: 'Rapport introuvable ou inaccessible',
+        notFoundMessage:
+          'Ce rapport n’existe pas, vous n’y avez plus accès, ou sa génération a échoué.',
+        back: 'Retour aux rapports',
+        session: 'Séance',
+        format: 'Format',
+        status: 'État',
+        createdAt: 'Créé le',
+        startedAt: 'Génération démarrée',
+        finishedAt: 'Terminé le',
+        errorTitle: 'La génération a échoué',
+        download: 'Télécharger le rapport',
+      },
+      actions: {
+        title: 'Rapports & exports',
+        generate: 'Générer un rapport',
+        generating: 'Génération…',
+        noAnalysis: 'Cette séance n’a pas d’analyse aboutie : impossible de générer un rapport.',
+        error: 'La génération du rapport a échoué. Veuillez réessayer.',
+        forbidden: 'Vous ne disposez pas des droits nécessaires pour générer ce rapport.',
+        trackingTitle: 'Suivi du rapport',
+        download: 'Télécharger le rapport',
+        exportsTitle: 'Exports CSV',
+        exportMetrics: 'Indicateurs (CSV)',
+        exportSignals: 'Signaux (CSV)',
+        exportsNote:
+          'L’en-tête du fichier indique la version de l’algorithme et les paramètres utilisés.',
       },
     },
   },

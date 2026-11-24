@@ -1,33 +1,74 @@
-import { screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { http, HttpResponse } from 'msw'
+import { screen, waitFor } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
 
+import { TEST_API_ORIGIN } from '@/test/api-origin'
 import { renderWithProviders } from '@/test/render'
+import { server } from '@/test/server'
 
-import { ReportsPanel } from './ReportsPanel'
+vi.stubEnv('VITE_API_BASE_URL', TEST_API_ORIGIN)
 
-/**
- * Raccourcis des rapports (F16) : aucun appel API, pas de handler MSW —
- * on vérifie uniquement les quatre cartes et leurs cibles.
- */
-describe('Espace coach — rapports (F16)', () => {
-  it('liste les quatre vues de synthèse avec leurs liens', async () => {
-    renderWithProviders([{ path: '/app/reports', element: <ReportsPanel /> }], {
-      initialEntries: ['/app/reports'],
-    })
+// Import dynamique APRÈS le stub : le client d’API résout l’origine au chargement du module.
+const { ReportsPanel } = await import('./ReportsPanel')
 
-    // Les quatre cartes (titre + lien cible).
-    const cards: Array<[string, string]> = [
-      ['Tableau de bord', '/app'],
-      ['Séances', '/app/sessions'],
-      ['Progression & équilibre', '/app/comparisons'],
-      ['Espace coach', '/app/coach'],
-    ]
-    for (const [title, to] of cards) {
-      const card = await screen.findByText(title)
-      expect(card.closest('a')).toHaveAttribute('href', to)
-    }
+const O = TEST_API_ORIGIN
+const ATHLETE_ID = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'
+const SESSION_ID = 'c0000000-cccc-4ddd-8eee-ffffffffffff'
+const REPORT_ID = 'd0000000-dddd-4eee-8fff-000000000001'
 
-    // Un lien par carte, pas plus.
-    expect(screen.getAllByRole('link')).toHaveLength(4)
+/** Liens vers le détail des rapports (nom accessible = date affichée, convention F10). */
+function detailLinks(): HTMLAnchorElement[] {
+  return (screen.getAllByRole('link') as HTMLAnchorElement[]).filter((l) =>
+    l.getAttribute('href')?.startsWith('/app/reports/'),
+  )
+}
+
+describe('ReportsPanel (F17)', () => {
+  it('liste les rapports de l’athlète consulté (délégation à ReportsListPanel)', async () => {
+    server.use(
+      http.get(`${O}/api/v1/reports/`, ({ request }) => {
+        expect(new URL(request.url).searchParams.get('athlete_id')).toBe(ATHLETE_ID)
+        return HttpResponse.json({
+          count: 1,
+          next: null,
+          previous: null,
+          results: [
+            {
+              id: REPORT_ID,
+              session_id: SESSION_ID,
+              session_started_at: '2026-11-24T10:00:00Z',
+              athlete_name: 'Camille Test',
+              format: 'json',
+              status: 'completed',
+              created_at: '2026-11-24T12:00:00Z',
+            },
+          ],
+        })
+      }),
+    )
+
+    renderWithProviders(
+      [{ path: '/app/reports', element: <ReportsPanel athleteId={ATHLETE_ID} /> }],
+      { initialEntries: ['/app/reports'] },
+    )
+
+    await waitFor(() => expect(detailLinks()).toHaveLength(1))
+    expect(screen.getByText('JSON')).toBeInTheDocument()
+    expect(screen.getByText('Terminé')).toBeInTheDocument()
+  })
+
+  it('sans rapport : état vide lisible', async () => {
+    server.use(
+      http.get(`${O}/api/v1/reports/`, () =>
+        HttpResponse.json({ count: 0, next: null, previous: null, results: [] }),
+      ),
+    )
+
+    renderWithProviders(
+      [{ path: '/app/reports', element: <ReportsPanel athleteId={ATHLETE_ID} /> }],
+      { initialEntries: ['/app/reports'] },
+    )
+
+    expect(await screen.findByText('Aucun rapport')).toBeInTheDocument()
   })
 })

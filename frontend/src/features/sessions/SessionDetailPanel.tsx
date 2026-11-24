@@ -10,11 +10,13 @@ import { queryKeys } from '@/api/queryKeys'
 import { AnalyticsTab } from '@/features/analytics/AnalyticsTab'
 import { authErrorMessage } from '@/features/authentication/authErrors'
 import { athleteDisplayName } from '@/features/athletes/athleteDisplay'
+import { SessionReportActions } from '@/features/reports/SessionReportActions'
 import { SignalsTab } from '@/features/signals/SignalsTab'
 import { EmptyState } from '@/components/EmptyState'
 import { ErrorState } from '@/components/ErrorState'
 import { StatusBadge } from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
 import {
   Dialog,
   DialogContent,
@@ -190,6 +192,16 @@ export function SessionDetailPanel({ sessionId }: { sessionId: string }) {
           </div>
         ) : null}
       </div>
+
+      {/* Rapports & exports (F17) : disponibles une fois la séance terminée. */}
+      {session.status === 'completed' ? (
+        <Card>
+          <CardContent className="space-y-4 pt-6">
+            <h2 className="text-base font-semibold">{t('reports.actions.title')}</h2>
+            <SessionReportActions sessionId={sessionId} />
+          </CardContent>
+        </Card>
+      ) : null}
 
       <Tabs value={activeTab} onValueChange={(value) => setTab(value as TabId)}>
         <TabsList aria-label={t('sessions.detail.tabs.ariaLabel')}>

@@ -16,8 +16,12 @@ import { queryKeys } from '@/api/queryKeys'
 import { ErrorState } from '@/components/ErrorState'
 import { PageLoading } from '@/components/PageLoading'
 import { Card, CardContent } from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
 import { getAthlete } from '@/features/athletes/athleteApi'
 import { athleteDisplayName } from '@/features/athletes/athleteDisplay'
+import { SessionReportActions } from '@/features/reports/SessionReportActions'
+import { formatDateTime } from '@/features/sessions/format'
+import { listSessions, type SessionListFilters } from '@/features/sessions/sessionApi'
 import { GrantScopeChips } from '@/features/sharing/GrantRow'
 import { useActiveAthleteStore } from '@/stores/activeAthleteStore'
 
@@ -174,6 +178,66 @@ export function CoachAthleteDetailPanel() {
           })}
         </div>
       </section>
+
+      {/* Rapports & exports (F17) : sur la dernière séance terminée de l'athlète. */}
+      <section aria-label={t('coachSpace.detail.reportsSectionTitle')}>
+        <h2 className="mb-3 text-base font-semibold">
+          {t('coachSpace.detail.reportsSectionTitle')}
+        </h2>
+        <LatestSessionReports athleteId={athleteId as string} />
+      </section>
     </div>
+  )
+}
+
+/**
+ * Rapports & exports (F17) de la dernière séance terminée de l'athlète :
+ * génération, suivi et téléchargements. Sans séance terminée, message vide —
+ * les actions n'existent pas encore pour ce sportif.
+ */
+function LatestSessionReports({ athleteId }: { athleteId: string }) {
+  const { t, i18n } = useTranslation()
+  const locale = i18n.resolvedLanguage ?? 'fr'
+
+  // Une seule page : la séance terminée la plus récente (tri côté serveur).
+  const filters: SessionListFilters = {
+    athlete: athleteId,
+    status: 'completed',
+    sort_by: 'started_at',
+    order: 'desc',
+    page_size: 1,
+  }
+  const query = useQuery({
+    queryKey: queryKeys.sessions.list(1, filters),
+    queryFn: () => listSessions(1, filters),
+  })
+
+  if (query.isPending) return <Skeleton className="h-24 w-full rounded-lg" />
+  if (query.isError) return <ErrorState onRetry={() => void query.refetch()} />
+
+  const session = query.data?.results[0] ?? null
+  if (!session) {
+    return (
+      <p className="rounded-lg border border-dashed border-border bg-card/50 p-4 text-sm text-muted-foreground">
+        {t('coachSpace.detail.noCompletedSession')}
+      </p>
+    )
+  }
+
+  return (
+    <Card>
+      <CardContent className="space-y-4 pt-6">
+        <p className="text-sm text-muted-foreground">
+          {t('coachSpace.detail.latestSessionLabel')} :{' '}
+          <Link
+            to={`/app/sessions/${session.id}`}
+            className="font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-2"
+          >
+            {formatDateTime(session.started_at ?? session.created_at, locale)}
+          </Link>
+        </p>
+        <SessionReportActions sessionId={session.id} />
+      </CardContent>
+    </Card>
   )
 }
