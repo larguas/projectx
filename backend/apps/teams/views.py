@@ -9,6 +9,8 @@ Routes :
   (propriétaire uniquement) ;
 - ``DELETE /api/v1/teams/{team_id}/members/{user_id}/`` : retrait (propriétaire
   ou le membre lui-même) ;
+- ``POST /api/v1/teams/{team_id}/members/accept/`` : acceptation de son
+  invitation par le membre invité (``pending`` -> ``active``) ;
 - ``GET/POST /api/v1/access-grants/`` : grants que j'ai accordés + (en tant
   que coach) grants qui me sont adressés ; création réservée au propriétaire
   du profil sportif, email vérifié requis ;
@@ -188,11 +190,34 @@ class MemberDetailView(generics.DestroyAPIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-class AccessGrantListView(generics.ListCreateAPIView):
-    """Grants que j'ai accordés + (en tant que coach) grants qui me sont adressés.
+class MemberAcceptView(generics.GenericAPIView):
+    """Le membre invité accepte son invitation : membership ``pending`` -> ``active``.
 
-    La création est réservée au propriétaire du profil sportif concerné et
-    exige un email vérifié (``IsEmailVerified``, feature 02).
+    Sans cette route, une invitation restait bloquée en ``pending`` indéfiniment
+    et l'équipe (grants d'équipe) ne bénéficiait jamais de l'accès du membre.
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+    serializer_class = serializers.TeamMembershipSerializer
+
+    def post(self, request, *args, **kwargs):
+        team = _get_team_or_404(kwargs, request.user)
+        try:
+            membership = services.accept_member(team, request.user, request=request)
+        except services.TeamsServiceError as exc:
+            return _service_error(exc)
+        output = serializers.TeamMembershipSerializer(membership, context={"request": request})
+        return Response(output.data)
+
+
+class AccessGrantListView(generics.ListCreateAPIView):
+    """Grants que j'ai accordés + grants qui me sont adressés (coach ou équipe).
+
+    Les grants adressés à une équipe dont l'utilisateur est membre ACTIF sont
+    inclus : c'est la même règle que ``core.access._active_grants_for`` (sans le
+    filtre de statut, ici) — un coach n'apprend les scopes d'un accès par
+    équipe qu'ici. La création reste réservée au propriétaire du profil sportif
+    concerné et exige un email vérifié (``IsEmailVerified``, feature 02).
     """
 
     permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
@@ -218,7 +243,15 @@ class AccessGrantListView(generics.ListCreateAPIView):
     def get_queryset(self):
         queryset = (
             AccessGrant.objects.filter(
-                Q(granted_by=self.request.user) | Q(grantee_coach__user=self.request.user)
+                Q(granted_by=self.request.user)
+                | Q(grantee_coach__user=self.request.user)
+                # Grants adressés à une équipe dont l'utilisateur est membre
+                # ACTIF : même règle de propagation que ``core.access``.
+                | Q(
+                    grantee_type=AccessGrant.GranteeType.TEAM,
+                    grantee_team__memberships__user=self.request.user,
+                    grantee_team__memberships__status=TeamMembership.Status.ACTIVE,
+                )
             )
             .distinct()
             .select_related("athlete", "grantee_coach", "grantee_team")

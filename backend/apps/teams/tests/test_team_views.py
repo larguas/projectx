@@ -201,3 +201,53 @@ class TestMemberEndpoints:
             f"/api/v1/teams/{team.pk}/members/{member.pk}/", **auth_headers(stranger)
         )
         assert response.status_code == 404
+
+
+class TestMemberAccept:
+    def test_anonymous_refused(self, client):
+        team = TeamFactory()
+        assert (
+            client.post(f"/api/v1/teams/{team.pk}/members/accept/").status_code == 401
+        )
+
+    def test_invited_member_accepts(self, client):
+        team = TeamFactory()
+        invited = UserFactory()
+        membership = TeamMembershipFactory(
+            team=team, user=invited, status=TeamMembership.Status.PENDING
+        )
+        response = client.post(
+            f"/api/v1/teams/{team.pk}/members/accept/", **auth_headers(invited)
+        )
+        assert response.status_code == 200, response.data
+        membership.refresh_from_db()
+        assert membership.status == TeamMembership.Status.ACTIVE
+        assert AuditEvent.objects.filter(action="team_member.accepted").exists()
+
+    def test_active_membership_cannot_be_reaccepted(self, client):
+        team = TeamFactory()
+        member = UserFactory()
+        TeamMembershipFactory(team=team, user=member)  # active par défaut
+        response = client.post(
+            f"/api/v1/teams/{team.pk}/members/accept/", **auth_headers(member)
+        )
+        assert response.status_code == 409
+
+    def test_non_member_gets_404(self, client):
+        team = TeamFactory()
+        stranger = UserFactory()
+        response = client.post(
+            f"/api/v1/teams/{team.pk}/members/accept/", **auth_headers(stranger)
+        )
+        assert response.status_code == 404
+
+    def test_removed_member_gets_404(self, client):
+        team = TeamFactory()
+        member = UserFactory()
+        TeamMembershipFactory(
+            team=team, user=member, status=TeamMembership.Status.REMOVED
+        )
+        response = client.post(
+            f"/api/v1/teams/{team.pk}/members/accept/", **auth_headers(member)
+        )
+        assert response.status_code == 404

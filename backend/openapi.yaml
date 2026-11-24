@@ -8,10 +8,13 @@ paths:
     get:
       operationId: access_grants_list
       description: |-
-        Grants que j'ai accordés + (en tant que coach) grants qui me sont adressés.
+        Grants que j'ai accordés + grants qui me sont adressés (coach ou équipe).
 
-        La création est réservée au propriétaire du profil sportif concerné et
-        exige un email vérifié (``IsEmailVerified``, feature 02).
+        Les grants adressés à une équipe dont l'utilisateur est membre ACTIF sont
+        inclus : c'est la même règle que ``core.access._active_grants_for`` (sans le
+        filtre de statut, ici) — un coach n'apprend les scopes d'un accès par
+        équipe qu'ici. La création reste réservée au propriétaire du profil sportif
+        concerné et exige un email vérifié (``IsEmailVerified``, feature 02).
       parameters:
       - in: query
         name: grantee_type
@@ -125,10 +128,13 @@ paths:
     post:
       operationId: access_grants_create
       description: |-
-        Grants que j'ai accordés + (en tant que coach) grants qui me sont adressés.
+        Grants que j'ai accordés + grants qui me sont adressés (coach ou équipe).
 
-        La création est réservée au propriétaire du profil sportif concerné et
-        exige un email vérifié (``IsEmailVerified``, feature 02).
+        Les grants adressés à une équipe dont l'utilisateur est membre ACTIF sont
+        inclus : c'est la même règle que ``core.access._active_grants_for`` (sans le
+        filtre de statut, ici) — un coach n'apprend les scopes d'un accès par
+        équipe qu'ici. La création reste réservée au propriétaire du profil sportif
+        concerné et exige un email vérifié (``IsEmailVerified``, feature 02).
       tags:
       - access-grants
       requestBody:
@@ -7368,6 +7374,68 @@ paths:
       responses:
         '204':
           description: No response body
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/teams/{team_id}/members/accept/:
+    post:
+      operationId: teams_members_accept_create
+      description: |-
+        Le membre invité accepte son invitation : membership ``pending`` -> ``active``.
+
+        Sans cette route, une invitation restait bloquée en ``pending`` indéfiniment
+        et l'équipe (grants d'équipe) ne bénéficiait jamais de l'accès du membre.
+      parameters:
+      - in: path
+        name: team_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - teams
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeamMembership'
+          description: ''
         '400':
           description: Erreur de validation.
           content:

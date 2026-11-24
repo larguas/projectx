@@ -12,11 +12,12 @@ from apps.accounts.tests.helpers import auth_headers, post_json
 from apps.athletes.tests.factories import AthleteProfileFactory
 from apps.audit.models import AuditEvent
 from apps.coaches.tests.factories import CoachProfileFactory
-from apps.teams.models import AccessGrant
+from apps.teams.models import AccessGrant, TeamMembership
 from apps.teams.tests.factories import (
     AccessGrantFactory,
     TeamAccessGrantFactory,
     TeamFactory,
+    TeamMembershipFactory,
 )
 
 SCOPE = "sessions:read"
@@ -60,6 +61,30 @@ class TestGrantList:
         stranger = verified_user()
         AccessGrantFactory()
         response = client.get("/api/v1/access-grants/", **auth_headers(stranger))
+        assert response.json()["results"] == []
+
+    def test_active_team_member_sees_team_grants(self, client):
+        member = verified_user()
+        team = TeamFactory()
+        TeamMembershipFactory(team=team, user=member)  # active par défaut
+        athlete = AthleteProfileFactory()
+        TeamAccessGrantFactory(athlete=athlete, grantee_team=team)
+        response = client.get("/api/v1/access-grants/", **auth_headers(member))
+        assert response.status_code == 200
+        results = response.json()["results"]
+        assert len(results) == 1
+        assert results[0]["grantee_type"] == "team"
+        assert results[0]["athlete_display_name"] is not None
+
+    def test_pending_team_member_does_not_see_team_grants(self, client):
+        member = verified_user()
+        team = TeamFactory()
+        TeamMembershipFactory(
+            team=team, user=member, status=TeamMembership.Status.PENDING
+        )
+        athlete = AthleteProfileFactory()
+        TeamAccessGrantFactory(athlete=athlete, grantee_team=team)
+        response = client.get("/api/v1/access-grants/", **auth_headers(member))
         assert response.json()["results"] == []
 
 

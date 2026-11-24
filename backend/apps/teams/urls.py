@@ -13,4 +13,5 @@ urlpatterns = [
         views.MemberDetailView.as_view(),
         name="teams_member",
     ),
+    path("<uuid:team_id>/members/accept/", views.MemberAcceptView.as_view(), name="teams_member_accept"),
 ]
