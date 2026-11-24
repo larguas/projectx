@@ -21,11 +21,11 @@ Facturation B2B (F19).
 - **Rapports** : raccourcis de génération (F17).
 
 ## Tâches
-- [ ] Navigation adaptée au rôle (l'entrée « Coach » n'apparaît que pour un utilisateur ayant un profil coach) ; un utilisateur cumulant sportif + coach bascule facilement.
-- [ ] Pages ci-dessus, états vide (« Aucun sportif ne vous a encore autorisé » avec explication du processus d'invitation), invitations en attente.
-- [ ] Affichage des limites d'accès : actions grisées quand le scope manque, explications claires, gestion des `403`.
-- [ ] Données agrégées côté client seulement sur de petits volumes ; sinon signaler le besoin d'un endpoint (index).
-- [ ] Captures Playwright (coach de démonstration avec plusieurs sportifs).
+- [x] Navigation adaptée au rôle (l'entrée « Coach » n'apparaît que pour un utilisateur ayant un profil coach) ; un utilisateur cumulant sportif + coach bascule facilement.
+- [x] Pages ci-dessus, états vide (« Aucun sportif ne vous a encore autorisé » avec explication du processus d'invitation), invitations en attente.
+- [x] Affichage des limites d'accès : actions grisées quand le scope manque, explications claires, gestion des `403`.
+- [x] Données agrégées côté client seulement sur de petits volumes ; sinon signaler le besoin d'un endpoint (index).
+- [x] Captures Playwright (coach de démonstration avec plusieurs sportifs).
 
 ## Tests
 - Coach avec/sans sportifs, partage révoqué, scopes partiels.
