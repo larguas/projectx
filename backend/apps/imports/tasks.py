@@ -1,4 +1,4 @@
-"""Task Celery du pipeline d'import CSV (feature 11).
+"""Tâches Celery de l'app ``imports`` (feature 11).
 
 ``process_import`` suit le §Pipeline de ``docs/11-import-reports.md`` :
 
@@ -21,6 +21,13 @@
 La task ne reçoit QUE le pk du job : la configuration est relue dans
 ``stats["config"]`` (le modèle ``ImportJob`` n'a pas de champs dédiés) et le
 fichier depuis le stockage (``job.file``).
+
+``generate_session_report`` génère un rapport de séance (JSON/CSV/PDF) :
+processing → génération du contenu (run de référence + indicateurs, cf.
+``apps.imports.services.report_generator``) → écriture dans le stockage
+(``report.file``) → completed + ``finished_at`` ; toute exception → failed +
+message lisible dans ``error`` (même pattern que l'étape 6 ci-dessus). La task
+ne reçoit QUE le pk du rapport.
 """
 
 from __future__ import annotations
@@ -36,6 +43,7 @@ from django.core.files.base import ContentFile
 from django.utils import timezone
 
 from apps.imports.services.import_job import current_protocol_major
+from apps.imports.services.report_generator import build_report_content, report_filename
 from core.tasks import RequestIDTask
 
 logger = structlog.get_logger(__name__)
@@ -213,6 +221,55 @@ def process_import(self, job_pk: str) -> dict:
         except Exception:  # noqa: BLE001 — consigner l'échec ne doit pas masquer l'erreur
             logger.exception("imports.process_import.failure_record_failed", job_id=job_pk)
         return {"job_id": job_pk, "status": ImportJob.Status.FAILED}
+
+
+@shared_task(bind=True, base=RequestIDTask, name="imports.generate_session_report")
+def generate_session_report(self, report_pk: str) -> dict:
+    """Génère un rapport de séance (JSON/CSV/PDF) et l'écrit dans le stockage.
+
+    La task ne reçoit QUE le pk du rapport : le contenu est généré par
+    ``report_generator.build_report_content`` (run de référence = réussi
+    épinglé ou plus récent réussi, indicateurs du run), écrit via
+    ``report.file.save()`` sous le nom lisible ASCII de ``report_filename``,
+    puis statut ``completed`` + ``finished_at``. Toute exception → statut
+    ``failed`` + message lisible dans ``error`` (même pattern que l'étape 6 de
+    ``process_import`` — les erreurs métier portent leur code stable, ex.
+    ``no_analysis``).
+    """
+    from apps.imports.models import SessionReport
+
+    try:
+        report = SessionReport.objects.filter(pk=report_pk).select_related("session").first()
+    except ValidationError:
+        return {"report_id": report_pk, "skipped": "invalid_report_id"}
+    if report is None:
+        return {"report_id": report_pk, "skipped": "report_not_found"}
+
+    try:
+        report.status = SessionReport.Status.PROCESSING
+        report.started_at = timezone.now()
+        report.error = ""  # une régénération ne conserve pas l'erreur précédente
+        report.save(update_fields=["status", "started_at", "error"])
+
+        content = build_report_content(report)
+        report.file.save(report_filename(report), ContentFile(content), save=False)
+        report.status = SessionReport.Status.COMPLETED
+        report.finished_at = timezone.now()
+        report.save()
+        return {"report_id": report_pk, "status": report.status}
+
+    except Exception as exc:  # noqa: BLE001 — toute exception → failed + message lisible
+        logger.exception("imports.generate_session_report.failed", report_id=report_pk)
+        try:
+            report.status = SessionReport.Status.FAILED
+            report.error = _failure_message(exc)
+            report.finished_at = timezone.now()
+            report.save(update_fields=["status", "error", "finished_at"])
+        except Exception:  # noqa: BLE001 — consigner l'échec ne doit pas masquer l'erreur
+            logger.exception(
+                "imports.generate_session_report.failure_record_failed", report_id=report_pk
+            )
+        return {"report_id": report_pk, "status": SessionReport.Status.FAILED}
 
 
 def _import_muscle():
