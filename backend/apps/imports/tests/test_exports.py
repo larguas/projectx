@@ -58,10 +58,10 @@ def _export_url(kind: str, pk) -> str:
 
 
 def _csv_text(response) -> str:
-    """Contenu CSV d'une réponse 200 (``text/csv``)."""
+    """Contenu CSV d'une réponse 200 (``text/csv``, ``StreamingHttpResponse``)."""
     assert response.status_code == 200, getattr(response, "data", None)
     assert response["Content-Type"] == "text/csv; charset=utf-8"
-    return response.content.decode("utf-8")
+    return b"".join(response.streaming_content).decode("utf-8")
 
 
 def _assert_meta_lines(lines: list[str], run: AnalysisRun) -> None:

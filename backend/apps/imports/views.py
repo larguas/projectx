@@ -39,7 +39,7 @@ import io
 import uuid
 
 from django.conf import settings
-from django.http import FileResponse, HttpResponse
+from django.http import FileResponse, StreamingHttpResponse
 from django.urls import reverse
 from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
@@ -478,7 +478,9 @@ class SessionMetricsExportView(generics.GenericAPIView):
             run = reference_run(session)
         except ImportsServiceError as exc:
             return _service_error(exc)
-        return HttpResponse(_metrics_csv_chunks(run), content_type="text/csv; charset=utf-8")
+        return StreamingHttpResponse(
+            _metrics_csv_chunks(run), content_type="text/csv; charset=utf-8"
+        )
 
 
 #: Codes d'erreur de ``get_session_signals`` qui peuvent remonter ici (la
@@ -617,6 +619,6 @@ class SessionSignalsExportView(generics.GenericAPIView):
             return _signals_service_error(exc)
 
         channels = [ch for stream in signals["streams"] for ch in stream["channels"]]
-        return HttpResponse(
+        return StreamingHttpResponse(
             _signals_csv_chunks(run, channels), content_type="text/csv; charset=utf-8"
         )
