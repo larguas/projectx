@@ -3882,6 +3882,260 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/imports/:
+    post:
+      operationId: imports_create
+      description: |-
+        Création d'un job d'import CSV (``POST /imports/``, multipart, auth).
+
+        Le sérialiseur valide la FORME (champs, extension/taille du fichier, JSON
+        du mapping) ; les règles MÉTIER sont contrôlées en service : scope
+        ``sessions:write`` sur l'athlète cible, capteur/setup accessibles, en-tête
+        lu AVANT acceptation et confronté au mapping. Succès → 202
+        ``{id, status: "pending"}`` (traitement par la task Celery
+        ``imports.process_import`` — l'état courant se consulte via le détail).
+      tags:
+      - imports
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImportCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ImportCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ImportCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportJobAccepted'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/imports/{id}/:
+    get:
+      operationId: imports_detail
+      description: |-
+        Détail d'un job d'import (``GET /imports/{id}/``, auth).
+
+        Visible par le créateur du job OU au scope ``sessions:read`` sur l'athlète
+        du job — sinon 404 sans révéler l'existence du job.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - imports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportJob'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/imports/{id}/errors/:
+    get:
+      operationId: imports_errors_download
+      description: |-
+        Téléchargement du rapport d'erreurs (``GET /imports/{id}/errors/``, auth).
+
+        Même visibilité que le détail ; 404 si le job est inconnu/invisible OU s'il
+        n'a pas de rapport d'erreurs. ``FileResponse`` CSV avec
+        ``Content-Disposition: attachment; filename="import-errors-<id>.csv"``.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - imports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: string
+                format: binary
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/imports/format/:
+    get:
+      operationId: imports_format
+      description: |-
+        Spécification du format CSV v1 d'import (``GET /imports/format/``, auth).
+
+        Body JSON : description condensée des règles, contraintes (taille max
+        depuis les settings, extension exigée, types de flux supportés, noms de
+        colonnes timestamp acceptés) et exemple minimal valide — le client se
+        configure AVANT d'envoyer son premier fichier.
+      tags:
+      - imports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportFormat'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v1/muscle-groups/:
     get:
       operationId: muscle_groups_list
@@ -10122,6 +10376,204 @@ components:
       description: |-
         * `ok` - ok
         * `degraded` - degraded
+    ImportCreateRequest:
+      type: object
+      description: |-
+        Validation de la FORME du multipart ``POST /imports/``.
+
+        - ``file`` : CSV requis — extension ``.csv`` et taille ≤
+          ``settings.IMPORT_MAX_FILE_BYTES`` (contrôlées ici, comme la forme) ;
+        - ``athlete_id`` requis, ``device_id`` / ``setup_id`` optionnels : uuid
+          résolus en instances par la vue (fourni mais inconnu → 404 indistinct —
+          existence non révélée) ; l'ACCÈS est ensuite contrôlé en service (scope
+          ``sessions:write`` sur l'athlète cible, capteur lisible, setup de
+          l'athlète) ;
+        - ``channel_mapping`` : JSON string d'une liste
+          ``[{"column": <nom colonne>, "channel_id": <int ≥ 1>}]`` — la couverture
+          de TOUTES les colonnes de données de l'en-tête est vérifiée en service,
+          après lecture de l'en-tête (400 ``mapping_mismatch``).
+      properties:
+        file:
+          type: string
+          format: binary
+        athlete_id:
+          type: string
+          format: uuid
+        device_id:
+          type: string
+          format: uuid
+          nullable: true
+        setup_id:
+          type: string
+          format: uuid
+          nullable: true
+        sample_rate:
+          type: number
+          format: double
+          minimum: 0
+        data_type:
+          $ref: '#/components/schemas/DataTypeEnum'
+        units:
+          type: string
+          default: raw
+          maxLength: 32
+        channel_mapping:
+          type: string
+          minLength: 1
+        timestamp_base:
+          type: string
+          default: ''
+        notes:
+          type: string
+          default: ''
+      required:
+      - athlete_id
+      - channel_mapping
+      - data_type
+      - file
+      - sample_rate
+    ImportFormat:
+      type: object
+      description: |-
+        Spécification du format CSV v1 d'import (``GET /imports/format/``, body JSON).
+
+        Les valeurs dynamiques sont lues au moment de la réponse
+        (``format_v1_spec``) : un changement de ``IMPORT_MAX_FILE_BYTES`` est
+        documenté sans modification du contrat.
+      properties:
+        version:
+          type: string
+          description: Version du format d'import.
+        encoding:
+          type: string
+        separators:
+          type: array
+          items:
+            type: string
+          description: Séparateurs acceptés (le plus fréquent de la ligne d'en-tête
+            l'emporte).
+        line_endings:
+          type: array
+          items:
+            type: string
+        timestamp_columns:
+          type: array
+          items:
+            type: string
+          description: Noms acceptés pour la première colonne (insensible à la casse).
+        timestamp_formats:
+          type: array
+          items:
+            type: string
+          description: Formes acceptées par cellule de timestamp.
+        rules:
+          type: array
+          items:
+            type: string
+          description: Règles du format, condensées.
+        max_file_bytes:
+          type: integer
+          description: Taille maximale du fichier (octets).
+        file_extension:
+          type: string
+        data_types:
+          type: array
+          items:
+            type: string
+          description: Types de flux acceptés (enum protocole — un seul par job).
+        example:
+          type: string
+          description: Exemple minimal valide (CSV).
+      required:
+      - data_types
+      - encoding
+      - example
+      - file_extension
+      - line_endings
+      - max_file_bytes
+      - rules
+      - separators
+      - timestamp_columns
+      - timestamp_formats
+      - version
+    ImportJob:
+      type: object
+      description: |-
+        Détail d'un job d'import (``GET /imports/{id}/``).
+
+        ``error_report_url`` pointe sur la route de téléchargement du rapport
+        d'erreurs (``null`` tant qu'aucun rapport n'a été produit) ; ``stats``
+        porte les compteurs du pipeline (+ ``config`` persistée à la création —
+        le modèle n'a pas de champs dédiés) ; ``message`` l'erreur lisible si le
+        job a échoué.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/SessionReportStatusEnum'
+          readOnly: true
+        session_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        stats:
+          type: object
+          additionalProperties: {}
+          readOnly: true
+        error_report_url:
+          type: string
+          readOnly: true
+          nullable: true
+        message:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        started_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        finished_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - created_at
+      - error_report_url
+      - finished_at
+      - id
+      - message
+      - session_id
+      - started_at
+      - stats
+      - status
+    ImportJobAccepted:
+      type: object
+      description: |-
+        Réponse de création (202) : l'identifiant du job et son statut initial.
+
+        Le traitement est asynchrone (task Celery ``imports.process_import``) —
+        l'état courant se consulte via ``GET /imports/{id}/``.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/SessionReportStatusEnum'
+          readOnly: true
+      required:
+      - id
+      - status
     IngestRejected:
       type: object
       description: Un bloc rejeté individuellement dans une requête d'ingestion.
@@ -12146,6 +12598,18 @@ components:
       - status
       - warnings
       - workout
+    SessionReportStatusEnum:
+      enum:
+      - pending
+      - processing
+      - completed
+      - failed
+      type: string
+      description: |-
+        * `pending` - En attente
+        * `processing` - En cours
+        * `completed` - Terminé
+        * `failed` - Échoué
     SessionSignalChannel:
       type: object
       description: |-

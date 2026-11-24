@@ -179,6 +179,10 @@ INGEST_MAX_BLOCK_BYTES = env.int("INGEST_MAX_BLOCK_BYTES", default=1_048_576)  #
 INGEST_MAX_SAMPLES_PER_BLOCK = env.int("INGEST_MAX_SAMPLES_PER_BLOCK", default=5_000)
 INGEST_MAX_BLOCKS_PER_REQUEST = env.int("INGEST_MAX_BLOCKS_PER_REQUEST", default=20)
 
+# --- Feature 11 : imports CSV ----------------------------------------------------
+# Taille maximale d'un fichier d'import (exposée par ``GET /api/v1/imports/format/``).
+IMPORT_MAX_FILE_BYTES = env.int("IMPORT_MAX_FILE_BYTES", default=52_428_800)  # 50 Mo
+
 # Stockage brut en segments (core.storage.LocalRawStore).
 RAW_STORAGE_ROOT = Path(env("RAW_STORAGE_ROOT", default=str(BASE_DIR / "raw")))
 # fsync à chaque append : durabilité maximale ; couper pour le débit (loadtest).

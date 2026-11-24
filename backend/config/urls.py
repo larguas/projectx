@@ -59,6 +59,10 @@ urlpatterns = [
         analytics_views.AdminReprocessReportView.as_view(),
         name="admin_reprocess_report",
     ),
+    # Feature 11 : imports CSV (spec du format, création de job, détail et
+    # rapport d'erreurs — les routes rapports/exports viendront dans les
+    # chunks suivants).
+    path("api/v1/imports/", include("apps.imports.urls")),
     # Feature 12 : assistant structuré (derrière AI_ASSISTANT_ENABLED — 404 si
     # désactivé ; résultats structurés uniquement, jamais de brut).
     path(
