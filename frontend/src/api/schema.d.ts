@@ -900,6 +900,101 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/imports/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Création d'un job d'import CSV (``POST /imports/``, multipart, auth).
+         *
+         *     Le sérialiseur valide la FORME (champs, extension/taille du fichier, JSON
+         *     du mapping) ; les règles MÉTIER sont contrôlées en service : scope
+         *     ``sessions:write`` sur l'athlète cible, capteur/setup accessibles, en-tête
+         *     lu AVANT acceptation et confronté au mapping. Succès → 202
+         *     ``{id, status: "pending"}`` (traitement par la task Celery
+         *     ``imports.process_import`` — l'état courant se consulte via le détail).
+         */
+        post: operations["imports_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Détail d'un job d'import (``GET /imports/{id}/``, auth).
+         *
+         *     Visible par le créateur du job OU au scope ``sessions:read`` sur l'athlète
+         *     du job — sinon 404 sans révéler l'existence du job.
+         */
+        get: operations["imports_detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports/{id}/errors/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Téléchargement du rapport d'erreurs (``GET /imports/{id}/errors/``, auth).
+         *
+         *     Même visibilité que le détail ; 404 si le job est inconnu/invisible OU s'il
+         *     n'a pas de rapport d'erreurs. ``FileResponse`` CSV avec
+         *     ``Content-Disposition: attachment; filename="import-errors-<id>.csv"``.
+         */
+        get: operations["imports_errors_download"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports/format/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Spécification du format CSV v1 d'import (``GET /imports/format/``, auth).
+         *
+         *     Body JSON : description condensée des règles, contraintes (taille max
+         *     depuis les settings, extension exigée, types de flux supportés, noms de
+         *     colonnes timestamp acceptés) et exemple minimal valide — le client se
+         *     configure AVANT d'envoyer son premier fichier.
+         */
+        get: operations["imports_format"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/muscle-groups/": {
         parameters: {
             query?: never;
@@ -973,6 +1068,76 @@ export interface paths {
          *     client peut se configurer avant d'envoyer son premier bloc.
          */
         get: operations["protocol_info"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Liste paginée des rapports d'un sportif (``GET /reports/?athlete_id=``).
+         *
+         *     ``athlete_id`` est requis ; l'athlète inconnu ou non couvert par un accès
+         *     ``reports:read`` renvoie 404 indistinct. Tri ``created_at`` desc (ordre du
+         *     modèle) ; pagination par défaut de l'API — réponse
+         *     ``{count, next, previous, results}``.
+         */
+        get: operations["reports_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Détail d'un rapport de séance (``GET /reports/{pk}/``, auth).
+         *
+         *     Permission : ``reports:read`` sur l'athlète de la séance — rapport inconnu
+         *     ou invisible → 404 indistinct.
+         */
+        get: operations["reports_detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/{id}/download/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Téléchargement du rapport généré (``GET /reports/{pk}/download/``, auth).
+         *
+         *     Même permission que le détail ; 404 si le rapport est inconnu/invisible OU
+         *     non ``completed`` (fichier absent). ``FileResponse`` avec
+         *     ``Content-Disposition: attachment; filename="<report_filename(report)>"``
+         *     et le Content-Type du format.
+         */
+        get: operations["reports_download"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1335,6 +1500,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sessions/{id}/exports/metrics.csv/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Export CSV des indicateurs (``GET /sessions/{pk}/exports/metrics.csv/``, auth).
+         *
+         *     Permission : ``analytics:read`` sur l'athlète de la séance (séance inconnue
+         *     ou invisible → 404 indistinct). Run de référence = réussi épinglé ou plus
+         *     récent réussi (même règle que le rapport — ``reference_run``) ; aucun run
+         *     réussi → 400 ``no_analysis``.
+         *
+         *     Réponse CSV STREAMÉE : lignes de méta ``#`` (version d'algorithme,
+         *     paramètres compacts, run, horodatage), en-tête
+         *     ``metric,scope,channel_id,window_start,window_end,value`` puis une ligne
+         *     par ``AnalyticsResult`` du run.
+         */
+        get: operations["sessions_export_metrics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sessions/{id}/exports/signals.csv/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Export CSV des signaux décimés (``GET /sessions/{pk}/exports/signals.csv/``, auth).
+         *
+         *     Permission : ``analytics:read`` sur l'athlète de la séance (séance inconnue
+         *     ou invisible → 404 indistinct). Réutilise le service
+         *     ``get_session_signals`` (décimation min/max — jamais le brut) avec les mêmes
+         *     paramètres que ``GET /sessions/{pk}/signals/`` : ``channel``, ``start``,
+         *     ``end`` ; la densité est fixée au plafond de décimation des settings
+         *     (``ANALYTICS_DECIMATE_MAX_POINTS_LIMIT``) — pas de paramètre
+         *     ``max_points``.
+         *
+         *     CSV : lignes de méta ``#`` du run de référence (traçabilité n°6 — aucun run
+         *     réussi → 400 ``no_analysis``) puis trois colonnes par canal demandé
+         *     (défaut : tous les canaux, préfixe ``ch_<n>_``).
+         */
+        get: operations["sessions_export_signals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sessions/{id}/ingestion/": {
         parameters: {
             query?: never;
@@ -1403,6 +1628,31 @@ export interface paths {
         get: operations["sessions_raw_files_list"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sessions/{id}/reports/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Création d'un rapport de séance (``POST /sessions/{pk}/reports/``, auth).
+         *
+         *     Permission : ``reports:read`` sur l'athlète de la séance (séance inconnue
+         *     ou invisible → 404 indistinct). Aucun run ``succeeded`` → 400
+         *     ``no_analysis`` (même code que la génération — doc 11). Sinon création du
+         *     rapport PENDING + expédition de la task Celery
+         *     ``imports.generate_session_report`` → 201 ``{id, status}``.
+         */
+        post: operations["reports_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2899,12 +3149,6 @@ export interface components {
             readonly movement_type: components["schemas"]["MovementTypeEnum"];
         };
         /**
-         * @description * `npz` - NumPy .npz
-         *     * `parquet` - Parquet
-         * @enum {string}
-         */
-        FormatEnum: "npz" | "parquet";
-        /**
          * @description * `coach` - Coach
          *     * `team` - Équipe
          * @enum {string}
@@ -2926,6 +3170,107 @@ export interface components {
          * @enum {string}
          */
         HealthResponseStatusEnum: "ok" | "degraded";
+        /**
+         * @description Validation de la FORME du multipart ``POST /imports/``.
+         *
+         *     - ``file`` : CSV requis — extension ``.csv`` et taille ≤
+         *       ``settings.IMPORT_MAX_FILE_BYTES`` (contrôlées ici, comme la forme) ;
+         *     - ``athlete_id`` requis, ``device_id`` / ``setup_id`` optionnels : uuid
+         *       résolus en instances par la vue (fourni mais inconnu → 404 indistinct —
+         *       existence non révélée) ; l'ACCÈS est ensuite contrôlé en service (scope
+         *       ``sessions:write`` sur l'athlète cible, capteur lisible, setup de
+         *       l'athlète) ;
+         *     - ``channel_mapping`` : JSON string d'une liste
+         *       ``[{"column": <nom colonne>, "channel_id": <int ≥ 1>}]`` — la couverture
+         *       de TOUTES les colonnes de données de l'en-tête est vérifiée en service,
+         *       après lecture de l'en-tête (400 ``mapping_mismatch``).
+         */
+        ImportCreateRequest: {
+            /** Format: binary */
+            file: string;
+            /** Format: uuid */
+            athlete_id: string;
+            /** Format: uuid */
+            device_id?: string | null;
+            /** Format: uuid */
+            setup_id?: string | null;
+            /** Format: double */
+            sample_rate: number;
+            data_type: components["schemas"]["DataTypeEnum"];
+            /** @default raw */
+            units: string;
+            channel_mapping: string;
+            /** @default  */
+            timestamp_base: string;
+            /** @default  */
+            notes: string;
+        };
+        /**
+         * @description Spécification du format CSV v1 d'import (``GET /imports/format/``, body JSON).
+         *
+         *     Les valeurs dynamiques sont lues au moment de la réponse
+         *     (``format_v1_spec``) : un changement de ``IMPORT_MAX_FILE_BYTES`` est
+         *     documenté sans modification du contrat.
+         */
+        ImportFormat: {
+            /** @description Version du format d'import. */
+            version: string;
+            encoding: string;
+            /** @description Séparateurs acceptés (le plus fréquent de la ligne d'en-tête l'emporte). */
+            separators: string[];
+            line_endings: string[];
+            /** @description Noms acceptés pour la première colonne (insensible à la casse). */
+            timestamp_columns: string[];
+            /** @description Formes acceptées par cellule de timestamp. */
+            timestamp_formats: string[];
+            /** @description Règles du format, condensées. */
+            rules: string[];
+            /** @description Taille maximale du fichier (octets). */
+            max_file_bytes: number;
+            file_extension: string;
+            /** @description Types de flux acceptés (enum protocole — un seul par job). */
+            data_types: string[];
+            /** @description Exemple minimal valide (CSV). */
+            example: string;
+        };
+        /**
+         * @description Détail d'un job d'import (``GET /imports/{id}/``).
+         *
+         *     ``error_report_url`` pointe sur la route de téléchargement du rapport
+         *     d'erreurs (``null`` tant qu'aucun rapport n'a été produit) ; ``stats``
+         *     porte les compteurs du pipeline (+ ``config`` persistée à la création —
+         *     le modèle n'a pas de champs dédiés) ; ``message`` l'erreur lisible si le
+         *     job a échoué.
+         */
+        ImportJob: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly status: components["schemas"]["SessionReportStatusEnum"];
+            /** Format: uuid */
+            readonly session_id: string | null;
+            readonly stats: {
+                [key: string]: unknown;
+            };
+            readonly error_report_url: string | null;
+            readonly message: string;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly started_at: string | null;
+            /** Format: date-time */
+            readonly finished_at: string | null;
+        };
+        /**
+         * @description Réponse de création (202) : l'identifiant du job et son statut initial.
+         *
+         *     Le traitement est asynchrone (task Celery ``imports.process_import``) —
+         *     l'état courant se consulte via ``GET /imports/{id}/``.
+         */
+        ImportJobAccepted: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly status: components["schemas"]["SessionReportStatusEnum"];
+        };
         /** @description Un bloc rejeté individuellement dans une requête d'ingestion. */
         IngestRejected: {
             /** @description Séquence du bloc refusé (si connue). */
@@ -3336,6 +3681,21 @@ export interface components {
             previous?: string | null;
             results: components["schemas"]["SessionList"][];
         };
+        PaginatedSessionReportListItemList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["SessionReportListItem"][];
+        };
         PaginatedTeamList: {
             /** @example 123 */
             count: number;
@@ -3585,13 +3945,19 @@ export interface components {
              * Format: double
              */
             readonly sample_rate: number;
-            readonly format: components["schemas"]["FormatEnum"];
+            readonly format: components["schemas"]["RawFileFormatEnum"];
             /**
              * Finalisé le
              * Format: date-time
              */
             readonly finalized_at: string | null;
         };
+        /**
+         * @description * `npz` - NumPy .npz
+         *     * `parquet` - Parquet
+         * @enum {string}
+         */
+        RawFileFormatEnum: "npz" | "parquet";
         /**
          * @description Renouvellement avec rotation : l'ancien refresh est blacklisté.
          *
@@ -4061,6 +4427,89 @@ export interface components {
             readonly warnings: string[];
             readonly notes: string;
         };
+        /**
+         * @description Détail d'un rapport de séance (``GET /reports/{id}/``).
+         *
+         *     ``download_url`` pointe sur la route de téléchargement — ``null`` tant que
+         *     le rapport n'est pas ``completed`` ; ``error`` l'erreur lisible si la
+         *     génération a échoué (``null`` sinon).
+         */
+        SessionReport: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly session_id: string;
+            readonly format: components["schemas"]["SessionReportFormatEnum"];
+            readonly status: components["schemas"]["SessionReportStatusEnum"];
+            readonly download_url: string | null;
+            readonly error: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly started_at: string | null;
+            /** Format: date-time */
+            readonly finished_at: string | null;
+        };
+        /**
+         * @description Réponse de création (201) : identifiant du rapport et statut initial.
+         *
+         *     L'état courant se consulte via ``GET /reports/{id}/`` (le traitement est
+         *     asynchrone, comme pour les jobs d'import).
+         */
+        SessionReportAccepted: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly status: components["schemas"]["SessionReportStatusEnum"];
+        };
+        /**
+         * @description Corps de ``POST /sessions/{id}/reports/`` : le format du rapport demandé.
+         *
+         *     La génération est asynchrone (task Celery ``imports.generate_session_report``) ;
+         *     le scope ``reports:read`` sur l'athlète de la séance et l'exigence d'un run
+         *     ``succeeded`` (400 ``no_analysis``) sont contrôlés en vue/service.
+         */
+        SessionReportCreateRequest: {
+            format: components["schemas"]["SessionReportFormatEnum"];
+        };
+        /**
+         * @description * `json` - JSON
+         *     * `csv` - CSV
+         *     * `pdf` - PDF
+         * @enum {string}
+         */
+        SessionReportFormatEnum: "json" | "csv" | "pdf";
+        /**
+         * @description Élément de la liste paginée (``GET /reports/?athlete_id=``).
+         *
+         *     Porte l'identifiant de la séance, son début et le nom du sportif — la
+         *     liste sert à retrouver un rapport sans ouvrir le détail.
+         */
+        SessionReportListItem: {
+            /** Format: uuid */
+            readonly id: string;
+            /**
+             * Séance
+             * Format: uuid
+             */
+            readonly session_id: string;
+            /** Format: date-time */
+            readonly session_started_at: string | null;
+            /** @description « Prénom Nom » du sportif (même règle que ``display_name``, feature 03). */
+            readonly athlete_name: string | null;
+            format: components["schemas"]["SessionReportFormatEnum"];
+            /** Statut */
+            status?: components["schemas"]["SessionReportStatusEnum"];
+            /** Format: date-time */
+            readonly created_at: string;
+        };
+        /**
+         * @description * `pending` - En attente
+         *     * `processing` - En cours
+         *     * `completed` - Terminé
+         *     * `failed` - Échoué
+         * @enum {string}
+         */
+        SessionReportStatusEnum: "pending" | "processing" | "completed" | "failed";
         /**
          * @description Un canal décimé : enveloppe min/max par bucket (doc 09 — visualisation).
          *
@@ -8985,6 +9434,308 @@ export interface operations {
             };
         };
     };
+    imports_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportCreateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ImportCreateRequest"];
+                "multipart/form-data": components["schemas"]["ImportCreateRequest"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportJobAccepted"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    imports_detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportJob"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    imports_errors_download: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    imports_format: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportFormat"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     muscle_groups_list: {
         parameters: {
             query?: {
@@ -9234,6 +9985,234 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProtocolInfo"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    reports_list: {
+        parameters: {
+            query?: {
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedSessionReportListItemList"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    reports_detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionReport"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    reports_download: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
                 };
             };
             /** @description Erreur de validation. */
@@ -11026,6 +12005,163 @@ export interface operations {
             };
         };
     };
+    sessions_export_metrics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    sessions_export_signals: {
+        parameters: {
+            query?: {
+                /** @description Numéro de canal de séance. */
+                channel?: number;
+                /** @description Borne haute (secondes). */
+                end?: number;
+                /** @description Borne basse (secondes). */
+                start?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     sessions_ingestion_stats: {
         parameters: {
             query?: never;
@@ -11198,6 +12334,87 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaginatedRawFileList"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    reports_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionReportCreateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["SessionReportCreateRequest"];
+                "multipart/form-data": components["schemas"]["SessionReportCreateRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionReportAccepted"];
                 };
             };
             /** @description Erreur de validation. */

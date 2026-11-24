@@ -101,6 +101,9 @@ const PcModuleGuidePage = lazy(() =>
 const ReportsPage = lazy(() =>
   import('@/pages/app/ReportsPage').then((m) => ({ default: m.ReportsPage })),
 )
+const ImportsPage = lazy(() =>
+  import('@/pages/app/ImportsPage').then((m) => ({ default: m.ImportsPage })),
+)
 const ActivationPage = lazy(() =>
   import('@/pages/activate/ActivationPage').then((m) => ({ default: m.ActivationPage })),
 )
@@ -236,6 +239,8 @@ const appRoutes: RouteObject[] = [
       },
       // Raccourcis de rapports (F16) ; la génération automatique arrive avec F17.
       { path: 'reports', element: <ReportsPage /> },
+      // Import CSV sans capteur (F17).
+      { path: 'imports', element: <ImportsPage /> },
       // Paramètres du compte (F06) : coque partagée + sections en différé.
       {
         path: 'settings',

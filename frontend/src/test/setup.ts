@@ -18,6 +18,19 @@ if (typeof window !== 'undefined' && typeof globalWithRO.ResizeObserver === 'und
   globalWithRO.ResizeObserver = ResizeObserverStub
 }
 
+// jsdom n'implémente pas `Blob.text()` ; l'aperçu d'import (F17) lit
+// `file.slice(0, 65536).text()`. Repli minimal via FileReader pour les tests.
+if (typeof Blob !== 'undefined' && typeof Blob.prototype.text !== 'function') {
+  Blob.prototype.text = function text(this: Blob): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(String(reader.result))
+      reader.onerror = () => reject(reader.error)
+      reader.readAsText(this)
+    })
+  }
+}
+
 // jsdom n'implémente pas la capture de pointeur ; le trigger du Select Radix
 // appelle hasPointerCapture/releasePointerCapture sur pointer-down.
 if (typeof window !== 'undefined') {

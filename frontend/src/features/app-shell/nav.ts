@@ -9,6 +9,7 @@ import {
   Plug2,
   Settings,
   Stethoscope,
+  Upload,
   Users,
   type LucideIcon,
 } from 'lucide-react'
@@ -58,6 +59,8 @@ export const NAV_ITEMS: readonly NavItem[] = [
   },
   // Raccourcis de rapports (F16) ; la génération automatique arrive avec F17.
   { id: 'reports', labelKey: 'appShell.nav.reports', path: '/app/reports', icon: FileText },
+  // Import CSV sans capteur (F17).
+  { id: 'imports', labelKey: 'appShell.nav.imports', path: '/app/imports', icon: Upload },
   { id: 'settings', labelKey: 'appShell.nav.settings', path: '/app/settings', icon: Settings },
 ]
 

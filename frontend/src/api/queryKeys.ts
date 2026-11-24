@@ -146,6 +146,13 @@ export const queryKeys = {
     suggestedSetup: (athleteId: string) =>
       [...queryKeys.sessions.all, 'suggested-setup', athleteId] as const,
   },
+  imports: {
+    all: ['imports'] as const,
+    /** Spécification du format CSV v1 (`GET /imports/format/`). */
+    format: () => [...queryKeys.imports.all, 'format'] as const,
+    /** Détail d'un job d'import pour le suivi (`GET /imports/{id}/`). */
+    detail: (id: string) => [...queryKeys.imports.all, 'detail', id] as const,
+  },
   placementGuides: {
     all: ['placement-guides'] as const,
     /** Guide de placement d'un muscle (`GET /muscles/{id}/placement-guide/`). */

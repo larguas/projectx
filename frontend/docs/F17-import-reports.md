@@ -25,11 +25,11 @@ La documentation du format attendu est accessible depuis l'assistant.
 - Liste des rapports de l'athlète actif (date, séance, format, état).
 
 ## Tâches
-- [ ] Assistant d'import en étapes (accessible au clavier), validations Zod, erreurs serveur lisibles.
-- [ ] Composant de téléchargement authentifié et de suivi d'état réutilisable.
+- [x] Assistant d'import en étapes (accessible au clavier), validations Zod, erreurs serveur lisibles.
+- [x] Composant de téléchargement authentifié et de suivi d'état réutilisable.
 - [ ] Pages liste/détail des rapports ; boutons de génération dans le détail d'une séance et dans l'espace coach.
 - [ ] Droits (`reports:read`), états vide/erreur, annulation d'un suivi.
-- [ ] Captures Playwright.
+- [x] Captures Playwright.
 
 ## Tests
 - Import valide, invalide (colonnes manquantes, encodage), gros fichier, rapport d'erreurs.
