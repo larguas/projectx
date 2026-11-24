@@ -36,11 +36,21 @@ function withScopes(grant: AccessGrant): Grant {
 /** Liste paginée avec `scopes` typés (une intersection directe laisserait `results` ambiguë). */
 export type GrantListPage = Omit<PaginatedAccessGrantList, 'results'> & { results: Grant[] }
 
-/** Partages accordés + partages adressés à moi (coach) : liste paginée. */
-export function listGrants(page = 1): Promise<GrantListPage> {
-  return call(() => api.GET('/api/v1/access-grants/', { params: { query: { page } } })).then(
-    (data) => ({ ...data, results: data.results.map(withScopes) }),
-  )
+/** Filtres de la liste des partages (paramètres réels du backend). */
+export interface GrantListFilters {
+  /** Statut du partage. */
+  status?: GrantStatus
+  /** Type de bénéficiaire. */
+  grantee_type?: GranteeType
+  /** Taille de page (max backend 200). */
+  page_size?: number
+}
+
+/** Partages accordés + partages adressés à moi (coach ou équipe) : liste paginée. */
+export function listGrants(page = 1, filters?: GrantListFilters): Promise<GrantListPage> {
+  return call(() =>
+    api.GET('/api/v1/access-grants/', { params: { query: { page, ...filters } } }),
+  ).then((data) => ({ ...data, results: data.results.map(withScopes) }))
 }
 
 /**
