@@ -110,6 +110,16 @@ export function addTeamMember(teamId: string, input: InviteMemberInput): Promise
   )
 }
 
+/**
+ * Le membre invité accepte son adhésion `pending` (F16 — route ajoutée au
+ * backend). Erreurs stables : `forbidden` (403), `conflict` (409, déjà traité).
+ */
+export function acceptTeamMembership(teamId: string): Promise<TeamMembership> {
+  return call(() =>
+    api.POST('/api/v1/teams/{team_id}/members/accept/', { params: { path: { team_id: teamId } } }),
+  )
+}
+
 /** Retire un membre (propriétaire de l'équipe ou le membre lui-même). Erreurs stables : `forbidden` (403), `not_found` (404). */
 export function removeTeamMember(teamId: string, userId: string): Promise<void> {
   return callVoid(() =>
