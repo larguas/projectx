@@ -12,18 +12,24 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * @description Grants que j'ai accordés + (en tant que coach) grants qui me sont adressés.
+         * @description Grants que j'ai accordés + grants qui me sont adressés (coach ou équipe).
          *
-         *     La création est réservée au propriétaire du profil sportif concerné et
-         *     exige un email vérifié (``IsEmailVerified``, feature 02).
+         *     Les grants adressés à une équipe dont l'utilisateur est membre ACTIF sont
+         *     inclus : c'est la même règle que ``core.access._active_grants_for`` (sans le
+         *     filtre de statut, ici) — un coach n'apprend les scopes d'un accès par
+         *     équipe qu'ici. La création reste réservée au propriétaire du profil sportif
+         *     concerné et exige un email vérifié (``IsEmailVerified``, feature 02).
          */
         get: operations["access_grants_list"];
         put?: never;
         /**
-         * @description Grants que j'ai accordés + (en tant que coach) grants qui me sont adressés.
+         * @description Grants que j'ai accordés + grants qui me sont adressés (coach ou équipe).
          *
-         *     La création est réservée au propriétaire du profil sportif concerné et
-         *     exige un email vérifié (``IsEmailVerified``, feature 02).
+         *     Les grants adressés à une équipe dont l'utilisateur est membre ACTIF sont
+         *     inclus : c'est la même règle que ``core.access._active_grants_for`` (sans le
+         *     filtre de statut, ici) — un coach n'apprend les scopes d'un accès par
+         *     équipe qu'ici. La création reste réservée au propriétaire du profil sportif
+         *     concerné et exige un email vérifié (``IsEmailVerified``, feature 02).
          */
         post: operations["access_grants_create"];
         delete?: never;
@@ -1668,6 +1674,28 @@ export interface paths {
         post?: never;
         /** @description Retrait d'un membre (propriétaire de l'équipe ou le membre lui-même). */
         delete: operations["teams_members_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/teams/{team_id}/members/accept/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Le membre invité accepte son invitation : membership ``pending`` -> ``active``.
+         *
+         *     Sans cette route, une invitation restait bloquée en ``pending`` indéfiniment
+         *     et l'équipe (grants d'équipe) ne bénéficiait jamais de l'accès du membre.
+         */
+        post: operations["teams_members_accept_create"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -12831,6 +12859,81 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    teams_members_accept_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamMembership"];
+                };
             };
             /** @description Erreur de validation. */
             400: {
