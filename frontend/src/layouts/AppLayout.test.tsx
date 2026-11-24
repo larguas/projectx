@@ -1,8 +1,11 @@
+import { http, HttpResponse } from 'msw'
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
+import { TEST_API_ORIGIN } from '@/test/api-origin'
 import { renderWithProviders } from '@/test/render'
+import { server } from '@/test/server'
 import type { SessionUser } from '@/features/authentication/useAuth'
 
 /** État simulé de `useAuth`, partagé avec le mock hoisté. */
@@ -21,6 +24,8 @@ vi.mock('@/features/authentication/useAuth', () => ({
     logout: vi.fn(),
   }),
 }))
+
+vi.stubEnv('VITE_API_BASE_URL', TEST_API_ORIGIN)
 
 const { AppLayout } = await import('@/layouts/AppLayout')
 
@@ -49,10 +54,16 @@ function renderLayout(overrides: Partial<typeof state> = {}) {
 }
 
 describe('coque d’application (AppLayout)', () => {
-  it('n’affiche que les entrées de navigation dont la route existe', () => {
+  it('n’affiche que les entrées de navigation dont la route existe', async () => {
+    // Sans profil coach : l'entrée « Coach » est masquée (F16).
+    server.use(
+      http.get(`${TEST_API_ORIGIN}/api/v1/coaches/me/`, () =>
+        HttpResponse.json({ error: { code: 'not_found', message: 'Not found.' } }, { status: 404 }),
+      ),
+    )
     renderLayout()
 
-    expect(screen.getByRole('link', { name: 'Tableau de bord' })).toBeTruthy()
+    expect(await screen.findByRole('link', { name: 'Tableau de bord' })).toBeTruthy()
     // F07 : la section « Sportifs » a une page (hub `/app/athletes`).
     expect(screen.getByRole('link', { name: 'Sportifs' })).toBeTruthy()
     // F08 : capteurs, exercices et entraînements ont leur page.
@@ -65,8 +76,21 @@ describe('coque d’application (AppLayout)', () => {
     expect(screen.getByRole('link', { name: 'Séances' })).toBeTruthy()
     // F14 : les comparaisons ont leur page (comparer / progression / équilibre).
     expect(screen.getByRole('link', { name: 'Comparaisons' })).toBeTruthy()
-    // Les autres features n’ont pas encore de page : aucune entrée fantôme.
-    expect(screen.queryByRole('link', { name: 'Rapports' })).toBeNull()
+    // F16 : les raccourcis de rapports ont leur page.
+    expect(screen.getByRole('link', { name: 'Rapports' })).toBeTruthy()
+    // F16 : l'entrée « Coach » est réservée au rôle coach.
+    expect(screen.queryByRole('link', { name: 'Coach' })).toBeNull()
+  })
+
+  it('affiche l’entrée « Coach » quand le profil coach est activé (F16)', async () => {
+    server.use(
+      http.get(`${TEST_API_ORIGIN}/api/v1/coaches/me/`, () =>
+        HttpResponse.json({ id: 'f0000000-0000-4000-8000-f00000000001' }),
+      ),
+    )
+    renderLayout()
+
+    expect(await screen.findByRole('link', { name: 'Coach' })).toBeTruthy()
   })
 
   it('replie puis déplie la barre latérale (préférence persistée)', async () => {

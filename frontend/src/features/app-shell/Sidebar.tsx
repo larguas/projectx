@@ -8,7 +8,7 @@ import { env } from '@/lib/env'
 import { cn } from '@/lib/utils'
 import { useUiStore } from '@/stores/uiStore'
 
-import { visibleNavItems } from './nav'
+import { useVisibleNavItems } from './useVisibleNavItems'
 
 /**
  * Barre latérale desktop (F05) : matière translucide, repliable. La préférence
@@ -19,6 +19,7 @@ export function Sidebar() {
   const { t } = useTranslation()
   const collapsed = useUiStore((s) => s.sidebarCollapsed)
   const setCollapsed = useUiStore((s) => s.setSidebarCollapsed)
+  const items = useVisibleNavItems()
 
   return (
     <aside
@@ -40,7 +41,7 @@ export function Sidebar() {
       </div>
 
       <nav aria-label={t('appShell.nav.label')} className="flex-1 space-y-1 overflow-y-auto p-2">
-        {visibleNavItems().map((item) => {
+        {items.map((item) => {
           const Icon = item.icon
           return (
             <NavLink

@@ -16,7 +16,7 @@ import { env } from '@/lib/env'
 import { cn } from '@/lib/utils'
 
 import { AthleteSelector } from '@/features/athletes/AthleteSelector'
-import { visibleNavItems } from './nav'
+import { useVisibleNavItems } from './useVisibleNavItems'
 import { UserMenu } from './UserMenu'
 
 /**
@@ -27,6 +27,7 @@ import { UserMenu } from './UserMenu'
 export function Topbar() {
   const { t } = useTranslation()
   const [mobileOpen, setMobileOpen] = useState(false)
+  const items = useVisibleNavItems()
 
   return (
     <header className="glass sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-border/60 px-4 sm:px-6">
@@ -42,7 +43,7 @@ export function Topbar() {
             <span className="truncate text-base font-semibold tracking-tight">{env.appName}</span>
           </div>
           <nav aria-label={t('appShell.nav.label')} className="space-y-1 p-2">
-            {visibleNavItems().map((item) => {
+            {items.map((item) => {
               const Icon = item.icon
               return (
                 <NavLink

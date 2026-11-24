@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   Plug2,
   Settings,
+  Stethoscope,
   Users,
   type LucideIcon,
 } from 'lucide-react'
@@ -22,6 +23,11 @@ export interface NavItem {
    */
   path?: string
   icon: LucideIcon
+  /**
+   * Entrée réservée au rôle coach (F16) : masquée pour les utilisateurs sans
+   * profil coach, même si la route existe.
+   */
+  requiresCoach?: boolean
 }
 
 /**
@@ -42,11 +48,23 @@ export const NAV_ITEMS: readonly NavItem[] = [
     path: '/app/comparisons',
     icon: ArrowLeftRight,
   },
-  { id: 'reports', labelKey: 'appShell.nav.reports', icon: FileText },
+  // Espace coach (F16) : visible uniquement avec un profil coach activé.
+  {
+    id: 'coach',
+    labelKey: 'appShell.nav.coach',
+    path: '/app/coach',
+    icon: Stethoscope,
+    requiresCoach: true,
+  },
+  // Raccourcis de rapports (F16) ; la génération automatique arrive avec F17.
+  { id: 'reports', labelKey: 'appShell.nav.reports', path: '/app/reports', icon: FileText },
   { id: 'settings', labelKey: 'appShell.nav.settings', path: '/app/settings', icon: Settings },
 ]
 
 /** Seules les entrées dont la route existe sont affichées (garde de type incluse). */
-export function visibleNavItems(): ReadonlyArray<NavItem & { path: string }> {
-  return NAV_ITEMS.filter((item): item is NavItem & { path: string } => item.path !== undefined)
+export function visibleNavItems(isCoach = false): ReadonlyArray<NavItem & { path: string }> {
+  return NAV_ITEMS.filter(
+    (item): item is NavItem & { path: string } =>
+      item.path !== undefined && (!item.requiresCoach || isCoach),
+  )
 }
