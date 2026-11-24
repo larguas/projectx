@@ -60,9 +60,10 @@ urlpatterns = [
         name="admin_reprocess_report",
     ),
     # Feature 11 : imports CSV (spec du format, création de job, détail et
-    # rapport d'erreurs — les routes rapports/exports viendront dans les
-    # chunks suivants).
+    # rapport d'erreurs) + rapports de séance ; les routes imbriquées
+    # ``reports/`` et ``exports/*.csv/`` vivent dans ``apps.sessions.urls``.
     path("api/v1/imports/", include("apps.imports.urls")),
+    path("api/v1/reports/", include("apps.imports.report_urls")),
     # Feature 12 : assistant structuré (derrière AI_ASSISTANT_ENABLED — 404 si
     # désactivé ; résultats structurés uniquement, jamais de brut).
     path(

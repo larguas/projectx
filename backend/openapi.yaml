@@ -4397,6 +4397,203 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/reports/:
+    get:
+      operationId: reports_list
+      description: |-
+        Liste paginée des rapports d'un sportif (``GET /reports/?athlete_id=``).
+
+        ``athlete_id`` est requis ; l'athlète inconnu ou non couvert par un accès
+        ``reports:read`` renvoie 404 indistinct. Tri ``created_at`` desc (ordre du
+        modèle) ; pagination par défaut de l'API — réponse
+        ``{count, next, previous, results}``.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - reports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedSessionReportListItemList'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/reports/{id}/:
+    get:
+      operationId: reports_detail
+      description: |-
+        Détail d'un rapport de séance (``GET /reports/{pk}/``, auth).
+
+        Permission : ``reports:read`` sur l'athlète de la séance — rapport inconnu
+        ou invisible → 404 indistinct.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - reports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionReport'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/reports/{id}/download/:
+    get:
+      operationId: reports_download
+      description: |-
+        Téléchargement du rapport généré (``GET /reports/{pk}/download/``, auth).
+
+        Même permission que le détail ; 404 si le rapport est inconnu/invisible OU
+        non ``completed`` (fichier absent). ``FileResponse`` avec
+        ``Content-Disposition: attachment; filename="<report_filename(report)>"``
+        et le Content-Type du format.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - reports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: string
+                format: binary
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v1/sessions/:
     get:
       operationId: sessions_list
@@ -6019,6 +6216,163 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/sessions/{id}/exports/metrics.csv/:
+    get:
+      operationId: sessions_export_metrics
+      description: |-
+        Export CSV des indicateurs (``GET /sessions/{pk}/exports/metrics.csv/``, auth).
+
+        Permission : ``analytics:read`` sur l'athlète de la séance (séance inconnue
+        ou invisible → 404 indistinct). Run de référence = réussi épinglé ou plus
+        récent réussi (même règle que le rapport — ``reference_run``) ; aucun run
+        réussi → 400 ``no_analysis``.
+
+        Réponse CSV STREAMÉE : lignes de méta ``#`` (version d'algorithme,
+        paramètres compacts, run, horodatage), en-tête
+        ``metric,scope,channel_id,window_start,window_end,value`` puis une ligne
+        par ``AnalyticsResult`` du run.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - sessions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: string
+                format: binary
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/sessions/{id}/exports/signals.csv/:
+    get:
+      operationId: sessions_export_signals
+      description: |-
+        Export CSV des signaux décimés (``GET /sessions/{pk}/exports/signals.csv/``, auth).
+
+        Permission : ``analytics:read`` sur l'athlète de la séance (séance inconnue
+        ou invisible → 404 indistinct). Réutilise le service
+        ``get_session_signals`` (décimation min/max — jamais le brut) avec les mêmes
+        paramètres que ``GET /sessions/{pk}/signals/`` : ``channel``, ``start``,
+        ``end`` ; la densité est fixée au plafond de décimation des settings
+        (``ANALYTICS_DECIMATE_MAX_POINTS_LIMIT``) — pas de paramètre
+        ``max_points``.
+
+        CSV : lignes de méta ``#`` du run de référence (traçabilité n°6 — aucun run
+        réussi → 400 ``no_analysis``) puis trois colonnes par canal demandé
+        (défaut : tous les canaux, préfixe ``ch_<n>_``).
+      parameters:
+      - in: query
+        name: channel
+        schema:
+          type: integer
+        description: Numéro de canal de séance.
+      - in: query
+        name: end
+        schema:
+          type: number
+        description: Borne haute (secondes).
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: start
+        schema:
+          type: number
+        description: Borne basse (secondes).
+      tags:
+      - sessions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: string
+                format: binary
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v1/sessions/{id}/ingestion/:
     get:
       operationId: sessions_ingestion_stats
@@ -6188,6 +6542,83 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PaginatedRawFileList'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/sessions/{id}/reports/:
+    post:
+      operationId: reports_create
+      description: |-
+        Création d'un rapport de séance (``POST /sessions/{pk}/reports/``, auth).
+
+        Permission : ``reports:read`` sur l'athlète de la séance (séance inconnue
+        ou invisible → 404 indistinct). Aucun run ``succeeded`` → 400
+        ``no_analysis`` (même code que la génération — doc 11). Sinon création du
+        rapport PENDING + expédition de la task Celery
+        ``imports.generate_session_report`` → 201 ``{id, status}``.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - sessions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SessionReportCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SessionReportCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SessionReportCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionReportAccepted'
           description: ''
         '400':
           description: Erreur de validation.
@@ -10334,14 +10765,6 @@ components:
       - id
       - movement_type
       - name
-    FormatEnum:
-      enum:
-      - npz
-      - parquet
-      type: string
-      description: |-
-        * `npz` - NumPy .npz
-        * `parquet` - Parquet
     GranteeTypeEnum:
       enum:
       - coach
@@ -11284,6 +11707,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SessionList'
+    PaginatedSessionReportListItemList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/SessionReportListItem'
     PaginatedTeamList:
       type: object
       required:
@@ -11701,7 +12147,7 @@ components:
           title: Fréquence d'échantillonnage (Hz)
         format:
           allOf:
-          - $ref: '#/components/schemas/FormatEnum'
+          - $ref: '#/components/schemas/RawFileFormatEnum'
           readOnly: true
         finalized_at:
           type: string
@@ -11720,6 +12166,14 @@ components:
       - sample_rate
       - size_bytes
       - storage_path
+    RawFileFormatEnum:
+      enum:
+      - npz
+      - parquet
+      type: string
+      description: |-
+        * `npz` - NumPy .npz
+        * `parquet` - Parquet
     RefreshRequest:
       type: object
       description: |-
@@ -12598,6 +13052,150 @@ components:
       - status
       - warnings
       - workout
+    SessionReport:
+      type: object
+      description: |-
+        Détail d'un rapport de séance (``GET /reports/{id}/``).
+
+        ``download_url`` pointe sur la route de téléchargement — ``null`` tant que
+        le rapport n'est pas ``completed`` ; ``error`` l'erreur lisible si la
+        génération a échoué (``null`` sinon).
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        session_id:
+          type: string
+          format: uuid
+          readOnly: true
+        format:
+          allOf:
+          - $ref: '#/components/schemas/SessionReportFormatEnum'
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/SessionReportStatusEnum'
+          readOnly: true
+        download_url:
+          type: string
+          readOnly: true
+          nullable: true
+        error:
+          type: string
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        started_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        finished_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - created_at
+      - download_url
+      - error
+      - finished_at
+      - format
+      - id
+      - session_id
+      - started_at
+      - status
+    SessionReportAccepted:
+      type: object
+      description: |-
+        Réponse de création (201) : identifiant du rapport et statut initial.
+
+        L'état courant se consulte via ``GET /reports/{id}/`` (le traitement est
+        asynchrone, comme pour les jobs d'import).
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/SessionReportStatusEnum'
+          readOnly: true
+      required:
+      - id
+      - status
+    SessionReportCreateRequest:
+      type: object
+      description: |-
+        Corps de ``POST /sessions/{id}/reports/`` : le format du rapport demandé.
+
+        La génération est asynchrone (task Celery ``imports.generate_session_report``) ;
+        le scope ``reports:read`` sur l'athlète de la séance et l'exigence d'un run
+        ``succeeded`` (400 ``no_analysis``) sont contrôlés en vue/service.
+      properties:
+        format:
+          $ref: '#/components/schemas/SessionReportFormatEnum'
+      required:
+      - format
+    SessionReportFormatEnum:
+      enum:
+      - json
+      - csv
+      - pdf
+      type: string
+      description: |-
+        * `json` - JSON
+        * `csv` - CSV
+        * `pdf` - PDF
+    SessionReportListItem:
+      type: object
+      description: |-
+        Élément de la liste paginée (``GET /reports/?athlete_id=``).
+
+        Porte l'identifiant de la séance, son début et le nom du sportif — la
+        liste sert à retrouver un rapport sans ouvrir le détail.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        session_id:
+          type: string
+          format: uuid
+          title: Séance
+          readOnly: true
+        session_started_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        athlete_name:
+          type: string
+          nullable: true
+          description: « Prénom Nom » du sportif (même règle que ``display_name``,
+            feature 03).
+          readOnly: true
+        format:
+          $ref: '#/components/schemas/SessionReportFormatEnum'
+        status:
+          allOf:
+          - $ref: '#/components/schemas/SessionReportStatusEnum'
+          title: Statut
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - athlete_name
+      - created_at
+      - format
+      - id
+      - session_id
+      - session_started_at
     SessionReportStatusEnum:
       enum:
       - pending

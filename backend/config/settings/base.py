@@ -317,12 +317,15 @@ SPECTACULAR_SETTINGS = {
         "AnalysisRunStatusEnum": "apps.analytics.models.AnalysisRun.Status",
         "TriggeredByEnum": "apps.analytics.models.AnalysisRun.TriggeredBy",
         "ScopeEnum": "apps.analytics.models.AnalyticsResult.Scope",
-        # Feature 11 (imports) : deux classes ``Status`` aux mêmes valeurs
-        # (job + rapport), chacune dans liste + détail — sans override, noms
-        # hachés en collision.
-        "ImportJobStatusEnum": "apps.imports.models.ImportJob.Status",
+        # Feature 11 (imports) : les deux classes ``Status`` (job + rapport)
+        # partagent EXACTEMENT le même ensemble de valeurs — un SEUL nom, car
+        # deux noms pour un même ensemble déclenchent une erreur de duplication.
         "SessionReportStatusEnum": "apps.imports.models.SessionReport.Status",
         "SessionReportFormatEnum": "apps.imports.models.SessionReport.Format",
+        # Le champ ``format`` porte désormais deux ensembles (rapport json/csv/pdf
+        # + fichier brut npz/parquet) : le nom net « FormatEnum » n'est plus
+        # attribuable, on fixe explicitement celui du fichier brut.
+        "RawFileFormatEnum": "apps.measurements.models.RawFile.Format",
     },
 }
 

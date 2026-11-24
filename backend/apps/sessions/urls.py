@@ -5,12 +5,16 @@ urls de l'app hôte ``athletes`` (même vue, app ``sessions``) — même convent
 que les routes imbriquées 05b. Les routes d'ingestion de la feature 07
 (``data/``, ``ingestion/``, ``raw-files/``) vivent ici : la ressource est dans
 l'app ``measurements``, l'hôte est ``sessions`` (la route publique
-``GET /api/v1/protocol/`` est montée dans ``config.urls``).
+``GET /api/v1/protocol/`` est montée dans ``config.urls``). La feature 11 y
+ajoute ``reports/`` et ``exports/*.csv/`` (ressources de l'app ``imports``) ;
+la liste/détail/téléchargement des rapports vit dans
+``apps.imports.report_urls`` (``/api/v1/reports/``).
 """
 
 from django.urls import path
 
 from apps.analytics import views as analytics_views
+from apps.imports import views as imports_views
 from apps.measurements import views as measurements_views
 from apps.sessions import views
 
@@ -91,5 +95,22 @@ urlpatterns = [
         "<uuid:pk>/insights/",
         analytics_views.SessionInsightsView.as_view(),
         name="sessions_insights",
+    ),
+    # Feature 11 : rapports de séance + exports CSV (vues de l'app ``imports``,
+    # même convention de routes imbriquées que les features 05b/06/07/09).
+    path(
+        "<uuid:pk>/reports/",
+        imports_views.SessionReportCreateView.as_view(),
+        name="sessions_reports_create",
+    ),
+    path(
+        "<uuid:pk>/exports/metrics.csv/",
+        imports_views.SessionMetricsExportView.as_view(),
+        name="sessions_export_metrics",
+    ),
+    path(
+        "<uuid:pk>/exports/signals.csv/",
+        imports_views.SessionSignalsExportView.as_view(),
+        name="sessions_export_signals",
     ),
 ]

@@ -13,7 +13,10 @@ Un sérialiseur par route :
   sont contrôlées en service (``apps.imports.services.import_job``) avec des
   codes stables ;
 - ``ImportJobAcceptedSerializer`` / ``ImportJobSerializer`` : formes de
-  réponse de création (202) et de détail (``GET /imports/{id}/``).
+  réponse de création (202) et de détail (``GET /imports/{id}/``) ;
+- ``SessionReportCreateSerializer`` / ``SessionReportAcceptedSerializer`` /
+  ``SessionReportSerializer`` / ``SessionReportListItemSerializer`` : API
+  rapports (création sous la séance, liste paginée par sportif, détail).
 """
 
 from __future__ import annotations
@@ -24,7 +27,7 @@ import os
 from django.conf import settings
 from rest_framework import serializers
 
-from apps.imports.models import ImportJob
+from apps.imports.models import ImportJob, SessionReport
 from apps.imports.services.csv_parser import TIMESTAMP_COLUMNS
 from apps.sessions.models import SessionChannel
 
@@ -216,3 +219,79 @@ class ImportJobSerializer(serializers.Serializer):
     created_at = serializers.DateTimeField(read_only=True)
     started_at = serializers.DateTimeField(allow_null=True, read_only=True)
     finished_at = serializers.DateTimeField(allow_null=True, read_only=True)
+
+
+# --- Rapports de séance (feature 11 — ``POST /sessions/{id}/reports/``, ``/reports/``) ---
+
+
+class SessionReportCreateSerializer(serializers.Serializer):
+    """Corps de ``POST /sessions/{id}/reports/`` : le format du rapport demandé.
+
+    La génération est asynchrone (task Celery ``imports.generate_session_report``) ;
+    le scope ``reports:read`` sur l'athlète de la séance et l'exigence d'un run
+    ``succeeded`` (400 ``no_analysis``) sont contrôlés en vue/service.
+    """
+
+    format = serializers.ChoiceField(choices=SessionReport.Format.choices)
+
+
+class SessionReportAcceptedSerializer(serializers.Serializer):
+    """Réponse de création (201) : identifiant du rapport et statut initial.
+
+    L'état courant se consulte via ``GET /reports/{id}/`` (le traitement est
+    asynchrone, comme pour les jobs d'import).
+    """
+
+    id = serializers.UUIDField(read_only=True)
+    status = serializers.ChoiceField(choices=SessionReport.Status.choices, read_only=True)
+
+
+class SessionReportSerializer(serializers.Serializer):
+    """Détail d'un rapport de séance (``GET /reports/{id}/``).
+
+    ``download_url`` pointe sur la route de téléchargement — ``null`` tant que
+    le rapport n'est pas ``completed`` ; ``error`` l'erreur lisible si la
+    génération a échoué (``null`` sinon).
+    """
+
+    id = serializers.UUIDField(read_only=True)
+    session_id = serializers.UUIDField(read_only=True)
+    format = serializers.ChoiceField(choices=SessionReport.Format.choices, read_only=True)
+    status = serializers.ChoiceField(choices=SessionReport.Status.choices, read_only=True)
+    download_url = serializers.CharField(allow_null=True, read_only=True)
+    error = serializers.CharField(allow_null=True, read_only=True)
+    created_at = serializers.DateTimeField(read_only=True)
+    started_at = serializers.DateTimeField(allow_null=True, read_only=True)
+    finished_at = serializers.DateTimeField(allow_null=True, read_only=True)
+
+
+class SessionReportListItemSerializer(serializers.ModelSerializer):
+    """Élément de la liste paginée (``GET /reports/?athlete_id=``).
+
+    Porte l'identifiant de la séance, son début et le nom du sportif — la
+    liste sert à retrouver un rapport sans ouvrir le détail.
+    """
+
+    session_started_at = serializers.DateTimeField(
+        source="session.started_at", read_only=True, allow_null=True
+    )
+    athlete_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = SessionReport
+        fields = (
+            "id",
+            "session_id",
+            "session_started_at",
+            "athlete_name",
+            "format",
+            "status",
+            "created_at",
+        )
+
+    def get_athlete_name(self, obj) -> str | None:
+        """« Prénom Nom » du sportif (même règle que ``display_name``, feature 03)."""
+        user = obj.session.athlete.user
+        parts = [part.strip() for part in (user.first_name, user.last_name)]
+        name = " ".join(part for part in parts if part)
+        return name or None

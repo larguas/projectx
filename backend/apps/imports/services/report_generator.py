@@ -29,6 +29,11 @@ Formats (cf. doc 11 § « Rapports : contenu de génération ») :
 :func:`report_filename` fournit le nom de fichier lisible ASCII
 (``rapport-<slug>-<YYYYMMDD-HHMM>-<format>.<ext>``) — réutilisé par la vue de
 téléchargement pour ``Content-Disposition``.
+
+Les briques exportables ci-dessous servent aussi les VUES (création du
+rapport, exports CSV de séance) : :func:`reference_run` (règle du run de
+référence + code stable ``no_analysis``), :func:`csv_meta_lines` /
+:func:`result_csv_row` / :data:`METRICS_CSV_HEADER` (contenu CSV commun).
 """
 
 from __future__ import annotations
@@ -66,11 +71,14 @@ def _athlete_name(athlete) -> str | None:
     return name or None
 
 
-def _reference_run(session):
+def reference_run(session):
     """Run de référence : réussi épinglé, sinon le plus récent réussi.
 
     Lève ``ImportsServiceError(400, "no_analysis")`` si aucun run n'est
     ``succeeded`` — message lisible conservé dans ``SessionReport.error``.
+
+    Exportable : la création du rapport (vue) et les exports CSV de séance
+    partagent exactement cette règle.
     """
     from apps.analytics.models import AnalysisRun
 
@@ -111,7 +119,7 @@ def build_report_content(report) -> bytes:
             400, "session_missing", "La séance de ce rapport est introuvable."
         )
 
-    run = _reference_run(session)
+    run = reference_run(session)
     results = list(run.results.all())  # ordre du modèle : metric / canal / fenêtre
     channels = list(session.channels.select_related("muscle").all())
     generated_at = timezone.now()
@@ -204,27 +212,49 @@ def _build_json(session, run, results: list, channels: list, generated_at: datet
 # --- CSV ------------------------------------------------------------------------
 
 
+def csv_meta_lines(run, generated_at: datetime) -> list[str]:
+    """Lignes de méta ``#`` (traçabilité n°6) — version, paramètres, run, date.
+
+    Partagées par le rapport CSV et les exports CSV de séance ; écrites BRUTES
+    par l'appelant : ``params`` contient des virgules et ne doit pas être «
+    échappé » par le writer CSV.
+    """
+    return [
+        f"# algorithm_version={run.algorithm_version}",
+        f"# params={json.dumps(run.params or {}, separators=(',', ':'))}",
+        f"# run_id={run.pk}",
+        f"# generated_at={_iso_utc(generated_at)}",
+    ]
+
+
+def result_csv_row(result) -> list:
+    """Une ligne CSV d'indicateur (``metric,scope,channel_id,…,value``).
+
+    Les valeurs NULL deviennent des cellules vides ; l'échappement est confié
+    au writer CSV de l'appelant.
+    """
+    return [
+        result.metric,
+        result.scope,
+        "" if result.channel_id is None else result.channel_id,
+        "" if result.window_start is None else result.window_start,
+        "" if result.window_end is None else result.window_end,
+        "" if result.value is None else result.value,
+    ]
+
+
+#: En-tête CSV des indicateurs (rapport CSV et export ``metrics.csv``).
+METRICS_CSV_HEADER = ["metric", "scope", "channel_id", "window_start", "window_end", "value"]
+
+
 def _build_csv(run, results: list, generated_at: datetime) -> bytes:
     buffer = io.StringIO()
-    # Lignes de méta (traçabilité n°6) écrites BRUTES : ``params`` contient
-    # des virgules et ne doit pas être « échappé » par le writer CSV.
-    buffer.write(f"# algorithm_version={run.algorithm_version}\n")
-    buffer.write(f"# params={json.dumps(run.params or {}, separators=(',', ':'))}\n")
-    buffer.write(f"# run_id={run.pk}\n")
-    buffer.write(f"# generated_at={_iso_utc(generated_at)}\n")
+    for line in csv_meta_lines(run, generated_at):
+        buffer.write(line + "\n")
     writer = csv.writer(buffer)
-    writer.writerow(["metric", "scope", "channel_id", "window_start", "window_end", "value"])
+    writer.writerow(METRICS_CSV_HEADER)
     for result in results:
-        writer.writerow(
-            [
-                result.metric,
-                result.scope,
-                "" if result.channel_id is None else result.channel_id,
-                "" if result.window_start is None else result.window_start,
-                "" if result.window_end is None else result.window_end,
-                "" if result.value is None else result.value,
-            ]
-        )
+        writer.writerow(result_csv_row(result))
     return buffer.getvalue().encode("utf-8")
 
 
