@@ -5,6 +5,7 @@ import { DesignDemoPage } from '@/features/design-demo/DesignDemoPage'
 import { DevStatusPage } from '@/features/dev-status/DevStatusPage'
 import { RedirectIfAuth } from '@/features/authentication/RedirectIfAuth'
 import { RequireAuth } from '@/features/authentication/RequireAuth'
+import { RequireCoach } from '@/features/coaches/RequireCoach'
 import { AppLayout } from '@/layouts/AppLayout'
 import { AuthLayout } from '@/layouts/AuthLayout'
 import { MarketingLayout } from '@/layouts/MarketingLayout'
@@ -75,6 +76,30 @@ const MyAthletesPage = lazy(() =>
 )
 const TeamsPage = lazy(() =>
   import('@/pages/app/athletes/TeamsPage').then((m) => ({ default: m.TeamsPage })),
+)
+// Espace coach (F16) : coque + sections en différé, derrière la garde de rôle.
+const CoachLayoutPage = lazy(() =>
+  import('@/features/coach-space/CoachLayout').then((m) => ({ default: m.CoachLayout })),
+)
+const CoachDashboardPage = lazy(() =>
+  import('@/pages/app/coach/CoachDashboardPage').then((m) => ({ default: m.CoachDashboardPage })),
+)
+const CoachAthleteDetailPage = lazy(() =>
+  import('@/pages/app/coach/CoachAthleteDetailPage').then((m) => ({
+    default: m.CoachAthleteDetailPage,
+  })),
+)
+const CoachComparisonPage = lazy(() =>
+  import('@/pages/app/coach/CoachComparisonPage').then((m) => ({ default: m.CoachComparisonPage })),
+)
+const CoachTeamsPage = lazy(() =>
+  import('@/pages/app/coach/CoachTeamsPage').then((m) => ({ default: m.CoachTeamsPage })),
+)
+const PcModuleGuidePage = lazy(() =>
+  import('@/pages/app/coach/PcModuleGuidePage').then((m) => ({ default: m.PcModuleGuidePage })),
+)
+const ReportsPage = lazy(() =>
+  import('@/pages/app/ReportsPage').then((m) => ({ default: m.ReportsPage })),
 )
 const ActivationPage = lazy(() =>
   import('@/pages/activate/ActivationPage').then((m) => ({ default: m.ActivationPage })),
@@ -193,6 +218,24 @@ const appRoutes: RouteObject[] = [
       { path: 'sessions/:id', element: <SessionsDetailPage /> },
       // Comparaison, progression et équilibre G/D (F14).
       { path: 'comparisons', element: <ComparisonsPage /> },
+      // Espace coach (F16) : garde de rôle + coque partagée + sections en différé.
+      {
+        path: 'coach',
+        element: (
+          <RequireCoach>
+            <CoachLayoutPage />
+          </RequireCoach>
+        ),
+        children: [
+          { index: true, element: <CoachDashboardPage /> },
+          { path: 'athletes/:athleteId', element: <CoachAthleteDetailPage /> },
+          { path: 'compare', element: <CoachComparisonPage /> },
+          { path: 'teams', element: <CoachTeamsPage /> },
+          { path: 'module', element: <PcModuleGuidePage /> },
+        ],
+      },
+      // Raccourcis de rapports (F16) ; la génération automatique arrive avec F17.
+      { path: 'reports', element: <ReportsPage /> },
       // Paramètres du compte (F06) : coque partagée + sections en différé.
       {
         path: 'settings',
