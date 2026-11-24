@@ -79,9 +79,7 @@ class TestGrantList:
     def test_pending_team_member_does_not_see_team_grants(self, client):
         member = verified_user()
         team = TeamFactory()
-        TeamMembershipFactory(
-            team=team, user=member, status=TeamMembership.Status.PENDING
-        )
+        TeamMembershipFactory(team=team, user=member, status=TeamMembership.Status.PENDING)
         athlete = AthleteProfileFactory()
         TeamAccessGrantFactory(athlete=athlete, grantee_team=team)
         response = client.get("/api/v1/access-grants/", **auth_headers(member))
