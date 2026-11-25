@@ -10,6 +10,8 @@ rattaché si plus AUCUNE autre séance ne le référence (sinon il reste figé) 
 traçage ``session.deleted`` pour TOUS les acteurs.
 """
 
+from datetime import UTC, datetime
+
 from apps.accounts.tests.factories import UserFactory
 from apps.accounts.tests.helpers import auth_headers
 from apps.analytics.models import AnalysisRun
@@ -17,6 +19,7 @@ from apps.athletes.tests.factories import AthleteProfileFactory
 from apps.audit.models import AuditEvent
 from apps.coaches.tests.factories import CoachProfileFactory
 from apps.devices.tests.factories import DeviceFactory
+from apps.measurements.models import DataBlock, IngestionStats, RawFile, RawSegment
 from apps.sessions.models import Session, SessionAnnotation, SessionChannel, SessionDevice
 from apps.sessions.tests.factories import SessionAnnotationFactory, make_session
 from apps.setups.tests.factories import SensorSetupFactory, mark_used
@@ -231,3 +234,72 @@ class TestSessionDeleteUnfreezesSetup:
         session = make_session(athlete=profile)  # ``setup`` vide
         response = client.delete(_url(session), **auth_headers(owner))
         assert response.status_code == 204
+
+
+class TestSessionDeleteWithRawData:
+    """Suppression d'une séance portant des lignes de données brutes (feature 07).
+
+    Le CASCADE de ``Session`` ne sait pas les supprimer (``DataBlock.segment``
+    est en PROTECT) : le service doit les supprimer manuellement, dans l'ordre
+    des dépendances, pour délivrer un 204 propre.
+    """
+
+    def test_owner_delete_removes_raw_data_rows(self, client):
+        owner = UserFactory()
+        profile = AthleteProfileFactory(user=owner)
+        device = DeviceFactory(owner=owner)
+        session = make_session(athlete=profile, channels=[(device, 1)])
+        moment = datetime(2026, 11, 9, 10, 0, 0, tzinfo=UTC)
+
+        segment = RawSegment.objects.create(
+            session=session,
+            device=device,
+            data_type="emg_raw",
+            index=0,
+            storage_path="test.seg",
+        )
+        block = DataBlock.objects.create(
+            session=session,
+            device=device,
+            sequence_number=0,
+            data_type="emg_raw",
+            sample_rate=500.0,
+            acquired_at=moment,
+            client_sent_at=moment,
+            received_at=moment,
+            n_samples=16,
+            channel_ids=["ch_01"],
+            checksum="test",
+            segment=segment,
+            offset=0,
+            length=100,
+        )
+        raw_file = RawFile.objects.create(
+            session=session,
+            device=device,
+            data_type="emg_raw",
+            storage_path="test.npz",
+            size_bytes=100,
+            checksum="abc",
+            n_samples=16,
+            sample_rate=500.0,
+            format="npz",
+            finalized_at=moment,
+        )
+        stats = IngestionStats.objects.create(
+            session=session,
+            device=device,
+            data_type="emg_raw",
+            blocks_received=1,
+            last_sequence=0,
+            last_received_at=moment,
+        )
+
+        response = client.delete(_url(session), **auth_headers(owner))
+
+        assert response.status_code == 204
+        assert not Session.objects.filter(pk=session.pk).exists()
+        assert not DataBlock.objects.filter(pk=block.pk).exists()
+        assert not RawSegment.objects.filter(pk=segment.pk).exists()
+        assert not RawFile.objects.filter(pk=raw_file.pk).exists()
+        assert not IngestionStats.objects.filter(pk=stats.pk).exists()

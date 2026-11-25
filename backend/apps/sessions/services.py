@@ -526,15 +526,20 @@ def delete_session(user, session_pk: str) -> None:
     - nettoyage des signaux bruts (segments + fichiers consolidés) via
       ``RawStore.delete`` AVANT la suppression DB : un échec disque propage et
       annule toute l'opération ;
-    - ``session.delete()`` : CASCADE sur canaux / appareils / annotations,
-      segments / blocs / fichiers bruts / stats d'ingestion (SET_NULL sur
-      ``Calibration.source_session``) ;
+    - suppression MANUELLE des lignes de données brutes, DANS L'ORDRE de
+      dépendance (``DataBlock`` → ``RawSegment`` → ``RawFile`` →
+      ``IngestionStats``), AVANT ``session.delete()`` : ``DataBlock.segment``
+      est en PROTECT, et le CASCADE de la séance lèverait ``ProtectedError``
+      (500) au lieu d'un 204 ;
+    - ``session.delete()`` : CASCADE sur canaux / appareils / annotations
+      (SET_NULL sur ``Calibration.source_session``) ;
     - DÉFIGE du setup rattaché si AUCUNE autre séance ne le référence : mise à
       jour EN BASE ciblée (jamais de ``save()`` — un setup figé refuse d'être
       sauvegardé au niveau modèle, cf. doc 05b). Le setup reste figé tant qu'une
       autre séance l'utilise.
     """
     from apps.analytics.models import AnalysisRun
+    from apps.measurements.models import DataBlock, IngestionStats, RawFile, RawSegment
     from apps.sessions.models import Session
     from apps.setups.models import SensorSetup
     from core.storage import get_raw_store
@@ -552,6 +557,13 @@ def delete_session(user, session_pk: str) -> None:
             )
         setup_pk = locked.setup_id
         get_raw_store().delete(str(locked.pk))
+        # Lignes de données brutes (feature 07), supprimées MANUELLEMENT dans
+        # l'ordre des dépendances (``DataBlock.segment`` est en PROTECT — le
+        # CASCADE de ``session.delete()`` lèverait ``ProtectedError``).
+        DataBlock.objects.filter(session=locked).delete()
+        RawSegment.objects.filter(session=locked).delete()
+        RawFile.objects.filter(session=locked).delete()
+        IngestionStats.objects.filter(session=locked).delete()
         locked.delete()
         if (
             setup_pk is not None
