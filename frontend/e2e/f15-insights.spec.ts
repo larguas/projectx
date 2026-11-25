@@ -119,6 +119,15 @@ async function gotoInsights(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 30_000 })
 }
 
+/**
+ * Les h3 des cartes d'insights vivent dans le panneau d'onglet actif : la carte
+ * « Rapports & exports » hors onglets (F17) porte aussi des h3, une recherche
+ * page entière les compterait.
+ */
+function insightCardHeadings(page: Page) {
+  return page.getByRole('tabpanel').getByRole('heading', { level: 3 })
+}
+
 test.describe('F15 : insights + assistant (vrai backend)', () => {
   test.describe.configure({ mode: 'serial' })
 
@@ -189,7 +198,7 @@ test.describe('F15 : insights + assistant (vrai backend)', () => {
     await expect(page.getByText(/Version de l’algorithme/)).toBeVisible()
 
     // Ordre fixe : muscle → movement → fatigue → balance → progress.
-    const cardHeadings = page.getByRole('heading', { level: 3 })
+    const cardHeadings = insightCardHeadings(page)
     await expect(cardHeadings).toHaveCount(5)
     expect(await cardHeadings.allTextContents()).toEqual([
       'Activité musculaire',
@@ -218,7 +227,7 @@ test.describe('F15 : insights + assistant (vrai backend)', () => {
   test('assistant : suggestion → réponse structurée avec sources des données', async ({ page }) => {
     await seedSession(page, DEMO_USER)
     await gotoInsights(page)
-    await expect(page.getByRole('heading', { level: 3 }).first()).toBeVisible({ timeout: 30_000 })
+    await expect(insightCardHeadings(page).first()).toBeVisible({ timeout: 30_000 })
 
     // Première suggestion (muscle_load), contexte « Cette séance » par défaut.
     await page.getByRole('button', { name: 'Quels muscles ont été les plus sollicités ?' }).click()
@@ -239,7 +248,7 @@ test.describe('F15 : insights + assistant (vrai backend)', () => {
   test('assistant : refus médical → message dédié, jamais d’erreur technique', async ({ page }) => {
     await seedSession(page, DEMO_USER)
     await gotoInsights(page)
-    await expect(page.getByRole('heading', { level: 3 }).first()).toBeVisible({ timeout: 30_000 })
+    await expect(insightCardHeadings(page).first()).toBeVisible({ timeout: 30_000 })
 
     // Mot-clé médical (« blessure ») : refus testé AVANT la classification (F12).
     const input = page.getByLabel('Posez une question sur votre entraînement…')
@@ -265,7 +274,7 @@ test.describe('F15 : insights + assistant (vrai backend)', () => {
   }
 
   const cardsReady = (page: Page) =>
-    expect(page.getByRole('heading', { level: 3 }).first()).toBeVisible({ timeout: 30_000 })
+    expect(insightCardHeadings(page).first()).toBeVisible({ timeout: 30_000 })
 
   const CAPTURE_STATES: CaptureState[] = [
     { id: 'insights-cards', ready: cardsReady },
