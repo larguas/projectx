@@ -38,12 +38,27 @@ class OptionalBooleanQueryField(serializers.BooleanField):
 
 
 class SessionsAthleteReferenceSerializer(serializers.ModelSerializer):
-    """Référence compacte d'un profil sportif (``id`` + ``sport``)."""
+    """Référence compacte d'un profil sportif (``id`` + ``sport`` + ``display_name``).
+
+    ``display_name`` — « Prénom Nom » dérivé du compte utilisateur — est visible
+    par tous ceux qui voient la référence : donnée moins sensible que l'email,
+    elle permet au frontend de désigner les profils partagés (sélecteur
+    d'athlète actif) sans repli sur le sport ou l'ID tronqué. ``None`` si le
+    compte n'a ni prénom ni nom.
+    """
+
+    display_name = serializers.SerializerMethodField()
 
     class Meta:
         model = AthleteProfile
-        fields = ("id", "sport")
+        fields = ("id", "sport", "display_name")
         read_only_fields = fields
+
+    def get_display_name(self, obj) -> str | None:
+        """« Prénom Nom » du propriétaire (strip, une espace) ; ``None`` si vide."""
+        parts = [part.strip() for part in (obj.user.first_name, obj.user.last_name)]
+        name = " ".join(part for part in parts if part)
+        return name or None
 
 
 class SessionsSetupReferenceSerializer(serializers.ModelSerializer):

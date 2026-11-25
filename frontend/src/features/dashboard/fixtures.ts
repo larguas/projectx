@@ -40,7 +40,7 @@ export function sessionRow(overrides: Partial<SessionListRow> = {}): SessionList
   const startedAt = daysAgo(2)
   return {
     id: SESSION_A_ID,
-    athlete: { id: OWN_ATHLETE_ID, sport: 'Rugby' },
+    athlete: { id: OWN_ATHLETE_ID, sport: 'Rugby', display_name: null },
     session_type: 'training',
     setup: null,
     setup_declared: false,
@@ -71,7 +71,7 @@ export function sessionRow(overrides: Partial<SessionListRow> = {}): SessionList
  */
 export function athleteSummary(overrides: Partial<AthleteSummary> = {}): AthleteSummary {
   return {
-    athlete: { id: OWN_ATHLETE_ID, sport: 'Rugby' },
+    athlete: { id: OWN_ATHLETE_ID, sport: 'Rugby', display_name: null },
     sessions: {
       count_7d: 0,
       count_30d: 0,

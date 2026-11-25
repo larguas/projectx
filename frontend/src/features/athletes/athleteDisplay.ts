@@ -1,8 +1,8 @@
 /**
  * Vue structurelle d'un athlète suffisante pour le libellé d'affichage : accepte
  * aussi bien un `AthleteProfile` complet (le backend renseigne désormais
- * `display_name`) qu'une référence compacte `{ id, sport }` sans nom (ex.
- * `SessionsAthleteReference` dans les listes de séances).
+ * `display_name`) qu'une référence compacte `{ id, sport, display_name }`
+ * (ex. `SessionsAthleteReference` dans les listes de séances).
  */
 export interface AthleteDisplaySource {
   readonly id: string

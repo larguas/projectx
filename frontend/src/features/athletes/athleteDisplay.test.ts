@@ -5,7 +5,7 @@ import type { components } from '@/api/schema'
 import type { AthleteProfile } from './athleteApi'
 import { athleteDisplayName } from './athleteDisplay'
 
-/** Référence compacte renvoyée dans les listes de séances (pas de `display_name`). */
+/** Référence compacte renvoyée dans les listes de séances. */
 type SessionsAthleteReference = components['schemas']['SessionsAthleteReference']
 
 const ID = '11111111-2222-4333-8444-555555555555'
@@ -50,11 +50,19 @@ describe('athleteDisplayName (F07)', () => {
     )
   })
 
-  it('accepte une référence compacte { id, sport } (sans display_name)', () => {
-    const ref: SessionsAthleteReference = { id: ID, sport: 'cyclisme' }
-    expect(athleteDisplayName(ref)).toBe('cyclisme')
+  it('accepte une référence compacte { id, sport, display_name }', () => {
+    const ref: SessionsAthleteReference = {
+      id: ID,
+      sport: 'cyclisme',
+      display_name: 'Marie Dupont',
+    }
+    expect(athleteDisplayName(ref)).toBe('Marie Dupont')
 
-    const emptySport: SessionsAthleteReference = { id: ID, sport: '' }
+    const emptySport: SessionsAthleteReference = { id: ID, sport: '', display_name: null }
     expect(athleteDisplayName(emptySport)).toBe(`#${ID.slice(0, 8)}`)
+
+    // Référence sans nom (le backend peut la renvoyer sans display_name).
+    const bare: SessionsAthleteReference = { id: ID, sport: 'cyclisme', display_name: null }
+    expect(athleteDisplayName(bare)).toBe('cyclisme')
   })
 })

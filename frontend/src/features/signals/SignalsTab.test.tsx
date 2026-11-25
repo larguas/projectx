@@ -74,7 +74,7 @@ const emgOnlyPayload = {
 function makeSession(overrides: Partial<SessionDetail> = {}): SessionDetail {
   return {
     id: SESSION_ID,
-    athlete: { id: ATHLETE_ID, sport: 'Rugby' },
+    athlete: { id: ATHLETE_ID, sport: 'Rugby', display_name: null },
     session_type: 'training',
     setup: null,
     setup_declared: false,

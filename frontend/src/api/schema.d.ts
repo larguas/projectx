@@ -4620,12 +4620,22 @@ export interface components {
          * @enum {string}
          */
         SessionTypeEnum: "training" | "calibration" | "test";
-        /** @description Référence compacte d'un profil sportif (``id`` + ``sport``). */
+        /**
+         * @description Référence compacte d'un profil sportif (``id`` + ``sport`` + ``display_name``).
+         *
+         *     ``display_name`` — « Prénom Nom » dérivé du compte utilisateur — est visible
+         *     par tous ceux qui voient la référence : donnée moins sensible que l'email,
+         *     elle permet au frontend de désigner les profils partagés (sélecteur
+         *     d'athlète actif) sans repli sur le sport ou l'ID tronqué. ``None`` si le
+         *     compte n'a ni prénom ni nom.
+         */
         SessionsAthleteReference: {
             /** Format: uuid */
             readonly id: string;
             /** Sport principal */
             readonly sport: string;
+            /** @description « Prénom Nom » du propriétaire (strip, une espace) ; ``None`` si vide. */
+            readonly display_name: string | null;
         };
         /** @description Référence compacte d'un modèle de capteur (``id``, ``manufacturer``, ``name``). */
         SessionsDeviceModelReference: {

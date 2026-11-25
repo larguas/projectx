@@ -13473,7 +13473,14 @@ components:
         * `test` - Test
     SessionsAthleteReference:
       type: object
-      description: Référence compacte d'un profil sportif (``id`` + ``sport``).
+      description: |-
+        Référence compacte d'un profil sportif (``id`` + ``sport`` + ``display_name``).
+
+        ``display_name`` — « Prénom Nom » dérivé du compte utilisateur — est visible
+        par tous ceux qui voient la référence : donnée moins sensible que l'email,
+        elle permet au frontend de désigner les profils partagés (sélecteur
+        d'athlète actif) sans repli sur le sport ou l'ID tronqué. ``None`` si le
+        compte n'a ni prénom ni nom.
       properties:
         id:
           type: string
@@ -13483,7 +13490,14 @@ components:
           type: string
           readOnly: true
           title: Sport principal
+        display_name:
+          type: string
+          nullable: true
+          description: « Prénom Nom » du propriétaire (strip, une espace) ; ``None``
+            si vide.
+          readOnly: true
       required:
+      - display_name
       - id
       - sport
     SessionsDeviceModelReference:

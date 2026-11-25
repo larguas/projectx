@@ -104,7 +104,11 @@ class TestSummaryAccess:
         response = client.get(_summary_url(profile), **auth_headers(owner))
         assert response.status_code == 200
         body = response.json()
-        assert body["athlete"] == {"id": str(profile.pk), "sport": "Tennis"}
+        assert body["athlete"] == {
+            "id": str(profile.pk),
+            "sport": "Tennis",
+            "display_name": "Test User",
+        }
         # lecture du propriétaire : pas d'événement d'audit
         assert not AuditEvent.objects.filter(action="athlete.viewed").exists()
 
@@ -144,7 +148,11 @@ class TestSummaryEmptyProfile:
         body = {k: v for k, v in response.json().items() if k != "server_time"}
         today = timezone.now().astimezone(UTC).date()
         assert body == {
-            "athlete": {"id": str(profile.pk), "sport": "Tennis"},
+            "athlete": {
+                "id": str(profile.pk),
+                "sport": "Tennis",
+                "display_name": "Test User",
+            },
             "sessions": {
                 "count_7d": 0,
                 "count_30d": 0,
@@ -185,6 +193,28 @@ class TestSummaryEmptyProfile:
                 "caveats": [],
             },
         }
+
+
+class TestSummaryAthleteReference:
+    """Référence compacte ``athlete`` : ``display_name`` dérivé du compte."""
+
+    def test_display_name_from_user_full_name(self, client):
+        owner = UserFactory(first_name="  Camille ", last_name="Durand")
+        profile = AthleteProfileFactory(user=owner)
+        response = client.get(_summary_url(profile), **auth_headers(owner))
+        assert response.status_code == 200
+        assert response.json()["athlete"] == {
+            "id": str(profile.pk),
+            "sport": "Tennis",
+            "display_name": "Camille Durand",
+        }
+
+    def test_display_name_none_when_names_empty(self, client):
+        owner = UserFactory(first_name="", last_name="")
+        profile = AthleteProfileFactory(user=owner)
+        response = client.get(_summary_url(profile), **auth_headers(owner))
+        assert response.status_code == 200
+        assert response.json()["athlete"]["display_name"] is None
 
 
 class TestSummaryStats:
