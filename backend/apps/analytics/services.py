@@ -729,6 +729,58 @@ def unpin_run(user, session_pk: str, run_pk: str) -> AnalysisRun:
     return run
 
 
+def delete_run(user, run_pk: str) -> None:
+    """Supprime un run d'analyse et ses fichiers traités (``DELETE /analytics/{id}/``).
+
+    Ordre des opérations (même sémantique storage-first que la suppression de
+    séance) :
+
+    - chargement du run (``session`` et ``session.athlete`` préchargés) —
+      absent → ``not_found`` ;
+    - droit d'écriture du demandeur sur le sportif (scope ``sessions:write`` —
+      ``forbidden``, 403) : la suppression de la séance exige déjà ce scope, la
+      suppression d'un run suit la même règle pour permettre sa suppression ;
+    - nettoyage des fichiers traités AVANT la suppression DB : un fichier absent
+      est toléré (``FileNotFoundError``), tout autre échec OS propage et annule
+      toute l'opération (dans la même transaction) ; le répertoire du run
+      (``processed/{session_id}/{run_pk}``) est retiré au mieux si vidé —
+      non vide ou absent : ignoré (le répertoire de séance reste pour la future
+      suppression de la séance) ;
+    - suppression du run dans la même transaction : cascade sur
+      ``AnalyticsResult`` et ``ProcessedFile`` ; le drapeau ``is_pinned`` n'a
+      aucun effet.
+    """
+    from core import access, scopes
+
+    with transaction.atomic():
+        run = AnalysisRun.objects.select_related("session__athlete").filter(pk=run_pk).first()
+        if run is None:
+            raise AnalyticsServiceError("not_found", "Ressource introuvable.")
+        if not access.can_access_athlete(user, run.session.athlete, scopes.SESSIONS_WRITE.name):
+            raise AnalyticsServiceError(
+                "forbidden",
+                "Vous n'avez pas le droit de supprimer les runs d'analyse de ce sportif.",
+            )
+        store = get_raw_store()
+        for processed in run.processed_files.all():
+            try:
+                (store.root / processed.storage_path).unlink()
+            except FileNotFoundError:
+                logger.warning(
+                    "analytics.run_delete_missing_file",
+                    run_id=str(run.pk),
+                    path=processed.storage_path,
+                )
+        run_dir = store.root / f"processed/{run.session_id}/{run.pk}"
+        try:
+            run_dir.rmdir()
+        except OSError:
+            # Non vide ou absent : au mieux, jamais bloquant — le répertoire de
+            # séance reste pour la suppression future de la séance.
+            logger.warning("analytics.run_delete_dir_not_removed", run_dir=str(run_dir))
+        run.delete()
+
+
 def _dispatch_run(run: AnalysisRun) -> None:
     """Expédie ``run_analysis`` pour un run (best-effort observé)."""
     import structlog

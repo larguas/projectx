@@ -23,6 +23,9 @@ ML, assistant IA (feature 12), rapports (feature 11).
 - `DELETE /api/v1/sessions/{id}/analytics/runs/{run_id}/pin/` : lever l'épingle (idempotent).
 - `GET /api/v1/sessions/{id}/signals/` : séries filtrées/enveloppe décimées pour la visualisation (`?channel=&start=&end=&max_points=`).
 - Compatibilité avec la route du spec : `GET /api/v1/analytics/{id}/` → un `AnalysisRun`.
+- `DELETE /api/v1/analytics/{id}/` → suppression d'un run (cascade résultats et
+  fichiers traités ; traçage `analysis_run.deleted`) — permet la suppression
+  d'une séance analysée en deux temps (runs d'abord, puis la séance).
 
 ## Tâches
 - [x] App `analytics` (et adaptateur `signal_processing` côté Django : lecture RawFile → `Signal`, appel `engine.pipeline`).

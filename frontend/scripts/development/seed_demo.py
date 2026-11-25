@@ -555,10 +555,11 @@ def _purge_demo_sessions(athlete_id: str, notes: str) -> int:
     """Supprime l'ancien lot de séances démo (reconnu à sa note) ; renvoie le nombre.
 
     Les séances simulées sont analysées : la route ``DELETE /sessions/{id}/``
-    les refuse en 409 (``has_analysis_runs`` — aucun endpoint ne supprime un run
-    d'analyse). Le nettoyage passe donc par ``manage.py shell`` (dev uniquement,
-    comme la vérification des e-mails), avec la même sémantique que la
-    suppression API : runs d'analyse d'abord (leurs résultats suivent en
+    les refuse en 409 (``has_analysis_runs``) — la suppression API passe par un
+    second temps : ``DELETE /api/v1/analytics/{run_id}/`` sur chaque run, puis
+    celle de la séance. Le nettoyage passe toutefois par ``manage.py shell``
+    (dev uniquement, comme la vérification des e-mails), avec la même sémantique
+    que la suppression API : runs d'analyse d'abord (leurs résultats suivent en
     CASCADE), signaux bruts du store, métadonnées de mesure (blocs puis
     segments, car ``DataBlock.segment`` est PROTECT), séances en cascade,
     puis défige du placement si plus AUCUNE séance ne le référence.

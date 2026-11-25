@@ -138,14 +138,25 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * @description Un run par son identifiant (``GET /api/v1/analytics/{id}/``, route du spec).
+         * @description Un run par son identifiant (``GET`` / ``DELETE /api/v1/analytics/{id}/``).
          *
-         *     La séance du run doit être lisible au scope ``analytics:read`` — sinon 404.
+         *     ``GET`` : la séance du run doit être lisible au scope ``analytics:read`` —
+         *     sinon 404. ``DELETE`` : idem (404), puis écriture requise (scope
+         *     ``sessions:write`` — sinon 403), suppression du run (cascade résultats et
+         *     fichiers traités) et traçage ``analysis_run.deleted`` pour tous les acteurs.
          */
         get: operations["analytics_run_detail"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * @description Un run par son identifiant (``GET`` / ``DELETE /api/v1/analytics/{id}/``).
+         *
+         *     ``GET`` : la séance du run doit être lisible au scope ``analytics:read`` —
+         *     sinon 404. ``DELETE`` : idem (404), puis écriture requise (scope
+         *     ``sessions:write`` — sinon 403), suppression du run (cascade résultats et
+         *     fichiers traités) et traçage ``analysis_run.deleted`` pour tous les acteurs.
+         */
+        delete: operations["analytics_run_destroy"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5568,6 +5579,80 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AnalysisRun"];
                 };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    analytics_run_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Erreur de validation. */
             400: {

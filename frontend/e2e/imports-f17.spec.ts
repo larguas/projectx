@@ -82,10 +82,9 @@ test.afterEach(async ({ page }) => {
 // --- Nettoyage best-effort (G3/3) -------------------------------------------------
 // Les séances créées par les imports de ce fichier sont terminées, et la chaîne
 // complete_session → finalisation → analyse crée automatiquement un run d'analyse.
-// L'API refuse de supprimer une telle séance (409 `has_analysis_runs`) et il n'existe
-// pas d'endpoint pour supprimer un run — limitation backend signalée au compte rendu
-// (« À corriger côté backend »). On tente quand même la suppression, pour que le
-// nettoyage devienne effectif dès que le backend l'autorisera ; les erreurs 4xx sont
+// L'API refuse (409 `has_analysis_runs`) de supprimer une séance tant qu'elle porte
+// un run : les runs sont donc d'abord supprimés individuellement
+// (`DELETE /api/v1/analytics/{run_id}/`), puis la séance. Les erreurs 4xx sont
 // tolérées : le nettoyage best-effort ne doit jamais faire échouer le run E2E.
 const RUN_START_MS = Date.now()
 
@@ -118,13 +117,36 @@ test.afterAll(async () => {
   const cutoff = RUN_START_MS - 60_000
   for (const session of body.results) {
     if (session.source !== 'import' || Date.parse(session.created_at) < cutoff) continue
+
+    // 1. Supprimer les runs d'analyse rattachés (la séance ne se supprime pas
+    //    tant qu'elle en porte un).
+    try {
+      const runs = await fetch(`${API}/api/v1/sessions/${session.id}/analytics/runs/`, {
+        headers,
+      })
+      if (runs.ok) {
+        const runList = (await runs.json()) as Array<{ id: string }>
+        for (const run of runList) {
+          const delRun = await fetch(`${API}/api/v1/analytics/${run.id}/`, {
+            method: 'DELETE',
+            headers,
+          })
+          if (!delRun.ok) {
+            console.warn(`F17 nettoyage : DELETE run ${run.id} → HTTP ${delRun.status}`)
+          }
+        }
+      }
+    } catch {
+      // Nettoyage best-effort : une erreur de liste de runs ne doit pas
+      // empêcher la tentative de suppression de la séance.
+    }
+
+    // 2. Supprimer la séance (signaux bruts + répertoire compris).
     const deleted = await fetch(`${API}/api/v1/sessions/${session.id}/`, {
       method: 'DELETE',
       headers,
     })
     if (!deleted.ok) {
-      // 409 `has_analysis_runs` attendu tant que le backend ne permet pas la
-      // suppression (voir ci-dessus) : journalisé, non bloquant.
       console.warn(`F17 nettoyage : DELETE ${session.id} → HTTP ${deleted.status}`)
     }
   }

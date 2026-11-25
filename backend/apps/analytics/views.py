@@ -35,6 +35,7 @@ _ERROR_STATUS = {
     "invalid_params": status.HTTP_400_BAD_REQUEST,
     "invalid_criteria": status.HTTP_400_BAD_REQUEST,
     "invalid_context": status.HTTP_400_BAD_REQUEST,
+    "forbidden": status.HTTP_403_FORBIDDEN,
 }
 
 
@@ -453,15 +454,18 @@ class SessionInsightsView(generics.GenericAPIView):
 
 
 class AnalysisRunDetailView(generics.GenericAPIView):
-    """Un run par son identifiant (``GET /api/v1/analytics/{id}/``, route du spec).
+    """Un run par son identifiant (``GET`` / ``DELETE /api/v1/analytics/{id}/``).
 
-    La séance du run doit être lisible au scope ``analytics:read`` — sinon 404.
+    ``GET`` : la séance du run doit être lisible au scope ``analytics:read`` —
+    sinon 404. ``DELETE`` : idem (404), puis écriture requise (scope
+    ``sessions:write`` — sinon 403), suppression du run (cascade résultats et
+    fichiers traités) et traçage ``analysis_run.deleted`` pour tous les acteurs.
     """
 
     permission_classes = [permissions.IsAuthenticated]
     queryset = AnalysisRun.objects.none()  # pour drf-spectacular (inférence modèle)
     serializer_class = serializers.AnalysisRunSerializer
-    http_method_names = ["get"]
+    http_method_names = ["get", "delete"]
 
     @extend_schema(
         operation_id="analytics_run_detail",
@@ -491,6 +495,54 @@ class AnalysisRunDetailView(generics.GenericAPIView):
                 request=request,
             )
         return Response(self.get_serializer(run).data)
+
+    @extend_schema(
+        operation_id="analytics_run_destroy",
+        request=None,  # pas de corps : l'action est portée par l'URL
+        responses={status.HTTP_204_NO_CONTENT: None},
+    )
+    def destroy(self, request, *args, **kwargs):
+        from apps.audit.services import record_event
+        from core.access import can_access_athlete
+        from core.scopes import ANALYTICS_READ, SESSIONS_WRITE
+
+        run = (
+            AnalysisRun.objects.select_related("session__athlete")
+            .filter(pk=self.kwargs["pk"])
+            .first()
+        )
+        if run is None:
+            raise exceptions.NotFound("Ressource introuvable.")
+        athlete = run.session.athlete
+        # Même règle de visibilité que le GET : la séance doit être lisible
+        # au scope ``analytics:read`` — sinon 404 (existence non révélée).
+        if not can_access_athlete(request.user, athlete, ANALYTICS_READ.name):
+            raise exceptions.NotFound("Ressource introuvable.")
+        if not can_access_athlete(request.user, athlete, SESSIONS_WRITE.name):
+            return _service_error(
+                services.AnalyticsServiceError(
+                    "forbidden",
+                    "Vous n'avez pas le droit de supprimer les runs d'analyse de ce sportif.",
+                )
+            )
+        try:
+            services.delete_run(request.user, self.kwargs["pk"])
+        except services.AnalyticsServiceError as exc:
+            return _service_error(exc)
+        # Traçage de la suppression pour TOUS les acteurs (mutation sensible).
+        record_event(
+            request.user,
+            "analysis_run.deleted",
+            run,
+            athlete=athlete,
+            request=request,
+        )
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    # DRF dispatche la vue via l'attribut ``delete`` (``GenericAPIView`` ne
+    # dispatch pas ``destroy``) : alias vers la méthode métier ``destroy`` —
+    # même motif que ``RetrieveUpdateDestroyAPIView`` (``delete`` → ``destroy``).
+    delete = destroy
 
 
 class AdminReprocessCreateView(generics.GenericAPIView):

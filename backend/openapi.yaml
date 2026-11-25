@@ -501,9 +501,12 @@ paths:
     get:
       operationId: analytics_run_detail
       description: |-
-        Un run par son identifiant (``GET /api/v1/analytics/{id}/``, route du spec).
+        Un run par son identifiant (``GET`` / ``DELETE /api/v1/analytics/{id}/``).
 
-        La séance du run doit être lisible au scope ``analytics:read`` — sinon 404.
+        ``GET`` : la séance du run doit être lisible au scope ``analytics:read`` —
+        sinon 404. ``DELETE`` : idem (404), puis écriture requise (scope
+        ``sessions:write`` — sinon 403), suppression du run (cascade résultats et
+        fichiers traités) et traçage ``analysis_run.deleted`` pour tous les acteurs.
       parameters:
       - in: path
         name: id
@@ -522,6 +525,65 @@ paths:
               schema:
                 $ref: '#/components/schemas/AnalysisRun'
           description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      operationId: analytics_run_destroy
+      description: |-
+        Un run par son identifiant (``GET`` / ``DELETE /api/v1/analytics/{id}/``).
+
+        ``GET`` : la séance du run doit être lisible au scope ``analytics:read`` —
+        sinon 404. ``DELETE`` : idem (404), puis écriture requise (scope
+        ``sessions:write`` — sinon 403), suppression du run (cascade résultats et
+        fichiers traités) et traçage ``analysis_run.deleted`` pour tous les acteurs.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - analytics
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
         '400':
           description: Erreur de validation.
           content:
