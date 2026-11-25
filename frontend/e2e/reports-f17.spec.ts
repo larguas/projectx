@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 // F17 (G2/3) : rapports et exports — parcours complet contre le VRAI backend
@@ -16,38 +17,47 @@ const VIEWPORTS = [
   { name: 'mobile', width: 390, height: 844 },
 ] as const
 
-// Compte de démonstration (make demo-data), e-mail vérifié.
+// Comptes de démonstration (make demo-data), e-mails vérifiés.
 const DEMO_ATHLETE = { email: 'athlete@demo.local', password: 'Demo-Sportif-2026' }
+// Second sportif du démo (F16) : aucun accès aux données d'`athlete@demo.local`.
+const DEMO_ATHLETE2 = { email: 'athlete2@demo.local', password: 'Demo-Sportif2-2026' }
+
+type DemoAccount = { email: string; password: string }
 
 interface Tokens {
   access: string
   refresh: string
 }
 
-// Le login est throttlé (10/min/IP) : une seule paire de jetons par run de fichier.
-// Le refresh est récolté après chaque test (rotation + blacklist côté backend) ;
-// l'access ne tourne pas et suffit pour les appels d'API de découverte.
-let cachedTokens: Tokens | null = null
+// Le login est throttlé (10/min/IP) : une seule paire de jetons par compte et
+// par run de fichier. Le refresh est récolté après chaque test (rotation +
+// blacklist côté backend) ; l'access ne tourne pas et suffit pour les appels
+// d'API de découverte.
+const tokensByAccount = new Map<string, Tokens>()
+/** Compte seedé dans le test en cours : la récolte du refresh va au bon cache. */
+let seededEmail: string | null = null
 
-async function login(): Promise<Tokens> {
-  if (cachedTokens) return cachedTokens
+async function login(account: DemoAccount = DEMO_ATHLETE): Promise<Tokens> {
+  const cached = tokensByAccount.get(account.email)
+  if (cached) return cached
   const deadline = Date.now() + 120_000
   for (;;) {
     const response = await fetch(`${API}/api/v1/auth/login/`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(DEMO_ATHLETE),
+      body: JSON.stringify(account),
     })
     if (response.ok) {
-      cachedTokens = (await response.json()) as Tokens
-      return cachedTokens
+      const tokens = (await response.json()) as Tokens
+      tokensByAccount.set(account.email, tokens)
+      return tokens
     }
     // 429 : le budget a été consommé par un run précédent, on attend et réessaie.
     if (response.status === 429 && Date.now() < deadline) {
       await new Promise((resolve) => setTimeout(resolve, 5_000))
       continue
     }
-    throw new Error(`login : ${DEMO_ATHLETE.email} HTTP ${response.status}`)
+    throw new Error(`login : ${account.email} HTTP ${response.status}`)
   }
 }
 
@@ -57,8 +67,9 @@ async function login(): Promise<Tokens> {
  * restauration (rotation + blacklist), il ne faut donc jamais réécrire un jeton
  * plus frais déjà présent après une navigation au sein du même test.
  */
-async function seedSession(page: Page): Promise<void> {
-  const { refresh } = await login()
+async function seedSession(page: Page, account: DemoAccount = DEMO_ATHLETE): Promise<void> {
+  const { refresh } = await login(account)
+  seededEmail = account.email
   await page.addInitScript((token) => {
     if (window.localStorage.getItem('emg.auth.refresh') === null) {
       window.localStorage.setItem('emg.auth.refresh', token)
@@ -68,8 +79,10 @@ async function seedSession(page: Page): Promise<void> {
 
 /** En fin de test : récolte le dernier jeton tourné pour chaîner le test suivant. */
 async function harvestRefresh(page: Page): Promise<void> {
+  if (!seededEmail) return
   const current = await page.evaluate(() => window.localStorage.getItem('emg.auth.refresh'))
-  if (current && cachedTokens) cachedTokens = { ...cachedTokens, refresh: current }
+  const cached = tokensByAccount.get(seededEmail)
+  if (current && cached) tokensByAccount.set(seededEmail, { ...cached, refresh: current })
 }
 
 // Chaque chargement de page fait tourner le refresh token (rotation + blacklist) :
@@ -177,6 +190,29 @@ async function ensureCompletedReport(): Promise<ReportRef> {
   return (await findExistingReport()) ?? (await generateReportViaApi())
 }
 
+/**
+ * Rapport JSON TERMINÉ de l'athlète démo (idempotent) : le premier trouvé dans
+ * la liste, sinon généré via l'API et attendu jusqu'à complétion. Le parcours
+ * UI de la génération reste couvert par le test fonctionnel ci-dessous.
+ */
+async function ensureCompletedJsonReport(): Promise<ReportRef> {
+  const { access } = await login()
+  const athleteId = await ownAthleteId()
+  const response = await fetch(
+    `${API}/api/v1/reports/?athlete_id=${athleteId}&page=1&page_size=20`,
+    { headers: { Authorization: `Bearer ${access}` } },
+  )
+  if (!response.ok) throw new Error(`ensureCompletedJsonReport : HTTP ${response.status}`)
+  const body = (await response.json()) as {
+    results: Array<{ id: string; session_id: string; format: string; status: string }>
+  }
+  const json = body.results.find(
+    (report) => report.format === 'json' && report.status === 'completed',
+  )
+  if (json) return { sessionId: json.session_id, reportId: json.id }
+  return generateReportViaApi()
+}
+
 /** Lien vers le détail d'un rapport (nom accessible = date affichée, convention F10). */
 function reportDetailLink(page: Page) {
   return page.locator('a[href^="/app/reports/"]').first()
@@ -217,6 +253,69 @@ test.describe('Rapports & exports (F17) — parcours contre le vrai backend', ()
     await expect(page).toHaveURL(/\/app\/reports\/[0-9a-f-]{36}$/)
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Rapport de séance')
     await expect(page.getByRole('button', { name: 'Télécharger le rapport' })).toBeVisible()
+  })
+})
+
+// --- Téléchargements réels et accès (G3/3) ---------------------------------------
+test.describe('Rapports & exports (F17) — téléchargements et accès contre le vrai backend', () => {
+  test('téléchargement réel : rapport JSON terminé → blob parsable, nom lisible', async ({
+    page,
+  }) => {
+    // Worker : génération éventuelle du rapport via l'API — même timeout que le parcours.
+    test.setTimeout(240_000)
+    const report = await ensureCompletedJsonReport()
+    await seedSession(page)
+
+    await page.goto(`/app/reports/${report.reportId}`)
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Rapport de séance')
+    await expect(page.getByRole('button', { name: 'Télécharger le rapport' })).toBeVisible()
+
+    // Téléchargement authentifié par blob : nom lisible généré côté backend
+    // (`rapport-<slug>-<YYYYMMDD-HHMM>-json.json`).
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Télécharger le rapport' }).click(),
+    ])
+    expect(download.suggestedFilename()).toMatch(/^rapport-.+-json\.json$/)
+
+    // Contenu : JSON parsable avec les clés du rapport de séance.
+    const savedPath = join(tmpdir(), 'f17-report-download.json')
+    await download.saveAs(savedPath)
+    const payload = JSON.parse(readFileSync(savedPath, 'utf8')) as Record<string, unknown>
+    for (const key of ['session', 'run', 'indicators', 'generated_at'] as const) {
+      expect(payload, `clé « ${key} » attendue dans le rapport`).toHaveProperty(key)
+    }
+  })
+
+  test('accès refusé sans scope : rapport d’un autre sportif → état lisible, pas de fuite', async ({
+    page,
+  }) => {
+    // Le rapport appartient à athlete@demo.local ; athlete2 n'en a aucun accès.
+    const report = await ensureCompletedJsonReport()
+
+    const pageErrors: string[] = []
+    page.on('pageerror', (error) => pageErrors.push(error.message))
+
+    await seedSession(page, DEMO_ATHLETE2)
+    await page.goto(`/app/reports/${report.reportId}`)
+
+    // État d'erreur lisible (i18n : « introuvable ou inaccessible »), pas de crash.
+    await expect(
+      page.getByText('Rapport introuvable ou inaccessible', { exact: true }),
+    ).toBeVisible()
+    await expect(
+      page.getByText(
+        'Ce rapport n’existe pas, vous n’y avez plus accès, ou sa génération a échoué.',
+        {
+          exact: true,
+        },
+      ),
+    ).toBeVisible()
+
+    // Pas de fuite de données : ni métadonnées du rapport, ni téléchargement.
+    await expect(page.getByRole('heading', { level: 1, name: 'Rapport de séance' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Télécharger le rapport' })).toHaveCount(0)
+    expect(pageErrors, `pas d'exception non gérée : ${pageErrors.join(' | ')}`).toEqual([])
   })
 })
 

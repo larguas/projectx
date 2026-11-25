@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -79,26 +79,103 @@ test.afterEach(async ({ page }) => {
   await harvestRefresh(page)
 })
 
+// --- Nettoyage best-effort (G3/3) -------------------------------------------------
+// Les séances créées par les imports de ce fichier sont terminées, et la chaîne
+// complete_session → finalisation → analyse crée automatiquement un run d'analyse.
+// L'API refuse de supprimer une telle séance (409 `has_analysis_runs`) et il n'existe
+// pas d'endpoint pour supprimer un run — limitation backend signalée au compte rendu
+// (« À corriger côté backend »). On tente quand même la suppression, pour que le
+// nettoyage devienne effectif dès que le backend l'autorisera ; les erreurs 4xx sont
+// tolérées : le nettoyage best-effort ne doit jamais faire échouer le run E2E.
+const RUN_START_MS = Date.now()
+
+test.afterAll(async () => {
+  if (!cachedRefresh) return
+  let access: string | null = null
+  try {
+    const refreshed = await fetch(`${API}/api/v1/auth/refresh/`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh: cachedRefresh }),
+    })
+    if (refreshed.ok) access = ((await refreshed.json()) as { access: string }).access
+  } catch {
+    // Backend injoignable en fin de run : rien à nettoyer.
+  }
+  if (!access) return
+
+  const headers = { Authorization: `Bearer ${access}` }
+  const list = await fetch(
+    `${API}/api/v1/sessions/?status=completed&sort_by=created_at&order=desc&page_size=200`,
+    { headers },
+  )
+  if (!list.ok) return // Best-effort : on n'échoue jamais le run pour ça.
+
+  const body = (await list.json()) as {
+    results: Array<{ id: string; source: 'mobile' | 'pc' | 'import'; created_at: string }>
+  }
+  // Seules les séances d'import créées pendant ce run de fichier (marge horloge).
+  const cutoff = RUN_START_MS - 60_000
+  for (const session of body.results) {
+    if (session.source !== 'import' || Date.parse(session.created_at) < cutoff) continue
+    const deleted = await fetch(`${API}/api/v1/sessions/${session.id}/`, {
+      method: 'DELETE',
+      headers,
+    })
+    if (!deleted.ok) {
+      // 409 `has_analysis_runs` attendu tant que le backend ne permet pas la
+      // suppression (voir ci-dessus) : journalisé, non bloquant.
+      console.warn(`F17 nettoyage : DELETE ${session.id} → HTTP ${deleted.status}`)
+    }
+  }
+})
+
+// Échantillonnage et origine des CSV déterministes : timestamps ISO-8601 UTC à
+// intervalle médian exact de 1/sample_rate (pas d'avertissement d'intervalle).
+const SAMPLE_RATE = 500
+const BASE_MS = Date.UTC(2026, 10, 24, 9, 0, 0)
+
+/** Timestamp ISO-8601 UTC de l'échantillon n°i. */
+function sampleIso(i: number): string {
+  return new Date(BASE_MS + Math.round((i / SAMPLE_RATE) * 1000)).toISOString()
+}
+
+/** Ligne de signal déterministe (2 canaux EMG plausibles, µV) : modulation lente + rapide. */
+function signalRow(i: number): string {
+  const t = i / SAMPLE_RATE
+  const flexor = 60 + 45 * Math.sin(2 * Math.PI * 7 * t) + 25 * Math.sin(2 * Math.PI * 53 * t + 1.3)
+  const extensor =
+    -40 + 35 * Math.sin(2 * Math.PI * 9 * t + 0.7) + 20 * Math.sin(2 * Math.PI * 41 * t)
+  return `${sampleIso(i)},${flexor.toFixed(2)},${extensor.toFixed(2)}`
+}
+
 /**
  * CSV d'exemple déterministe : 10 s à 500 Hz (5 000 échantillons/canal), deux
- * canaux. Assez long pour les fenêtres de 250 ms de l'analyse ; timestamps
- * ISO-8601 UTC à intervalle médian exact de 1/sample_rate (pas d'avertissement).
+ * canaux. Assez long pour les fenêtres de 250 ms de l'analyse.
  */
 function buildSampleCsv(): string {
-  const SAMPLE_RATE = 500
-  const durationSamples = 10 * SAMPLE_RATE
-  const baseMs = Date.UTC(2026, 10, 24, 9, 0, 0)
   const lines = ['timestamp,emg_flexor,emg_extensor']
-  for (let i = 0; i < durationSamples; i += 1) {
-    const t = i / SAMPLE_RATE
-    const iso = new Date(baseMs + Math.round(t * 1000)).toISOString()
-    // Signal EMG plausible (µV) : modulation lente + composante rapide déterministe.
-    const flexor =
-      60 + 45 * Math.sin(2 * Math.PI * 7 * t) + 25 * Math.sin(2 * Math.PI * 53 * t + 1.3)
-    const extensor =
-      -40 + 35 * Math.sin(2 * Math.PI * 9 * t + 0.7) + 20 * Math.sin(2 * Math.PI * 41 * t)
-    lines.push(`${iso},${flexor.toFixed(2)},${extensor.toFixed(2)}`)
+  for (let i = 0; i < 10 * SAMPLE_RATE; i += 1) lines.push(signalRow(i))
+  return `${lines.join('\n')}\n`
+}
+
+/** CSV corrompu : en-tête valide + 2 lignes rejetées (non numérique, tronquée). */
+function buildInvalidCsv(): string {
+  const lines = ['timestamp,emg_flexor,emg_extensor']
+  for (let i = 0; i < 2_500; i += 1) {
+    if (i === 1_000)
+      lines.push(`${sampleIso(i)},abc123,-5.5`) // valeur non numérique
+    else if (i === 1_200)
+      lines.push(`${sampleIso(i)},12.7`) // ligne tronquée (colonne manquante)
+    else lines.push(signalRow(i))
   }
+  return `${lines.join('\n')}\n`
+}
+
+/** Gros fichier : ~50 000 lignes × 2 canaux (100 s à 500 Hz), généré en mémoire. */
+function buildLargeCsv(): string {
+  const lines = ['timestamp,emg_flexor,emg_extensor']
+  for (let i = 0; i < 50_000; i += 1) lines.push(signalRow(i))
   return `${lines.join('\n')}\n`
 }
 
@@ -158,6 +235,127 @@ test.describe('Import CSV (F17) — parcours contre le vrai backend', () => {
     await expect(page.getByText('Import', { exact: true })).toBeVisible()
     await page.getByRole('tab', { name: 'Analyse' }).click()
     await expect(page.getByText('RMS').first()).toBeVisible({ timeout: 120_000 })
+  })
+})
+
+// --- Cas limites (G3/3) : erreurs par ligne, gros fichier, extension refusée ----
+// Les fichiers sont générés EN MÉMOIRE (Buffer + setInputFiles) : rien sur
+// disque, donc aucun nettoyage ; la découverte reste API-only comme au-dessus.
+test.describe('Import CSV (F17) — cas limites contre le vrai backend', () => {
+  /** Étapes 2→3 de l'assistant : correspondance pré-remplie + sportif démo. */
+  async function fillMappingAndSubmit(page: Page): Promise<void> {
+    await page.getByRole('button', { name: 'Continuer' }).click()
+    // Canaux pré-remplis (1, 2) ; sportif requis : le compte de démo importe pour lui-même.
+    await expect(page.locator('#import-channel-0')).toHaveValue('1')
+    await page.getByLabel('Sportif', { exact: true }).click()
+    await page.getByRole('option', { name: ATHLETE_DEMO }).click()
+    await page.fill('#import-sample-rate', '500')
+    await page.fill('#import-units', 'µV')
+    await page.getByRole('button', { name: 'Continuer' }).click()
+  }
+
+  test('CSV corrompu : job terminé avec erreurs par ligne + rapport d’erreurs téléchargeable', async ({
+    page,
+  }) => {
+    // Worker : parsing + ingestion + finalisation + analyse — même ordre de
+    // grandeur que le parcours complet (G1).
+    test.setTimeout(240_000)
+    await seedSession(page, DEMO_ATHLETE)
+    await page.goto('/app/imports')
+    await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText('Import CSV')
+
+    // Fichier corrompu en mémoire : en-tête valide + quelques lignes rejetées.
+    await page.setInputFiles('input[type="file"]', {
+      name: 'f17-invalid.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from(buildInvalidCsv(), 'utf8'),
+    })
+    await expect(page.getByText('Fichier sélectionné : f17-invalid.csv')).toBeVisible()
+
+    await fillMappingAndSubmit(page)
+
+    // Envoi : le job aboutit « Terminé » malgré les lignes rejetées.
+    await page.getByRole('button', { name: 'Envoyer' }).click()
+    await expect(page.getByText('Terminé', { exact: true })).toBeVisible({ timeout: 180_000 })
+
+    // Les erreurs par ligne sont visibles dans le suivi (nombre > 0, pas « — »).
+    const lineErrors = page.getByText('Erreurs par ligne', { exact: true }).locator('xpath=../dd')
+    await expect(lineErrors).not.toHaveText('—')
+    expect(
+      Number(await lineErrors.textContent()),
+      'erreurs par ligne attendues > 0',
+    ).toBeGreaterThan(0)
+
+    // Téléchargement réel du rapport d'erreurs : CSV `line,column,value,reason`.
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Télécharger le rapport d’erreurs' }).click(),
+    ])
+    expect(download.suggestedFilename()).toMatch(/^import-errors-[0-9a-f-]{36}\.csv$/)
+    const savedPath = join(tmpdir(), 'f17-import-errors.csv')
+    await download.saveAs(savedPath)
+    const content = readFileSync(savedPath, 'utf8')
+    expect(content.split(/\r?\n/)[0]).toBe('line,column,value,reason')
+    // Les deux lignes corrompues sont consignées avec leur raison.
+    expect(content).toContain('abc123')
+    expect(content).toContain('valeur non numérique')
+    expect(content).toContain('nombre de colonnes incohérent')
+  })
+
+  test('gros fichier : ~50 000 lignes × 2 canaux → job terminé, séance créée', async ({ page }) => {
+    // Worker : streaming + ingestion par lots (~10 blocs) + finalisation — le
+    // import le plus long de la suite E2E.
+    test.setTimeout(300_000)
+    await seedSession(page, DEMO_ATHLETE)
+    await page.goto('/app/imports')
+    await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText('Import CSV')
+
+    // Fichier d'environ 2,5 Mo généré EN MÉMOIRE (Buffer, rien sur disque).
+    await page.setInputFiles('input[type="file"]', {
+      name: 'f17-large.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from(buildLargeCsv(), 'utf8'),
+    })
+    await expect(page.getByText('Fichier sélectionné : f17-large.csv')).toBeVisible()
+
+    await fillMappingAndSubmit(page)
+
+    await page.getByRole('button', { name: 'Envoyer' }).click()
+    await expect(page.getByText('Terminé', { exact: true })).toBeVisible({ timeout: 240_000 })
+
+    // La séance existe et est rattachée à l'import.
+    await page.getByRole('link', { name: 'Voir la séance créée' }).click()
+    await expect(page).toHaveURL(/\/app\/sessions\/[0-9a-f-]{36}$/)
+  })
+
+  test('extension refusée en local : erreur lisible, aucun job créé', async ({ page }) => {
+    await seedSession(page, DEMO_ATHLETE)
+    // Aucun POST /imports/ ne doit partir : la validation est locale (Zod + i18n).
+    const importPosts: string[] = []
+    page.on('request', (request) => {
+      if (request.method() === 'POST' && request.url().includes('/api/v1/imports/')) {
+        importPosts.push(request.url())
+      }
+    })
+
+    await page.goto('/app/imports')
+    await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText('Import CSV')
+
+    // Un .txt : refusé avant tout envoi (la spec de format impose l'extension .csv).
+    await page.setInputFiles('input[type="file"]', {
+      name: 'notes.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from(
+        'timestamp,emg_flexor,emg_extensor\n2026-11-24T09:00:00Z,1.0,2.0\n',
+        'utf8',
+      ),
+    })
+
+    // Erreur lisible affichée (i18n), pas de fichier sélectionné, pas d'envoi possible.
+    await expect(page.getByText("L'extension doit être .csv.", { exact: true })).toBeVisible()
+    await expect(page.getByText('Fichier sélectionné : notes.txt')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Continuer' })).toBeDisabled()
+    expect(importPosts, 'aucun POST /imports/ ne doit partir').toEqual([])
   })
 })
 
