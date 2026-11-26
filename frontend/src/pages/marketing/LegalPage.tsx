@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Seo } from '@/components/marketing/Seo'
 import { env } from '@/lib/env'
 
-/** Date de rédaction du modèle provisoire (TODO(copy) : à mettre à jour). */
+/** Date de rédaction (TODO(copy) : à mettre à jour à chaque révision juridique). */
 const LEGAL_UPDATED = new Date('2026-11-15T12:00:00Z')
 
 interface LegalPageProps {
@@ -16,8 +16,9 @@ interface LegalPageProps {
 }
 
 /**
- * Page légale provisoire (F04) : avertissement « modèle provisoire »,
- * date de mise à jour, contenu structuré en sections.
+ * Page légale (F04) : en-tête avec date de mise à jour et mention discrète que
+ * les textes sont en attente de validation par un professionnel du droit,
+ * contenu structuré en sections.
  */
 export function LegalPage({ titleKey, seoScope, children }: LegalPageProps) {
   const { t, i18n } = useTranslation()
@@ -37,10 +38,9 @@ export function LegalPage({ titleKey, seoScope, children }: LegalPageProps) {
         <p className="mt-2 text-sm text-muted-foreground">
           {t('marketing.legal.updated', { date: updatedLabel })}
         </p>
-        {/* TODO(copy) : à faire valider par un juriste avant publication. */}
-        <div className="mt-6 rounded-(--radius-md) border border-border/60 bg-card p-4 text-sm leading-relaxed text-muted-foreground">
-          {t('marketing.legal.provisionalNotice')}
-        </div>
+        <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
+          {t('marketing.legal.reviewNote')}
+        </p>
 
         <div className="mt-8 flex flex-col gap-8">{children}</div>
       </div>

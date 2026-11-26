@@ -1,6 +1,6 @@
 import { LegalBlock, LegalPage } from './LegalPage'
 
-/** Politique de confidentialité — modèle provisoire (F04). */
+/** Politique de confidentialité (F04, statut actualisé F20). */
 export function ConfidentialitePage() {
   return (
     <LegalPage titleKey="marketing.legal.privacy.title" seoScope="privacy">
@@ -15,6 +15,10 @@ export function ConfidentialitePage() {
       <LegalBlock
         titleKey="marketing.legal.privacy.rightsTitle"
         textKey="marketing.legal.privacy.rightsText"
+      />
+      <LegalBlock
+        titleKey="marketing.legal.privacy.conservationTitle"
+        textKey="marketing.legal.privacy.conservationText"
       />
     </LegalPage>
   )

@@ -1,6 +1,6 @@
 import { LegalBlock, LegalPage } from './LegalPage'
 
-/** Conditions générales d'utilisation — modèle provisoire (F04). */
+/** Conditions générales d'utilisation (F04). */
 export function CguPage() {
   return (
     <LegalPage titleKey="marketing.legal.cgu.title" seoScope="cgu">
