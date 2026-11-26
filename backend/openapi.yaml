@@ -4626,6 +4626,60 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/plans/:
+    get:
+      operationId: subscriptions_plans_list
+      description: Offres tarifaires actives — liste courte, sans pagination (tableau
+        brut).
+      tags:
+      - plans
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PlanRead'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v1/protocol/:
     get:
       operationId: protocol_info
@@ -7762,6 +7816,228 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/subscriptions/cancel/:
+    post:
+      operationId: subscriptions_cancel_create
+      description: Annule l'abonnement (en fin de période) — idempotent.
+      tags:
+      - subscriptions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubscriptionMe'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/subscriptions/checkout/:
+    post:
+      operationId: subscriptions_checkout_create
+      description: Départ d'un abonnement via le prestataire (``POST /api/v1/subscriptions/checkout/``).
+      tags:
+      - subscriptions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckoutRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CheckoutRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CheckoutRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckoutResponse'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/subscriptions/me/:
+    get:
+      operationId: subscriptions_me_get
+      description: Droits effectifs de l'utilisateur connecté (``GET /api/v1/subscriptions/me/``).
+      tags:
+      - subscriptions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubscriptionMe'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/subscriptions/resume/:
+    post:
+      operationId: subscriptions_resume_create
+      description: Réactive un abonnement annulé — idempotent.
+      tags:
+      - subscriptions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubscriptionMe'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v1/teams/:
     get:
       operationId: teams_list
@@ -10116,6 +10392,14 @@ components:
       - date
       - session_id
       - value
+    BillingPeriodEnum:
+      enum:
+      - monthly
+      - annual
+      type: string
+      description: |-
+        * `monthly` - monthly
+        * `annual` - annual
     BlankEnum:
       enum:
       - ''
@@ -10309,6 +10593,32 @@ components:
       - app
       - database
       - redis
+    CheckoutRequest:
+      type: object
+      description: Demande de départ d'un abonnement (``POST /api/v1/subscriptions/checkout/``).
+      properties:
+        plan:
+          type: string
+          minLength: 1
+          maxLength: 32
+        billing_period:
+          $ref: '#/components/schemas/BillingPeriodEnum'
+      required:
+      - billing_period
+      - plan
+    CheckoutResponse:
+      type: object
+      description: Réponse de ``POST /api/v1/subscriptions/checkout/`` (prestataire
+        branché).
+      properties:
+        checkout_url:
+          type: string
+          description: URL (absolue ou relative) de la page de paiement du prestataire.
+        provider:
+          type: string
+      required:
+      - checkout_url
+      - provider
     ClientTypeEnum:
       enum:
       - pc_agent
@@ -12495,6 +12805,88 @@ components:
       - muscle
       - reference
       - title
+    PlanRead:
+      type: object
+      description: Offre tarifaire (liste publique des plans).
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        slug:
+          type: string
+          readOnly: true
+        name:
+          readOnly: true
+          title: Nom
+          description: 'Nom affiché par langue, ex. {"fr": "...", "en": "..."}.'
+        tagline:
+          readOnly: true
+          title: Accroche
+          description: 'Accroche par langue, ex. {"fr": "...", "en": "..."}.'
+        features:
+          readOnly: true
+          title: Features affichées
+          description: 'Chaînes d''affichage par langue, ex. {"fr": [...], "en": [...]}.'
+        entitlements:
+          readOnly: true
+          description: Clés machines stables, ex. ["basic", "analytics"].
+        price_monthly_cents:
+          type: integer
+          readOnly: true
+          title: Prix mensuel (centimes)
+        price_annual_cents:
+          type: integer
+          readOnly: true
+          title: Prix annuel (centimes)
+        currency:
+          type: string
+          readOnly: true
+          title: Devise
+        is_recommended:
+          type: boolean
+          readOnly: true
+          title: Recommandé
+        is_active:
+          type: boolean
+          readOnly: true
+          title: Actif
+        max_athletes:
+          type: integer
+          readOnly: true
+          nullable: true
+          title: Nombre maximal de sportifs
+          description: NULL = illimité.
+        max_sessions_per_month:
+          type: integer
+          readOnly: true
+          nullable: true
+          title: Nombre maximal de séances par mois
+          description: NULL = illimité.
+        max_storage_mb:
+          type: integer
+          readOnly: true
+          title: Stockage maximal (Mo)
+        sort_order:
+          type: integer
+          readOnly: true
+          title: Ordre d'affichage
+      required:
+      - currency
+      - entitlements
+      - features
+      - id
+      - is_active
+      - is_recommended
+      - max_athletes
+      - max_sessions_per_month
+      - max_storage_mb
+      - name
+      - price_annual_cents
+      - price_monthly_cents
+      - slug
+      - sort_order
+      - tagline
     ProtocolInfo:
       type: object
       description: Réponse publique de ``GET /api/v1/protocol/``.
@@ -12528,6 +12920,47 @@ components:
       - min_supported_version
       - sunset
       - upgrade_url
+    Quota:
+      type: object
+      description: Sous-objet ``quotas`` du payload ``me``.
+      properties:
+        athletes:
+          $ref: '#/components/schemas/QuotaEntry'
+        sessions_this_month:
+          $ref: '#/components/schemas/QuotaEntry'
+        storage_mb:
+          $ref: '#/components/schemas/QuotaStorage'
+      required:
+      - athletes
+      - sessions_this_month
+      - storage_mb
+    QuotaEntry:
+      type: object
+      description: 'Entrée de quota générique : utilisé / limite (NULL = illimité).'
+      properties:
+        used:
+          type: integer
+        limit:
+          type: integer
+          nullable: true
+      required:
+      - limit
+      - used
+    QuotaStorage:
+      type: object
+      description: 'Entrée de quota stockage : utilisé (Mo), octets bruts, limite
+        (Mo).'
+      properties:
+        used:
+          type: integer
+        used_bytes:
+          type: integer
+        limit:
+          type: integer
+      required:
+      - limit
+      - used
+      - used_bytes
     RawFile:
       type: object
       description: Fichier consolidé produit par la tâche de finalisation (lecture
@@ -14218,6 +14651,126 @@ components:
         * `mobile` - Mobile
         * `pc` - PC
         * `import` - Import
+    SubscriptionEffectivePlan:
+      type: object
+      description: 'Sous-objet ``plan`` du payload ``me`` : plan effectif + droits.'
+      properties:
+        slug:
+          type: string
+        name:
+          description: 'Nom affiché par langue, ex. {"fr": "...", "en": "..."}.'
+        price_monthly_cents:
+          type: integer
+        price_annual_cents:
+          type: integer
+        currency:
+          type: string
+        is_recommended:
+          type: boolean
+        entitlements:
+          type: array
+          items:
+            type: string
+        features: {}
+        max_athletes:
+          type: integer
+          nullable: true
+        max_sessions_per_month:
+          type: integer
+          nullable: true
+        max_storage_mb:
+          type: integer
+      required:
+      - currency
+      - entitlements
+      - features
+      - is_recommended
+      - max_athletes
+      - max_sessions_per_month
+      - max_storage_mb
+      - name
+      - price_annual_cents
+      - price_monthly_cents
+      - slug
+    SubscriptionMe:
+      type: object
+      description: Contrat de réponse de ``GET /api/v1/subscriptions/me/``.
+      properties:
+        subscription:
+          allOf:
+          - $ref: '#/components/schemas/SubscriptionRead'
+          nullable: true
+        plan:
+          $ref: '#/components/schemas/SubscriptionEffectivePlan'
+        entitlements:
+          type: array
+          items:
+            type: string
+        is_subscribed:
+          type: boolean
+        needs_upgrade:
+          type: boolean
+        quotas:
+          $ref: '#/components/schemas/Quota'
+      required:
+      - entitlements
+      - is_subscribed
+      - needs_upgrade
+      - plan
+      - quotas
+    SubscriptionPlanSummary:
+      type: object
+      description: 'Sous-objet ``plan`` compact dans ``subscription`` : slug + nom.'
+      properties:
+        slug:
+          type: string
+        name:
+          description: 'Nom affiché par langue, ex. {"fr": "...", "en": "..."}.'
+      required:
+      - name
+      - slug
+    SubscriptionRead:
+      type: object
+      description: Sous-objet ``subscription`` de ``me`` (contrat OpenAPI).
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+        effective_status:
+          type: string
+        billing_period:
+          type: string
+        current_period_start:
+          type: string
+          format: date-time
+          nullable: true
+        current_period_end:
+          type: string
+          format: date-time
+          nullable: true
+        cancel_at_period_end:
+          type: boolean
+        canceled_at:
+          type: string
+          format: date-time
+          nullable: true
+        provider:
+          type: string
+        plan:
+          $ref: '#/components/schemas/SubscriptionPlanSummary'
+      required:
+      - billing_period
+      - cancel_at_period_end
+      - canceled_at
+      - current_period_end
+      - current_period_start
+      - effective_status
+      - id
+      - plan
+      - provider
+      - status
     SufficiencyEnum:
       enum:
       - sufficient

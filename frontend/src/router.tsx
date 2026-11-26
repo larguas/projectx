@@ -52,6 +52,18 @@ const PreferencesPage = lazy(() =>
 const ClientsPage = lazy(() =>
   import('@/pages/app/settings/ClientsPage').then((m) => ({ default: m.ClientsPage })),
 )
+const BillingPage = lazy(() =>
+  import('@/pages/app/settings/BillingPage').then((m) => ({ default: m.BillingPage })),
+)
+const PricingPage = lazy(() =>
+  import('@/pages/marketing/PricingPage').then((m) => ({ default: m.PricingPage })),
+)
+const BillingSuccessPage = lazy(() =>
+  import('@/pages/marketing/BillingReturnPage').then((m) => ({ default: m.BillingSuccessPage })),
+)
+const BillingCancelPage = lazy(() =>
+  import('@/pages/marketing/BillingReturnPage').then((m) => ({ default: m.BillingCancelPage })),
+)
 const AthletesLayoutPage = lazy(() =>
   import('@/features/athletes/AthletesLayout').then((m) => ({ default: m.AthletesLayout })),
 )
@@ -138,6 +150,9 @@ const NotificationsPage = lazy(() =>
 /** Routes publiques du site vitrine (F04) : en-tête et pied de page partagés. */
 const marketingRoutes: RouteObject[] = [
   { path: '/', element: <HomePage /> },
+  { path: '/pricing', element: <PricingPage /> },
+  { path: '/billing/success', element: <BillingSuccessPage /> },
+  { path: '/billing/cancel', element: <BillingCancelPage /> },
   { path: '/legal/mentions', element: <MentionsLegalesPage /> },
   { path: '/legal/confidentialite', element: <ConfidentialitePage /> },
   { path: '/legal/cgu', element: <CguPage /> },
@@ -259,6 +274,7 @@ const appRoutes: RouteObject[] = [
           { path: 'security', element: <SecurityPage /> },
           { path: 'preferences', element: <PreferencesPage /> },
           { path: 'clients', element: <ClientsPage /> },
+          { path: 'billing', element: <BillingPage /> },
         ],
       },
     ],

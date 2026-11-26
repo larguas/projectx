@@ -129,6 +129,13 @@ export const queryKeys = {
     list: (athleteId: string, page: number, filters?: CalibrationListFilters) =>
       [...queryKeys.calibrations.all, 'list', athleteId, page, filters ?? {}] as const,
   },
+  subscriptions: {
+    all: ['subscriptions'] as const,
+    /** Offres tarifaires publiques (`GET /plans/`). */
+    plans: () => [...queryKeys.subscriptions.all, 'plans'] as const,
+    /** Droits effectifs de l'utilisateur connecté (`GET /subscriptions/me/`). */
+    me: () => [...queryKeys.subscriptions.all, 'me'] as const,
+  },
   notifications: {
     all: ['notifications'] as const,
     /** Liste paginée des notifications de l'utilisateur courant (`GET /notifications/`). */

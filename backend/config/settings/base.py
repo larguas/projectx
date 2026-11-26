@@ -53,6 +53,8 @@ INSTALLED_APPS = [
     "apps.audit",
     # Feature 10 : temps réel WebSocket + centre de notifications.
     "apps.notifications",
+    # Feature 13 : abonnements et droits.
+    "apps.subscriptions",
 ]
 
 # Utilisateur personnalisé : email comme identifiant (feature 02).
@@ -203,6 +205,14 @@ INGEST_MAX_BLOCKS_PER_REQUEST = env.int("INGEST_MAX_BLOCKS_PER_REQUEST", default
 # --- Feature 11 : imports CSV ----------------------------------------------------
 # Taille maximale d'un fichier d'import (exposée par ``GET /api/v1/imports/format/``).
 IMPORT_MAX_FILE_BYTES = env.int("IMPORT_MAX_FILE_BYTES", default=52_428_800)  # 50 Mo
+
+# --- Feature 13 : abonnements et droits ------------------------------------------
+# Prestataire de paiement — non branché par défaut (état HONNÊTE) : tant que le
+# template est vide, ``POST /api/v1/subscriptions/checkout/`` renvoie 503
+# ``billing_not_configured``. Quand le prestataire sera branché : ``{plan}`` et
+# ``{period}`` sont substitués (tolérance pour les templates non « format_at »).
+BILLING_CHECKOUT_URL_TEMPLATE = env("BILLING_CHECKOUT_URL_TEMPLATE", default="")
+BILLING_PROVIDER_NAME = env("BILLING_PROVIDER_NAME", default="")
 
 # Stockage brut en segments (core.storage.LocalRawStore).
 RAW_STORAGE_ROOT = Path(env("RAW_STORAGE_ROOT", default=str(BASE_DIR / "raw")))

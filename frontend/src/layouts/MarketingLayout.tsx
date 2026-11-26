@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, Outlet, useLocation } from 'react-router'
+import { Link, Outlet, useLocation, useNavigate } from 'react-router'
 import { Menu, Moon, Sun, X } from 'lucide-react'
 
 import { LanguageSwitcher } from '@/components/LanguageSwitcher'
@@ -48,6 +48,7 @@ function ThemeToggle() {
 export function MarketingLayout() {
   const { t } = useTranslation()
   const location = useLocation()
+  const navigate = useNavigate()
   const [menuOpen, setMenuOpen] = useState(false)
 
   // FERMER LE MENU : à chaque navigation et sur Échap (clavier).
@@ -69,7 +70,12 @@ export function MarketingLayout() {
     const hash = event.currentTarget.getAttribute('href') ?? ''
     if (!hash.startsWith('#')) return
     const target = document.getElementById(hash.slice(1))
-    if (!target) return
+    if (!target) {
+      // La section n'existe pas sur cette page : on l'ouvre depuis l'accueil.
+      event.preventDefault()
+      navigate(`/${hash}`)
+      return
+    }
     event.preventDefault()
     window.history.pushState(null, '', `${window.location.pathname}${hash}`)
     target.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' })

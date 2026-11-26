@@ -11,16 +11,22 @@ const Progress = React.forwardRef<
     value?: number
     /** Nom accessible de la barre (rôle `progressbar`) — requis par axe. */
     label?: string
+    /** Couleur du remplissage ; défaut : accent. Remplace le `bg-primary` par défaut. */
+    indicatorClassName?: string
   }
->(({ className, value, label, ...props }, ref) => (
+>(({ className, value, label, indicatorClassName, ...props }, ref) => (
   <ProgressPrimitive.Root
     ref={ref}
     aria-label={label}
+    value={value}
     className={cn('relative h-2 w-full overflow-hidden rounded-full bg-muted', className)}
     {...props}
   >
     <ProgressPrimitive.Indicator
-      className="h-full rounded-full bg-primary transition-transform duration-(--duration-slow) ease-(--ease-soft)"
+      className={cn(
+        'h-full rounded-full bg-primary transition-transform duration-(--duration-slow) ease-(--ease-soft)',
+        indicatorClassName,
+      )}
       style={{ transform: `translateX(-${100 - (value ?? 0)}%)` }}
     />
   </ProgressPrimitive.Root>

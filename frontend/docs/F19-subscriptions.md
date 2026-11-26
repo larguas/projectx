@@ -19,11 +19,16 @@ Saisie de carte dans notre interface : le paiement passe par la page hébergée 
 - **Dégradation en douceur** : abonnement expiré ou impayé → bannière claire ; les données restent consultables ; seules les actions concernées sont limitées.
 
 ## Tâches
-- [ ] Hooks `useEntitlements()` et composant `RequireEntitlement`.
-- [ ] Gestion des réponses d'erreur de droits/quotas du backend (message explicatif + lien vers les offres).
-- [ ] Pages et composants ci-dessus, i18n, états vide/erreur.
-- [ ] Mise à jour de la section Tarifs de la vitrine (F04).
-- [ ] Captures Playwright.
+- [x] Hooks `useEntitlements()` et composant `RequireEntitlement`.
+- [x] Gestion des réponses d'erreur de droits/quotas du backend (message explicatif + lien vers les offres).
+- [x] Pages et composants ci-dessus, i18n, états vide/erreur.
+- [x] Mise à jour de la section Tarifs de la vitrine (F04).
+- [x] Captures Playwright.
+- [x] Routes `/pricing`, `/billing/success`, `/billing/cancel` et `/app/settings/billing` (lazy, sous `MarketingLayout`/`AppLayout`).
+- [x] Pages de retour `/billing/success` et `/billing/cancel` (copie honnête, sans fausse confirmation).
+- [x] Jauges de quotas (sportifs, séances du mois, stockage) avec avertissement dès 80 %.
+- [x] Bannière de dégradation (past_due / canceled / expired) dans `AppLayout` — données toujours lisibles.
+- [x] Tests unitaires (statuts, fonction verrouillée, quota atteint, expiré/lecture conservée, repli tarifs, checkout 503/200, retours) et E2E `e2e/billing-f19.spec.ts` (axe clair/sombre).
 
 ## Tests
 - Chaque statut d'abonnement ; fonction verrouillée ; quota atteint ; abonnement expiré (lecture conservée).

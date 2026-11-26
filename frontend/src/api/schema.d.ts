@@ -1132,6 +1132,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plans/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Offres tarifaires actives — liste courte, sans pagination (tableau brut). */
+        get: operations["subscriptions_plans_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/protocol/": {
         parameters: {
             query?: never;
@@ -1935,6 +1952,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/subscriptions/cancel/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Annule l'abonnement (en fin de période) — idempotent. */
+        post: operations["subscriptions_cancel_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/subscriptions/checkout/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Départ d'un abonnement via le prestataire (``POST /api/v1/subscriptions/checkout/``). */
+        post: operations["subscriptions_checkout_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/subscriptions/me/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Droits effectifs de l'utilisateur connecté (``GET /api/v1/subscriptions/me/``). */
+        get: operations["subscriptions_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/subscriptions/resume/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Réactive un abonnement annulé — idempotent. */
+        post: operations["subscriptions_resume_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/teams/": {
         parameters: {
             query?: never;
@@ -2726,6 +2811,12 @@ export interface components {
             /** Format: double */
             value: number;
         };
+        /**
+         * @description * `monthly` - monthly
+         *     * `annual` - annual
+         * @enum {string}
+         */
+        BillingPeriodEnum: "monthly" | "annual";
         /** @enum {unknown} */
         BlankEnum: "";
         /** @description Un canal du bloc (stricte : tout champ inconnu est refusé). */
@@ -2820,6 +2911,17 @@ export interface components {
             app: components["schemas"]["HealthCheckState"];
             database: components["schemas"]["HealthCheckState"];
             redis: components["schemas"]["HealthCheckState"];
+        };
+        /** @description Demande de départ d'un abonnement (``POST /api/v1/subscriptions/checkout/``). */
+        CheckoutRequest: {
+            plan: string;
+            billing_period: components["schemas"]["BillingPeriodEnum"];
+        };
+        /** @description Réponse de ``POST /api/v1/subscriptions/checkout/`` (prestataire branché). */
+        CheckoutResponse: {
+            /** @description URL (absolue ou relative) de la page de paiement du prestataire. */
+            checkout_url: string;
+            provider: string;
         };
         /**
          * @description * `pc_agent` - Module PC
@@ -4055,6 +4157,53 @@ export interface components {
             readonly reference: string;
             readonly image: string | null;
         };
+        /** @description Offre tarifaire (liste publique des plans). */
+        PlanRead: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly slug: string;
+            /**
+             * Nom
+             * @description Nom affiché par langue, ex. {"fr": "...", "en": "..."}.
+             */
+            readonly name: unknown;
+            /**
+             * Accroche
+             * @description Accroche par langue, ex. {"fr": "...", "en": "..."}.
+             */
+            readonly tagline: unknown;
+            /**
+             * Features affichées
+             * @description Chaînes d'affichage par langue, ex. {"fr": [...], "en": [...]}.
+             */
+            readonly features: unknown;
+            /** @description Clés machines stables, ex. ["basic", "analytics"]. */
+            readonly entitlements: unknown;
+            /** Prix mensuel (centimes) */
+            readonly price_monthly_cents: number;
+            /** Prix annuel (centimes) */
+            readonly price_annual_cents: number;
+            /** Devise */
+            readonly currency: string;
+            /** Recommandé */
+            readonly is_recommended: boolean;
+            /** Actif */
+            readonly is_active: boolean;
+            /**
+             * Nombre maximal de sportifs
+             * @description NULL = illimité.
+             */
+            readonly max_athletes: number | null;
+            /**
+             * Nombre maximal de séances par mois
+             * @description NULL = illimité.
+             */
+            readonly max_sessions_per_month: number | null;
+            /** Stockage maximal (Mo) */
+            readonly max_storage_mb: number;
+            /** Ordre d'affichage */
+            readonly sort_order: number;
+        };
         /** @description Réponse publique de ``GET /api/v1/protocol/``. */
         ProtocolInfo: {
             current_version: string;
@@ -4067,6 +4216,23 @@ export interface components {
             max_block_bytes: number;
             max_samples_per_block: number;
             max_blocks_per_request: number;
+        };
+        /** @description Sous-objet ``quotas`` du payload ``me``. */
+        Quota: {
+            athletes: components["schemas"]["QuotaEntry"];
+            sessions_this_month: components["schemas"]["QuotaEntry"];
+            storage_mb: components["schemas"]["QuotaStorage"];
+        };
+        /** @description Entrée de quota générique : utilisé / limite (NULL = illimité). */
+        QuotaEntry: {
+            used: number;
+            limit: number | null;
+        };
+        /** @description Entrée de quota stockage : utilisé (Mo), octets bruts, limite (Mo). */
+        QuotaStorage: {
+            used: number;
+            used_bytes: number;
+            limit: number;
         };
         /** @description Fichier consolidé produit par la tâche de finalisation (lecture seule). */
         RawFile: {
@@ -4963,6 +5129,53 @@ export interface components {
          * @enum {string}
          */
         SourceEnum: "mobile" | "pc" | "import";
+        /** @description Sous-objet ``plan`` du payload ``me`` : plan effectif + droits. */
+        SubscriptionEffectivePlan: {
+            slug: string;
+            /** @description Nom affiché par langue, ex. {"fr": "...", "en": "..."}. */
+            name: unknown;
+            price_monthly_cents: number;
+            price_annual_cents: number;
+            currency: string;
+            is_recommended: boolean;
+            entitlements: string[];
+            features: unknown;
+            max_athletes: number | null;
+            max_sessions_per_month: number | null;
+            max_storage_mb: number;
+        };
+        /** @description Contrat de réponse de ``GET /api/v1/subscriptions/me/``. */
+        SubscriptionMe: {
+            subscription?: components["schemas"]["SubscriptionRead"] | null;
+            plan: components["schemas"]["SubscriptionEffectivePlan"];
+            entitlements: string[];
+            is_subscribed: boolean;
+            needs_upgrade: boolean;
+            quotas: components["schemas"]["Quota"];
+        };
+        /** @description Sous-objet ``plan`` compact dans ``subscription`` : slug + nom. */
+        SubscriptionPlanSummary: {
+            slug: string;
+            /** @description Nom affiché par langue, ex. {"fr": "...", "en": "..."}. */
+            name: unknown;
+        };
+        /** @description Sous-objet ``subscription`` de ``me`` (contrat OpenAPI). */
+        SubscriptionRead: {
+            /** Format: uuid */
+            id: string;
+            status: string;
+            effective_status: string;
+            billing_period: string;
+            /** Format: date-time */
+            current_period_start: string | null;
+            /** Format: date-time */
+            current_period_end: string | null;
+            cancel_at_period_end: boolean;
+            /** Format: date-time */
+            canceled_at: string | null;
+            provider: string;
+            plan: components["schemas"]["SubscriptionPlanSummary"];
+        };
         /**
          * @description * `sufficient` - sufficient
          *     * `limited` - limited
@@ -10513,6 +10726,79 @@ export interface operations {
             };
         };
     };
+    subscriptions_plans_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanRead"][];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     protocol_info: {
         parameters: {
             query?: never;
@@ -13898,6 +14184,312 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SetupComparison"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    subscriptions_cancel_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionMe"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    subscriptions_checkout_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckoutRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["CheckoutRequest"];
+                "multipart/form-data": components["schemas"]["CheckoutRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckoutResponse"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    subscriptions_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionMe"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    subscriptions_resume_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionMe"];
                 };
             };
             /** @description Erreur de validation. */

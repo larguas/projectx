@@ -1,4 +1,5 @@
 import {
+  CreditCard,
   MonitorSmartphone,
   ShieldCheck,
   SlidersHorizontal,
@@ -38,6 +39,12 @@ const ITEMS: readonly SettingsNavItem[] = [
     labelKey: 'settings.nav.clients',
     to: '/app/settings/clients',
     icon: MonitorSmartphone,
+  },
+  {
+    id: 'billing',
+    labelKey: 'settings.nav.billing',
+    to: '/app/settings/billing',
+    icon: CreditCard,
   },
 ]
 

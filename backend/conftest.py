@@ -46,7 +46,9 @@ _SEED_MIGRATIONS: tuple[tuple[str, str], ...] = (
     ("devices", "0002_seed_prototype_v1"),
     ("devices", "0003_seed_imu_model"),
     ("exercises", "0003_seed_library_v1"),
+    ("exercises", "0004_seed_cycling_exercises"),
     ("setups", "0003_seed_placement_guides"),
+    ("subscriptions", "0002_seed_plans"),
 )
 
 #: Lignes seedées attendues au minimum par table (le ré-apply est idempotent :
@@ -55,6 +57,8 @@ _SEED_TABLES: tuple[tuple[str, int], ...] = (
     ("devices_devicemodel", 2),  # prototype_v1 + imu_v1
     ("exercises_musclegroup", 10),
     ("setups_placementguide", 15),
+    ("exercises_exercise", 18),  # 15 (migration 0003) + 3 cyclisme (migration 0004)
+    ("subscriptions_plan", 3),  # essential + athlete + coach
 )
 
 

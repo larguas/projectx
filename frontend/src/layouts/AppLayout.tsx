@@ -8,6 +8,7 @@ import { Sidebar } from '@/features/app-shell/Sidebar'
 import { Topbar } from '@/features/app-shell/Topbar'
 import { ViewingAthleteBanner } from '@/features/app-shell/ViewingAthleteBanner'
 import { UnverifiedEmailBanner } from '@/features/app-shell/UnverifiedEmailBanner'
+import { DegradedBanner } from '@/features/subscriptions/DegradedBanner'
 import { cn } from '@/lib/utils'
 import { useUiStore } from '@/stores/uiStore'
 
@@ -31,6 +32,7 @@ export function AppLayout() {
         <Topbar />
         <ViewingAthleteBanner />
         <UnverifiedEmailBanner />
+        <DegradedBanner />
         <main
           id="contenu"
           tabIndex={-1}

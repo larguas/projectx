@@ -66,6 +66,9 @@ urlpatterns = [
     # ``reports/`` et ``exports/*.csv/`` vivent dans ``apps.sessions.urls``.
     path("api/v1/imports/", include("apps.imports.urls")),
     path("api/v1/reports/", include("apps.imports.report_urls")),
+    # Feature 13 : abonnements et droits (plans publics + me/checkout/cancel/resume).
+    path("api/v1/subscriptions/", include("apps.subscriptions.urls")),
+    path("api/v1/plans/", include("apps.subscriptions.plans_urls")),
     # Feature 12 : assistant structuré (derrière AI_ASSISTANT_ENABLED — 404 si
     # désactivé ; résultats structurés uniquement, jamais de brut).
     path(

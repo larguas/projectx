@@ -18,6 +18,8 @@ import { useSessionStore } from '@/features/authentication/sessionStore'
 
 /** Chemins publics de l'authentification, d'après le backend (`AllowAny`). */
 const PUBLIC_AUTH_PATHS = [
+  // Plans publics (F19) : la vitrine et /pricing lisent la liste sans session.
+  '/api/v1/plans/',
   '/api/v1/auth/login/',
   '/api/v1/auth/register/',
   '/api/v1/auth/refresh/',
