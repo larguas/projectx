@@ -24,11 +24,11 @@ Rédaction juridique (à faire par un professionnel).
 - Par défaut aucun traceur ; si un outil de mesure d'audience est ajouté un jour, il passe par une bannière de consentement avec refus aussi simple que l'acceptation.
 
 ## Tâches
-- [ ] Pages ci-dessus avec états vide/chargement/erreur, i18n, confirmations renforcées.
-- [ ] Modale de consentement versionnée, connectée à l'API.
-- [ ] Téléchargement authentifié de l'archive d'export.
-- [ ] Déconnexion et nettoyage local après suppression de compte.
-- [ ] Captures Playwright.
+- [x] Pages ci-dessus avec états vide/chargement/erreur, i18n, confirmations renforcées.
+- [x] Modale de consentement versionnée, connectée à l'API.
+- [x] Téléchargement authentifié de l'archive d'export.
+- [x] Déconnexion et nettoyage local après suppression de compte.
+- [x] Captures Playwright.
 
 ## Tests
 - Historique : filtres, pagination, isolation (un utilisateur ne voit que son journal).
