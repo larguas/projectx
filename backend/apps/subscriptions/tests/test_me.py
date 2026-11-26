@@ -84,7 +84,10 @@ class TestSubscriptionMe:
         assert body["needs_upgrade"] is False
         assert body["subscription"]["status"] == "active"
         assert body["subscription"]["effective_status"] == "active"
-        assert body["subscription"]["plan"] == {"slug": "athlete", "name": {"fr": "Athlète", "en": "Athlete"}}
+        assert body["subscription"]["plan"] == {
+            "slug": "athlete",
+            "name": {"fr": "Athlète", "en": "Athlete"},
+        }
         assert body["quotas"]["storage_mb"]["limit"] == 1024
         assert body["quotas"]["athletes"]["limit"] is None
 

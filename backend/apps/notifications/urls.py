@@ -13,6 +13,12 @@ from apps.notifications import views
 urlpatterns = [
     path("", views.NotificationListView.as_view(), name="notifications_list"),
     path("unread-count/", views.UnreadCountView.as_view(), name="notifications_unread_count"),
-    path("mark-all-read/", views.NotificationMarkAllReadView.as_view(), name="notifications_mark_all_read"),
-    path("<uuid:pk>/read/", views.NotificationMarkReadView.as_view(), name="notifications_mark_read"),
+    path(
+        "mark-all-read/",
+        views.NotificationMarkAllReadView.as_view(),
+        name="notifications_mark_all_read",
+    ),
+    path(
+        "<uuid:pk>/read/", views.NotificationMarkReadView.as_view(), name="notifications_mark_read"
+    ),
 ]

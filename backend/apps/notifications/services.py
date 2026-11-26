@@ -16,12 +16,11 @@ transaction (``transaction.on_commit``) par les appelants.
 
 from __future__ import annotations
 
+import structlog
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 from django.db import models
 from django.utils import timezone
-
-import structlog
 
 from apps.notifications.models import Notification
 
@@ -141,9 +140,8 @@ def session_audience_users(session) -> list:
     for grant in qs:
         if grant.grantee_type == AccessGrant.GranteeType.COACH:
             coach_user = getattr(grant.grantee_coach, "user", None)
-            if (
-                coach_user is not None
-                and access.can_access_athlete(coach_user, athlete, scopes.SESSIONS_READ.name)
+            if coach_user is not None and access.can_access_athlete(
+                coach_user, athlete, scopes.SESSIONS_READ.name
             ):
                 recipients.add(coach_user.pk)
         elif grant.grantee_type == AccessGrant.GranteeType.TEAM:
@@ -154,9 +152,7 @@ def session_audience_users(session) -> list:
                 team=team, status=TeamMembership.Status.ACTIVE
             ).select_related("user"):
                 membership_user = membership.user
-                if access.can_access_athlete(
-                    membership_user, athlete, scopes.SESSIONS_READ.name
-                ):
+                if access.can_access_athlete(membership_user, athlete, scopes.SESSIONS_READ.name):
                     recipients.add(membership_user.pk)
 
     return list(User.objects.filter(pk__in=recipients))

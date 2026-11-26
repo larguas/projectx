@@ -14,11 +14,11 @@ from asgiref.sync import sync_to_async
 from channels.testing import WebsocketCommunicator
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from config.asgi import application
 from apps.accounts.tests.factories import UserFactory
 from apps.athletes.tests.factories import AthleteProfileFactory
 from apps.notifications.services import emit_session_event, notify_session_audience
 from apps.sessions.tests.factories import SessionFactory
+from config.asgi import application
 
 
 def access_token_for(user) -> str:
@@ -35,9 +35,7 @@ def test_notifications_ws_connect_and_heartbeat():
     token = access_token_for(user)
 
     async def _test():
-        communicator = WebsocketCommunicator(
-            application, f"/ws/notifications/?token={token}"
-        )
+        communicator = WebsocketCommunicator(application, f"/ws/notifications/?token={token}")
         connected, _ = await communicator.connect()
         assert connected
         await communicator.send_to(text_data=json.dumps({"type": "ping"}))
@@ -119,9 +117,7 @@ def test_notification_created_event_delivered_to_room():
     token = access_token_for(user)
 
     async def _test():
-        communicator = WebsocketCommunicator(
-            application, f"/ws/notifications/?token={token}"
-        )
+        communicator = WebsocketCommunicator(application, f"/ws/notifications/?token={token}")
         connected, _ = await communicator.connect()
         assert connected
         session_obj = await sync_to_async(_session_by_id)(session_pk)

@@ -3,9 +3,8 @@
 import json
 
 from apps.accounts.tests.factories import UserFactory
-from apps.notifications.models import Notification
-
 from apps.accounts.tests.helpers import auth_headers
+from apps.notifications.models import Notification
 
 
 def _notification(user, **kwargs):
@@ -52,7 +51,7 @@ class TestUnreadCount:
     def test_counts_only_unread_own(self, client):
         me = UserFactory()
         other = UserFactory()
-        unread = _notification(me)
+        _notification(me)
         read = _notification(me)
         _notification(other)
         from django.utils import timezone
@@ -73,12 +72,22 @@ class TestMarkRead:
         me = UserFactory()
         notification = _notification(me)
 
-        response = client.post(f"/api/v1/notifications/{notification.pk}/read/", **auth_headers(me), data=json.dumps({}), content_type="application/json")
+        response = client.post(
+            f"/api/v1/notifications/{notification.pk}/read/",
+            **auth_headers(me),
+            data=json.dumps({}),
+            content_type="application/json",
+        )
         assert response.status_code == 200
         notification.refresh_from_db()
         assert notification.read_at is not None
 
-        again = client.post(f"/api/v1/notifications/{notification.pk}/read/", **auth_headers(me), data=json.dumps({}), content_type="application/json")
+        again = client.post(
+            f"/api/v1/notifications/{notification.pk}/read/",
+            **auth_headers(me),
+            data=json.dumps({}),
+            content_type="application/json",
+        )
         assert again.status_code == 200
         assert again.json()["read_at"] == response.json()["read_at"]
 
@@ -87,7 +96,12 @@ class TestMarkRead:
         other = UserFactory()
         notification = _notification(other)
 
-        response = client.post(f"/api/v1/notifications/{notification.pk}/read/", **auth_headers(me), data=json.dumps({}), content_type="application/json")
+        response = client.post(
+            f"/api/v1/notifications/{notification.pk}/read/",
+            **auth_headers(me),
+            data=json.dumps({}),
+            content_type="application/json",
+        )
         assert response.status_code == 404
         notification.refresh_from_db()
         assert notification.read_at is None
@@ -100,7 +114,12 @@ class TestMarkAllRead:
         _notification(me)
         _notification(UserFactory())
 
-        response = client.post("/api/v1/notifications/mark-all-read/", **auth_headers(me), data=json.dumps({}), content_type="application/json")
+        response = client.post(
+            "/api/v1/notifications/mark-all-read/",
+            **auth_headers(me),
+            data=json.dumps({}),
+            content_type="application/json",
+        )
         assert response.status_code == 200
         assert response.json()["marked"] == 2
         assert Notification.objects.filter(user=me, read_at__isnull=True).count() == 0

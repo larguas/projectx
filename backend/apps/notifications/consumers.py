@@ -89,9 +89,7 @@ class BaseConsumer(AsyncWebsocketConsumer):
             return
         if message.get("type") == "ping":
             await self.send(
-                text_data=json.dumps(
-                    {"type": "pong", "timestamp": timezone.now().isoformat()}
-                )
+                text_data=json.dumps({"type": "pong", "timestamp": timezone.now().isoformat()})
             )
 
     async def disconnect(self, code):

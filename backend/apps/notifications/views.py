@@ -13,7 +13,6 @@ utilisateur (un identifiant inconnu OU d'un autre utilisateur renvoie 404,
 jamais 403 — l'existence n'est jamais révélée).
 """
 
-from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
@@ -32,9 +31,7 @@ class NotificationListView(generics.ListAPIView):
 
     @extend_schema(operation_id="notifications_list", request=None)
     def get(self, request, *args, **kwargs):
-        queryset = (
-            Notification.objects.filter(user=request.user).order_by("-created_at", "-pk")
-        )
+        queryset = Notification.objects.filter(user=request.user).order_by("-created_at", "-pk")
         page = self.paginate_queryset(queryset)
         serializer = self.get_serializer(page, many=True)
         return self.get_paginated_response(serializer.data)

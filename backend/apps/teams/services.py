@@ -280,7 +280,7 @@ def _request_grant_requested_events(grant, athlete) -> None:
     """Diffuse ``grant.requested`` au coach invité (best-effort, après commit)."""
     from django.db import transaction
 
-    from apps.notifications.services import create_notification, emit_user_event
+    from apps.notifications.services import create_notification
 
     if grant.grantee_type != AccessGrant.GranteeType.COACH:
         # Grant équipe activé immédiatement — pas de « demande » adressée à un bénéficiaire unique.

@@ -43,7 +43,10 @@ def seed_plans(apps, schema_editor):
         slug="athlete",
         defaults={
             "name": {"fr": "Athlète", "en": "Athlete"},
-            "tagline": {"fr": "9,90 €/mois ou 79 €/an — recommandé", "en": "€9.90/month or €79/year — recommended"},
+            "tagline": {
+                "fr": "9,90 €/mois ou 79 €/an — recommandé",
+                "en": "€9.90/month or €79/year — recommended",
+            },
             "features": {
                 "fr": [
                     "Analyses et qualité",
@@ -72,7 +75,10 @@ def seed_plans(apps, schema_editor):
         slug="coach",
         defaults={
             "name": {"fr": "Coach", "en": "Coach"},
-            "tagline": {"fr": "29 €/mois ou 239 €/an — jusqu'à 5 athlètes", "en": "€29/month or €239/year — up to 5 athletes"},
+            "tagline": {
+                "fr": "29 €/mois ou 239 €/an — jusqu'à 5 athlètes",
+                "en": "€29/month or €239/year — up to 5 athletes",
+            },
             "features": {
                 "fr": [
                     "Espace coach",

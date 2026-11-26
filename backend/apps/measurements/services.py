@@ -521,7 +521,9 @@ def _request_ingestion_events(session, response: dict) -> None:
 
 
 def _missing_warning_count(warnings: list) -> int:
-    return sum(1 for warning in warnings if isinstance(warning, str) and warning.startswith("gap_detected"))
+    return sum(
+        1 for warning in warnings if isinstance(warning, str) and warning.startswith("gap_detected")
+    )
 
 
 def _deprecated_versions() -> set[str]:

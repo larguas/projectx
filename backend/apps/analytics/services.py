@@ -121,9 +121,7 @@ def _emit_analysis_progress(run: AnalysisRun, stream_index: int, total_streams: 
 
 def _emit_analysis_failed(run: AnalysisRun, message: str) -> None:
     """``analysis.failed`` + notification ``analysis`` vers le public de la séance."""
-    _emit_analysis_event(
-        run, "analysis.failed", {"error": message[:500]}
-    )
+    _emit_analysis_event(run, "analysis.failed", {"error": message[:500]})
     try:
         session = run.session
         if session is not None:
