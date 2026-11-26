@@ -66,6 +66,8 @@ urlpatterns = [
     # ``reports/`` et ``exports/*.csv/`` vivent dans ``apps.sessions.urls``.
     path("api/v1/imports/", include("apps.imports.urls")),
     path("api/v1/reports/", include("apps.imports.report_urls")),
+    # Feature 14 : sous-ensemble RGPD (journal d'accès, export, suppression, consentements).
+    path("api/v1/privacy/", include("apps.privacy.urls")),
     # Feature 13 : abonnements et droits (plans publics + me/checkout/cancel/resume).
     path("api/v1/subscriptions/", include("apps.subscriptions.urls")),
     path("api/v1/plans/", include("apps.subscriptions.plans_urls")),

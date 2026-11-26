@@ -4680,6 +4680,497 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/privacy/account/:
+    delete:
+      operationId: privacy_account_delete
+      description: |-
+        Suppression/anonymisation du compte (``DELETE /privacy/account/``).
+
+        Corps : ``{"password": str, "confirmation": "SUPPRIMER"}`` (constante du
+        service — jamais en dur dans la vue). 204 No Content ; la suppression est
+        atomique (toute erreur annule tout). Login ensuite bloqué (is_active=False).
+      summary: Supprime et anonymise le compte courant
+      tags:
+      - privacy
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/privacy/audit/:
+    get:
+      operationId: privacy_audit_list
+      description: |-
+        Journal des accès au compte courant (lecture seule, paginé).
+
+        Périmètre par défaut : événements où ``athlete`` est un profil sportif de
+        l'utilisateur courant OU ``actor`` est l'utilisateur courant. ``?global=1``
+        (personnel uniquement — sinon 403) retourne tous les événements. Filtres :
+        ``actor`` (``me`` ou UUID), ``action`` (code exact), ``from``/``to`` (dates
+        ISO). Tri : ``sort_by``/``order`` (convention des listes de la plateforme).
+      summary: Journal des accès au compte courant
+      parameters:
+      - in: query
+        name: action
+        schema:
+          type: string
+        description: Code d'action exact à filtrer (ex. « access_grant.created »).
+      - in: query
+        name: actor
+        schema:
+          type: string
+        description: 'Filtre par acteur : « me » (utilisateur courant) ou UUID.'
+      - in: query
+        name: from
+        schema:
+          type: string
+        description: Date ISO de début (ex. « 2026-01-01 »), incluse.
+      - in: query
+        name: global
+        schema:
+          type: string
+        description: « 1 » pour inclure tous les événements — personnel uniquement.
+      - in: query
+        name: order
+        schema:
+          type: string
+          enum:
+          - asc
+          - desc
+        description: 'Sens du tri : « asc » (croissant, défaut) ou « desc » (décroissant).
+          Sans effet si « sort_by » est absent ; les valeurs NULL sont toujours triées
+          en fin de liste.'
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: sort_by
+        schema:
+          type: string
+          enum:
+          - action
+          - created_at
+          - target_type
+        description: Champ de tri (valeurs autorisées ci-dessous). Sans ce paramètre,
+          l'ordre par défaut de la liste est conservé.
+      - in: query
+        name: to
+        schema:
+          type: string
+        description: Date ISO de fin (ex. « 2026-12-31 »), incluse.
+      tags:
+      - privacy
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPrivacyAuditEventList'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/privacy/consents/:
+    get:
+      operationId: privacy_consents_list
+      description: |-
+        Consentements (``GET`` / ``POST /privacy/consents/``).
+
+        GET : ``{"required": [{document, version, title}], "mine": [{document,
+        version, accepted_at}]}``. POST : crée ou met à jour le consentement
+        (jamais de doublon), 200 ``{document, version, accepted_at}``.
+      summary: 'Consentements : documents requis + consentements de l''utilisateur'
+      tags:
+      - privacy
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrivacyConsents'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      operationId: privacy_consents_upsert
+      description: |-
+        Consentements (``GET`` / ``POST /privacy/consents/``).
+
+        GET : ``{"required": [{document, version, title}], "mine": [{document,
+        version, accepted_at}]}``. POST : crée ou met à jour le consentement
+        (jamais de doublon), 200 ``{document, version, accepted_at}``.
+      summary: Accepte (ou met à jour) un consentement
+      tags:
+      - privacy
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConsentUpsertRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ConsentUpsertRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ConsentUpsertRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsentUpsertResponse'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/privacy/export/:
+    post:
+      operationId: privacy_export_create
+      description: |-
+        Création d'un job d'export (``POST /privacy/export/``, 202).
+
+        Le traitement est asynchrone (task Celery ``privacy.generate_export`` —
+        synchrone en test). Un event d'audit ``privacy.export.requested`` est
+        enregistré (action sensible).
+      summary: Demande un export des données personnelles
+      tags:
+      - privacy
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExportRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ExportRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ExportRequestRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrivacyExportAccepted'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/privacy/export/{id}/:
+    get:
+      operationId: privacy_export_detail
+      description: |-
+        Détail d'un job d'export (``GET /privacy/export/{id}/``).
+
+        Propriétaire seul — job inconnu ou d'un autre utilisateur → 404 indistinct
+        (l'existence n'est jamais révélée).
+      summary: Détail d'un job d'export
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - privacy
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrivacyExport'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/privacy/export/{id}/download/:
+    get:
+      operationId: privacy_export_download
+      description: |-
+        Téléchargement du zip exporté (``GET /privacy/export/{id}/download/``).
+
+        Propriétaire seul (404 sinon). Si le job n'est pas ``completed`` → 409
+        ``not_ready`` (file non générée — l'état courant se consulte via le
+        détail) ; le fichier absent (``failed``) reçoit le même 409.
+      summary: Téléchargement du zip exporté
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - privacy
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: string
+                format: binary
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v1/protocol/:
     get:
       operationId: protocol_info
@@ -10728,6 +11219,55 @@ components:
         * `approximate` - approximate
         * `different` - different
         * `unknown` - unknown
+    ConsentMineItem:
+      type: object
+      description: 'Élément de ``mine`` : consentement existant de l''utilisateur.'
+      properties:
+        document:
+          type: string
+          readOnly: true
+        version:
+          type: string
+          readOnly: true
+        accepted_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - accepted_at
+      - document
+      - version
+    ConsentUpsertRequest:
+      type: object
+      description: Corps de ``POST /privacy/consents/``.
+      properties:
+        document:
+          $ref: '#/components/schemas/DocumentEnum'
+        version:
+          type: string
+          minLength: 1
+          maxLength: 20
+      required:
+      - document
+      - version
+    ConsentUpsertResponse:
+      type: object
+      description: Réponse de ``POST /privacy/consents/`` (200).
+      properties:
+        document:
+          type: string
+          readOnly: true
+        version:
+          type: string
+          readOnly: true
+        accepted_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - accepted_at
+      - document
+      - version
     CreateDeviceRequest:
       type: object
       description: Création d'un capteur pour l'utilisateur connecté.
@@ -11185,6 +11725,14 @@ components:
           minLength: 1
       required:
       - device_code
+    DocumentEnum:
+      enum:
+      - terms
+      - privacy
+      type: string
+      description: |-
+        * `terms` - Conditions d'utilisation
+        * `privacy` - Politique de confidentialité
     DominantSideEnum:
       enum:
       - left
@@ -11361,6 +11909,14 @@ components:
       - id
       - movement_type
       - name
+    ExportRequestRequest:
+      type: object
+      description: 'Corps de ``POST /privacy/export/`` — vide ou ``{"include_audit":
+        true}``.'
+      properties:
+        include_audit:
+          type: boolean
+          default: false
     GranteeTypeEnum:
       enum:
       - coach
@@ -12371,6 +12927,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Notification'
+    PaginatedPrivacyAuditEventList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PrivacyAuditEvent'
     PaginatedRawFileList:
       type: object
       required:
@@ -12887,6 +13466,160 @@ components:
       - slug
       - sort_order
       - tagline
+    PrivacyActorRef:
+      type: object
+      description: Référence de l'acteur d'un événement d'audit (email inclus — spec).
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        email:
+          type: string
+          format: email
+          readOnly: true
+        first_name:
+          type: string
+          readOnly: true
+        last_name:
+          type: string
+          readOnly: true
+      required:
+      - email
+      - first_name
+      - id
+      - last_name
+    PrivacyAuditEvent:
+      type: object
+      description: |-
+        Événement du journal d'accès (lecture seule).
+
+        ``metadata`` est rédigée à la sérialisation (``services.redact_metadata`` —
+        les clés sensibles sont remplacées, jamais renvoyées).
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        actor:
+          allOf:
+          - $ref: '#/components/schemas/PrivacyActorRef'
+          readOnly: true
+        action:
+          type: string
+          readOnly: true
+        target_type:
+          type: string
+          readOnly: true
+        target_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        athlete_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        ip:
+          type: string
+          readOnly: true
+          nullable: true
+        user_agent:
+          type: string
+          readOnly: true
+        metadata:
+          type: object
+          additionalProperties: {}
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - action
+      - actor
+      - athlete_id
+      - created_at
+      - id
+      - ip
+      - metadata
+      - target_id
+      - target_type
+      - user_agent
+    PrivacyConsents:
+      type: object
+      description: Réponse de ``GET /privacy/consents/`` (``required`` + ``mine``).
+      properties:
+        required:
+          type: array
+          items:
+            $ref: '#/components/schemas/RequiredConsentItem'
+          readOnly: true
+        mine:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConsentMineItem'
+          readOnly: true
+      required:
+      - mine
+      - required
+    PrivacyExport:
+      type: object
+      description: Détail d'un job d'export (``GET /privacy/export/{id}/``).
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/SessionReportStatusEnum'
+          readOnly: true
+        include_audit:
+          type: boolean
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        started_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        finished_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        error:
+          type: string
+          readOnly: true
+          nullable: true
+      required:
+      - created_at
+      - error
+      - finished_at
+      - id
+      - include_audit
+      - started_at
+      - status
+    PrivacyExportAccepted:
+      type: object
+      description: Réponse de création (202) — identifiant + statut initial (pending).
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/SessionReportStatusEnum'
+          readOnly: true
+      required:
+      - id
+      - status
     ProtocolInfo:
       type: object
       description: Réponse publique de ``GET /api/v1/protocol/``.
@@ -13241,6 +13974,23 @@ components:
         * `running` - running
         * `completed` - completed
         * `failed` - failed
+    RequiredConsentItem:
+      type: object
+      description: Élément de ``required`` dans la réponse de consultation.
+      properties:
+        document:
+          type: string
+          readOnly: true
+        version:
+          type: string
+          readOnly: true
+        title:
+          type: string
+          readOnly: true
+      required:
+      - document
+      - title
+      - version
     RunCreateRequest:
       type: object
       description: |-

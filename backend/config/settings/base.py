@@ -51,6 +51,8 @@ INSTALLED_APPS = [
     "apps.analytics",
     "apps.imports",
     "apps.audit",
+    # Feature 14 : sous-ensemble RGPD (audit d'accès, export, suppression, consentements).
+    "apps.privacy",
     # Feature 10 : temps réel WebSocket + centre de notifications.
     "apps.notifications",
     # Feature 13 : abonnements et droits.
