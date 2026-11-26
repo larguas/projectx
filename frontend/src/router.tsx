@@ -146,6 +146,24 @@ const ComparisonsPage = lazy(() =>
 const NotificationsPage = lazy(() =>
   import('@/pages/app/NotificationsPage').then((m) => ({ default: m.NotificationsPage })),
 )
+const PrivacyLayoutPage = lazy(() =>
+  import('@/features/privacy/PrivacyLayout').then((m) => ({ default: m.PrivacyLayout })),
+)
+const PrivacySharingPage = lazy(() =>
+  import('@/pages/app/privacy/SharingSummaryPage').then((m) => ({ default: m.SharingSummaryPage })),
+)
+const PrivacyHistoryPage = lazy(() =>
+  import('@/pages/app/privacy/AccessHistoryPage').then((m) => ({ default: m.AccessHistoryPage })),
+)
+const PrivacyExportPage = lazy(() =>
+  import('@/pages/app/privacy/ExportPage').then((m) => ({ default: m.ExportPage })),
+)
+const PrivacyDeletePage = lazy(() =>
+  import('@/pages/app/privacy/DeleteAccountPage').then((m) => ({ default: m.DeleteAccountPage })),
+)
+const PrivacyConsentsPage = lazy(() =>
+  import('@/pages/app/privacy/ConsentsPage').then((m) => ({ default: m.ConsentsPage })),
+)
 
 /** Routes publiques du site vitrine (F04) : en-tête et pied de page partagés. */
 const marketingRoutes: RouteObject[] = [
@@ -275,6 +293,18 @@ const appRoutes: RouteObject[] = [
           { path: 'preferences', element: <PreferencesPage /> },
           { path: 'clients', element: <ClientsPage /> },
           { path: 'billing', element: <BillingPage /> },
+        ],
+      },
+      // Confidentialité (F20) : coque partagée + sections en différé.
+      {
+        path: 'privacy',
+        element: <PrivacyLayoutPage />,
+        children: [
+          { index: true, element: <PrivacySharingPage /> },
+          { path: 'history', element: <PrivacyHistoryPage /> },
+          { path: 'export', element: <PrivacyExportPage /> },
+          { path: 'delete', element: <PrivacyDeletePage /> },
+          { path: 'consents', element: <PrivacyConsentsPage /> },
         ],
       },
     ],

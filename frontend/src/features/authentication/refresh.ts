@@ -24,6 +24,13 @@ function isAccessTokenFresh(token: string): boolean {
 export function signOutLocal(): void {
   clearStoredRefreshToken()
   useSessionStore.getState().clear()
+  // Le flag de fermeture de la modale de consentement (F20) est propre à la
+  // session du compte : il ne doit pas survivre à la déconnexion.
+  try {
+    window.sessionStorage.removeItem('emg.consent-modal.dismissed')
+  } catch {
+    // Mémoire indisponible : rien à effacer.
+  }
   postAuthEvent({ type: 'signed-out' })
 }
 

@@ -168,6 +168,28 @@ export const queryKeys = {
     /** Détail d'un job d'import pour le suivi (`GET /imports/{id}/`). */
     detail: (id: string) => [...queryKeys.imports.all, 'detail', id] as const,
   },
+  privacy: {
+    all: ['privacy'] as const,
+    /** Journal d'accès : liste paginée avec filtres (clé stable JSON). */
+    audit: {
+      list: (filters: {
+        page: number
+        actor?: string
+        action?: string
+        from?: string
+        to?: string
+        sort_by?: 'action' | 'created_at' | 'target_type'
+        order?: 'asc' | 'desc'
+        page_size?: number
+      }) => [...queryKeys.privacy.all, 'audit', filters.page, JSON.stringify(filters)] as const,
+    },
+    /** Détail d'un job d'export (`GET /privacy/export/{id}/`). */
+    export: {
+      detail: (id: string) => [...queryKeys.privacy.all, 'export', 'detail', id] as const,
+    },
+    /** Consentements (`GET /privacy/consents/`). */
+    consents: () => [...queryKeys.privacy.all, 'consents'] as const,
+  },
   reports: {
     all: ['reports'] as const,
     /** Rapports d'un sportif : liste paginée (`GET /reports/?athlete_id=…`). */

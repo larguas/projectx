@@ -567,6 +567,7 @@ export const fr = {
         reports: 'Rapports',
         imports: 'Imports',
         settings: 'Paramètres',
+        privacy: 'Confidentialité',
       },
       sidebar: {
         collapse: 'Réduire la barre latérale',
@@ -1071,8 +1072,8 @@ export const fr = {
       },
       legal: {
         updated: 'Dernière mise à jour : {{date}}',
-        provisionalNotice:
-          'Ce document est un modèle provisoire, à faire valider par un professionnel du droit avant publication.',
+        reviewNote:
+          'Les textes de cette page sont en attente de validation par un professionnel du droit.',
         mentions: {
           title: 'Mentions légales',
           publisherTitle: 'Éditeur du site',
@@ -1083,6 +1084,9 @@ export const fr = {
           ipTitle: 'Propriété intellectuelle',
           ipText:
             'L’ensemble des contenus du site (textes, visuels, code) est la propriété de son éditeur. Toute reproduction sans autorisation écrite préalable est interdite.',
+          todoTitle: 'À confirmer par le responsable juridique',
+          todoText:
+            'Les champs entre crochets (raison sociale, adresse, nom du directeur de la publication, hébergeur) sont des placeholders non confirmés : ils doivent être remplacés par les coordonnées juridiques officielles avant publication.',
         },
         privacy: {
           title: 'Politique de confidentialité',
@@ -1095,6 +1099,9 @@ export const fr = {
           rightsTitle: 'Vos droits',
           rightsText:
             'Vous disposez d’un droit d’accès, de rectification et de suppression de vos données. Pour l’exercer, contactez-nous via l’adresse indiquée dans le pied de page.',
+          conservationTitle: 'Conservation des données après suppression',
+          conservationText:
+            'À la demande de suppression de votre compte, vos données personnelles sont anonymisées et votre historique d’accès est conservé pour la sécurité et la traçabilité. La date de naissance et la date d’inscription sont conservées pour la traçabilité ; les durées précises de conservation doivent être confirmées par le responsable juridique avant publication.',
         },
         cgu: {
           title: 'Conditions générales d’utilisation',
@@ -1117,16 +1124,15 @@ export const fr = {
         },
         mentions: {
           title: 'Mentions légales — {{app}}',
-          description: 'Mentions légales du site {{app}} (modèle provisoire).',
+          description: 'Mentions légales du site {{app}}.',
         },
         privacy: {
           title: 'Politique de confidentialité — {{app}}',
-          description:
-            'Comment vos données sont collectées, protégées et partagées sur {{app}} (modèle provisoire).',
+          description: 'Comment vos données sont collectées, protégées et partagées sur {{app}}.',
         },
         cgu: {
           title: 'Conditions générales d’utilisation — {{app}}',
-          description: 'Conditions d’utilisation du service {{app}} (modèle provisoire).',
+          description: 'Conditions d’utilisation du service {{app}}.',
         },
       },
     },
@@ -2812,6 +2818,168 @@ export const fr = {
       checkoutErrorTitle: 'Activation impossible',
       checkoutErrorMessage:
         'Impossible de démarrer le paiement pour le moment. Réessayez dans un instant.',
+    },
+    privacy: {
+      title: 'Confidentialité',
+      description: 'Qui accède à vos données, vos exports et vos consentements.',
+      navLabel: 'Sections de confidentialité',
+      nav: {
+        sharing: 'Qui peut voir mes données',
+        history: 'Historique d’accès',
+        export: 'Exporter mes données',
+        delete: 'Supprimer mon compte',
+        consents: 'Consentements',
+      },
+      states: {
+        loading: 'Chargement…',
+        errorTitle: 'Une erreur est survenue',
+        errorMessage: 'Impossible de charger ces données. Vérifiez votre connexion puis réessayez.',
+        retry: 'Réessayer',
+      },
+      sharing: {
+        title: 'Qui peut voir mes données',
+        description: 'Les partages actifs de vos données avec des coachs ou des équipes.',
+        createButton: 'Nouveau partage',
+        columns: {
+          grantee: 'Destinataire',
+          scopes: 'Accès accordés',
+          status: 'Statut',
+          expiresAt: 'Expire le',
+        },
+        emptyTitle: 'Aucune autorisation',
+        emptyMessage: 'Aucune personne n’a accès à vos données pour le moment.',
+        emptyAction: 'Voir mes partages',
+        noExpiry: 'Sans limite de durée',
+        statusPending: 'En attente',
+        statusActive: 'Actif',
+        statusRevoked: 'Révoqué',
+        statusExpired: 'Expiré',
+        revokeButton: 'Révoquer',
+        revokeConfirmTitle: 'Révoquer ce partage ?',
+        revokeConfirmMessage:
+          'Le destinataire n’aura plus accès à vos données. Cette action est immédiate et définitive.',
+        revokeConfirmAction: 'Révoquer le partage',
+        revoking: 'Révocation en cours…',
+        revoked: 'Partage révoqué.',
+        revokeError: 'Impossible de révoquer ce partage. Réessayez.',
+        unverifiedTitle: 'Adresse e-mail non vérifiée',
+        unverifiedMessage:
+          'Le partage de données n’est pas disponible tant que votre adresse e-mail n’est pas confirmée.',
+      },
+      history: {
+        title: 'Historique d’accès',
+        description: 'Journal des accès aux données du compte courant.',
+        filters: {
+          actor: 'Acteur',
+          actorAny: 'Tous les acteurs',
+          actorMe: 'Moi',
+          action: 'Action',
+          actionAny: 'Toutes les actions',
+          from: 'Du',
+          to: 'Au',
+          reset: 'Réinitialiser',
+        },
+        columns: {
+          action: 'Action',
+          actor: 'Acteur',
+          target: 'Cible',
+          ip: 'IP',
+          when: 'Quand',
+        },
+        totalCount: '{{count}} événement(s)',
+        you: 'vous',
+        emptyTitle: 'Aucun accès enregistré',
+        emptyMessage: 'Aucune entrée dans le journal pour cette période.',
+        emptyAction: 'Voir mes partages',
+      },
+      export: {
+        title: 'Exporter mes données',
+        description:
+          'Demandez une archive complète de vos données : profil, profils sportifs, séances, partages, consentements et, si coché, la trace d’audit.',
+        requestButton: 'Exporter mes données',
+        requesting: 'Demande en cours…',
+        trackingTitle: 'Suivi de la demande',
+        note: 'Votre archive sera disponible ici — téléchargement authentifié.',
+        downloadLabel: 'Télécharger l’archive (.zip)',
+        retryButton: 'Exporter à nouveau',
+        successToast: 'Export demandé : la génération va commencer.',
+        errorTitle: 'Export impossible',
+        errorMessage: 'La demande d’export a échoué. Vérifiez votre connexion puis réessayez.',
+        pollError: 'Impossible de suivre la génération. Vérifiez votre connexion puis réessayez.',
+        metadataNote:
+          'L’archive contient le manifeste, votre profil, vos profils sportifs, vos séances, vos partages, vos consentements et, si demandé, votre historique d’accès.',
+        includeAuditLabel: 'Inclure ma trace d’audit',
+        status: {
+          pending: 'En attente',
+          processing: 'Génération en cours',
+          completed: 'Terminé',
+          failed: 'Échoué',
+        },
+      },
+      delete: {
+        title: 'Supprimer mon compte',
+        description:
+          'Supprime et anonymise votre compte. Cette action est définitive et irréversible.',
+        consequencesTitle: 'Ce que la suppression implique',
+        consequences: {
+          accountDeactivated: 'Votre compte est désactivé : la connexion est bloquée.',
+          grantsRevoked:
+            'Vos partages en attente ou actifs sont révoqués ; leur historique est conservé.',
+          anonymized:
+            'Vos données personnelles sont anonymisées : nom, e-mail et profils sportifs effacés. La date de naissance et la date d’inscription sont conservées pour la traçabilité.',
+          auditKept: 'Votre historique d’accès est conservé pour la sécurité et la traçabilité.',
+          consentsDeleted: 'Vos consentements et notifications sont supprimés.',
+        },
+        conservationLink: 'Voir la politique de conservation des données',
+        passwordLabel: 'Mot de passe',
+        passwordPlaceholder: 'Votre mot de passe',
+        passwordTooShort: 'Le mot de passe est requis (8 caractères minimum).',
+        deleteButton: 'Supprimer mon compte',
+        dialogTitle: 'Supprimer définitivement mon compte ?',
+        dialogMessage:
+          'Cette action est irréversible. Saisissez « SUPPRIMER » pour confirmer puis re-saisissez votre mot de passe.',
+        confirmationLabel: 'Mot de confirmation',
+        confirmationPlaceholder: 'SUPPRIMER',
+        confirmButton: 'Supprimer définitivement',
+        deleting: 'Suppression en cours…',
+        cancel: 'Annuler',
+        errors: {
+          confirmation: 'Saisie incorrecte du mot de confirmation.',
+          password: 'Mot de passe incorrect.',
+          network: 'Impossible de joindre le serveur. Vérifiez votre connexion puis réessayez.',
+          server: 'Une erreur est survenue côté serveur. Réessayez dans un instant.',
+        },
+        successToast: 'Compte supprimé.',
+      },
+      consents: {
+        title: 'Consentements',
+        description: 'Acceptez les versions courantes des documents légaux.',
+        requiredTitle: 'Documents requis',
+        requiredEmpty: 'Tous les documents requis ont été acceptés.',
+        mineTitle: 'Mes consentements',
+        mineEmpty: 'Aucun consentement enregistré pour le moment.',
+        acceptedAtLabel: 'Accepté le {{date}}',
+        versionSuffix: 'v{{version}}',
+        modalTitle: 'Nouvelle version à accepter',
+        modalMessage:
+          'Vous devez accepter les documents suivants pour continuer à utiliser l’application.',
+        modalAcceptAll: 'Accepter l’ensemble',
+        modalLater: 'Plus tard',
+        modalAccepting: 'Enregistrement…',
+        modalError: 'L’acceptation a échoué. Réessayez.',
+        modalSuccess: 'Consentements enregistrés.',
+        linkLabel: 'Lire ce document',
+        acceptButton: 'Accepter',
+        documentTitles: {
+          terms: 'Conditions d’utilisation',
+          privacy: 'Politique de confidentialité',
+        },
+        reviewNote:
+          'Les documents sont fournis par le service ; le contenu intégral est accessible depuis les pages légales.',
+        errorTitle: 'Consentements indisponibles',
+        errorMessage:
+          'Impossible de charger vos consentements. Vérifiez votre connexion puis réessayez.',
+      },
     },
   },
 } as const

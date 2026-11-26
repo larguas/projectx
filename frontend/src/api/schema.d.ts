@@ -1149,6 +1149,159 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/privacy/account/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Supprime et anonymise le compte courant
+         * @description Suppression/anonymisation du compte (``DELETE /privacy/account/``).
+         *
+         *     Corps : ``{"password": str, "confirmation": "SUPPRIMER"}`` (constante du
+         *     service — jamais en dur dans la vue). 204 No Content ; la suppression est
+         *     atomique (toute erreur annule tout). Login ensuite bloqué (is_active=False).
+         */
+        delete: operations["privacy_account_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/privacy/audit/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Journal des accès au compte courant
+         * @description Journal des accès au compte courant (lecture seule, paginé).
+         *
+         *     Périmètre par défaut : événements où ``athlete`` est un profil sportif de
+         *     l'utilisateur courant OU ``actor`` est l'utilisateur courant. ``?global=1``
+         *     (personnel uniquement — sinon 403) retourne tous les événements. Filtres :
+         *     ``actor`` (``me`` ou UUID), ``action`` (code exact), ``from``/``to`` (dates
+         *     ISO). Tri : ``sort_by``/``order`` (convention des listes de la plateforme).
+         */
+        get: operations["privacy_audit_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/privacy/consents/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consentements : documents requis + consentements de l'utilisateur
+         * @description Consentements (``GET`` / ``POST /privacy/consents/``).
+         *
+         *     GET : ``{"required": [{document, version, title}], "mine": [{document,
+         *     version, accepted_at}]}``. POST : crée ou met à jour le consentement
+         *     (jamais de doublon), 200 ``{document, version, accepted_at}``.
+         */
+        get: operations["privacy_consents_list"];
+        put?: never;
+        /**
+         * Accepte (ou met à jour) un consentement
+         * @description Consentements (``GET`` / ``POST /privacy/consents/``).
+         *
+         *     GET : ``{"required": [{document, version, title}], "mine": [{document,
+         *     version, accepted_at}]}``. POST : crée ou met à jour le consentement
+         *     (jamais de doublon), 200 ``{document, version, accepted_at}``.
+         */
+        post: operations["privacy_consents_upsert"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/privacy/export/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Demande un export des données personnelles
+         * @description Création d'un job d'export (``POST /privacy/export/``, 202).
+         *
+         *     Le traitement est asynchrone (task Celery ``privacy.generate_export`` —
+         *     synchrone en test). Un event d'audit ``privacy.export.requested`` est
+         *     enregistré (action sensible).
+         */
+        post: operations["privacy_export_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/privacy/export/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Détail d'un job d'export
+         * @description Détail d'un job d'export (``GET /privacy/export/{id}/``).
+         *
+         *     Propriétaire seul — job inconnu ou d'un autre utilisateur → 404 indistinct
+         *     (l'existence n'est jamais révélée).
+         */
+        get: operations["privacy_export_detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/privacy/export/{id}/download/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Téléchargement du zip exporté
+         * @description Téléchargement du zip exporté (``GET /privacy/export/{id}/download/``).
+         *
+         *     Propriétaire seul (404 sinon). Si le job n'est pas ``completed`` → 409
+         *     ``not_ready`` (file non générée — l'état courant se consulte via le
+         *     détail) ; le fichier absent (``failed``) reçoit le même 409.
+         */
+        get: operations["privacy_export_download"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/protocol/": {
         parameters: {
             query?: never;
@@ -2992,6 +3145,25 @@ export interface components {
          * @enum {string}
          */
         ComparabilityLevelEnum: "identical" | "equivalent" | "approximate" | "different" | "unknown";
+        /** @description Élément de ``mine`` : consentement existant de l'utilisateur. */
+        ConsentMineItem: {
+            readonly document: string;
+            readonly version: string;
+            /** Format: date-time */
+            readonly accepted_at: string;
+        };
+        /** @description Corps de ``POST /privacy/consents/``. */
+        ConsentUpsertRequest: {
+            document: components["schemas"]["DocumentEnum"];
+            version: string;
+        };
+        /** @description Réponse de ``POST /privacy/consents/`` (200). */
+        ConsentUpsertResponse: {
+            readonly document: string;
+            readonly version: string;
+            /** Format: date-time */
+            readonly accepted_at: string;
+        };
         /** @description Création d'un capteur pour l'utilisateur connecté. */
         CreateDeviceRequest: {
             /** Format: uuid */
@@ -3236,6 +3408,12 @@ export interface components {
             device_code: string;
         };
         /**
+         * @description * `terms` - Conditions d'utilisation
+         *     * `privacy` - Politique de confidentialité
+         * @enum {string}
+         */
+        DocumentEnum: "terms" | "privacy";
+        /**
          * @description * `left` - Gauche
          *     * `right` - Droite
          * @enum {string}
@@ -3328,6 +3506,11 @@ export interface components {
             readonly name: string;
             /** Type de mouvement */
             readonly movement_type: components["schemas"]["MovementTypeEnum"];
+        };
+        /** @description Corps de ``POST /privacy/export/`` — vide ou ``{"include_audit": true}``. */
+        ExportRequestRequest: {
+            /** @default false */
+            include_audit: boolean;
         };
         /**
          * @description * `coach` - Coach
@@ -3888,6 +4071,21 @@ export interface components {
             previous?: string | null;
             results: components["schemas"]["Notification"][];
         };
+        PaginatedPrivacyAuditEventList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["PrivacyAuditEvent"][];
+        };
         PaginatedRawFileList: {
             /** @example 123 */
             count: number;
@@ -4204,6 +4402,64 @@ export interface components {
             /** Ordre d'affichage */
             readonly sort_order: number;
         };
+        /** @description Référence de l'acteur d'un événement d'audit (email inclus — spec). */
+        PrivacyActorRef: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: email */
+            readonly email: string;
+            readonly first_name: string;
+            readonly last_name: string;
+        };
+        /**
+         * @description Événement du journal d'accès (lecture seule).
+         *
+         *     ``metadata`` est rédigée à la sérialisation (``services.redact_metadata`` —
+         *     les clés sensibles sont remplacées, jamais renvoyées).
+         */
+        PrivacyAuditEvent: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly actor: components["schemas"]["PrivacyActorRef"];
+            readonly action: string;
+            readonly target_type: string;
+            /** Format: uuid */
+            readonly target_id: string | null;
+            /** Format: uuid */
+            readonly athlete_id: string | null;
+            readonly ip: string | null;
+            readonly user_agent: string;
+            readonly metadata: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            readonly created_at: string;
+        };
+        /** @description Réponse de ``GET /privacy/consents/`` (``required`` + ``mine``). */
+        PrivacyConsents: {
+            readonly required: components["schemas"]["RequiredConsentItem"][];
+            readonly mine: components["schemas"]["ConsentMineItem"][];
+        };
+        /** @description Détail d'un job d'export (``GET /privacy/export/{id}/``). */
+        PrivacyExport: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly status: components["schemas"]["SessionReportStatusEnum"];
+            readonly include_audit: boolean;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly started_at: string | null;
+            /** Format: date-time */
+            readonly finished_at: string | null;
+            readonly error: string | null;
+        };
+        /** @description Réponse de création (202) — identifiant + statut initial (pending). */
+        PrivacyExportAccepted: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly status: components["schemas"]["SessionReportStatusEnum"];
+        };
         /** @description Réponse publique de ``GET /api/v1/protocol/``. */
         ProtocolInfo: {
             current_version: string;
@@ -4397,6 +4653,12 @@ export interface components {
          * @enum {string}
          */
         ReprocessReportStatusEnum: "running" | "completed" | "failed";
+        /** @description Élément de ``required`` dans la réponse de consultation. */
+        RequiredConsentItem: {
+            readonly document: string;
+            readonly version: string;
+            readonly title: string;
+        };
         /**
          * @description Corps de ``POST /sessions/{pk}/analytics/runs/`` (retraitement à la demande).
          *
@@ -10741,6 +11003,551 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlanRead"][];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    privacy_account_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    privacy_audit_list: {
+        parameters: {
+            query?: {
+                /** @description Code d'action exact à filtrer (ex. « access_grant.created »). */
+                action?: string;
+                /** @description Filtre par acteur : « me » (utilisateur courant) ou UUID. */
+                actor?: string;
+                /** @description Date ISO de début (ex. « 2026-01-01 »), incluse. */
+                from?: string;
+                /** @description « 1 » pour inclure tous les événements — personnel uniquement. */
+                global?: string;
+                /** @description Sens du tri : « asc » (croissant, défaut) ou « desc » (décroissant). Sans effet si « sort_by » est absent ; les valeurs NULL sont toujours triées en fin de liste. */
+                order?: "asc" | "desc";
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description Champ de tri (valeurs autorisées ci-dessous). Sans ce paramètre, l'ordre par défaut de la liste est conservé. */
+                sort_by?: "action" | "created_at" | "target_type";
+                /** @description Date ISO de fin (ex. « 2026-12-31 »), incluse. */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedPrivacyAuditEventList"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    privacy_consents_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivacyConsents"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    privacy_consents_upsert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConsentUpsertRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ConsentUpsertRequest"];
+                "multipart/form-data": components["schemas"]["ConsentUpsertRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentUpsertResponse"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    privacy_export_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ExportRequestRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ExportRequestRequest"];
+                "multipart/form-data": components["schemas"]["ExportRequestRequest"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivacyExportAccepted"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    privacy_export_detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivacyExport"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    privacy_export_download: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
                 };
             };
             /** @description Erreur de validation. */

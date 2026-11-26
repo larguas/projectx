@@ -9,6 +9,7 @@ import { Topbar } from '@/features/app-shell/Topbar'
 import { ViewingAthleteBanner } from '@/features/app-shell/ViewingAthleteBanner'
 import { UnverifiedEmailBanner } from '@/features/app-shell/UnverifiedEmailBanner'
 import { DegradedBanner } from '@/features/subscriptions/DegradedBanner'
+import { ConsentModal } from '@/features/privacy/ConsentModal'
 import { cn } from '@/lib/utils'
 import { useUiStore } from '@/stores/uiStore'
 
@@ -44,6 +45,8 @@ export function AppLayout() {
             </Suspense>
           </RouteErrorBoundary>
         </main>
+        {/* Modale globale de consentement (F20) : jamais absente des écrans */}
+        <ConsentModal />
       </div>
       <OfflineBanner />
     </div>

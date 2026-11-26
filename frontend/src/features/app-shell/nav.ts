@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   Plug2,
   Settings,
+  ShieldCheck,
   Stethoscope,
   Upload,
   Users,
@@ -62,6 +63,8 @@ export const NAV_ITEMS: readonly NavItem[] = [
   // Import CSV sans capteur (F17).
   { id: 'imports', labelKey: 'appShell.nav.imports', path: '/app/imports', icon: Upload },
   { id: 'settings', labelKey: 'appShell.nav.settings', path: '/app/settings', icon: Settings },
+  // Confidentialité (F20) : synthèse des partages, historique, export, suppression, consentements.
+  { id: 'privacy', labelKey: 'appShell.nav.privacy', path: '/app/privacy', icon: ShieldCheck },
 ]
 
 /** Seules les entrées dont la route existe sont affichées (garde de type incluse). */
