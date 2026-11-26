@@ -96,9 +96,11 @@ start_service() { # <nom> <port_attendu|0> <fonction_cmd>
 
 # Commandes des services : `exec` remplace le sous-shell par le processus final.
 run_api() {
-  # `runserver` en loopback uniquement (cohérent avec les bindings compose) :
-  # le navigateur ne parle qu'à Vite, jamais directement au port 8000.
-  cd "$BACKEND_DIR" && exec uv run python manage.py runserver "$API_HOST:$API_PORT" --noreload
+  # ASGI via daphne (feature 10) : `runserver` ne sert qu'un applicatif WSGI —
+  # il faut daphne pour le protocole websocket. Loopback uniquement (cohérent
+  # avec les bindings compose) : le navigateur ne parle qu'à Vite, jamais
+  # directement au port 8000.
+  cd "$BACKEND_DIR" && exec uv run daphne -b "$API_HOST" -p "$API_PORT" config.asgi:application
 }
 
 run_worker() {

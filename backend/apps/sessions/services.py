@@ -460,11 +460,31 @@ def _transition(user, session_pk: str, target_status: str, **extra_fields) -> Se
                 f"Transition refusée : « {locked.status} » → « {target_status} » "
                 "n'est pas autorisée par la machine à états.",
             )
+        previous_status = locked.status
         locked.status = target_status
         for field, value in extra_fields.items():
             setattr(locked, field, value)
         locked.save()
+        _request_transition_events(locked, previous_status)
     return locked
+
+
+def _request_transition_events(session, previous_status: str) -> None:
+    """Diffuse ``session.status_changed`` après commit (best-effort)."""
+    from django.db import transaction
+
+    from apps.notifications.services import emit_session_event
+
+    session_id = str(session.pk)
+
+    def _emit():
+        emit_session_event(
+            session_id,
+            "session.status_changed",
+            {"previous_status": previous_status, "status": session.status},
+        )
+
+    transaction.on_commit(_emit)
 
 
 def start_session(user, session_pk: str) -> Session:

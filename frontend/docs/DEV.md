@@ -31,7 +31,7 @@ PIDs : `frontend/.dev/pids/`.
 | Port | Service                                | Écoute sur |
 | ---- | -------------------------------------- | ---------- |
 | 5173 | Vite — unique point d'entrée navigateur | 127.0.0.1  |
-| 8000 | API Django (`runserver`)               | 127.0.0.1  |
+| 8000 | API Django/Daphne (ASGI, feature 10)  | 127.0.0.1  |
 | 5432 | Postgres 16 (conteneur `emg-postgres`) | 127.0.0.1  |
 | 6379 | Redis 7 (conteneur `emg-redis`)        | 127.0.0.1  |
 
@@ -66,6 +66,25 @@ VITE_DEV_HOST=0.0.0.0 VITE_DEV_ALLOWED_HOSTS=<ip-du-serveur> make dev-bg
 `VITE_DEV_ALLOWED_HOSTS` accepte une liste séparée par des virgules
 (ex. `192.168.1.42,emg.local`). Sans elle, Vite rejette les requêtes dont
 l'en-tête Host n'est pas localhost (un avertissement s'affiche au démarrage).
+
+## E2E — throttling du login
+
+Le login est throttlé côté backend (`THROTTLE_LOGIN`, défaut `10/min` par IP).
+Les suites E2E l'encaissent de deux façons : un **cache de refresh token** par
+compte (les tests d'un fichier sont séquentiels) et une **attente + réessai sur
+429** (`e2e/*.spec.ts`, voir `getRefreshToken` / `accessToken`). Les re-runs
+complets peuvent donc passer vers le bas de la fenêtre de 10/min — les attentes
+sont volontairement courtes, la suite reste fonctionnelle.
+
+Si vous voulez des re-runs rapides en développement, augmentez le taux **dans
+votre fichier `backend/.env`** (jamais commité) — **développement uniquement** :
+
+```dotenv
+THROTTLE_LOGIN=1000/min
+```
+
+Puis redémarrez la pile (`make dev-stop && make dev-bg`). Remettez la valeur de
+défaut (`10/min`) pour toute utilisation hors développement (production/CI).
 
 ## Comptes de démonstration
 

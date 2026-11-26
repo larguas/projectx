@@ -20,6 +20,7 @@ const SETUP_ID = 'c0000000-aaaa-4bbb-8ccc-d00000000001'
 
 const DETAIL_URL = `${O}/api/v1/sessions/${SESSION_ID}/`
 const ANNOTATIONS_URL = `${O}/api/v1/sessions/${SESSION_ID}/annotations/`
+const RUNS_URL = `${O}/api/v1/sessions/${SESSION_ID}/analytics/runs/`
 
 const DEVICE_REF = {
   id: 'dev-1',
@@ -78,6 +79,7 @@ function renderPanel(
   server.use(
     http.get(DETAIL_URL, () => HttpResponse.json(session)),
     http.get(ANNOTATIONS_URL, () => HttpResponse.json(paginatedAnnotations())),
+    http.get(RUNS_URL, () => HttpResponse.json([])),
   )
   return renderWithProviders(
     [

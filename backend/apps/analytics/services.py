@@ -78,6 +78,7 @@ def _mark_running(run: AnalysisRun) -> None:
     run.started_at = timezone.now()
     run.error = ""
     run.save(update_fields=("status", "started_at", "error", "updated_at"))
+    _emit_analysis_event(run, "analysis.started")
 
 
 def _mark_failed(run: AnalysisRun, message: str) -> None:
@@ -86,6 +87,56 @@ def _mark_failed(run: AnalysisRun, message: str) -> None:
     run.error = message[:2000]
     run.save(update_fields=("status", "finished_at", "error", "updated_at"))
     logger.warning("analytics.run_failed", run_id=run.pk, session_id=run.session_id, error=message)
+    _emit_analysis_failed(run, message)
+
+
+def _emit_analysis_event(run: AnalysisRun, event_type: str, payload: dict | None = None) -> None:
+    """Best-effort emission of an analysis lifecycle event (never blocks)."""
+    try:
+        from apps.notifications.services import emit_session_event
+
+        emit_session_event(
+            run.session_id,
+            event_type,
+            {"run_id": str(run.pk), **(payload or {})},
+        )
+    except Exception:  # noqa: BLE001 — la salle WS ne doit jamais bloquer l'analyse
+        logger.exception("analytics.realtime_emit_failed", run_id=run.pk, event_type=event_type)
+
+
+def _emit_analysis_progress(run: AnalysisRun, stream_index: int, total_streams: int) -> None:
+    """Diffuse ``analysis.progress`` (granulaire par flux — honest, pas inventé)."""
+    if total_streams <= 0:
+        return
+    _emit_analysis_event(
+        run,
+        "analysis.progress",
+        {
+            "stream_index": stream_index + 1,
+            "total_streams": total_streams,
+            "progress": round((stream_index + 1) / total_streams, 3),
+        },
+    )
+
+
+def _emit_analysis_failed(run: AnalysisRun, message: str) -> None:
+    """``analysis.failed`` + notification ``analysis`` vers le public de la séance."""
+    _emit_analysis_event(
+        run, "analysis.failed", {"error": message[:500]}
+    )
+    try:
+        session = run.session
+        if session is not None:
+            from apps.notifications.services import notify_session_audience
+
+            notify_session_audience(
+                session,
+                type="analysis",
+                title="Échec de l'analyse",
+                message="L'analyse automatique de la séance a échoué.",
+            )
+    except Exception:  # noqa: BLE001
+        logger.exception("analytics.failed_notify_failed", run_id=run.pk)
 
 
 def execute_run(run: AnalysisRun) -> None:
@@ -134,7 +185,8 @@ def execute_run(run: AnalysisRun) -> None:
 
         manual_reps_ = manual_reps(session)
         results, files = [], []
-        for stream in streams:
+        total_streams = len(streams)
+        for idx, stream in enumerate(streams):
             offset_ms = offsets.get(stream.device_id, {}).get("applied_offset_ms", 0) or 0
             aligned = shift_signal(stream.signal, offset_ms)
             if stream.data_type.startswith("emg_"):
@@ -153,6 +205,7 @@ def execute_run(run: AnalysisRun) -> None:
                 _process_imu_stream(
                     run, session, stream, aligned, base_params, manual_reps_, results, files
                 )
+            _emit_analysis_progress(run, idx, total_streams)
 
         input_summary = {
             "sample_rates": {s.data_type: s.signal.sample_rate for s in streams},
@@ -186,10 +239,32 @@ def execute_run(run: AnalysisRun) -> None:
             run.save(
                 update_fields=("input_summary", "status", "finished_at", "error", "updated_at")
             )
+            _register_success_events(run, session)
     except (AnalyticsServiceError, CalibrationServiceError, SignalError, OSError) as exc:
         message = getattr(exc, "message", None) or str(exc)
         _mark_failed(run, message)
     logger.info("analytics.run_finished", run_id=run.pk, status=run.status)
+
+
+def _register_success_events(run: AnalysisRun, session) -> None:
+    """Après commit : ``analysis.succeeded`` + notification ``analysis``."""
+    from django.db import transaction
+
+    def _emit():
+        _emit_analysis_event(run, "analysis.succeeded")
+        try:
+            from apps.notifications.services import notify_session_audience
+
+            notify_session_audience(
+                session,
+                type="analysis",
+                title="Analyse terminée",
+                message="Les résultats de l'analyse sont prêts.",
+            )
+        except Exception:  # noqa: BLE001
+            logger.exception("analytics.success_notify_failed", run_id=run.pk)
+
+    transaction.on_commit(_emit)
 
 
 def _assess_session_calibrations(session, streams, cal_cfg: dict):

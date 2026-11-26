@@ -10,6 +10,8 @@ import { queryKeys } from '@/api/queryKeys'
 import { AnalyticsTab } from '@/features/analytics/AnalyticsTab'
 import { authErrorMessage } from '@/features/authentication/authErrors'
 import { athleteDisplayName } from '@/features/athletes/athleteDisplay'
+import { useSessionEvents } from '@/features/realtime/hooks'
+import { SessionProgressBanner } from '@/features/sessions/SessionProgressBanner'
 import { SessionReportActions } from '@/features/reports/SessionReportActions'
 import { SignalsTab } from '@/features/signals/SignalsTab'
 import { EmptyState } from '@/components/EmptyState'
@@ -80,6 +82,10 @@ export function SessionDetailPanel({ sessionId }: { sessionId: string }) {
     queryKey: queryKeys.sessions.detail(sessionId),
     queryFn: () => getSession(sessionId),
   })
+
+  // Connexion temps réel à la room de la séance — montée ici (et non dans le
+  // bandeau) pour rester ouverte pendant l'enregistrement comme pendant l'analyse.
+  const realtime = useSessionEvents(sessionId)
 
   const actionMutation = useMutation({
     mutationFn: (action: 'start' | 'complete' | 'cancel') => {
@@ -192,6 +198,15 @@ export function SessionDetailPanel({ sessionId }: { sessionId: string }) {
           </div>
         ) : null}
       </div>
+
+      {/* Bandeau de progression temps réel (F18) : enregistrement et analyse. */}
+      {session.status === 'recording' || session.status === 'completed' ? (
+        <SessionProgressBanner
+          sessionId={sessionId}
+          sessionStatus={session.status}
+          realtime={realtime}
+        />
+      ) : null}
 
       {/* Rapports & exports (F17) : disponibles une fois la séance terminée. */}
       {session.status === 'completed' ? (

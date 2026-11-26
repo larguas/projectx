@@ -16,6 +16,14 @@ from config.settings.base import *  # noqa: E402,F401,F403
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 CELERY_TASK_ALWAYS_EAGER = True
 
+# Channels (feature 10) : layer InMemory — les tests d'événements/notifications
+# s'exécutent dans un seul processus (psycopg partagé) ; aucune connexion réseau.
+CHANNEL_LAYERS = {
+    "default": {
+        "BACKEND": "channels.layers.InMemoryChannelLayer",
+    }
+}
+
 # Emails captés en mémoire (django.core.mail.outbox) : aucun envoi réel.
 EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
 

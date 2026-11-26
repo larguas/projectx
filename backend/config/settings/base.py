@@ -5,6 +5,7 @@ Toute la configuration est lue depuis les variables d'environnement
 Aucun secret ne doit apparaître dans ce fichier.
 """
 
+import urllib.parse as _urllib_parse
 from datetime import timedelta
 from pathlib import Path
 
@@ -50,6 +51,8 @@ INSTALLED_APPS = [
     "apps.analytics",
     "apps.imports",
     "apps.audit",
+    # Feature 10 : temps réel WebSocket + centre de notifications.
+    "apps.notifications",
 ]
 
 # Utilisateur personnalisé : email comme identifiant (feature 02).
@@ -124,6 +127,24 @@ CELERY_BROKER_URL = env("CELERY_BROKER_URL", default="redis://localhost:6379/1")
 CELERY_RESULT_BACKEND = env("CELERY_RESULT_BACKEND", default="redis://localhost:6379/2")
 CELERY_TASK_ALWAYS_EAGER = env.bool("CELERY_TASK_ALWAYS_EAGER", default=False)
 CELERY_TASK_EAGER_PROPAGATES = True
+
+# --- Channels (feature 10 : WebSocket temps réel) -------------------------
+# Même Redis que Celery (le worker Celery émet les événements d'analyse dans la
+# même layer que celle de l'API : c'est ce qui rend le temps réel immédiat). En
+# test, la layer est InMemory (les WS ne traversent pas les processus).
+_channel_redis = _urllib_parse.urlparse(REDIS_URL)
+CHANNEL_LAYERS = {
+    "default": {
+        "BACKEND": "channels_redis.core.RedisChannelLayer",
+        "CONFIG": {
+            "hosts": [
+                (_channel_redis.hostname or "127.0.0.1", _channel_redis.port or 6379),
+            ],
+            "capacity": 100,
+            "expiry": 60,
+        },
+    }
+}
 
 # Feature 09 : queues séparées — le traitement de signal (lourd, long) ne doit
 # pas saturer la file des tâches courtes. ``acks_late`` + prefetch 1 : une tâche

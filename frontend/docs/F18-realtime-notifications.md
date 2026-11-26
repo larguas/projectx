@@ -24,18 +24,18 @@ Notifications push mobiles.
 - Indicateur de connexion temps réel discret (connecté/reconnexion).
 
 ## Tâches
-- [ ] `RealtimeProvider` + hooks (`useSessionEvents`, `useNotifications`), types d'événements dérivés de la documentation du backend.
-- [ ] Mappage événements → invalidations de requêtes, avec limitation de fréquence.
-- [ ] Centre de notifications et bandeaux de progression.
-- [ ] Gestion du cycle de vie (onglet en arrière-plan, reprise, jeton expiré, plusieurs onglets).
-- [ ] Repli par interrogation périodique.
-- [ ] Captures Playwright.
+- [x] `RealtimeProvider` + hooks (`useSessionEvents`, hooks de notifications dans `features/notifications/hooks.ts`), types d'événements dérivés de la documentation du backend.
+- [x] Mappage événements → invalidations de requêtes, avec limitation de fréquence (≤ 4/s).
+- [x] Centre de notifications et bandeaux de progression.
+- [x] Gestion du cycle de vie (onglet en arrière-plan, reprise, jeton expiré, plusieurs onglets).
+- [x] Repli par interrogation périodique.
+- [x] Captures Playwright.
 
 ## Tests
-- Faux serveur WebSocket (MSW ou équivalent) : événements reçus, reconnexion, jeton renouvelé, repli.
+- Faux serveur WebSocket (`fakeWebSocket.ts`) : événements reçus, reconnexion, jeton renouvelé, repli.
 - Invalidations correctes des requêtes ; limitation de fréquence.
 - Notifications : isolation par utilisateur, marquage lu.
-- **E2E contre le vrai backend** : lancer `make simulate` pendant qu'une page de séance est ouverte et voir la progression puis les résultats apparaître.
+- **E2E contre le vrai backend** : la séance est pilotée par API (page ouverte, onglet de séance) — voir `e2e/f18-realtime-notifications.spec.ts`. (`make simulate` n'existe pas ; l'E2E pilote la séance par `page.request`.)
 
 ## Critères d'acceptation
 - Pendant une séance simulée, le détail de la séance se met à jour seul jusqu'aux résultats.

@@ -59,6 +59,8 @@ urlpatterns = [
         analytics_views.AdminReprocessReportView.as_view(),
         name="admin_reprocess_report",
     ),
+    # Feature 10 : centre de notifications + temps réel (WS via asgi.py).
+    path("api/v1/notifications/", include("apps.notifications.urls")),
     # Feature 11 : imports CSV (spec du format, création de job, détail et
     # rapport d'erreurs) + rapports de séance ; les routes imbriquées
     # ``reports/`` et ``exports/*.csv/`` vivent dans ``apps.sessions.urls``.

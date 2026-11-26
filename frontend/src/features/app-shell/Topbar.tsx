@@ -1,4 +1,4 @@
-import { Bell, Menu } from 'lucide-react'
+import { Menu } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { NavLink } from 'react-router'
@@ -16,6 +16,7 @@ import { env } from '@/lib/env'
 import { cn } from '@/lib/utils'
 
 import { AthleteSelector } from '@/features/athletes/AthleteSelector'
+import { NotificationsBell } from '@/features/notifications/NotificationsBell'
 import { useVisibleNavItems } from './useVisibleNavItems'
 import { UserMenu } from './UserMenu'
 
@@ -85,16 +86,8 @@ export function Topbar() {
       <div className="ml-auto flex items-center gap-1">
         {/* Sélecteur d'athlète actif (F07). */}
         <AthleteSelector />
-        {/* Cloche de notifications (F18). */}
-        <Button
-          variant="ghost"
-          size="icon"
-          disabled
-          aria-label={t('appShell.topbar.notifications')}
-          title={t('appShell.topbar.notifications')}
-        >
-          <Bell />
-        </Button>
+        {/* Cloche de notifications (F18) : badge + panneau déroulant. */}
+        <NotificationsBell />
         <UserMenu />
       </div>
     </header>

@@ -4402,6 +4402,230 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/notifications/:
+    get:
+      operationId: notifications_list
+      description: Liste paginée des notifications de l'utilisateur courant.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - notifications
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedNotificationList'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/notifications/{id}/read/:
+    post:
+      operationId: notifications_mark_read
+      description: Marque une notification comme lue (idempotente).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - notifications
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarkRead'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/notifications/mark-all-read/:
+    post:
+      operationId: notifications_mark_all_read
+      description: Marque tout comme lu (idempotent).
+      tags:
+      - notifications
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarkAllRead'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/notifications/unread-count/:
+    get:
+      operationId: notifications_unread_count
+      description: Compteur de notifications non lues de l'utilisateur courant.
+      tags:
+      - notifications
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnreadCount'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v1/protocol/:
     get:
       operationId: protocol_info
@@ -11322,6 +11546,63 @@ components:
           minLength: 1
       required:
       - refresh
+    MarkAllRead:
+      type: object
+      description: Réponse de ``POST /mark-all-read/``.
+      properties:
+        marked:
+          type: integer
+      required:
+      - marked
+    MarkRead:
+      type: object
+      description: Réponse de ``POST /{id}/read/`` — la notification mise à jour.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        type:
+          allOf:
+          - $ref: '#/components/schemas/Type3d1Enum'
+          readOnly: true
+        title:
+          type: string
+          readOnly: true
+          title: Titre
+        message:
+          type: string
+          readOnly: true
+        object_type:
+          allOf:
+          - $ref: '#/components/schemas/ObjectTypeEnum'
+          readOnly: true
+          title: Type d'objet
+        object_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          title: Identifiant d'objet
+        read_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          title: Lu le
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - message
+      - object_id
+      - object_type
+      - read_at
+      - title
+      - type
     MessageResponse:
       type: object
       description: Réponse générique à un seul message (ne révèle jamais l'existence
@@ -11444,9 +11725,66 @@ components:
         placement_unchanged:
           type: boolean
           default: false
+    Notification:
+      type: object
+      description: Notification (lecture seule — la création passe par ``services.notify_*``).
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        type:
+          allOf:
+          - $ref: '#/components/schemas/Type3d1Enum'
+          readOnly: true
+        title:
+          type: string
+          readOnly: true
+          title: Titre
+        message:
+          type: string
+          readOnly: true
+        object_type:
+          allOf:
+          - $ref: '#/components/schemas/ObjectTypeEnum'
+          readOnly: true
+          title: Type d'objet
+        object_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          title: Identifiant d'objet
+        read_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          title: Lu le
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - message
+      - object_id
+      - object_type
+      - read_at
+      - title
+      - type
     NullEnum:
       enum:
       - null
+    ObjectTypeEnum:
+      enum:
+      - session
+      - grant
+      type: string
+      description: |-
+        * `session` - Séance
+        * `grant` - Partage
     PaginatedAccessGrantList:
       type: object
       required:
@@ -11700,6 +12038,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Muscle'
+    PaginatedNotificationList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Notification'
     PaginatedRawFileList:
       type: object
       required:
@@ -14007,6 +14368,22 @@ components:
       description: |-
         * `auto` - Automatique (fin de séance)
         * `user` - Manuel (API / retraitement en masse)
+    Type3d1Enum:
+      enum:
+      - analysis
+      - grant
+      type: string
+      description: |-
+        * `analysis` - Analyse
+        * `grant` - Partage
+    UnreadCount:
+      type: object
+      description: Compteur de notifications non lues.
+      properties:
+        count:
+          type: integer
+      required:
+      - count
     User:
       type: object
       description: Profil utilisateur (GET/PATCH ``/users/me/``).

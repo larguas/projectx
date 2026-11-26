@@ -129,7 +129,15 @@ export const queryKeys = {
     list: (athleteId: string, page: number, filters?: CalibrationListFilters) =>
       [...queryKeys.calibrations.all, 'list', athleteId, page, filters ?? {}] as const,
   },
+  notifications: {
+    all: ['notifications'] as const,
+    /** Liste paginée des notifications de l'utilisateur courant (`GET /notifications/`). */
+    list: (page: number) => [...queryKeys.notifications.all, 'list', page] as const,
+    /** Compteur de notifications non lues (`GET /notifications/unread-count/`). */
+    unreadCount: () => [...queryKeys.notifications.all, 'unread-count'] as const,
+  },
   sessions: {
+    ingestion: (id: string) => ['sessions', 'ingestion', id] as const,
     all: ['sessions'] as const,
     /** Séances visibles : liste paginée avec filtres (clé stable JSON). */
     list: (page: number, filters?: SessionListFilters) =>

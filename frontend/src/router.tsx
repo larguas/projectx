@@ -131,6 +131,9 @@ const SessionsDetailPage = lazy(() =>
 const ComparisonsPage = lazy(() =>
   import('@/pages/app/ComparisonsPage').then((m) => ({ default: m.ComparisonsPage })),
 )
+const NotificationsPage = lazy(() =>
+  import('@/pages/app/NotificationsPage').then((m) => ({ default: m.NotificationsPage })),
+)
 
 /** Routes publiques du site vitrine (F04) : en-tête et pied de page partagés. */
 const marketingRoutes: RouteObject[] = [
@@ -243,6 +246,8 @@ const appRoutes: RouteObject[] = [
       // Rapports (F17) : liste des rapports de l'athlète actif + détail (suivi et téléchargement).
       { path: 'reports', element: <ReportsPage /> },
       { path: 'reports/:reportId', element: <ReportDetailPage /> },
+      // Centre de notifications (F18).
+      { path: 'notifications', element: <NotificationsPage /> },
       // Import CSV sans capteur (F17).
       { path: 'imports', element: <ImportsPage /> },
       // Paramètres du compte (F06) : coque partagée + sections en différé.

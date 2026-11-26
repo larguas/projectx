@@ -290,3 +290,8 @@ export function getSuggestedSetup(
     }),
   )
 }
+
+/** Statistiques d'ingestion d'une séance (`GET /sessions/{id}/ingestion/`) : par flux, blocs reçus + séquences manquantes. */
+export function getSessionIngestion(id: string): Promise<Schemas['IngestionStats']> {
+  return call(() => api.GET('/api/v1/sessions/{id}/ingestion/', { params: { path: { id } } }))
+}

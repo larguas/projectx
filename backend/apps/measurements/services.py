@@ -493,7 +493,35 @@ def ingest_block(session: Session, payload: object, user) -> dict:
         raise IngestError(
             409, "conflict", "Conflit de contenu sur au moins une séquence.", response
         )
+    _request_ingestion_events(session, response)
     return response
+
+
+def _request_ingestion_events(session, response: dict) -> None:
+    """Diffuse ``ingestion.progress`` après commit (best-effort)."""
+    from django.db import transaction
+
+    from apps.notifications.services import emit_session_event
+
+    session_id = str(session.pk)
+
+    def _emit():
+        emit_session_event(
+            session_id,
+            "ingestion.progress",
+            {
+                "blocks_received": len(response["received"]),
+                "blocks_duplicates": len(response["duplicates"]),
+                "blocks_rejected": len(response["rejected"]),
+                "missing_sequences": _missing_warning_count(response.get("warnings", [])),
+            },
+        )
+
+    transaction.on_commit(_emit)
+
+
+def _missing_warning_count(warnings: list) -> int:
+    return sum(1 for warning in warnings if isinstance(warning, str) and warning.startswith("gap_detected"))
 
 
 def _deprecated_versions() -> set[str]:

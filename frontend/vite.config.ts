@@ -38,8 +38,7 @@ export default defineConfig({
     ...(allowedHosts.length > 0 ? { allowedHosts } : {}),
     proxy: {
       '/api': { target: 'http://127.0.0.1:8000' },
-      // Le backend n'expose pas encore de WebSocket (feature 07) : la route est
-      // en place pour qu'elle fonctionne dès que le support arrivera.
+      // Feature 10 (temps réel) : WS monté sur le proxy via /ws.
       '/ws': { target: 'ws://127.0.0.1:8000', ws: true },
       // Le backend ne sert pas encore de fichiers statiques en dev : la route
       // répondra 404 tant que le service média n'existera pas (feature à venir).

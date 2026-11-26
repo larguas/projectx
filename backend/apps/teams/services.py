@@ -272,7 +272,52 @@ def grant_access(
             expires_at=expires_at,
         )
     record_event(athlete_owner, "access_grant.created", grant, athlete=athlete, request=request)
+    _request_grant_requested_events(grant, athlete)
     return grant
+
+
+def _request_grant_requested_events(grant, athlete) -> None:
+    """Diffuse ``grant.requested`` au coach invité (best-effort, après commit)."""
+    from django.db import transaction
+
+    from apps.notifications.services import create_notification, emit_user_event
+
+    if grant.grantee_type != AccessGrant.GranteeType.COACH:
+        # Grant équipe activé immédiatement — pas de « demande » adressée à un bénéficiaire unique.
+        return
+
+    coach = grant.grantee_coach
+    coach_user = getattr(coach, "user", None)
+    if coach_user is None:
+        return
+
+    def _notify():
+        _grant_event(coach_user.pk, "grant.requested", grant)
+        create_notification(
+            coach_user,
+            type="grant",
+            title="Invitation de partage",
+            message="Vous avez été invité à accéder aux données d'un sportif.",
+            object_type="grant",
+            object_id=grant.pk,
+        )
+
+    transaction.on_commit(_notify)
+
+
+def _grant_event(user_id, event_type: str, grant) -> None:
+    from apps.notifications.services import emit_user_event
+
+    emit_user_event(
+        user_id,
+        event_type,
+        {
+            "grant_id": str(grant.pk),
+            "status": grant.status,
+            "athlete_id": str(grant.athlete_id),
+            "grantee_type": grant.grantee_type,
+        },
+    )
 
 
 def accept_grant(user, grant_id, request=None):
@@ -312,7 +357,32 @@ def accept_grant(user, grant_id, request=None):
     if error is not None:
         raise error
     record_event(user, "access_grant.accepted", locked, athlete=locked.athlete, request=request)
+    _request_grant_accepted_events(locked)
     return locked
+
+
+def _request_grant_accepted_events(grant) -> None:
+    """``grant.accepted`` + notification au propriétaire du profil sportif."""
+    from django.db import transaction
+
+    from apps.notifications.services import create_notification
+
+    owner_user = grant.athlete.user
+    if owner_user is None:
+        return
+
+    def _notify():
+        _grant_event(owner_user.pk, "grant.accepted", grant)
+        create_notification(
+            owner_user,
+            type="grant",
+            title="Partage accepté",
+            message="Votre partage a été accepté par le coach bénéficiaire.",
+            object_type="grant",
+            object_id=grant.pk,
+        )
+
+    transaction.on_commit(_notify)
 
 
 def deny_grant(user, grant_id, request=None):
@@ -382,4 +452,31 @@ def revoke_grant(user, grant_id, request=None):
         locked.revoked_at = timezone.now()
         locked.save(update_fields=["status", "revoked_at", "updated_at"])
     record_event(user, "access_grant.revoked", locked, athlete=locked.athlete, request=request)
+    _request_grant_revoked_events(locked)
     return locked
+
+
+def _request_grant_revoked_events(grant) -> None:
+    """``grant.revoked`` + notification au coach bénéficiaire."""
+    from django.db import transaction
+
+    from apps.notifications.services import create_notification
+
+    if grant.grantee_type != AccessGrant.GranteeType.COACH:
+        return
+    coach_user = getattr(grant.grantee_coach, "user", None)
+    if coach_user is None:
+        return
+
+    def _notify():
+        _grant_event(coach_user.pk, "grant.revoked", grant)
+        create_notification(
+            coach_user,
+            type="grant",
+            title="Partage révoqué",
+            message="Votre accès aux données de ce sportif a été révoqué.",
+            object_type="grant",
+            object_id=grant.pk,
+        )
+
+    transaction.on_commit(_notify)

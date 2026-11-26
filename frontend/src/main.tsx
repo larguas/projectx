@@ -7,6 +7,7 @@ import { errorReportingMiddleware } from '@/api/errorReportingMiddleware'
 import { registerMiddleware } from '@/api/client'
 import { createQueryClient } from '@/api/queryClient'
 import { SessionGate } from '@/features/authentication/SessionGate'
+import { RealtimeProvider } from '@/features/realtime/RealtimeProvider'
 import { createAppRouter } from '@/router'
 import { ThemeProvider } from '@/components/theme/ThemeProvider'
 import { Toaster } from '@/components/ui/sonner'
@@ -32,7 +33,9 @@ createRoot(container).render(
       <QueryClientProvider client={createQueryClient()}>
         {/* Restaure la session (écran sobre) avant de monter le routeur. */}
         <SessionGate>
-          <RouterProvider router={createAppRouter()} />
+          <RealtimeProvider>
+            <RouterProvider router={createAppRouter()} />
+          </RealtimeProvider>
         </SessionGate>
       </QueryClientProvider>
     </ThemeProvider>
