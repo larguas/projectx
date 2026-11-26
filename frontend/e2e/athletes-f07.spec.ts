@@ -82,6 +82,23 @@ async function harvestRefresh(page: Page, account: DemoAccount): Promise<void> {
   if (current) refreshCache[account.email] = current
 }
 
+/**
+ * Ferme la modale de consentement si elle apparaît (compte encore non
+ * consentant — ex. le coach démo fraîchement restauré : le parcours F07 ne
+ * couvre pas les consentements). Fermeture sans enregistrement.
+ */
+async function dismissConsentModal(page: Page): Promise<void> {
+  const modal = page.getByRole('dialog').first()
+  try {
+    await expect(modal).toBeVisible({ timeout: 2_000 })
+  } catch {
+    // Aucune modale : tout est accepté.
+    return
+  }
+  await modal.getByRole('button', { name: 'Plus tard' }).click()
+  await expect(modal).toBeHidden()
+}
+
 // --- Cycle de vie du partage (vrai backend, état restauré en fin de cycle) ----
 test.describe('cycle de vie d’un partage sportif → coach (vrai backend)', () => {
   test('sportif : révocation immédiate d’un partage actif', async ({ page }) => {
@@ -108,6 +125,7 @@ test.describe('cycle de vie d’un partage sportif → coach (vrai backend)', ()
   test('coach : le sélecteur ne liste plus aucun athlète après révocation', async ({ page }) => {
     await seedSession(page, DEMO_COACH)
     await page.goto('/app')
+    await dismissConsentModal(page)
 
     // Le coach n’a pas de propre profil sportif : sans partage actif, le
     // déclencheur est désactivé (liste vide), pas un item « Moi » fantôme.
@@ -149,6 +167,10 @@ test.describe('cycle de vie d’un partage sportif → coach (vrai backend)', ()
   test('coach : acceptation de l’invitation reçue', async ({ page }) => {
     await seedSession(page, DEMO_COACH)
     await page.goto('/app/athletes/invitations')
+    // Le modal « nouveau document à accepter » (F20) apparaît pour tout compte
+    // encore non consentant (le coach démo n'en a jamais enregistré) : on le
+    // ferme sans enregistrer — le parcours F07 ne couvre pas les consentements.
+    await dismissConsentModal(page)
 
     // L’invitation ne peut pas nommer le sportif (écart backend : pas de profil
     // imbriqué sur le grant) : la carte liste scopes/expiration et le bouton.
@@ -171,6 +193,7 @@ test.describe('cycle de vie d’un partage sportif → coach (vrai backend)', ()
   }) => {
     await seedSession(page, DEMO_COACH)
     await page.goto('/app/athletes/my-athletes')
+    await dismissConsentModal(page)
 
     // Le sportif partagé apparaît avec son niveau d’accès (lecture seule).
     // (Liste en cartes <ul>/<li>, pas un tableau.)
@@ -230,6 +253,7 @@ async function captureRoute(
 
   await seedSession(page, account)
   await page.goto(route.path)
+  if (account.email === DEMO_COACH.email) await dismissConsentModal(page)
   // Chaque écran a un h1 (PageHeader de la coque, ou du tableau de bord).
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
 
@@ -306,6 +330,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       )
       for (const route of routes) {
         await page.goto(route.path)
+        if (account.email === DEMO_COACH.email) await dismissConsentModal(page)
         await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
         const violations = await axeViolations(page, colorScheme === 'dark')
         expect(violations, `axe ${account.email} / ${route.name} (${colorScheme})`).toEqual([])
