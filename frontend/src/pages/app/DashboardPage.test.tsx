@@ -170,7 +170,10 @@ describe('DashboardPage (F13)', () => {
     expect(within(statCard('À examiner')).getByText('1')).toBeInTheDocument()
 
     // Dernière séance : la plus récente (B, sans exercice → type de séance).
-    expect(within(statCard('Dernière séance')).getByText('Entraînement')).toBeInTheDocument()
+    const lastSessionCard = statCard('Dernière séance')
+    expect(within(lastSessionCard).getByText('Entraînement')).toBeInTheDocument()
+    // Graph-first : le graphique montre la durée de la séance (42 min).
+    expect(within(lastSessionCard).getByText('42 min')).toBeInTheDocument()
 
     // Dernières séances : lien vers le détail (liste compacte `GET /sessions/`).
     const link = await screen.findByRole('link', { name: /Bench Press/ })
@@ -204,17 +207,23 @@ describe('DashboardPage (F13)', () => {
     // Les cartes rendent un squelette jusqu'à l'arrivée des données : on attend
     // le libellé (présent avec les valeurs dans le même rendu), puis on lit celles-ci.
     await screen.findByText('Groupes musculaires actifs')
+
+    // Dernière séance : durée de la séance affichée (sessionRow : 42 min).
+    expect(within(statCard('Dernière séance')).getByText('42 min')).toBeInTheDocument()
     const activeCard = statCard('Groupes musculaires actifs')
     expect(within(activeCard).getByText('3')).toBeInTheDocument()
     const topZone = statCard('Zone la plus sollicitée')
     expect(within(topZone).getByText('Cuisse')).toBeInTheDocument()
     expect(within(topZone).getByText('46,8 µV')).toBeInTheDocument()
+    // Pct mis en exergue (chiffres gras) + caption descriptive séparée.
+    expect(within(statCard('Séances · 7 derniers jours')).getByText('+150 %')).toBeInTheDocument()
     expect(
-      within(statCard('Séances · 7 derniers jours')).getByText('+150 % vs 7 j précédents'),
+      within(statCard('Séances · 7 derniers jours')).getByText('vs 7 j précédents'),
     ).toBeInTheDocument()
     // Delta 30 j (14 vs 6 → +133 %) sur la carte « 30 derniers jours ».
+    expect(within(statCard('Séances · 30 derniers jours')).getByText('+133 %')).toBeInTheDocument()
     expect(
-      within(statCard('Séances · 30 derniers jours')).getByText('+133 % vs 30 j précédents'),
+      within(statCard('Séances · 30 derniers jours')).getByText('vs 30 j précédents'),
     ).toBeInTheDocument()
 
     // Activité quotidienne : les 14 jours de la synthèse.
@@ -322,7 +331,10 @@ describe('DashboardPage (F13)', () => {
 
     // Cartes résolues dans leur état vide (0 / —), pas en chargement.
     expect(within(statCard('Séances · 7 derniers jours')).getByText('0')).toBeInTheDocument()
-    expect(within(statCard('Dernière séance')).getByText('Aucune séance')).toBeInTheDocument()
+    const emptyLastSession = statCard('Dernière séance')
+    expect(within(emptyLastSession).getByText('Aucune séance')).toBeInTheDocument()
+    // Aucun graphique interactif sans séance.
+    expect(within(emptyLastSession).queryByRole('button')).toBeNull()
 
     // Plus aucun squelette sur la page.
     await waitFor(() => expect(document.querySelectorAll('[data-skeleton]')).toHaveLength(0))

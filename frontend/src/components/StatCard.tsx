@@ -7,8 +7,14 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
 
 /**
- * Carte d'indicateur : grand chiffre, libellé, unité, variation, mini-courbe.
- * Une information principale par carte (principe du design system).
+ * Carte d'indicateur : pastille d'icône, libellé en majuscules peu espacées,
+ * valeur principale (taille de titre), ligne secondaire, variation et
+ * graphique optionnel — une information principale par carte, le graphique
+ * étant l'élément dominant du bas de carte (style « Sports » : Apple Health).
+ *
+ * Le créneau `visual` accepte n'importe quel graphique (barres, aire, anneau…)
+ * rendu directement dans la carte ; il est masqué aux lecteurs d'écran (le
+ * contenu sémantique est porté par le libellé et la valeur).
  *
  * La variation est affichée telle quelle (`delta`, formatée et traduite par
  * l'appelant) ; `deltaTrend` choisit la flèche, `deltaTone` la teinte
@@ -25,16 +31,20 @@ interface StatCardProps extends React.ComponentProps<'div'> {
   /** Unité affichée après la valeur (« min », « W », « % MVC »…). */
   unit?: string
   /** Ligne secondaire sous la valeur (ex. exercice de la dernière séance). */
-  sub?: string
-  /** Variation pré-formatée (« +12 % vs semaine dernière »). */
+  sub?: React.ReactNode
+  /** Variation (« +12 % ») ; affiche une flèche selon `deltaTrend`. */
   delta?: string
+  /** Caption descriptive de la variation (« vs semaine dernière ») — secondaire, muted. */
+  deltaCaption?: string
   /** Direction de la variation (flèche) ; défaut : aucune flèche. */
   deltaTrend?: 'up' | 'down' | 'flat'
   /** Teinte sémantique de la variation ; défaut : neutre. */
   deltaTone?: 'positive' | 'negative' | 'neutral'
   /** Mini-courbe optionnelle (valeurs récentes, de l'ancien au récent). */
   sparkline?: number[]
-  /** Pastille d'icône au-dessus du libellé (ex. <Activity className="size-4" />). */
+  /** Graphique optionnel (barres, aire, anneau…) — élément dominant du bas de carte. */
+  visual?: React.ReactNode
+  /** Pastille d'icône ; défaut : aucune pastille. */
   icon?: React.ReactNode
   /** Classes de la pastille (couleur de fond + teinte), ex. 'bg-chart-1/15 text-chart-1'. */
   iconClassName?: string
@@ -106,9 +116,11 @@ function StatCard({
   unit,
   sub,
   delta,
+  deltaCaption,
   deltaTrend,
   deltaTone = 'neutral',
   sparkline,
+  visual,
   icon,
   iconClassName,
   loading = false,
@@ -119,10 +131,11 @@ function StatCard({
   if (loading) {
     return (
       <Card className={cn('transition-shadow duration-(--duration-base)', className)} {...props}>
-        <CardContent className="flex flex-col gap-4 p-6">
-          <Skeleton className="h-4 w-2/3" />
-          <Skeleton className="h-10 w-1/2" />
-          <Skeleton className="h-4 w-1/3" />
+        <CardContent className="flex flex-col gap-3 p-5 sm:p-6">
+          <Skeleton className="size-9 rounded-full" />
+          <Skeleton className="h-3.5 w-2/3" />
+          <Skeleton className="h-8 w-1/3" />
+          <Skeleton className="mt-auto h-12 w-full rounded-md" />
         </CardContent>
       </Card>
     )
@@ -133,41 +146,70 @@ function StatCard({
   return (
     <Card
       className={cn(
-        'transition-[transform,box-shadow] duration-(--duration-base) ease-(--ease-soft) hover:-translate-y-0.5 hover:shadow-elevated',
+        'group transition-[transform,box-shadow] duration-(--duration-base) ease-(--ease-soft) hover:-translate-y-0.5 hover:shadow-elevated',
         className,
       )}
       {...props}
     >
-      <CardContent className="flex flex-col gap-3 p-6">
+      <CardContent
+        className={cn(
+          'flex h-full flex-col gap-2.5 p-5 sm:gap-3 sm:p-6',
+          !visual && !sparkline && 'justify-center',
+        )}
+      >
         {icon ? (
-          <div className={cn('grid size-9 place-items-center rounded-full', iconClassName)}>
+          <div
+            className={cn(
+              'grid size-9 place-items-center rounded-full [&_svg]:size-4',
+              iconClassName,
+            )}
+          >
             {icon}
           </div>
         ) : null}
-        <p className="text-sm text-muted-foreground">{label}</p>
-        <p className="text-title font-semibold tracking-tight tabular-nums">
+        <p className="text-[11px] font-semibold leading-tight tracking-[0.12em] text-muted-foreground uppercase">
+          {label}
+        </p>
+        <p
+          className={cn(
+            'font-semibold tracking-tight tabular-nums',
+            typeof value === 'string' && value.length > 10 ? 'text-subheading' : 'text-heading',
+          )}
+        >
           {typeof value === 'number' ? formatValue(value, i18n.language, precision) : value}
           {unit ? (
             <span className="ml-1.5 text-subheading font-normal text-muted-foreground">{unit}</span>
           ) : null}
         </p>
         {sub ? <p className="-mt-1 truncate text-sm text-muted-foreground">{sub}</p> : null}
-        {delta && TrendIcon ? (
-          <p
-            className={cn('inline-flex items-center gap-1.5 text-sm', TREND_TONE_CLASS[deltaTone])}
-          >
-            <TrendIcon aria-hidden="true" className="size-4" />
-            {delta}
-            <span className="sr-only">
-              {deltaTrend === 'up'
-                ? t('statCard.increase')
-                : deltaTrend === 'down'
-                  ? t('statCard.decrease')
-                  : t('statCard.stable')}
-            </span>
-          </p>
+        {delta || deltaCaption ? (
+          <div className="flex flex-col gap-0.5">
+            <p
+              className={cn(
+                'flex items-center gap-1.5 text-sm font-medium',
+                TREND_TONE_CLASS[deltaTone],
+              )}
+            >
+              {TrendIcon ? <TrendIcon aria-hidden="true" className="size-4" /> : null}
+              {delta}
+              <span className="sr-only">
+                {deltaTrend === 'up'
+                  ? t('statCard.increase')
+                  : deltaTrend === 'down'
+                    ? t('statCard.decrease')
+                    : t('statCard.stable')}
+              </span>
+            </p>
+            {deltaCaption ? (
+              <p className="pl-5 text-xs text-muted-foreground">{deltaCaption}</p>
+            ) : null}
+          </div>
         ) : null}
-        {sparkline && sparkline.length >= 2 ? <Sparkline values={sparkline} /> : null}
+        {visual ? (
+          <div className="mt-auto w-full pt-1">{visual}</div>
+        ) : sparkline && sparkline.length >= 2 ? (
+          <Sparkline values={sparkline} className="mt-auto" />
+        ) : null}
       </CardContent>
     </Card>
   )

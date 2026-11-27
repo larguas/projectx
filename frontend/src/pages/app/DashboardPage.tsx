@@ -114,6 +114,7 @@ export function DashboardPage() {
         isError={summaryQuery.isError}
         sessions={summaryQuery.data?.sessions}
         muscles={summaryQuery.data?.muscles}
+        days={summaryQuery.data?.daily_activity.days}
         onRetry={() => void summaryQuery.refetch()}
       />
 

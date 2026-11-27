@@ -41,4 +41,23 @@ describe('StatCard', () => {
     expect(container.querySelector('.size-9')).toBeNull()
     expect(screen.getByText('Volume hebdomadaire')).toBeInTheDocument()
   })
+
+  it('affiche le créneau visuel (graphique) en bas de carte quand visual est fourni', () => {
+    render(
+      <StatCard
+        label="Séances · 7 derniers jours"
+        value={5}
+        visual={<div data-testid="stat-visual" />}
+      />,
+    )
+    const visual = screen.getByTestId('stat-visual')
+    expect(visual).toBeInTheDocument()
+    // Le graphique suit la valeur (élément dominant du bas de carte).
+    expect(visual.parentElement).toHaveClass('mt-auto')
+  })
+
+  it('n’affiche aucun créneau visuel sans visual (graphe optionnel)', () => {
+    const { container } = render(<StatCard label="Volume hebdomadaire" value={45} />)
+    expect(container.querySelector('.mt-auto')).toBeNull()
+  })
 })
