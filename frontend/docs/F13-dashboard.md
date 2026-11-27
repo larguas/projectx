@@ -15,7 +15,7 @@ Comparaisons détaillées (F14), vue coach multi-sportifs (F16).
 ## Contenu
 - **Salutation** discrète et sélecteur d'athlète actif visible.
 - **Cartes statistiques** (`StatCard`) : séances sur la semaine/le mois, durée cumulée, dernière séance (date, exercice), nombre de séances avec avertissements.
-- **Tendance** (Recharts) : un indicateur choisi (par ex. RMS moyen par séance) sur la période, avec la mention des conditions de comparabilité quand elles ne sont pas garanties.
+- **Tendance** (Recharts, graphique en aire dégradé) : un indicateur choisi (par ex. RMS moyen par séance) sur la période, sur un panneau sombre immersif plein largeur en tête de page (halo volt, grille de points, tons inverses), avec la mention des conditions de comparabilité quand elles ne sont pas garanties. Les cartes statistiques restent en dessous.
 - **Dernières séances** : liste compacte avec statut et accès direct.
 - **À examiner** : séances échouées ou avec données manquantes, analyses en erreur.
 - **Actions rapides** : nouvelle séance, connecter le module PC, déclarer un placement.
@@ -29,6 +29,7 @@ Comparaisons détaillées (F14), vue coach multi-sportifs (F16).
 - [x] États vide très soignés (première connexion), chargement (squelettes), erreur partielle par carte.
 - [x] Captures Playwright (nouvel utilisateur vs utilisateur de démonstration).
 - [x] Phase 2 : synthèse étendue branchée — activité quotidienne (14 j), groupes/muscles avec équilibre G/D et schéma anatomique cliquable (zone ciblée filtrant la tendance), cartes statistiques enrichies (delta fenêtre précédente, zone la plus sollicitée).
+- [x] Phase 3 : héro immersif — la tendance est portée par un panneau sombre plein largeur (halo volt, grille de points, graphique en aire dégradée, tons inverses) ; les cartes statistiques restent en dessous.
 - [x] Refonte visuelle : schéma anatomique rendu par `react-muscle-highlighter` (une vue à la fois — onglets Face/Dos —, intensité par cran de 1 à 5, silhouette selon le genre du profil), mapping pur groupes ↔ slugs testé (`body-map-mapping.ts`), légende accessible au clavier (`aria-pressed`), delta 30 jours sur les cartes de séances.
 
 ## Tests
