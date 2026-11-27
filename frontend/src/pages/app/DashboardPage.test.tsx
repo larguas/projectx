@@ -189,19 +189,6 @@ describe('DashboardPage (F13)', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
-  it('héros immersif : la synthèse d’activité porte la tendance (panneau sombre immersif)', async () => {
-    server.use(...dashboardHandlers({}))
-    renderDashboard()
-
-    const hero = await screen.findByRole('region', { name: 'Synthèse d’activité' })
-
-    // Eyebrow + titre + contrôles (indicateur, période) portent le panneau.
-    expect(within(hero).getByText('Synthèse d’activité')).toBeInTheDocument()
-    expect(within(hero).getByText('Tendance')).toBeInTheDocument()
-    expect(within(hero).getByRole('combobox', { name: 'Indicateur' })).toBeInTheDocument()
-    expect(within(hero).getByRole('combobox', { name: 'Période' })).toBeInTheDocument()
-  })
-
   it('nouvelles cartes : statistiques enrichies, muscles et sélection de zone', async () => {
     const summaryUrls: URL[] = []
     server.use(

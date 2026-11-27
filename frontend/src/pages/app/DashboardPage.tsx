@@ -37,10 +37,6 @@ import { SessionCreateDialog } from '@/features/sessions/SessionCreateDialog'
  * filtre la tendance uniquement — les autres blocs en sont indépendants. Le
  * frontend ne recalcule aucune agrégation : mapping pur vers les types
  * d'affichage (summary-mapping).
- *
- * Phase 3 : la tendance est portée par un héro immersif en tête de page
- * (panneau sombre, graphique en aire dégradé « volt ») — les cartes
- * statistiques restent en dessous.
  */
 export function DashboardPage() {
   const { t } = useTranslation()
@@ -113,33 +109,6 @@ export function DashboardPage() {
         description={firstName ? t('appDashboard.welcome', { name: firstName }) : undefined}
       />
 
-      {/* Hero immersif : la tendance dynamique, sur toute la largeur.
-          Surface sombre immersive (identique en thème clair et sombre) :
-          halo volt décoratif, grille de points, graphique en aire. */}
-      <section
-        aria-label={t('appDashboard.hero.title')}
-        className="relative overflow-hidden rounded-3xl border border-inverse-border bg-inverse-surface text-inverse-foreground shadow-elevated"
-      >
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-40 left-1/2 h-80 w-[42rem] -translate-x-1/2 rounded-full bg-[image:var(--gradient-volt)] opacity-[0.22] blur-3xl"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_1px_1px,var(--inverse-border)_1px,transparent_1.5px)] bg-[size:26px_26px] opacity-50"
-        />
-        <div className="relative flex flex-col gap-5 p-4 sm:gap-6 sm:p-6 lg:p-8">
-          <TrendCard
-            bare
-            athleteId={athleteId}
-            zone={zone}
-            zoneLabel={zoneLabel}
-            onZoneClear={() => setZone(null)}
-            onCreateSession={openCreateSession}
-          />
-        </div>
-      </section>
-
       <StatCardsRow
         isPending={summaryPending}
         isError={summaryQuery.isError}
@@ -175,8 +144,16 @@ export function DashboardPage() {
           {muscleCaveats.length > 0 ? <CaveatList items={muscleCaveats} /> : null}
         </div>
 
-        {/* Colonnes 2-3 : activité quotidienne et musculaire par groupe. */}
+        {/* Colonnes 2-3 : tendance (zone ciblée éventuelle), activité
+            quotidienne, activité musculaire par groupe. */}
         <div className="flex min-w-0 flex-col gap-6 lg:col-span-2">
+          <TrendCard
+            athleteId={athleteId}
+            zone={zone}
+            zoneLabel={zoneLabel}
+            onZoneClear={() => setZone(null)}
+            onCreateSession={openCreateSession}
+          />
           <DailyActivityCard
             days={summaryQuery.data?.daily_activity.days ?? []}
             loading={summaryPending}

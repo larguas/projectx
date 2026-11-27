@@ -14,42 +14,25 @@ interface CaveatListProps extends React.ComponentProps<'ul'> {
   items: readonly string[]
   /** Titre de la liste ; défaut : libellé i18n « Réserves de lecture ». */
   title?: string
-  /** Ton : « default » sur surface claire, « inverse » sur surface sombre immersive. */
-  tone?: 'default' | 'inverse'
 }
 
-function CaveatList({ className, items, title, tone = 'default', ...props }: CaveatListProps) {
+function CaveatList({ className, items, title, ...props }: CaveatListProps) {
   const { t } = useTranslation()
-  const inverse = tone === 'inverse'
 
   if (items.length === 0) return null
 
   return (
     <div
       className={cn(
-        'rounded-md border p-4 text-sm',
-        inverse
-          ? 'border-inverse-border bg-inverse-tile/60 text-inverse-muted'
-          : 'border-border bg-muted/50 text-muted-foreground',
+        'rounded-md border border-border bg-muted/50 p-4 text-sm text-muted-foreground',
         className,
       )}
     >
-      <p
-        className={cn(
-          'mb-2 flex items-center gap-1.5 font-medium',
-          inverse ? 'text-inverse-foreground' : 'text-foreground',
-        )}
-      >
+      <p className="mb-2 flex items-center gap-1.5 font-medium text-foreground">
         <Info aria-hidden="true" className="size-4 shrink-0" />
         {title ?? t('caveats.title')}
       </p>
-      <ul
-        className={cn(
-          'flex list-disc flex-col gap-1 pl-6',
-          inverse ? 'marker:text-inverse-muted/70' : 'marker:text-muted-foreground/70',
-        )}
-        {...props}
-      >
+      <ul className="flex list-disc flex-col gap-1 pl-6 marker:text-muted-foreground/70" {...props}>
         {items.map((item, index) => (
           <li key={index}>{item}</li>
         ))}

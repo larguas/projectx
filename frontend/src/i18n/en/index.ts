@@ -598,10 +598,6 @@ export const en: { translation: Translation } = {
       },
     },
     appDashboard: {
-      hero: {
-        eyebrow: 'Activity summary',
-        title: 'Activity summary',
-      },
       title: 'Dashboard',
       welcome: 'Hello, {{name}}',
       stats: {

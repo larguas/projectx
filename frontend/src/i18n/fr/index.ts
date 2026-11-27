@@ -604,10 +604,6 @@ export const fr = {
       },
     },
     appDashboard: {
-      hero: {
-        eyebrow: 'Synthèse d’activité',
-        title: 'Synthèse d’activité',
-      },
       title: 'Tableau de bord',
       welcome: 'Bonjour, {{name}}',
       stats: {
