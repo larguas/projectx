@@ -36,7 +36,7 @@ export function FinalCtaSection() {
               {t('marketing.finalCta.subtitle')}
             </p>
             <div className="mt-2 flex flex-wrap items-center justify-center gap-3">
-              <Button asChild size="lg">
+              <Button asChild size="lg" variant="volt">
                 <Link to="/register?next=/">
                   {t('marketing.finalCta.ctaStart')}
                   <ArrowRight />

@@ -407,6 +407,7 @@ export function DesignDemoPage() {
           <div className="flex flex-col gap-5">
             <div className="flex flex-wrap items-center gap-3">
               <Button>{t('designDemo.buttons.primary')}</Button>
+              <Button variant="volt">{t('designDemo.buttons.volt')}</Button>
               <Button variant="secondary">{t('designDemo.buttons.secondary')}</Button>
               <Button variant="ghost">{t('designDemo.buttons.ghost')}</Button>
               <Button variant="destructive">{t('designDemo.buttons.destructive')}</Button>

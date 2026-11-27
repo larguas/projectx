@@ -1150,7 +1150,7 @@ export const fr = {
     },
     designDemo: {
       eyebrow: 'Développement',
-      title: 'Design system « Apple »',
+      title: 'Design system « Apple × fitness »',
       description:
         'Tous les composants et états du design system, en clair et en sombre. Réservé à l’environnement de développement.',
       themeLabel: 'Thème',
@@ -1183,6 +1183,7 @@ export const fr = {
         title: 'Boutons',
         description: 'Variantes, tailles, icônes et état désactivé.',
         primary: 'Primaire',
+        volt: 'Volt',
         secondary: 'Secondaire',
         ghost: 'Discret',
         destructive: 'Destructif',

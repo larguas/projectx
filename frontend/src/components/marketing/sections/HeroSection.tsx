@@ -72,6 +72,11 @@ export function HeroSection() {
         aria-hidden="true"
         className="absolute inset-x-0 bottom-0 -z-10 h-44 bg-gradient-to-t from-inverse-surface via-inverse-surface/35 to-transparent"
       />
+      {/* Halo volt discret derrière le bloc texte : signature fitness du hero. */}
+      <div
+        aria-hidden="true"
+        className="absolute left-1/2 top-1/3 -z-10 h-[26rem] w-[36rem] -translate-x-1/2 rounded-full bg-[image:var(--gradient-volt)] opacity-[0.16] blur-3xl"
+      />
 
       <div className="mx-auto w-full max-w-(--container-marketing) px-4 py-24 sm:px-6 lg:py-28">
         {/* Sujet photo au centre-gauche : sur grand écran, le texte occupe la
@@ -101,7 +106,7 @@ export function HeroSection() {
 
           <Reveal delay={240}>
             <div className="flex flex-wrap items-center justify-center gap-3 lg:justify-start">
-              <Button asChild size="lg">
+              <Button asChild size="lg" variant="volt">
                 <Link to="/register?next=/">
                   {t('marketing.hero.ctaStart')}
                   <ArrowRight />

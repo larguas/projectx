@@ -1132,7 +1132,7 @@ export const en: { translation: Translation } = {
     },
     designDemo: {
       eyebrow: 'Development',
-      title: '“Apple” design system',
+      title: '“Apple × fitness” design system',
       description:
         'Every component and state of the design system, in light and dark. Development environment only.',
       themeLabel: 'Theme',
@@ -1165,6 +1165,7 @@ export const en: { translation: Translation } = {
         title: 'Buttons',
         description: 'Variants, sizes, icons and disabled state.',
         primary: 'Primary',
+        volt: 'Volt',
         secondary: 'Secondary',
         ghost: 'Ghost',
         destructive: 'Destructive',

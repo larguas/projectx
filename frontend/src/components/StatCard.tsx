@@ -118,7 +118,7 @@ function StatCard({
 
   if (loading) {
     return (
-      <Card className={className} {...props}>
+      <Card className={cn('transition-shadow duration-(--duration-base)', className)} {...props}>
         <CardContent className="flex flex-col gap-4 p-6">
           <Skeleton className="h-4 w-2/3" />
           <Skeleton className="h-10 w-1/2" />
@@ -131,7 +131,13 @@ function StatCard({
   const TrendIcon = deltaTrend ? TREND_ICON[deltaTrend] : null
 
   return (
-    <Card className={className} {...props}>
+    <Card
+      className={cn(
+        'transition-[transform,box-shadow] duration-(--duration-base) ease-(--ease-soft) hover:-translate-y-0.5 hover:shadow-elevated',
+        className,
+      )}
+      {...props}
+    >
       <CardContent className="flex flex-col gap-3 p-6">
         {icon ? (
           <div className={cn('grid size-9 place-items-center rounded-full', iconClassName)}>
@@ -139,7 +145,7 @@ function StatCard({
           </div>
         ) : null}
         <p className="text-sm text-muted-foreground">{label}</p>
-        <p className="text-title font-semibold tracking-tight">
+        <p className="text-title font-semibold tracking-tight tabular-nums">
           {typeof value === 'number' ? formatValue(value, i18n.language, precision) : value}
           {unit ? (
             <span className="ml-1.5 text-subheading font-normal text-muted-foreground">{unit}</span>

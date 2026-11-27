@@ -1,7 +1,7 @@
-# F03 — Design system « Apple » : tokens, composants, thèmes
+# F03 — Design system « Apple × fitness » : tokens, composants, thèmes
 
 ## Objectif
-Une identité visuelle épurée, premium, cohérente, utilisée par la vitrine et l'application. Tout le reste du frontend s'appuie sur ces briques.
+Une identité visuelle affirmée, premium et fitness, cohérente, utilisée par la vitrine et l'application. Tout le reste du frontend s'appuie sur ces briques.
 
 ## Périmètre
 Tokens, typographie, thèmes clair/sombre, composants de base personnalisés (shadcn/ui), composants métier réutilisables, page de démonstration.
@@ -9,15 +9,15 @@ Tokens, typographie, thèmes clair/sombre, composants de base personnalisés (sh
 ## Hors périmètre
 Pages de la vitrine (F04) et de l'application.
 
-## Principes visuels
-- **Épuré** : beaucoup d'espace blanc, une seule couleur d'accent, peu d'ornements. Une information principale par carte.
-- **Typographie** : pile système `-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text"` puis **Inter** auto-hébergée (`@fontsource-variable/inter`) en repli ; grands titres à interlettrage serré, graisses 400/500/600, tailles fluides (`clamp`). Pas de CDN de polices.
-- **Couleurs (tokens)** : fond `#fbfbfd`, surfaces blanches et `#f5f5f7`, texte `#1d1d1f` / secondaire `#6e6e73`, accent bleu (`#0071e3` en point de départ, modifiable en un endroit), sémantiques succès/alerte/erreur ; thème sombre : fond noir profond, surfaces `#1d1d1f`/`#2c2c2e`, mêmes accents ajustés. Contrastes AA vérifiés.
-- **Formes** : rayons 12 / 18 / 28 px ; bordures fines à faible opacité ; ombres très douces et peu nombreuses.
+## Principes visuels (refonte 2026 — « Apple × fitness »)
+- **Épuré et affirmé** : beaucoup d'espace, une seule identité de marque — la discipline Apple (hiérarchie, matérialité) au service d'une signature fitness « volt » (lime électrique → turquoise) plutôt que d'un accent unique bleu. Une information principale par carte.
+- **Typographie** : pile système `-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text"` puis **Inter** auto-hébergée (`@fontsource-variable/inter`) en repli ; petits titres fluidifiés et plus marquants (`clamp`), graisses 400/500/600, interlettrage serré. Pas de CDN de polices.
+- **Couleurs (tokens)** : clair — fond troué `#f4f5f9` avec halos d'ambiance, surfaces blanches, texte `#16171c` / secondaire `#575d6b`, primaire quasi-noir `#101114`, liens `#3f6212` ; sombre — fond noir profond `#07080c`, surfaces `#13151c`/`#1a1d25`, texte `#f4f5f7` / secondaire `#a0a6b1`, primaire = volt électrique `#a3e635` (texte quasi-noir, ratio élevé), liens `#bef264` ; signature volt : `--volt`, `--volt-foreground`, `--gradient-volt` (lime → turquoise), réservés aux CTA/halos et jamais à du texte sur fond clair. Sémantiques succès/alerte/erreur ; thèmes inversés de la vitrine constants. Contrastes AA vérifiés.
+- **Formes** : rayons 12 / 18 / 28 px ; bordures fines à faible opacité ; ombres douces, plus une `--shadow-elevated` pour les surfaces interactives et un `--shadow-glow` coloré pour les CTA volt.
 - **Matière** : barres fixes translucides (`backdrop-filter: saturate(180%) blur(20px)` sur fond à ~75 % d'opacité), repli sans flou.
 - **Mouvement** : transitions 200–400 ms, courbe douce (type ressort), apparition progressive au défilement ; tout est désactivé ou réduit avec `prefers-reduced-motion`.
 - **Grille** : base de 8 px, largeurs de contenu cohérentes (vitrine ~1080 px, application fluide avec marges généreuses).
-- **Graphiques** : lignes fines, grille quasi invisible, infobulles translucides, palette catégorielle de 8 teintes lisible en clair et sombre et pour les daltoniens (une couleur par canal), palette séquentielle pour les intensités.
+- **Graphiques** : lignes fines, grille quasi invisible, infobulles translucides, palette catégorielle de 8 teintes lisible en clair et sombre et pour les daltoniens (une couleur par canal), palette séquentielle pour les intensités (teinte volt).
 
 ## Tâches
 

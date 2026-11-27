@@ -22,7 +22,7 @@ describe('DesignDemoPage', () => {
   it('affiche le titre de page et toutes les sections', () => {
     renderPage()
     expect(
-      screen.getByRole('heading', { name: 'Design system « Apple »', level: 1 }),
+      screen.getByRole('heading', { name: 'Design system « Apple × fitness »', level: 1 }),
     ).toBeInTheDocument()
     for (const title of [
       'Tokens',

@@ -53,7 +53,7 @@ for (const viewport of VIEWPORTS) {
 
       await page.goto('/_dev/design')
       await expect(
-        page.getByRole('heading', { name: 'Design system « Apple »', level: 1 }),
+        page.getByRole('heading', { name: 'Design system « Apple × fitness »', level: 1 }),
       ).toBeVisible()
       // Le premier graphique Recharts confirme le rendu des charts (pas une coquille vide).
       await expect(page.locator('.recharts-wrapper').first()).toBeVisible()
@@ -74,7 +74,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
 
     await page.goto('/_dev/design')
     await expect(
-      page.getByRole('heading', { name: 'Design system « Apple »', level: 1 }),
+      page.getByRole('heading', { name: 'Design system « Apple × fitness »', level: 1 }),
     ).toBeVisible()
     await expect(page.locator('.recharts-wrapper').first()).toBeVisible()
 

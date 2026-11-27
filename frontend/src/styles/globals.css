@@ -32,6 +32,9 @@
   --color-destructive-foreground: var(--destructive-foreground);
   --color-destructive-badge: var(--destructive-badge);
   --color-success: var(--success);
+  --color-volt: var(--volt);
+  --color-volt-strong: var(--volt-strong);
+  --color-volt-foreground: var(--volt-foreground);
   --color-warning: var(--warning);
   --color-border: var(--border);
   --color-input: var(--input);
@@ -66,6 +69,8 @@
   --shadow-soft: var(--shadow-soft);
   --shadow-card: var(--shadow-card);
   --shadow-popover: var(--shadow-popover);
+  --shadow-elevated: var(--shadow-elevated);
+  --shadow-glow: var(--shadow-glow);
 
   --ease-soft: var(--ease-soft);
   --ease-spring: var(--ease-spring);
@@ -78,9 +83,9 @@
   --container-app: 1440px;
 
   /* Échelle typographique fluide (clamp) — grands titres à interlettrage serré. */
-  --text-display: clamp(2.75rem, 1.9rem + 3.4vw, 4.25rem);
-  --text-display--line-height: 1.05;
-  --text-display--letter-spacing: -0.025em;
+  --text-display: clamp(3rem, 2.05rem + 3.6vw, 4.75rem);
+  --text-display--line-height: 1.02;
+  --text-display--letter-spacing: -0.033em;
   --text-title: clamp(2rem, 1.5rem + 2vw, 2.75rem);
   --text-title--line-height: 1.15;
   --text-title--letter-spacing: -0.02em;
@@ -132,6 +137,24 @@
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
     @apply bg-background font-sans text-foreground antialiased;
+    /* Halo d'ambiance : léger dégradé volt/turquoise, fixe, très discret. */
+    background-image:
+      radial-gradient(
+        1100px 560px at 84% -12%,
+        color-mix(in srgb, var(--volt) 14%, transparent),
+        transparent 62%
+      ),
+      radial-gradient(
+        820px 520px at -12% 108%,
+        color-mix(in srgb, var(--bento-imu) 11%, transparent),
+        transparent 60%
+      ),
+      radial-gradient(
+        760px 460px at 52% 118%,
+        color-mix(in srgb, var(--bento-charts) 9%, transparent),
+        transparent 65%
+      );
+    background-attachment: fixed;
   }
 
   /* Focus visible global : anneau de la couleur d'accent, décalé. */
@@ -209,7 +232,7 @@
      d'un texte `background-clip: text` → il le classe « incomplet », jamais
      en violation ; la lisibilité réelle est portée par le voile sombre. */
   .text-hero-gradient {
-    background-image: var(--hero-gradient);
+    background-image: var(--gradient-volt);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
