@@ -41,7 +41,7 @@ const DialogContent = React.forwardRef<
       <DialogPrimitive.Content
         ref={ref}
         className={cn(
-          'fixed left-1/2 top-1/2 z-(--z-modal) grid w-full max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 rounded-lg border border-border bg-card p-6 text-card-foreground shadow-popover',
+          'fixed left-1/2 top-1/2 z-(--z-modal) flex w-full max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-lg border border-border bg-card p-6 text-card-foreground shadow-popover',
           // Contenu plus haut que l'écran : le dialogue défile en interne pour
           // que le pied (boutons d'action) reste toujours atteignable.
           'max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain',

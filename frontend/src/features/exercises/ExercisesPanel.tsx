@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Dumbbell, Plus } from 'lucide-react'
+import { Dumbbell, Plus, Search, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
@@ -40,6 +40,7 @@ import {
   type MovementType,
 } from './exerciseApi'
 import { ExerciseFormDialog } from './ExerciseFormDialog'
+import { ExerciseThumbnail } from './ExerciseThumbnail'
 import { useMuscleCatalog } from './useMuscleCatalog'
 
 /** Noms des muscles d'un exercice (lecture directe : le backend renvoie `{id, muscle, role}`). */
@@ -176,19 +177,34 @@ export function ExercisesPanel() {
 
       <Card>
         <CardContent className="space-y-4 pt-6">
-          {/* Filtres synchronisés avec l'URL. */}
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-            <div className="flex-1">
+          {/* Filtres synchronisés avec l'URL. Recherche pleine largeur, filtres en dessous. */}
+          <div className="flex flex-col gap-3">
+            <div className="relative">
               <label htmlFor="exercise-search" className="sr-only">
                 {t('exercises.filter.searchLabel')}
               </label>
+              <Search
+                className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted-foreground"
+                aria-hidden
+              />
               <Input
                 id="exercise-search"
                 type="search"
                 value={search}
                 onChange={(event) => setParam('q', event.target.value || null)}
                 placeholder={t('exercises.filter.searchPlaceholder')}
+                className="h-12 pl-12 pr-12 text-base [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden"
               />
+              {search ? (
+                <button
+                  type="button"
+                  onClick={() => setParam('q', null)}
+                  aria-label={t('exercises.filter.clearSearch')}
+                  className="absolute right-2 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  <X className="size-4" aria-hidden />
+                </button>
+              ) : null}
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <label htmlFor="exercise-muscle-filter" className="sr-only">
@@ -342,11 +358,18 @@ export function ExercisesPanel() {
                       {exercises.map((exercise) => (
                         <tr key={exercise.id} className="border-b border-border/60 last:border-0">
                           <td className="py-3 pr-4">
-                            <div className="flex items-center gap-2">
-                              <span className="font-medium">{exercise.name}</span>
-                              {exercise.is_archived ? (
-                                <Badge variant="secondary">{t('exercises.archived')}</Badge>
-                              ) : null}
+                            <div className="flex items-center gap-3">
+                              <ExerciseThumbnail
+                                imageUrl={exercise.image_url}
+                                name={exercise.name}
+                                className="size-12"
+                              />
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-medium">{exercise.name}</span>
+                                {exercise.is_archived ? (
+                                  <Badge variant="secondary">{t('exercises.archived')}</Badge>
+                                ) : null}
+                              </div>
                             </div>
                           </td>
                           <td className="py-3 pr-4">
@@ -412,7 +435,12 @@ export function ExercisesPanel() {
                 <ul className="divide-y divide-border/60 overflow-hidden rounded-xl border border-border/60">
                   {exercises.map((exercise) => (
                     <li key={exercise.id} className="space-y-3 p-4">
-                      <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-start gap-3">
+                        <ExerciseThumbnail
+                          imageUrl={exercise.image_url}
+                          name={exercise.name}
+                          className="size-12"
+                        />
                         <div className="min-w-0 space-y-2">
                           <p className="truncate text-sm font-medium">{exercise.name}</p>
                           <div className="flex flex-wrap items-center gap-2">
@@ -597,6 +625,11 @@ function ExerciseDetailDialog({
         </DialogHeader>
 
         <div className="space-y-4">
+          <ExerciseThumbnail
+            imageUrl={exercise.image_url}
+            name={exercise.name}
+            className="mx-auto size-16"
+          />
           {exercise.description ? (
             <p className="text-sm text-muted-foreground">{exercise.description}</p>
           ) : null}

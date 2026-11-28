@@ -39,6 +39,8 @@ const EXERCISE = {
   is_global: false,
   is_archived: false,
   muscles: [{ id: LINK_ID, muscle: MUSCLE, role: 'primary' as const }],
+  image_url: null,
+  image_library_slug: null,
   editable: true,
   created_at: '2026-11-16T08:00:00Z',
   updated_at: '2026-11-16T08:00:00Z',
@@ -144,6 +146,62 @@ describe('ExercisesPanel (F08)', () => {
     // Nom lu directement dans le muscle imbriqué, rôle traduit côté UI.
     expect(within(dialog).getByText('Biceps brachial')).toBeInTheDocument()
     expect(within(dialog).getByText('(Principal)')).toBeInTheDocument()
+  })
+
+  it('affiche la photo réelle d’un exercice (vignette + détail, servie backend)', async () => {
+    const withPhoto = {
+      ...EXERCISE,
+      name: 'Squat',
+      is_global: true,
+      editable: false,
+      image_url: '/media/exercise-images/library/barbell-squat.webp',
+      image_library_slug: 'barbell-squat',
+    }
+    server.use(
+      ...catalogHandlers(),
+      http.get(`${O}/api/v1/exercises/`, () => HttpResponse.json(paginated([withPhoto]))),
+    )
+    const user = userEvent.setup()
+    renderPanel()
+
+    await screen.findByText('Squat')
+    const thumbnail = screen.getByAltText('Image de l’exercice « Squat »')
+    expect(thumbnail).toHaveAttribute('src', '/media/exercise-images/library/barbell-squat.webp')
+
+    await user.click(screen.getByRole('button', { name: 'Détail' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByAltText('Image de l’exercice « Squat »')).toBeInTheDocument()
+  })
+
+  it('affiche le placeholder (aucune image) pour un exercice non couvert', async () => {
+    server.use(
+      ...catalogHandlers(),
+      http.get(`${O}/api/v1/exercises/`, () => HttpResponse.json(paginated([EXERCISE]))),
+    )
+    renderPanel()
+
+    await screen.findByText('Curl biceps barre EZ')
+    expect(screen.queryByAltText('Image de l’exercice')).not.toBeInTheDocument()
+    expect(screen.queryByRole('img')).not.toBeInTheDocument()
+  })
+
+  it('le bouton « effacer » vise la recherche (accessible quand du texte est saisi)', async () => {
+    server.use(
+      ...catalogHandlers(),
+      http.get(`${O}/api/v1/exercises/`, () => HttpResponse.json(paginated([EXERCISE]))),
+    )
+    const user = userEvent.setup()
+    renderPanel()
+
+    await screen.findByText('Curl biceps barre EZ')
+    expect(screen.queryByRole('button', { name: 'Effacer la recherche' })).not.toBeInTheDocument()
+
+    const searchbox = screen.getByRole('searchbox', { name: 'Rechercher un exercice' })
+    await user.type(searchbox, 'squat')
+    await user.click(screen.getByRole('button', { name: 'Effacer la recherche' }))
+
+    expect(searchbox).toHaveValue('')
+    expect(screen.queryByRole('button', { name: 'Effacer la recherche' })).not.toBeInTheDocument()
   })
 
   it('archivage confirmé : PATCH `is_archived` puis liste actualisée (badge « Archivé »)', async () => {

@@ -890,6 +890,57 @@ export interface paths {
         patch: operations["exercises_partial_update"];
         trace?: never;
     };
+    "/api/v1/exercises/{id}/image/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Choisit ou retire la photo d'un exercice (``POST /exercises/{id}/image/``).
+         *
+         *     Deux formes de corps (JSON ou multipart) : ``{"library_slug": "…" | null}`` —
+         *     picker de la bibliothèque (``null`` retire la photo) — ou ``photo=<fichier>`` —
+         *     upload personnalisé. Le service re-vérifie les droits ; l'ancien fichier
+         *     uploadé est supprimé best-effort.
+         */
+        post: operations["exercises_set_image"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/exercises/images/library/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Bibliothèque de photos d'exercices (lecture seule, toutes les entrées).
+         *
+         *     Alimente le picker du formulaire d'exercices. Les entrées sont une donnée
+         *     partagée de la bibliothèque livrée par le seed/admin — tout utilisateur
+         *     authentifié les lit, l'écriture passe par l'admin (staff).
+         *
+         *     ``?search=<texte>`` filtre sur le label et le slug (recherche insensible à
+         *     la casse, sous-chaîne — même convention que la liste des exercices) ; sans
+         *     paramètre, la liste complète est servie.
+         */
+        get: operations["exercises_images_library_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health/": {
         parameters: {
             query?: never;
@@ -3464,11 +3515,26 @@ export interface components {
             /** Archivé */
             is_archived?: boolean;
             readonly muscles: components["schemas"]["ExerciseMuscle"][];
+            /** @description URL servie sous ``/media/`` de la photo de l'exercice (upload ou bibliothèque). */
+            readonly image_url: string | null;
+            /** @description Slug de l'entrée de bibliothèque associée (pour le picker), ou ``None``. */
+            readonly image_library_slug: string | null;
             readonly editable: boolean;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
             readonly updated_at: string;
+        };
+        /** @description Entrée de la bibliothèque de photos (lecture seule) : ``url`` est l'URL servie sous ``/media/``. */
+        ExerciseImageLibrary: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly slug: string;
+            /** Libellé */
+            readonly label: string;
+            /** Ordre */
+            readonly order: number;
+            readonly url: string | null;
         };
         /** @description Rôle d'un muscle dans un exercice (lecture, muscle imbriqué). */
         ExerciseMuscle: {
@@ -5268,6 +5334,23 @@ export interface components {
          */
         SetChannelsRequest: {
             channels?: components["schemas"]["SetupChannelInputRequest"][];
+        };
+        /**
+         * @description Corps de ``POST /exercises/{id}/image/``.
+         *
+         *     Deux formes acceptées, une seule à la fois :
+         *
+         *     - ``{"library_slug": "squat-peak"}`` — choisir une photo de la bibliothèque ;
+         *     - ``{"library_slug": null}`` — retirer la photo (upload jamais orphelin : le
+         *       fichier est supprimé par le service) ;
+         *     - ``photo=<fichier>`` en multipart — uploader une photo personnalisée.
+         *
+         *     Aucun des deux champs présent : même effet que ``library_slug=null`` (retirer).
+         */
+        SetExerciseImageRequest: {
+            library_slug?: string | null;
+            /** Format: binary */
+            photo?: string | null;
         };
         /**
          * @description Canal d'un setup (lecture) : muscle et capteur en références compactes.
@@ -10014,6 +10097,163 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Exercise"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    exercises_set_image: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SetExerciseImageRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["SetExerciseImageRequest"];
+                "multipart/form-data": components["schemas"]["SetExerciseImageRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Exercise"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    exercises_images_library_list: {
+        parameters: {
+            query?: {
+                /** @description A search term. */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExerciseImageLibrary"][];
                 };
             };
             /** @description Erreur de validation. */

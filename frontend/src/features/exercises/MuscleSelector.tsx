@@ -109,7 +109,7 @@ export function MuscleSelector({
         </p>
       ) : (
         <div
-          className="max-h-64 overflow-y-auto rounded-xl border border-border/60"
+          className="rounded-xl border border-border/60"
           role="group"
           aria-label={t('exercises.muscleSelector.groupLabel')}
         >

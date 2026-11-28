@@ -2,6 +2,7 @@ import { api, ApiError, toApiError } from '@/api/client'
 import type { components } from '@/api/schema'
 
 export type Exercise = components['schemas']['Exercise']
+export type ExerciseImageLibrary = components['schemas']['ExerciseImageLibrary']
 export type PaginatedExerciseList = components['schemas']['PaginatedExerciseList']
 type MovementType = components['schemas']['MovementTypeEnum']
 export type ExerciseMuscleRole = components['schemas']['ExerciseMuscleRoleEnum']
@@ -87,6 +88,57 @@ export function createExercise(input: CreateExerciseInput): Promise<Exercise> {
 /** Met à jour un exercice (propriétaire ; les globaux sont en lecture seule). Erreurs stables : `forbidden` (403), `not_found` (404). */
 export function updateExercise(id: string, input: UpdateExerciseInput): Promise<Exercise> {
   return call(() => api.PATCH('/api/v1/exercises/{id}/', { params: { path: { id } }, body: input }))
+}
+
+/** Bibliothèque de photos d'exercices partagée (lecture seule) — l'alimentation du picker. */
+export function listExerciseImageLibrary(search?: string): Promise<ExerciseImageLibrary[]> {
+  // `null` (recherche vide) n'est pas transmise au backend (`undefined`).
+  return call(() =>
+    api.GET('/api/v1/exercises/images/library/', {
+      params: { query: { search: search?.trim() || undefined } },
+    }),
+  )
+}
+
+/**
+ * Formulaire multipart d'upload de photo (`photo=<fichier>`) : fonction pure,
+ * testée sans réseau (même convention que `setupApi.buildChannelsForm`).
+ */
+export function buildImageUploadForm(photo: File): FormData {
+  const form = new FormData()
+  form.append('photo', photo)
+  return form
+}
+
+/**
+ * Choisit la photo d'un exercice (picker bibliothèque) ou retire la photo
+ * (`library_slug: null`). Pour un upload, `photo` est un fichier — l'appel
+ * part en multipart (le contrat de transport est couvert par
+ * `buildImageUploadForm` ; le serveur n'est pas appelé ici).
+ */
+export function setExerciseImage(
+  id: string,
+  input: { library_slug?: string | null; photo?: File },
+): Promise<Exercise> {
+  if (input.photo) {
+    const photo = input.photo
+    // Le corps de l'opération est typé `SetExerciseImageRequest` (JSON) ; le
+    // format multipart à clé unique (`photo`) accepté par le backend n'est pas
+    // modélisé dans le schéma : cast justifié, openapi-fetch transmet tel quel
+    // un `FormData` en `multipart/form-data` (même convention que `setupApi`).
+    return call(() =>
+      api.POST('/api/v1/exercises/{id}/image/', {
+        params: { path: { id } },
+        body: buildImageUploadForm(photo) as never,
+      }),
+    )
+  }
+  return call(() =>
+    api.POST('/api/v1/exercises/{id}/image/', {
+      params: { path: { id } },
+      body: { library_slug: input.library_slug ?? null },
+    }),
+  )
 }
 
 /** Supprime un exercice personnel. Erreurs stables : `forbidden` (403), `not_found` (404). */

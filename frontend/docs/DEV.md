@@ -145,6 +145,27 @@ Puis redémarrer la pile (`make dev-stop && make dev-bg`). Interface Mailpit :
 `EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend` dans `backend/.env`,
 redémarrer, et `docker rm -f emg-mailpit`.
 
+## Photos de la bibliothèque (RepDB)
+
+Les images d'exercices sont des illustrations plates (WebP 512×512) du **free tier
+RepDB**, servies depuis la base de données (`/media/exercise-images/library/`).
+Elles **ne sont pas embarquées dans le repo** (licence 3 du Free tier — pas de
+redistribution du dataset) : seules les métadonnées sont committées
+(`backend/apps/exercises/library_manifest.json`, 1 231 entrées).
+
+```bash
+# À faire après un clone ou en cas de manque de fichiers :
+cd backend && make library-images
+# Télécharge le ZIP officiel RepDB (~30 Mo) et extrait les 1 231 fichiers dans
+# backend/media/exercise-images/library/. Idempotent : les fichiers identiques
+# sont laissés en place ; un manifest périmé ou un ZIP corrompu échoue explicitement.
+```
+
+Après `make library-images`, il n'y a **rien d'autre à faire** : la migration
+`0008_expand_library_manifest` a déjà seedé les 1 231 entrées de la bibliothèque.
+L'attribution « Exercise data by RepDB (repdb.co) » est affichée dans le pied de
+page de l'application (cf. `frontend/docs/photo-credits.md`).
+
 ## Remise à zéro
 
 ```bash
@@ -159,6 +180,19 @@ Attention : `docker compose down -v` efface **toutes** les données de dev, y co
 les comptes créés manuellement. Les volumes s'appellent `<répertoire>_pgdata` et
 `<répertoire>_redisdata` (ex. `projectx_pgdata`).
 
+## Admin Django (backend)
+
+L'API tourne sous daphne (ASGI), qui n'ajoute aucune route pour les fichiers
+statiques ni les médias. En développement, `config/urls.py` ajoute donc (DEBUG
+seulement) des routes de service pour `static/` (CSS/JS de l'admin) et `media/`
+(photos) — sans ces patterns, `/admin/` charge son HTML mais tous ses assets
+répondent 404 (page « cassée ») et `/media/…` est inaccessible depuis le port
+8000.
+
+- Admin : <http://127.0.0.1:8000/admin/> (authentification session, superuser).
+- En production, Nginx sert `/static/` et `/media/` (feature F21) — ces routes
+  de dev ne s'activent pas.
+
 ## Dépannage
 
 | Symptôme | Piste |
@@ -167,7 +201,7 @@ les comptes créés manuellement. Les volumes s'appellent `<répertoire>_pgdata`
 | Port 5173 ou 8000 déjà utilisé | Processus orphelin : `make dev-stop`, sinon `lsof -i :5173` / `:8000` puis tuer le PID, et relancer `make dev-bg`. |
 | Docker inaccessible (hors groupe `docker`) | Le script détecte `sudo` automatiquement ; sinon ajouter l'utilisateur au groupe `docker` puis se reconnecter. |
 | Endpoint « Absent » sur `/_dev/status` | La feature backend correspondante n'est pas encore implémentée (colonne « Feature »). Attendu tant que les features 07–09 manquent : protocole, simulateur, analytics. |
-| `/media/…` en 404 | Le backend ne sert pas encore de fichiers statiques ; le proxy est en place pour quand. |
+| `/media/…` en 404 | En dev via 5173, `/media/` est servi par Vite (middleware `mediaDevServer` de `vite.config.ts`, fichiers lus de `backend/media/`). En dev via 8000 (admin), `/media/` est servi par l'API (routes DEBUG de `config/urls.py`). En production (ou `vite preview`), le backend ne sert pas encore de fichiers statiques : Nginx est responsable du service des médias (feature F21). |
 | E-mails non reçus | Normal : backend console. Lire `api.log` ou activer Mailpit (section e-mails). |
 | Tunnel SSH coupé, page blanche côté local | Vérifier que le tunnel vit encore (`ssh -N -L …`), le relancer ; côté serveur, `make dev-status`. |
 

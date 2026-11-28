@@ -98,6 +98,9 @@ export const queryKeys = {
     detail: (id: string) => [...queryKeys.exercises.all, 'detail', id] as const,
     /** Bibliothèque non archivée, agrégée sur plusieurs pages (options de formulaires). */
     library: () => [...queryKeys.exercises.all, 'library'] as const,
+    /** Bibliothèque de photos d'exercices (picker du formulaire), filtrée par recherche — clé stable. */
+    imageLibrary: (search?: string) =>
+      [...queryKeys.exercises.all, 'image-library', search ?? ''] as const,
   },
   workouts: {
     all: ['workouts'] as const,

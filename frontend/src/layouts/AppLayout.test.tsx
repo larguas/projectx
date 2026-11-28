@@ -118,6 +118,15 @@ describe('coque d’application (AppLayout)', () => {
     expect(screen.queryByRole('status')).toBeNull()
   })
 
+  it('affiche le lien d’attribution RepDB requis par la licence (F08)', () => {
+    renderLayout()
+
+    const link = screen.getByRole('link', { name: 'Exercise data by RepDB (repdb.co)' })
+    expect(link).toHaveAttribute('href', 'https://repdb.co')
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+    expect(link).toHaveAttribute('target', '_blank')
+  })
+
   it('rend le contenu de la route dans <main> avec la topbar (menu du compte)', () => {
     renderLayout()
 

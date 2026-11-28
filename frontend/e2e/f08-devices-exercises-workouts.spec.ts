@@ -79,6 +79,23 @@ async function harvestRefresh(page: Page, account: DemoAccount): Promise<void> {
 }
 
 /**
+ * Ferme la modale de consentement si elle apparaît (compte encore non consentant —
+ * ex. le coach démo fraîchement restauré : le parcours F08 ne couvre pas les
+ * consentements). Fermeture sans enregistrement, même convention que F07/F20.
+ */
+async function dismissConsentModal(page: Page): Promise<void> {
+  const modal = page.getByRole('dialog').first()
+  try {
+    await expect(modal).toBeVisible({ timeout: 2_000 })
+  } catch {
+    // Aucune modale : tout est accepté.
+    return
+  }
+  await modal.getByRole('button', { name: 'Plus tard' }).click()
+  await expect(modal).toBeHidden()
+}
+
+/**
  * Idempotence : supprime les artefacts d'un run précédent (noms fixes, pas de
  * conflits strict-mode), de sorte que chaque run part de l'état démo attendu.
  */
@@ -152,6 +169,7 @@ test.describe('F08 : capteurs, exercices, entraînements (vrai backend)', () => 
   }) => {
     await seedSession(page, DEMO_ATHLETE)
     await page.goto('/app/devices')
+    await dismissConsentModal(page)
 
     // Le capteur démo est visible avec son modèle et son statut.
     const row = page.getByRole('row').filter({ hasText: 'EMG-DEMO-0001' })
@@ -191,9 +209,11 @@ test.describe('F08 : capteurs, exercices, entraînements (vrai backend)', () => 
   }) => {
     await seedSession(page, DEMO_ATHLETE)
     await page.goto('/app/exercises')
+    await dismissConsentModal(page)
 
-    // Bibliothèque globale de démonstration : 15 exercices.
-    await expect(page.getByText('15 exercice(s) visible(s)')).toBeVisible()
+    // Bibliothèque globale de démonstration : 18 exercices (15 bibliothèque v1
+    // + 3 cyclisme) — le compte est celui de la base démo, reflété par le backend.
+    await expect(page.getByText(/^18 exercice\(s\) visible\(s\)$/)).toBeVisible()
 
     // Filtre par groupe musculaire : « Bras » → Bicep Curl visible, Calf Raise non.
     await page.getByLabel('Filtrer par groupe musculaire').click()
@@ -248,6 +268,7 @@ test.describe('F08 : capteurs, exercices, entraînements (vrai backend)', () => 
   }) => {
     await seedSession(page, DEMO_ATHLETE)
     await page.goto('/app/workouts')
+    await dismissConsentModal(page)
 
     // État vide de départ.
     await expect(page.getByText('Aucun entraînement pour le moment')).toBeVisible()
@@ -352,8 +373,10 @@ const ATHLETE_PAGES: readonly CaptureRoute[] = [
 
 // Côté coach : le capteur du sportif partagé (scope devices:read), la
 // bibliothèque globale et ses propres entraînements (aucun en données démo).
+// Le partenariat actuel expose EMG-DEMO-0002 (haltérophilie) au coach — la demo
+// est multi-sportifs (F16) : le premier sportif n'est visible qu'en séances.
 const COACH_PAGES: readonly CaptureRoute[] = [
-  { name: 'coach-app-devices', path: '/app/devices?status=active', waitText: 'EMG-DEMO-0001' },
+  { name: 'coach-app-devices', path: '/app/devices?status=active', waitText: 'EMG-DEMO-0002' },
   { name: 'coach-app-exercises', path: '/app/exercises', waitText: 'Bench Press' },
   {
     name: 'coach-app-workouts',
@@ -376,6 +399,7 @@ async function captureRoute(
 
   await seedSession(page, account)
   await page.goto(route.path)
+  await dismissConsentModal(page)
   // Chaque écran a un h1 (PageHeader de la coque).
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
   // Le contenu réel doit être chargé (et non un squelette) avant la capture.
@@ -456,6 +480,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       )
       for (const route of routes) {
         await page.goto(route.path)
+        await dismissConsentModal(page)
         await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
         const violations = await axeViolations(page, colorScheme === 'dark')
         expect(violations, `axe ${account.email} / ${route.name} (${colorScheme})`).toEqual([])

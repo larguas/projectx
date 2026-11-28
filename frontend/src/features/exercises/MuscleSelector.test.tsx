@@ -182,6 +182,19 @@ describe('MuscleSelector (F08)', () => {
     expect(onRoleChange).toHaveBeenCalledWith(M_BICEPS.id, 'secondary')
   })
 
+  it('laisse le conteneur de groupe non tronqué (le dialogue défile jusqu’aux boutons, sans vide final)', async () => {
+    server.use(...catalogHandlers())
+    renderSelector()
+
+    await screen.findByText('Biceps brachial')
+    const group = screen.getByRole('group', { name: 'Muscles par groupe' })
+    // Régression (F08) : un conteneur tronqué (`max-h-64` + `overflow-y-auto`)
+    // gonflait le défilement du dialogue avec un vide final — la liste doit
+    // s'afficher en entier et laisser le dialogue défiler jusqu'aux boutons.
+    expect(group.className).not.toMatch(/max-h-64|overflow-y-auto/)
+    expect(group.querySelector('ul')).toBeInTheDocument()
+  })
+
   it('état d’erreur : message + « Réessayer » relance la requête', async () => {
     server.use(
       http.get(`${O}/api/v1/muscles/`, () =>

@@ -1,6 +1,9 @@
+import { createReadStream, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { extname, resolve, sep } from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
+import type { Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
 
 // Accès réseau de dev (F02) : par défaut Vite n'écoute que sur le loopback et
@@ -19,7 +22,7 @@ if (devHost !== '127.0.0.1' && devHost !== 'localhost' && allowedHosts.length ==
 }
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), mediaDevServer()],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
@@ -40,9 +43,8 @@ export default defineConfig({
       '/api': { target: 'http://127.0.0.1:8000' },
       // Feature 10 (temps réel) : WS monté sur le proxy via /ws.
       '/ws': { target: 'ws://127.0.0.1:8000', ws: true },
-      // Le backend ne sert pas encore de fichiers statiques en dev : la route
-      // répondra 404 tant que le service média n'existera pas (feature à venir).
-      '/media': { target: 'http://127.0.0.1:8000' },
+      // /media n'est PAS proxyé : le middleware `mediaDevServer` (ci-dessous,
+      // dev uniquement) sert les fichiers directement depuis backend/media.
     },
   },
   preview: {
@@ -58,3 +60,77 @@ export default defineConfig({
     },
   },
 })
+
+/**
+ * Types MIME des fichiers servis sous `/media/` (dev uniquement) — fonction
+ * pure auto-contenue dans la config (imports relatifs dans une config Vite ne
+ * sont pas fiables : ce fichier doit rester autonome). Tout fichier sans type
+ * connu est servi en octets bruts — jamais en HTML censé être affiché.
+ */
+function contentTypeFor(extension: string): string {
+  const types: Record<string, string> = {
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.png': 'image/png',
+    '.webp': 'image/webp',
+    '.gif': 'image/gif',
+    '.svg': 'image/svg+xml',
+    '.pdf': 'application/pdf',
+    '.csv': 'text/csv; charset=utf-8',
+    '.json': 'application/json; charset=utf-8',
+    '.txt': 'text/plain; charset=utf-8',
+  }
+  return types[extension.toLowerCase()] ?? 'application/octet-stream'
+}
+
+/**
+ * Dev uniquement — le backend ne sert pas encore de fichiers statiques (F21,
+ * Nginx). Ce middleware sert directement les dossiers `backend/media/` sous
+ * `/media/`, pour que les photos (bibliothèque + uploads) soient visibles en
+ * dev. Jamais en production : `vite build` ne monte pas ce middleware
+ * (`configureServer` = dev server uniquement) et Nginx demeure responsable
+ * du service des médias en déploiement.
+ */
+function mediaDevServer(): Plugin {
+  const mediaRoot = resolve(fileURLToPath(new URL('./../backend/media', import.meta.url)))
+  return {
+    name: 'emg-media-dev-server',
+    configureServer(server) {
+      server.middlewares.use('/media', (req, res) => {
+        let raw
+        try {
+          raw = decodeURIComponent((req.url ?? '').split('?')[0] ?? '/')
+        } catch {
+          res.statusCode = 400
+          res.end('Bad Request')
+          return
+        }
+        const rel = raw.replace(/^\/+/, '')
+        const filePath = resolve(mediaRoot, rel)
+        if (!filePath.startsWith(mediaRoot + sep) && filePath !== mediaRoot) {
+          res.statusCode = 403
+          res.end('Forbidden')
+          return
+        }
+        let stat
+        try {
+          stat = statSync(filePath)
+        } catch {
+          res.statusCode = 404
+          res.end('Not Found')
+          return
+        }
+        if (!stat.isFile()) {
+          res.statusCode = 404
+          res.end('Not Found')
+          return
+        }
+        res.statusCode = 200
+        res.setHeader('Content-Type', contentTypeFor(extname(filePath)))
+        res.setHeader('Content-Length', String(stat.size))
+        res.setHeader('Cache-Control', 'no-cache')
+        createReadStream(filePath).pipe(res)
+      })
+    },
+  }
+}

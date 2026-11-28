@@ -6,8 +6,16 @@ import { server } from '@/test/server'
 
 vi.stubEnv('VITE_API_BASE_URL', TEST_API_ORIGIN)
 
-const { createExercise, deleteExercise, getExercise, listExercises, updateExercise } =
-  await import('./exerciseApi')
+const {
+  buildImageUploadForm,
+  createExercise,
+  deleteExercise,
+  getExercise,
+  listExerciseImageLibrary,
+  listExercises,
+  setExerciseImage,
+  updateExercise,
+} = await import('./exerciseApi')
 
 const O = TEST_API_ORIGIN
 const EXERCISE_ID = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'
@@ -36,9 +44,20 @@ const EXERCISE = {
   is_global: false,
   is_archived: false,
   muscles: [{ id: LINK_ID, muscle: MUSCLE, role: 'primary' as const }],
+  image_url: null,
+  image_library_slug: null,
   editable: true,
   created_at: '2026-11-16T08:00:00Z',
   updated_at: '2026-11-16T08:00:00Z',
+}
+
+/** Entrée de bibliothèque de photos (contrat `ExerciseImageLibrary`). */
+const IMAGE_LIBRARY_ENTRY = {
+  id: '11111111-2222-3333-4444-555555555555',
+  slug: 'barbell-squat',
+  label: 'Squat barre',
+  order: 10,
+  url: '/media/exercise-images/library/barbell-squat.webp',
 }
 
 function paginated(results: object[]) {
@@ -178,6 +197,97 @@ describe('exerciseApi (F08)', () => {
     const page = await listExercises()
 
     expect(page.results[0].editable).toBe(false)
+  })
+
+  it('liste la bibliothèque de photos (sans pagination)', async () => {
+    server.use(
+      http.get(`${O}/api/v1/exercises/images/library/`, () =>
+        HttpResponse.json([IMAGE_LIBRARY_ENTRY]),
+      ),
+    )
+
+    const library = await listExerciseImageLibrary()
+
+    expect(library).toHaveLength(1)
+    expect(library[0].slug).toBe('barbell-squat')
+    expect(library[0].url).toBe('/media/exercise-images/library/barbell-squat.webp')
+  })
+
+  it('choisit la photo de bibliothèque d’un exercice (corps JSON `library_slug`)', async () => {
+    server.use(
+      http.post(`${O}/api/v1/exercises/:id/image/`, async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>
+        expect(body).toEqual({ library_slug: 'barbell-squat' })
+        return HttpResponse.json({
+          ...EXERCISE,
+          image_url: IMAGE_LIBRARY_ENTRY.url,
+          image_library_slug: 'barbell-squat',
+        })
+      }),
+    )
+
+    const exercise = await setExerciseImage(EXERCISE_ID, { library_slug: 'barbell-squat' })
+
+    expect(exercise.image_url).toBe(IMAGE_LIBRARY_ENTRY.url)
+  })
+
+  it('retire la photo d’un exercice (corps JSON `library_slug: null`)', async () => {
+    server.use(
+      http.post(`${O}/api/v1/exercises/:id/image/`, async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>
+        expect(body).toEqual({ library_slug: null })
+        return HttpResponse.json({ ...EXERCISE, image_url: null, image_library_slug: null })
+      }),
+    )
+
+    const exercise = await setExerciseImage(EXERCISE_ID, { library_slug: null })
+
+    expect(exercise.image_url).toBeNull()
+  })
+
+  it('upload une photo personnalisée (multipart ; le corps n’est pas lu sous MSW)', async () => {
+    let seenContentType = ''
+    server.use(
+      http.post(`${O}/api/v1/exercises/:id/image/`, ({ request }) => {
+        // Ne PAS lire le corps ici : la lecture d'un body multipart bloque sous
+        // MSW/Node (undici). Le contrat du formulaire est couvert par
+        // `buildImageUploadForm` ; on vérifie seulement le format de transport.
+        seenContentType = request.headers.get('content-type') ?? ''
+        return HttpResponse.json({
+          ...EXERCISE,
+          image_url: '/media/exercise-images/upload/abc.jpg',
+        })
+      }),
+    )
+
+    const file = new File(['fake-image-bytes'], 'squat-perso.jpg', { type: 'image/jpeg' })
+    const exercise = await setExerciseImage(EXERCISE_ID, { photo: file })
+
+    expect(seenContentType).toMatch(/^multipart\/form-data/)
+    expect(exercise.image_url).toBe('/media/exercise-images/upload/abc.jpg')
+  })
+
+  it('buildImageUploadForm : `photo` seul, fonction pure', () => {
+    const form = buildImageUploadForm(new File(['fake'], 'pose.jpg', { type: 'image/jpeg' }))
+
+    const file = form.get('photo')
+    expect(file).toBeInstanceOf(File)
+    expect((file as File).name).toBe('pose.jpg')
+  })
+
+  it('propage `image_library_unknown` (400) : slug inconnu', async () => {
+    server.use(
+      http.post(`${O}/api/v1/exercises/:id/image/`, () =>
+        HttpResponse.json(
+          { error: { code: 'image_library_unknown', message: 'Photo de bibliothèque inconnue.' } },
+          { status: 400 },
+        ),
+      ),
+    )
+
+    await expect(
+      setExerciseImage(EXERCISE_ID, { library_slug: 'does-not-exist' }),
+    ).rejects.toMatchObject({ status: 400, code: 'image_library_unknown' })
   })
 
   it('propage `forbidden` (403) : écriture sur un global refusée', async () => {

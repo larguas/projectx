@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { zodResolver } from '@hookform/resolvers/zod'
 import type { TFunction } from 'i18next'
@@ -31,11 +31,13 @@ import { authErrorMessage } from '@/features/authentication/authErrors'
 
 import {
   createExercise,
+  setExerciseImage,
   updateExercise,
   type Exercise,
   type ExerciseMuscleRole,
   type MovementType,
 } from './exerciseApi'
+import { ExerciseImagePicker, type ExerciseImageDraft } from './ExerciseImagePicker'
 import { MuscleSelector } from './MuscleSelector'
 
 interface ExerciseFormValues {
@@ -99,15 +101,27 @@ export function ExerciseFormDialog({
   const [roles, setRoles] = useState<Record<string, ExerciseMuscleRole>>({})
   const [formError, setFormError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const [photoDraft, setPhotoDraft] = useState<ExerciseImageDraft>({ kind: 'none' })
+
+  /** Brouillon initial à l'ouverture (création : aucune photo ; édition : photo courante). */
+  const initialPhotoDraft = (): ExerciseImageDraft => {
+    if (exercise?.image_url) {
+      return exercise.image_library_slug
+        ? { kind: 'library', slug: exercise.image_library_slug }
+        : { kind: 'keep' }
+    }
+    return { kind: 'none' }
+  }
 
   const form = useForm<ExerciseFormValues>({
     resolver: zodResolver(buildSchema(t)),
     defaultValues: { name: '', description: '', movement_type: 'compound' },
   })
 
-  // À l'ouverture : (re)charger les valeurs de l'exercice en mode édition.
-  const handleOpenChange = (next: boolean) => {
-    if (next && exercise) {
+  // Pré-remplit à l'ouverture : `open` est piloté par le parent, Radix n'appelle
+  // pas `onOpenChange` quand la prop change (uniquement sur interaction).
+  useEffect(() => {
+    if (open && exercise) {
       form.reset({
         name: exercise.name,
         description: exercise.description ?? '',
@@ -116,13 +130,20 @@ export function ExerciseFormDialog({
       // Rôles lus tels que renvoyés par le backend (`{id, muscle, role}`).
       setMuscleIds(exercise.muscles.map((entry) => entry.muscle.id))
       setRoles(Object.fromEntries(exercise.muscles.map((entry) => [entry.muscle.id, entry.role])))
-    } else if (!next) {
+      setPhotoDraft(initialPhotoDraft())
+      setFormError(null)
+    } else if (!open) {
       form.reset()
       setMuscleIds([])
       setRoles({})
+      setPhotoDraft({ kind: 'none' })
       setFormError(null)
     }
-    onOpenChange(next)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reload values only on open transitions
+  }, [open, exercise, form])
+
+  const handleOpenChange = (next: boolean) => {
+    if (!next) onOpenChange(false)
   }
 
   const onSubmit = async (values: ExerciseFormValues) => {
@@ -140,14 +161,33 @@ export function ExerciseFormDialog({
       })),
     }
     try {
+      let exerciseId: string
+      let created: boolean
       if (exercise) {
         await updateExercise(exercise.id, payload)
-        toast(t('exercises.updated'))
+        exerciseId = exercise.id
+        created = false
       } else {
-        await createExercise(payload)
-        toast(t('exercises.created'))
+        const createdExercise = await createExercise(payload)
+        exerciseId = createdExercise.id
+        created = true
       }
-      handleOpenChange(false)
+
+      // Photo : changement de brouillon → appel cible (aucun appel si la
+      // photo n'a pas changé — édition « keep » ou bibliothèque inchangée).
+      const hasImage = exercise?.image_url != null
+      if (photoDraft.kind === 'upload') {
+        await setExerciseImage(exerciseId, { photo: photoDraft.file })
+      } else if (photoDraft.kind === 'library') {
+        if (photoDraft.slug !== exercise?.image_library_slug) {
+          await setExerciseImage(exerciseId, { library_slug: photoDraft.slug })
+        }
+      } else if (photoDraft.kind === 'none' && hasImage) {
+        await setExerciseImage(exerciseId, { library_slug: null })
+      }
+
+      toast(created ? t('exercises.created') : t('exercises.updated'))
+      onOpenChange(false)
       void queryClient.invalidateQueries({ queryKey: queryKeys.exercises.all })
     } catch (error) {
       setFormError(formErrorMessage(error, t))
@@ -226,6 +266,13 @@ export function ExerciseFormDialog({
               </SelectContent>
             </Select>
           </div>
+
+          <ExerciseImagePicker
+            currentUrl={exercise?.image_url ?? null}
+            currentLibrarySlug={exercise?.image_library_slug ?? null}
+            value={photoDraft}
+            onChange={setPhotoDraft}
+          />
 
           <div className="space-y-1.5">
             <span className="text-sm font-medium">{t('exercises.form.musclesLabel')}</span>

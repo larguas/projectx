@@ -20,7 +20,7 @@ Modification du code du backend.
 - [x] Idempotent : relancer `make dev-bg` ne démarre pas deux fois.
 
 ### Proxy et accès distant
-- [x] Proxy Vite : `/api` → `http://127.0.0.1:8000`, `/ws` → WebSocket du backend, `/media` si le backend sert des fichiers en dev. Le navigateur ne parle qu'au port de Vite (5173).
+- [x] Proxy Vite : `/api` → `http://127.0.0.1:8000`, `/ws` → WebSocket du backend. Le navigateur ne parle qu'au port de Vite (5173). `/media` n'est PAS proxyé : en dev, un middleware Vite (`mediaDevServer`, dans `vite.config.ts`) sert les fichiers depuis `backend/media/` ; en production, c'est Nginx (feature 14 / F21) qui sert les médias.
 - [x] Vite écoute sur `127.0.0.1` par défaut. Documenter dans `docs/DEV.md` l'accès depuis ton ordinateur : `ssh -L 5173:localhost:5173 utilisateur@serveur` puis ouvrir `http://localhost:5173`. Option documentée `--host` + `allowedHosts` seulement pour un réseau de confiance.
 - [x] E-mails de développement (vérification, réinitialisation de mot de passe) : documenter où lire les liens (logs du backend en mode console) ; si la config du backend le permet par variables d'environnement, proposer un Mailpit optionnel dans le Compose de dev.
 
