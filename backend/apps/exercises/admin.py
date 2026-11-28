@@ -9,7 +9,13 @@ par l'API, cf. ``apps.exercises.services``).
 
 from django.contrib import admin
 
-from apps.exercises.models import Exercise, ExerciseMuscle, Muscle, MuscleGroup
+from apps.exercises.models import (
+    Exercise,
+    ExerciseImageLibrary,
+    ExerciseMuscle,
+    Muscle,
+    MuscleGroup,
+)
 
 
 @admin.register(MuscleGroup)
@@ -47,6 +53,21 @@ class ExerciseAdmin(admin.ModelAdmin):
     search_fields = ("name", "description")
     readonly_fields = ("id", "created_at", "updated_at")
     inlines = [ExerciseMuscleInline]
+
+
+@admin.register(ExerciseImageLibrary)
+class ExerciseImageLibraryAdmin(admin.ModelAdmin):
+    """Bibliothèque de photos d'exercices (partagée, staff).
+
+    Les fichiers sont stockés sur le disque (``media/exercise-images/library/``) ;
+    l'ordre pilote l'affichage dans le picker du formulaire d'exercices.
+    """
+
+    list_display = ("slug", "label", "order", "file", "created_at")
+    search_fields = ("slug", "label")
+    list_filter = ("order",)
+    readonly_fields = ("id", "created_at", "updated_at")
+    ordering = ("order", "label")
 
 
 @admin.register(ExerciseMuscle)

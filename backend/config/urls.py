@@ -1,4 +1,9 @@
+import mimetypes
+
+from django.conf import settings
+from django.conf.urls.static import static
 from django.contrib import admin
+from django.contrib.staticfiles.urls import staticfiles_urlpatterns
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from rest_framework.permissions import AllowAny
@@ -97,3 +102,16 @@ urlpatterns = [
     # Admin Django (hors contrat /api/v1/ : authentification par session, pas JWT).
     path("admin/", admin.site.urls),
 ]
+
+# .webp n'est pas connu de mimetypes sur certaines machines : sans enregistrement
+# explicite, les images servies en dev partent en application/octet-stream.
+mimetypes.add_type("image/webp", ".webp")
+
+# Dev uniquement, jamais en production (F21 : Nginx sert statiques + médias).
+# L'API tourne sous daphne (ASGI) qui n'ajoute AUCUNE route pour les fichiers
+# statiques (admin CSS/JS) ni pour les médias ; la racine Django est donc
+# absente — sans ces patterns, /admin/ charge son HTML mais rend tous les
+# assets 404 (page cassée) et /media/ est inaccessible depuis le port 8000.
+if settings.DEBUG:
+    urlpatterns += staticfiles_urlpatterns()
+    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

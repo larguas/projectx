@@ -19,6 +19,9 @@ migration de données idempotente ; les utilisateurs n'y ont accès qu'en
 lecture seule via l'API.
 """
 
+import uuid
+from pathlib import Path
+
 from django.conf import settings
 from django.db import models
 
@@ -101,6 +104,38 @@ class Muscle(TimestampedModel, UUIDModel):
         return self.name
 
 
+def _upload_path(instance, filename: str) -> str:
+    """Nom de fichier aléatoire (aucune identité dans le chemin)."""
+    return f"exercise-images/upload/{uuid.uuid4().hex}{Path(filename).suffix.lower() or '.jpg'}"
+
+
+class ExerciseImageLibrary(TimestampedModel, UUIDModel):
+    """Entrée de la bibliothèque de photos d'exercices (stockée backend).
+
+    Bibliothèque partagée, gérée par le staff (admin) et seedée par une
+    migration (cf. ``apps.exercises.migrations.0004_seed_exercise_image_library``).
+    Chaque exercice peut choisir une photo de la bibliothèque ou uploader la
+    sienne (``Exercise.image_upload``) — les deux sont jamais simultanées.
+
+    ``slug`` est l'identifiant machine stable (URL-safe, unique) ; ``label`` est
+    le texte affiché dans le picker ; ``file`` est le chemin relatif stocké dans
+    ``MEDIA_ROOT`` (``exercise-images/library/…``) — jamais une URL absolue.
+    """
+
+    slug = models.SlugField("slug", max_length=100, unique=True)
+    label = models.CharField("libellé", max_length=200)
+    file = models.FileField("fichier", upload_to="exercise-images/library/")
+    order = models.PositiveIntegerField("ordre", default=0)
+
+    class Meta:
+        verbose_name = "image de bibliothèque"
+        verbose_name_plural = "images de la bibliothèque"
+        ordering = ("order", "label")
+
+    def __str__(self) -> str:
+        return self.label
+
+
 class Exercise(TimestampedModel, UUIDModel):
     """Exercice de la bibliothèque (globale ou personnelle).
 
@@ -146,6 +181,23 @@ class Exercise(TimestampedModel, UUIDModel):
         related_name="exercises",
     )
     is_archived = models.BooleanField("archivé", default=False)
+    # Photo optionnelle : soit une entrée de la bibliothèque d'images (choix
+    # d'une photo partagée), soit un fichier uploadé (visible par ses droits).
+    # Les deux jamais en même temps ; un exercice peut n'avoir aucune des deux.
+    image_library = models.ForeignKey(
+        "ExerciseImageLibrary",
+        verbose_name="image de bibliothèque",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="exercises",
+    )
+    image_upload = models.FileField(
+        "image",
+        upload_to=_upload_path,
+        null=True,
+        blank=True,
+    )
     muscles = models.ManyToManyField(
         Muscle,
         through="ExerciseMuscle",

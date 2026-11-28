@@ -8,7 +8,8 @@ RUNS ?= 4
 DURATION ?= 30
 
 .PHONY: help install run migrate makemigrations worker test test-cov lint format \
-        check shell superuser seed schema schema-check simulate loadtest reprocess up down
+        check shell superuser seed schema schema-check simulate loadtest reprocess \
+        up down library-images
 
 help: ## Affiche cette aide
 	@awk 'BEGIN {FS = ":.*##"} /^[a-zA-Z0-9_-]+:.*?##/ {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -56,6 +57,9 @@ superuser: ## Crée un superutilisateur
 
 seed: ## Seed de données démo (env de test : utilisateurs, profils, partages, plans)
 	$(UV) run python manage.py seed_demo_data
+
+library-images: ## Télécharge et extrait les illustrations RepDB (1231 fichiers) — jamais embarquées dans le repo
+	$(UV) run python manage.py sync_library_images
 
 schema: ## Génère le schéma OpenAPI (openapi.yaml, à committer)
 	$(UV) run python manage.py spectacular --file openapi.yaml --validate

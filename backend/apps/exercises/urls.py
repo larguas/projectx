@@ -6,5 +6,14 @@ from apps.exercises import views
 
 urlpatterns = [
     path("", views.ExerciseListView.as_view(), name="exercises_list"),
+    # La voie bibliothèque ("images/library/") et le chemin "<pk>/image/" sont
+    # déclarés AVANT "<uuid:pk>/" : la routing Django matche de haut en bas, et un
+    # slug "images" n'est pas un id UUID.
+    path(
+        "images/library/",
+        views.ExerciseImageLibraryListView.as_view(),
+        name="exercises_images_library",
+    ),
+    path("<uuid:pk>/image/", views.SetExerciseImageView.as_view(), name="exercises_set_image"),
     path("<uuid:pk>/", views.ExerciseDetailView.as_view(), name="exercises_detail"),
 ]

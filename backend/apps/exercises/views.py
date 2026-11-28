@@ -34,6 +34,7 @@ from core.exceptions import error_response
 
 _ERROR_STATUS = {
     "forbidden": status.HTTP_403_FORBIDDEN,
+    "image_library_unknown": status.HTTP_400_BAD_REQUEST,
 }
 
 
@@ -168,3 +169,70 @@ class ExerciseDetailView(generics.RetrieveUpdateDestroyAPIView):
         except services.ExercisesServiceError as exc:
             return _service_error(exc)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class ExerciseImageLibraryListView(generics.ListAPIView):
+    """Bibliothèque de photos d'exercices (lecture seule, toutes les entrées).
+
+    Alimente le picker du formulaire d'exercices. Les entrées sont une donnée
+    partagée de la bibliothèque livrée par le seed/admin — tout utilisateur
+    authentifié les lit, l'écriture passe par l'admin (staff).
+
+    ``?search=<texte>`` filtre sur le label et le slug (recherche insensible à
+    la casse, sous-chaîne — même convention que la liste des exercices) ; sans
+    paramètre, la liste complète est servie.
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+    serializer_class = serializers.ExerciseImageLibrarySerializer
+    pagination_class = None
+    filter_backends = [SearchFilter]
+    search_fields = ("label", "slug")
+
+    def get_queryset(self):
+        from apps.exercises.models import ExerciseImageLibrary
+
+        return ExerciseImageLibrary.objects.all().order_by("order", "label")
+
+
+class SetExerciseImageView(generics.GenericAPIView):
+    """Choisit ou retire la photo d'un exercice (``POST /exercises/{id}/image/``).
+
+    Deux formes de corps (JSON ou multipart) : ``{"library_slug": "…" | null}`` —
+    picker de la bibliothèque (``null`` retire la photo) — ou ``photo=<fichier>`` —
+    upload personnalisé. Le service re-vérifie les droits ; l'ancien fichier
+    uploadé est supprimé best-effort.
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+    http_method_names = ["post"]
+
+    def get_object(self):
+        from apps.exercises.models import Exercise
+
+        exercise = (
+            Exercise.objects.filter(pk=self.kwargs["pk"])
+            .prefetch_related("muscle_links__muscle__muscle_group")
+            .first()
+        )
+        if exercise is None or not selectors.can_read_exercise(self.request.user, exercise):
+            raise exceptions.NotFound("Exercice introuvable.")
+        return exercise
+
+    @extend_schema(
+        operation_id="exercises_set_image",
+        request=serializers.SetExerciseImageSerializer,
+        responses={status.HTTP_200_OK: serializers.ExerciseSerializer},
+    )
+    def post(self, request, *args, **kwargs):
+        instance = self.get_object()
+        serializer = serializers.SetExerciseImageSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            exercise = services.set_exercise_image(
+                request.user, instance, serializer.validated_data
+            )
+        except services.ExercisesServiceError as exc:
+            return _service_error(exc)
+        output = serializers.ExerciseSerializer(exercise, context={"request": request})
+        return Response(output.data)

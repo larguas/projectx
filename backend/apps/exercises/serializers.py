@@ -21,7 +21,20 @@ par muscle, cf. contrainte ``unique_muscle_per_exercise``).
 
 from rest_framework import serializers
 
-from apps.exercises.models import Exercise, ExerciseMuscle, Muscle, MuscleGroup
+from apps.exercises.models import (
+    Exercise,
+    ExerciseImageLibrary,
+    ExerciseMuscle,
+    Muscle,
+    MuscleGroup,
+)
+
+
+def _media_url(path) -> str | None:
+    """URL relative servie sous ``/media/`` (même convention que les photos de setup)."""
+    if not path:
+        return None
+    return f"/media/{str(path).lstrip('/')}"
 
 
 class MuscleGroupSerializer(serializers.ModelSerializer):
@@ -66,6 +79,8 @@ class ExerciseSerializer(serializers.ModelSerializer):
 
     muscles = ExerciseMuscleSerializer(source="muscle_links", many=True, read_only=True)
     editable = serializers.SerializerMethodField()
+    image_url = serializers.SerializerMethodField()
+    image_library_slug = serializers.SerializerMethodField()
 
     class Meta:
         model = Exercise
@@ -78,6 +93,8 @@ class ExerciseSerializer(serializers.ModelSerializer):
             "is_global",
             "is_archived",
             "muscles",
+            "image_url",
+            "image_library_slug",
             "editable",
             "created_at",
             "updated_at",
@@ -86,6 +103,8 @@ class ExerciseSerializer(serializers.ModelSerializer):
             "id",
             "is_global",
             "muscles",
+            "image_url",
+            "image_library_slug",
             "editable",
             "created_at",
             "updated_at",
@@ -97,6 +116,20 @@ class ExerciseSerializer(serializers.ModelSerializer):
         request = self.context.get("request")
         user = getattr(request, "user", None) if request is not None else None
         return selectors.can_write_exercise(user, obj)
+
+    def get_image_url(self, obj) -> str | None:
+        """URL servie sous ``/media/`` de la photo de l'exercice (upload ou bibliothèque)."""
+        if obj.image_upload:
+            return _media_url(obj.image_upload.name)
+        if obj.image_library:
+            return _media_url(obj.image_library.file.name)
+        return None
+
+    def get_image_library_slug(self, obj) -> str | None:
+        """Slug de l'entrée de bibliothèque associée (pour le picker), ou ``None``."""
+        if obj.image_library:
+            return obj.image_library.slug
+        return None
 
 
 class ExerciseMuscleInputSerializer(serializers.Serializer):
@@ -159,3 +192,61 @@ class UpdateExerciseSerializer(serializers.Serializer):
 
     def validate_muscles(self, value: list) -> list:
         return _validate_muscle_entries(value)
+
+
+class ExerciseImageLibrarySerializer(serializers.ModelSerializer):
+    """Entrée de la bibliothèque de photos (lecture seule) : ``url`` est l'URL servie sous ``/media/``."""
+
+    url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ExerciseImageLibrary
+        fields = ("id", "slug", "label", "order", "url")
+        read_only_fields = fields
+
+    def get_url(self, obj) -> str | None:
+        return _media_url(obj.file.name if obj.file else None)
+
+
+# Limites des photos d'exercices (contrat backend : JPEG/PNG/WebP, 5 Mo max).
+IMAGE_ALLOWED_CONTENT_TYPES = ("image/jpeg", "image/png", "image/webp")
+IMAGE_MAX_SIZE_BYTES = 5 * 1024 * 1024  # 5 Mo
+
+
+class SetExerciseImageSerializer(serializers.Serializer):
+    """Corps de ``POST /exercises/{id}/image/``.
+
+    Deux formes acceptées, une seule à la fois :
+
+    - ``{"library_slug": "squat-peak"}`` — choisir une photo de la bibliothèque ;
+    - ``{"library_slug": null}`` — retirer la photo (upload jamais orphelin : le
+      fichier est supprimé par le service) ;
+    - ``photo=<fichier>`` en multipart — uploader une photo personnalisée.
+
+    Aucun des deux champs présent : même effet que ``library_slug=null`` (retirer).
+    """
+
+    library_slug = serializers.SlugField(required=False, allow_null=True)
+    photo = serializers.FileField(required=False, allow_null=True)
+
+    def validate_photo(self, photo):
+        if photo is None:
+            return None
+        content_type = getattr(photo, "content_type", "") or ""
+        if content_type not in IMAGE_ALLOWED_CONTENT_TYPES:
+            raise serializers.ValidationError(
+                "Type de photo non supporté : attendu JPEG, PNG ou WebP."
+            )
+        size = getattr(photo, "size", None)
+        if size is not None and size > IMAGE_MAX_SIZE_BYTES:
+            raise serializers.ValidationError("Photo trop volumineuse (5 Mo maximum).")
+        return photo
+
+    def validate(self, data):
+        slug = data.get("library_slug")
+        photo = data.get("photo")
+        if slug and photo:
+            raise serializers.ValidationError(
+                "Choisissez soit une photo de la bibliothèque, soit une upload — pas les deux."
+            )
+        return data

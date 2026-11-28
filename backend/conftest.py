@@ -47,6 +47,9 @@ _SEED_MIGRATIONS: tuple[tuple[str, str], ...] = (
     ("devices", "0003_seed_imu_model"),
     ("exercises", "0003_seed_library_v1"),
     ("exercises", "0004_seed_cycling_exercises"),
+    ("exercises", "0006_seed_exercise_image_library"),
+    ("exercises", "0007_replace_library_images_with_repdb"),
+    ("exercises", "0008_expand_library_manifest"),
     ("setups", "0003_seed_placement_guides"),
     ("subscriptions", "0002_seed_plans"),
 )
@@ -58,6 +61,7 @@ _SEED_TABLES: tuple[tuple[str, int], ...] = (
     ("exercises_musclegroup", 10),
     ("setups_placementguide", 15),
     ("exercises_exercise", 18),  # 15 (migration 0003) + 3 cyclisme (migration 0004)
+    ("exercises_exerciseimagelibrary", 1231),
     ("subscriptions_plan", 3),  # essential + athlete + coach
 )
 

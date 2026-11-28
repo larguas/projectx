@@ -11,7 +11,13 @@ import factory
 from factory.django import DjangoModelFactory
 
 from apps.accounts.tests.factories import UserFactory
-from apps.exercises.models import Exercise, ExerciseMuscle, Muscle, MuscleGroup
+from apps.exercises.models import (
+    Exercise,
+    ExerciseImageLibrary,
+    ExerciseMuscle,
+    Muscle,
+    MuscleGroup,
+)
 
 
 class MuscleGroupFactory(DjangoModelFactory):
@@ -63,3 +69,16 @@ class ExerciseMuscleFactory(DjangoModelFactory):
     exercise = factory.SubFactory(ExerciseFactory)
     muscle = factory.SubFactory(MuscleFactory)
     role = ExerciseMuscle.Role.PRIMARY
+
+
+class ExerciseImageLibraryFactory(DjangoModelFactory):
+    """Entrée de la bibliothèque de photos (le fichier n'existe pas nécessairement au stockage)."""
+
+    class Meta:
+        model = ExerciseImageLibrary
+
+    slug = factory.Sequence(lambda n: f"test-image-{n}")
+    label = factory.Sequence(lambda n: f"Image test {n}")
+    order = factory.Sequence(lambda n: n + 1)
+
+    file = factory.Sequence(lambda n: f"exercise-images/library/test-{n}.jpg")

@@ -112,3 +112,76 @@ def delete_or_archive_exercise(user, exercise: Exercise) -> Exercise | None:
         return exercise
     exercise.delete()
     return None
+
+
+def _delete_upload_file(name) -> None:
+    """Supprime best-effort un fichier uploadé (orphelin après remplacement/retrait)."""
+    if not name:
+        return
+    from django.core.files.storage import default_storage
+
+    try:
+        default_storage.delete(name)
+    except Exception:  # noqa: BLE001 — la suppression est best-effort : le modèle est déjà cohérent
+        pass
+
+
+def set_exercise_image(user, exercise: Exercise, data: dict) -> Exercise:
+    """Choisit la photo d'un exercice (bibliothèque ou upload) ou la retire.
+
+    ``data`` contient :
+
+    - ``library_slug`` (str ou null) : choisir une photo de la bibliothèque (un
+      upload existant est retiré et son fichier supprimé), ou ``null`` pour
+      retirer toute photo ;
+    - ``photo`` (fichier) : uploader une photo personnalisée (un choix de
+      bibliothèque existant est retiré — les deux jamais simultanées).
+
+    Autorisée par ``selectors.can_write_exercise`` (global → staff ; personnel
+    → créateur). L'exercice n'est jamais rendu sans photo « proprement » : la
+    photo est optionnelle (placeholder frontend).
+    """
+    from apps.exercises import selectors
+    from apps.exercises.models import ExerciseImageLibrary
+
+    if not selectors.can_write_exercise(user, exercise):
+        raise ExercisesServiceError(
+            "forbidden",
+            "Vous ne pouvez pas modifier la photo de cet exercice (exercice global : staff "
+            "uniquement ; exercice personnel : créateur uniquement).",
+        )
+
+    slug = data.get("library_slug")
+    photo = data.get("photo")
+    if slug is None and photo is None:
+        # Retrait de toute photo (validé en amont : aucun des deux champs présent
+        # équivaut à library_slug=null).
+        old_upload_name = exercise.image_upload.name if exercise.image_upload else None
+        exercise.image_library = None
+        exercise.image_upload = None
+        exercise.save(update_fields=["image_library", "image_upload", "updated_at"])
+        _delete_upload_file(old_upload_name)
+        return exercise
+
+    if slug is not None:
+        entry = ExerciseImageLibrary.objects.filter(slug=slug).first()
+        if entry is None:
+            raise ExercisesServiceError(
+                "image_library_unknown",
+                "Photo de bibliothèque inconnue.",
+            )
+        old_upload_name = exercise.image_upload.name if exercise.image_upload else None
+        # Priorité à la photo de bibliothèque (les deux jamais simultanées).
+        exercise.image_upload = None
+        exercise.image_library = entry
+        exercise.save(update_fields=["image_library", "image_upload", "updated_at"])
+        _delete_upload_file(old_upload_name)
+        return exercise
+
+    # Upload de photo personnalisée (l'ancien fichier uploadé — le cas échéant — est orphelin).
+    old_upload_name = exercise.image_upload.name if exercise.image_upload else None
+    exercise.image_upload = photo
+    exercise.image_library = None
+    exercise.save(update_fields=["image_library", "image_upload", "updated_at"])
+    _delete_upload_file(old_upload_name)
+    return exercise

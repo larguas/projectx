@@ -3884,6 +3884,150 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/exercises/{id}/image/:
+    post:
+      operationId: exercises_set_image
+      description: |-
+        Choisit ou retire la photo d'un exercice (``POST /exercises/{id}/image/``).
+
+        Deux formes de corps (JSON ou multipart) : ``{"library_slug": "…" | null}`` —
+        picker de la bibliothèque (``null`` retire la photo) — ou ``photo=<fichier>`` —
+        upload personnalisé. Le service re-vérifie les droits ; l'ancien fichier
+        uploadé est supprimé best-effort.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - exercises
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetExerciseImageRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SetExerciseImageRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SetExerciseImageRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Exercise'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/exercises/images/library/:
+    get:
+      operationId: exercises_images_library_list
+      description: |-
+        Bibliothèque de photos d'exercices (lecture seule, toutes les entrées).
+
+        Alimente le picker du formulaire d'exercices. Les entrées sont une donnée
+        partagée de la bibliothèque livrée par le seed/admin — tout utilisateur
+        authentifié les lit, l'écriture passe par l'admin (staff).
+
+        ``?search=<texte>`` filtre sur le label et le slug (recherche insensible à
+        la casse, sous-chaîne — même convention que la liste des exercices) ; sans
+        paramètre, la liste complète est servie.
+      parameters:
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - exercises
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ExerciseImageLibrary'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v1/health/:
     get:
       operationId: health_check
@@ -11820,6 +11964,18 @@ components:
           items:
             $ref: '#/components/schemas/ExerciseMuscle'
           readOnly: true
+        image_url:
+          type: string
+          nullable: true
+          description: URL servie sous ``/media/`` de la photo de l'exercice (upload
+            ou bibliothèque).
+          readOnly: true
+        image_library_slug:
+          type: string
+          nullable: true
+          description: Slug de l'entrée de bibliothèque associée (pour le picker),
+            ou ``None``.
+          readOnly: true
         editable:
           type: boolean
           readOnly: true
@@ -11835,10 +11991,43 @@ components:
       - created_at
       - editable
       - id
+      - image_library_slug
+      - image_url
       - is_global
       - muscles
       - name
       - updated_at
+    ExerciseImageLibrary:
+      type: object
+      description: 'Entrée de la bibliothèque de photos (lecture seule) : ``url``
+        est l''URL servie sous ``/media/``.'
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        slug:
+          type: string
+          readOnly: true
+          pattern: ^[-a-zA-Z0-9_]+$
+        label:
+          type: string
+          readOnly: true
+          title: Libellé
+        order:
+          type: integer
+          readOnly: true
+          title: Ordre
+        url:
+          type: string
+          nullable: true
+          readOnly: true
+      required:
+      - id
+      - label
+      - order
+      - slug
+      - url
     ExerciseMuscle:
       type: object
       description: Rôle d'un muscle dans un exercice (lecture, muscle imbriqué).
@@ -15176,6 +15365,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SetupChannelInputRequest'
+    SetExerciseImageRequest:
+      type: object
+      description: |-
+        Corps de ``POST /exercises/{id}/image/``.
+
+        Deux formes acceptées, une seule à la fois :
+
+        - ``{"library_slug": "squat-peak"}`` — choisir une photo de la bibliothèque ;
+        - ``{"library_slug": null}`` — retirer la photo (upload jamais orphelin : le
+          fichier est supprimé par le service) ;
+        - ``photo=<fichier>`` en multipart — uploader une photo personnalisée.
+
+        Aucun des deux champs présent : même effet que ``library_slug=null`` (retirer).
+      properties:
+        library_slug:
+          type: string
+          nullable: true
+          minLength: 1
+          pattern: ^[-a-zA-Z0-9_]+$
+        photo:
+          type: string
+          format: binary
+          nullable: true
     SetupChannel:
       type: object
       description: |-
