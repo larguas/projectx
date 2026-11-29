@@ -7,3 +7,5 @@ __pycache__/
 .ruff_cache/
 .coverage
 htmlcov/
+# Artefact généré par build_macos.sh (sed depuis Info.plist.in)
+packaging/Info.plist.rendered

@@ -41,6 +41,9 @@ make dmg              # dist/EMG-Agent-<version>-<arch>.dmg (recommandé : creat
                       # sinon hdiutil) — nécessite macOS
 ```
 
+Pour un build guidé (avec l'agent opencode sur le Mac, sans toucher au backend/frontend) :
+`docs/BUILD-DMG.md` (prompt + interdits).
+
 Alternative CI : pousser un tag `agent-v<version>` (voir
 [`documentation/desktop/release.md`](../../documentation/desktop/release.md)) — la release publie `EMG-Agent-<version>-arm64.dmg` et
 `-x86_64.dmg` automatiquement.
