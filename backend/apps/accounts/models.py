@@ -9,6 +9,8 @@
 import hashlib
 import secrets
 from datetime import timedelta
+from pathlib import Path
+from uuid import uuid4
 
 from django.conf import settings
 from django.contrib.auth.base_user import BaseUserManager
@@ -16,6 +18,11 @@ from django.contrib.auth.models import AbstractBaseUser, PermissionsMixin
 from django.db import models
 
 from core.models import TimestampedModel, UUIDModel
+
+
+def _photo_path(instance, filename: str) -> str:
+    """Nom de fichier aléatoire (aucune identité dans le chemin)."""
+    return f"users/photos/{uuid4().hex}{Path(filename).suffix.lower() or '.jpg'}"
 
 
 class UserManager(BaseUserManager):
@@ -70,6 +77,13 @@ class User(AbstractBaseUser, PermissionsMixin, UUIDModel):
     email_verified_at = models.DateTimeField("email vérifié le", null=True, blank=True)
     locale = models.CharField("locale", max_length=35, default="en")
     timezone = models.CharField("fuseau horaire (IANA)", max_length=60, default="UTC")
+    photo = models.FileField(
+        "photo de profil",
+        upload_to=_photo_path,
+        null=True,
+        blank=True,
+        help_text="Photo de profil (JPEG/PNG/WebP, 5 Mo max), stockée en media.",
+    )
 
     objects = UserManager()
 

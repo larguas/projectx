@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -72,6 +72,7 @@ export function UserMenu() {
             dans le nom accessible (axe « label-content-name-mismatch »). */}
         <Button variant="ghost" size="sm" className="gap-2 px-2">
           <Avatar className="size-7">
+            <AvatarImage src={user?.photo ?? undefined} alt="" />
             <AvatarFallback className="text-xs">{initialsOf(user)}</AvatarFallback>
           </Avatar>
           <span className="sr-only sm:hidden">{displayName}</span>

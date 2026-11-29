@@ -48,6 +48,33 @@ from apps.accounts.models import (
     hash_code,
 )
 
+# --- Photo de profil -------------------------------------------------------------
+
+
+def _delete_upload_file(name) -> None:
+    """Supprime best-effort un fichier uploadé (orphelin après remplacement/retrait)."""
+    if not name:
+        return
+    from django.core.files.storage import default_storage
+
+    try:
+        default_storage.delete(name)
+    except Exception:  # noqa: BLE001 — la suppression est best-effort : le modèle est déjà cohérent
+        pass
+
+
+def set_user_photo(user: User, photo) -> User:
+    """Met à jour (ou retire, ``photo=None``) la photo de profil de ``user``.
+
+    L'ancien fichier uploadé est supprimé best-effort (orphelin).
+    """
+    old_name = user.photo.name if user.photo else None
+    user.photo = photo
+    user.save(update_fields=["photo"])
+    _delete_upload_file(old_name)
+    return user
+
+
 # --- Politique de mot de passe --------------------------------------------------------
 
 

@@ -37,6 +37,7 @@ const USER: SessionUser = {
   is_active: true,
   date_joined: '2026-11-01T00:00:00Z',
   email_verified_at: null,
+  photo: null,
 }
 
 function renderLayout(overrides: Partial<typeof state> = {}) {

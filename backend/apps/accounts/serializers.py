@@ -18,6 +18,32 @@ from apps.accounts.services import (
 )
 
 
+def _media_url(path) -> str | None:
+    """URL relative servie sous ``/media/`` (même convention que les photos de setup)."""
+    if not path:
+        return None
+    return f"/media/{str(path).lstrip('/')}"
+
+
+# Limites des photos de profil (JPEG/PNG/WebP, 5 Mo max) — validation sur l'objet
+# d'upload EN MÉMOIRE, avant ``save()`` : une fois le fichier écrit dans
+# ``default_storage``, Django ne conserve plus son content-type.
+IMAGE_ALLOWED_CONTENT_TYPES = ("image/jpeg", "image/png", "image/webp")
+IMAGE_MAX_SIZE_BYTES = 5 * 1024 * 1024  # 5 Mo
+
+
+def _validate_photo_limits(photo) -> None:
+    """Refuse une photo dont le type ou la taille dépasse les limites."""
+    if photo is None:
+        return
+    content_type = getattr(photo, "content_type", "") or ""
+    if content_type not in IMAGE_ALLOWED_CONTENT_TYPES:
+        raise serializers.ValidationError("Type de photo non supporté : attendu JPEG, PNG ou WebP.")
+    size = getattr(photo, "size", None)
+    if size is not None and size > IMAGE_MAX_SIZE_BYTES:
+        raise serializers.ValidationError("Photo trop volumineuse (5 Mo maximum).")
+
+
 def _invalid_refresh_token_error() -> exceptions.AuthenticationFailed:
     """401 identique pour tout jeton refresh invalide, expiré ou blacklisté."""
     return exceptions.AuthenticationFailed("Jeton refresh invalide ou expiré.")
@@ -35,7 +61,13 @@ class ClientRevokedError(exceptions.AuthenticationFailed):
 
 
 class UserSerializer(serializers.ModelSerializer):
-    """Profil utilisateur (GET/PATCH ``/users/me/``)."""
+    """Profil utilisateur (GET/PATCH ``/users/me/``).
+
+    ``photo`` est servie en URL relative (``/media/...``) ou ``null`` — jamais
+    de bytes bruts.
+    """
+
+    photo = serializers.SerializerMethodField()
 
     class Meta:
         model = User
@@ -49,8 +81,38 @@ class UserSerializer(serializers.ModelSerializer):
             "email_verified_at",
             "locale",
             "timezone",
+            "photo",
         )
-        read_only_fields = ("id", "email", "is_active", "date_joined", "email_verified_at")
+        read_only_fields = (
+            "id",
+            "email",
+            "is_active",
+            "date_joined",
+            "email_verified_at",
+            "photo",
+        )
+
+    def get_photo(self, obj) -> str | None:
+        # `obj` peut être le modèle (GET/PATCH ``/users/me/``) ou le payload de
+        # dictionnaire aplati de l'inscription (``RegisterResponseSerializer``).
+        if isinstance(obj, dict):
+            return obj.get("photo")
+        return _media_url(obj.photo.name if obj.photo else None)
+
+
+class SetUserPhotoSerializer(serializers.Serializer):
+    """Corps de ``POST /users/me/photo/`` : photo optionnelle nullable.
+
+    Deux formes acceptées, une seule à la fois : ``photo=<fichier>`` en
+    multipart (upload), ou ``{"photo": null}`` en JSON (retrait) — aucun des
+    deux champs présent vaut le même effet (retrait).
+    """
+
+    photo = serializers.FileField(required=False, allow_null=True)
+
+    def validate_photo(self, value):
+        _validate_photo_limits(value)
+        return value
 
 
 class RegisterResponseSerializer(UserSerializer):

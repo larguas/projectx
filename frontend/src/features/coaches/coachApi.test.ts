@@ -18,6 +18,7 @@ const COACH = {
   bio: 'Coach de démo (F02).',
   created_at: '2026-11-15T08:56:09.425958Z',
   updated_at: '2026-11-15T08:56:09.425987Z',
+  photo: null,
 }
 
 describe('coachApi (F07)', () => {

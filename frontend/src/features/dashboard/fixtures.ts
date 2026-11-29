@@ -267,6 +267,7 @@ export function athleteProfile(
     sport: 'Rugby',
     created_at: daysAgo(365),
     updated_at: daysAgo(365),
+    photo: null,
     ...overrides,
   }
 }

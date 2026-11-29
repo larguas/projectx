@@ -2337,6 +2337,30 @@ export interface paths {
         patch: operations["users_me_update"];
         trace?: never;
     };
+    "/api/v1/users/me/photo/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Photo de profil de l'utilisateur authentifié (``POST /users/me/photo/``).
+         *
+         *     Deux formes acceptées, une seule à la fois : ``photo=<fichier>`` en
+         *     multipart (upload), ou ``{"photo": null}`` en JSON (retrait) — aucun des
+         *     deux champs présent vaut le même effet (retrait). L'ancien fichier
+         *     uploadé est supprimé best-effort par le service.
+         */
+        post: operations["users_me_set_photo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users/search/": {
         parameters: {
             query?: never;
@@ -2757,6 +2781,13 @@ export interface components {
              */
             readonly display_name: string | null;
             /**
+             * @description URL de la photo de profil du compte owner (``/media/...``) ; ``None`` si absente.
+             *
+             *     Visible par tous ceux qui voient le profil — identité visuelle, même
+             *     règle que ``display_name`` (donnée moins sensible que l'email).
+             */
+            readonly photo: string | null;
+            /**
              * Date de naissance
              * Format: date
              */
@@ -3146,6 +3177,14 @@ export interface components {
             /** Structure / organisation */
             organization_name?: string;
             bio?: string;
+            /**
+             * @description URL de la photo de profil du compte owner servie sous ``/media/``.
+             *
+             *     Comme le ``display_name`` côté sportif, la photo est une identité
+             *     professionnelle (organisation + bio) visible par tout utilisateur
+             *     authentifié — aucune donnée personnelle n'y est attachée.
+             */
+            readonly photo: string | null;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
@@ -4393,7 +4432,12 @@ export interface components {
             athlete?: string | null;
             notes?: string;
         };
-        /** @description Profil utilisateur (GET/PATCH ``/users/me/``). */
+        /**
+         * @description Profil utilisateur (GET/PATCH ``/users/me/``).
+         *
+         *     ``photo`` est servie en URL relative (``/media/...``) ou ``null`` — jamais
+         *     de bytes bruts.
+         */
         PatchedUserRequest: {
             /** Prénom */
             first_name?: string;
@@ -4649,6 +4693,7 @@ export interface components {
             locale?: string;
             /** Fuseau horaire (IANA) */
             timezone?: string;
+            readonly photo: string | null;
             access: string;
             refresh: string;
         };
@@ -5353,6 +5398,17 @@ export interface components {
             photo?: string | null;
         };
         /**
+         * @description Corps de ``POST /users/me/photo/`` : photo optionnelle nullable.
+         *
+         *     Deux formes acceptées, une seule à la fois : ``photo=<fichier>`` en
+         *     multipart (upload), ou ``{"photo": null}`` en JSON (retrait) — aucun des
+         *     deux champs présent vaut le même effet (retrait).
+         */
+        SetUserPhotoRequest: {
+            /** Format: binary */
+            photo?: string | null;
+        };
+        /**
          * @description Canal d'un setup (lecture) : muscle et capteur en références compactes.
          *
          *     La photo est servie en URL relative via ``default_storage`` (jamais de
@@ -5615,7 +5671,12 @@ export interface components {
         UnreadCount: {
             count: number;
         };
-        /** @description Profil utilisateur (GET/PATCH ``/users/me/``). */
+        /**
+         * @description Profil utilisateur (GET/PATCH ``/users/me/``).
+         *
+         *     ``photo`` est servie en URL relative (``/media/...``) ou ``null`` — jamais
+         *     de bytes bruts.
+         */
         User: {
             /** Format: uuid */
             readonly id: string;
@@ -5646,6 +5707,7 @@ export interface components {
             locale?: string;
             /** Fuseau horaire (IANA) */
             timezone?: string;
+            readonly photo: string | null;
         };
         /**
          * @description Résultat de recherche d'utilisateur (invitations, feature 03).
@@ -16475,6 +16537,85 @@ export interface operations {
                 "application/json": components["schemas"]["PatchedUserRequest"];
                 "application/x-www-form-urlencoded": components["schemas"]["PatchedUserRequest"];
                 "multipart/form-data": components["schemas"]["PatchedUserRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["User"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    users_me_set_photo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SetUserPhotoRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["SetUserPhotoRequest"];
+                "multipart/form-data": components["schemas"]["SetUserPhotoRequest"];
             };
         };
         responses: {

@@ -8,6 +8,7 @@ import { z } from 'zod'
 
 import { ApiError } from '@/api/client'
 import { queryKeys } from '@/api/queryKeys'
+import { ProfilePhotoUploader } from '@/components/profile-photo/ProfilePhotoUploader'
 import { ErrorState } from '@/components/ErrorState'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -21,9 +22,11 @@ import {
   FormMessage,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
+import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { authErrorMessage } from '@/features/authentication/authErrors'
+import { useAuth } from '@/features/authentication/useAuth'
 
 import {
   createCoachProfile,
@@ -61,6 +64,7 @@ function CoachProfileForm({
 }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
+  const { user } = useAuth()
 
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
@@ -125,7 +129,9 @@ function CoachProfileForm({
           {t(profile ? 'coachProfile.description' : 'coachProfile.activateMessage')}
         </CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="space-y-6">
+        <ProfilePhotoUploader photoUrl={user?.photo ?? null} />
+        <Separator />
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="space-y-4">
             {formError ? (

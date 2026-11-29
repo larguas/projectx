@@ -50,6 +50,7 @@ const OWN_PROFILE: components['schemas']['AthleteProfile'] = {
   date_of_birth: '1990-05-10',
   created_at: '2026-01-01T00:00:00Z',
   updated_at: '2026-01-01T00:00:00Z',
+  photo: null,
 }
 
 const SHARED_PROFILE: components['schemas']['AthleteProfile'] = {
@@ -59,6 +60,7 @@ const SHARED_PROFILE: components['schemas']['AthleteProfile'] = {
   date_of_birth: '1992-03-22',
   created_at: '2026-01-01T00:00:00Z',
   updated_at: '2026-01-01T00:00:00Z',
+  photo: null,
 }
 
 function renderPanel() {

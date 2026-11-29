@@ -9,6 +9,7 @@ import { z } from 'zod'
 
 import { ApiError } from '@/api/client'
 import { queryKeys } from '@/api/queryKeys'
+import { ProfilePhotoUploader } from '@/components/profile-photo/ProfilePhotoUploader'
 import { ErrorState } from '@/components/ErrorState'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -28,9 +29,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { attachFieldErrors, authErrorMessage } from '@/features/authentication/authErrors'
+import { useAuth } from '@/features/authentication/useAuth'
 
 import { createAthlete, findOwnProfile, updateAthlete, type AthleteProfile } from './athleteApi'
 import { useAuthorizedAthletes } from './useAuthorizedAthletes'
@@ -88,6 +91,7 @@ function buildSchema(t: TFunction) {
 function AthleteProfileForm({ profile }: { profile: AthleteProfile | null }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
+  const { user } = useAuth()
 
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
@@ -161,7 +165,9 @@ function AthleteProfileForm({ profile }: { profile: AthleteProfile | null }) {
           {t(profile ? 'athleteProfile.description' : 'athleteProfile.activateMessage')}
         </CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="space-y-6">
+        <ProfilePhotoUploader photoUrl={user?.photo ?? null} />
+        <Separator />
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="space-y-4">
             {formError ? (

@@ -28,6 +28,7 @@ function registerResponse(
     is_active: true,
     date_joined: '2026-11-15T00:00:00Z',
     email_verified_at: null,
+    photo: null,
     access: 'mock-access-token',
     refresh: 'mock-refresh-token',
     ...overrides,

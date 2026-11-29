@@ -36,6 +36,7 @@ from apps.accounts.serializers import (
     RefreshSerializer,
     RegisterResponseSerializer,
     RegisterSerializer,
+    SetUserPhotoSerializer,
     TokenPairSerializer,
     UserSearchResultSerializer,
     UserSerializer,
@@ -233,6 +234,31 @@ class MeView(generics.RetrieveUpdateAPIView):
     def put(self, request, *args, **kwargs):
         # Seul le PATCH est documenté (spécification) ; PUT -> 405.
         raise exceptions.MethodNotAllowed("PUT")
+
+
+class SetUserPhotoView(generics.GenericAPIView):
+    """Photo de profil de l'utilisateur authentifié (``POST /users/me/photo/``).
+
+    Deux formes acceptées, une seule à la fois : ``photo=<fichier>`` en
+    multipart (upload), ou ``{"photo": null}`` en JSON (retrait) — aucun des
+    deux champs présent vaut le même effet (retrait). L'ancien fichier
+    uploadé est supprimé best-effort par le service.
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+    http_method_names = ["post"]
+
+    @extend_schema(
+        operation_id="users_me_set_photo",
+        request=SetUserPhotoSerializer,
+        responses={status.HTTP_200_OK: UserSerializer},
+    )
+    def post(self, request, *args, **kwargs):
+        serializer = SetUserPhotoSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = services.set_user_photo(request.user, serializer.validated_data.get("photo"))
+        output = UserSerializer(user)
+        return Response(output.data)
 
 
 class UserSearchView(APIView):

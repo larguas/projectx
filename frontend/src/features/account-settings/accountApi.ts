@@ -45,6 +45,36 @@ export function updateProfile(input: PatchedUserRequest): Promise<User> {
   })
 }
 
+/** Corps multipart d'un upload de photo (clé unique `photo`). */
+function buildPhotoUploadForm(file: File): FormData {
+  const form = new FormData()
+  form.append('photo', file)
+  return form
+}
+
+/**
+ * Remplace (ou retire, `file=null`) la photo de profil (`POST /users/me/photo/`).
+ * Le backend renvoie le profil (avec la photo servie en URL `/media/...` ou
+ * `null`) ; le store de session est synchronisé pour que le menu du compte en
+ * reflète immédiatement la photo.
+ */
+export function setUserPhoto(file: File | null): Promise<User> {
+  const result = call(() =>
+    file
+      ? // Le schéma type le corps en JSON ; le format multipart à clé unique (`photo`)
+        // accepté par le backend n'est pas modélisé — cast justifié (même convention
+        // que `setExerciseImage`). openapi-fetch transmet un FormData tel quel.
+        api.POST('/api/v1/users/me/photo/', {
+          body: buildPhotoUploadForm(file) as never,
+        })
+      : api.POST('/api/v1/users/me/photo/', { body: { photo: null } }),
+  )
+  return result.then((user) => {
+    useSessionStore.getState().setUser(user)
+    return user
+  })
+}
+
 /** Change le mot de passe ; renvoie le message du backend. */
 export function changePassword(oldPassword: string, newPassword: string): Promise<string> {
   return call(() =>

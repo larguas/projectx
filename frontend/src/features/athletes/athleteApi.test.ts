@@ -28,6 +28,7 @@ const OWN_PROFILE: AthleteProfile = {
   notes: '',
   created_at: '2026-11-15T08:56:09.251671Z',
   updated_at: '2026-11-15T08:56:09.251702Z',
+  photo: null,
 }
 
 /** Même profil vu par un coach bénéficiaire : `email` à null. */

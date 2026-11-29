@@ -6,6 +6,7 @@ import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
 import { ApiError } from '@/api/client'
+import { ProfilePhotoUploader } from '@/components/profile-photo/ProfilePhotoUploader'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
@@ -24,6 +25,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { Separator } from '@/components/ui/separator'
 import { attachFieldErrors, authErrorMessage } from '@/features/authentication/authErrors'
 import { useAuth } from '@/features/authentication/useAuth'
 
@@ -101,7 +103,9 @@ export function ProfileForm() {
         <CardTitle>{t('settings.profile.title')}</CardTitle>
         <CardDescription>{t('settings.profile.description')}</CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="space-y-6">
+        <ProfilePhotoUploader photoUrl={user?.photo ?? null} />
+        <Separator />
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="space-y-4">
             {formError ? (

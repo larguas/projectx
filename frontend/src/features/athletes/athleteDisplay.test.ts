@@ -18,6 +18,7 @@ function profile(overrides: Partial<AthleteProfile> = {}): AthleteProfile {
     date_of_birth: '1990-01-01',
     created_at: '2026-01-01T00:00:00Z',
     updated_at: '2026-01-01T00:00:00Z',
+    photo: null,
     ...overrides,
   }
 }

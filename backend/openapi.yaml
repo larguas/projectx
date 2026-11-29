@@ -9466,6 +9466,74 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/users/me/photo/:
+    post:
+      operationId: users_me_set_photo
+      description: |-
+        Photo de profil de l'utilisateur authentifié (``POST /users/me/photo/``).
+
+        Deux formes acceptées, une seule à la fois : ``photo=<fichier>`` en
+        multipart (upload), ou ``{"photo": null}`` en JSON (retrait) — aucun des
+        deux champs présent vaut le même effet (retrait). L'ancien fichier
+        uploadé est supprimé best-effort par le service.
+      tags:
+      - users
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetUserPhotoRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SetUserPhotoRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SetUserPhotoRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v1/users/search/:
     get:
       operationId: users_search
@@ -10505,6 +10573,15 @@ components:
             Visible par tous ceux qui voient le profil (propriétaire ET coach ou
             équipe via grant actif) : champ moins sensible que l'email.
           readOnly: true
+        photo:
+          type: string
+          nullable: true
+          description: |-
+            URL de la photo de profil du compte owner (``/media/...``) ; ``None`` si absente.
+
+            Visible par tous ceux qui voient le profil — identité visuelle, même
+            règle que ``display_name`` (donnée moins sensible que l'email).
+          readOnly: true
         date_of_birth:
           type: string
           format: date
@@ -10551,6 +10628,7 @@ components:
       - display_name
       - email
       - id
+      - photo
       - updated_at
     AthleteProfileRequest:
       type: object
@@ -11281,6 +11359,16 @@ components:
           maxLength: 200
         bio:
           type: string
+        photo:
+          type: string
+          nullable: true
+          description: |-
+            URL de la photo de profil du compte owner servie sous ``/media/``.
+
+            Comme le ``display_name`` côté sportif, la photo est une identité
+            professionnelle (organisation + bio) visible par tout utilisateur
+            authentifié — aucune donnée personnelle n'y est attachée.
+          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -11297,6 +11385,7 @@ components:
       - created_at
       - id
       - is_owner
+      - photo
       - updated_at
     CoachProfileRequest:
       type: object
@@ -13517,7 +13606,11 @@ components:
           type: string
     PatchedUserRequest:
       type: object
-      description: Profil utilisateur (GET/PATCH ``/users/me/``).
+      description: |-
+        Profil utilisateur (GET/PATCH ``/users/me/``).
+
+        ``photo`` est servie en URL relative (``/media/...``) ou ``null`` — jamais
+        de bytes bruts.
       properties:
         first_name:
           type: string
@@ -14036,6 +14129,10 @@ components:
           type: string
           title: Fuseau horaire (IANA)
           maxLength: 60
+        photo:
+          type: string
+          nullable: true
+          readOnly: true
         access:
           type: string
         refresh:
@@ -14047,6 +14144,7 @@ components:
       - email_verified_at
       - id
       - is_active
+      - photo
       - refresh
     ReplaceChannelsRequest:
       type: object
@@ -15388,6 +15486,19 @@ components:
           type: string
           format: binary
           nullable: true
+    SetUserPhotoRequest:
+      type: object
+      description: |-
+        Corps de ``POST /users/me/photo/`` : photo optionnelle nullable.
+
+        Deux formes acceptées, une seule à la fois : ``photo=<fichier>`` en
+        multipart (upload), ou ``{"photo": null}`` en JSON (retrait) — aucun des
+        deux champs présent vaut le même effet (retrait).
+      properties:
+        photo:
+          type: string
+          format: binary
+          nullable: true
     SetupChannel:
       type: object
       description: |-
@@ -15901,7 +16012,11 @@ components:
       - count
     User:
       type: object
-      description: Profil utilisateur (GET/PATCH ``/users/me/``).
+      description: |-
+        Profil utilisateur (GET/PATCH ``/users/me/``).
+
+        ``photo`` est servie en URL relative (``/media/...``) ou ``null`` — jamais
+        de bytes bruts.
       properties:
         id:
           type: string
@@ -15944,12 +16059,17 @@ components:
           type: string
           title: Fuseau horaire (IANA)
           maxLength: 60
+        photo:
+          type: string
+          nullable: true
+          readOnly: true
       required:
       - date_joined
       - email
       - email_verified_at
       - id
       - is_active
+      - photo
     UserSearchResult:
       type: object
       description: |-

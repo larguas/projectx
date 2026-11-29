@@ -43,6 +43,7 @@ const USER: SessionUser = {
   is_active: true,
   date_joined: '2026-01-01T00:00:00Z',
   email_verified_at: '2026-01-02T00:00:00Z',
+  photo: null,
   locale: 'fr',
   timezone: 'Europe/Paris',
 }

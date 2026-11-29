@@ -8,6 +8,8 @@ En revanche ``display_name`` (« Prénom Nom » dérivé du compte utilisateur) 
 visible par tous ceux qui peuvent voir le profil : c'est une donnée moins
 sensible que l'email, et elle permet au frontend de désigner les profils
 partagés (sélecteur d'athlète actif) sans repli sur le sport ou l'ID tronqué.
+La photo de profil (identité visuelle de l'utilisateur) suit la même règle :
+visible par tous ceux qui peuvent voir le profil.
 """
 
 from rest_framework import serializers
@@ -28,6 +30,7 @@ class AthleteProfileSerializer(serializers.ModelSerializer):
 
     email = serializers.SerializerMethodField()
     display_name = serializers.SerializerMethodField()
+    photo = serializers.SerializerMethodField()
 
     class Meta:
         model = AthleteProfile
@@ -35,6 +38,7 @@ class AthleteProfileSerializer(serializers.ModelSerializer):
             "id",
             "email",
             "display_name",
+            "photo",
             "date_of_birth",
             "sex",
             "height_cm",
@@ -45,7 +49,7 @@ class AthleteProfileSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         )
-        read_only_fields = ("id", "email", "display_name", "created_at", "updated_at")
+        read_only_fields = ("id", "email", "display_name", "photo", "created_at", "updated_at")
 
     def get_email(self, obj) -> str | None:
         request = self.context.get("request")
@@ -62,6 +66,17 @@ class AthleteProfileSerializer(serializers.ModelSerializer):
         parts = [part.strip() for part in (obj.user.first_name, obj.user.last_name)]
         name = " ".join(part for part in parts if part)
         return name or None
+
+    def get_photo(self, obj) -> str | None:
+        """URL de la photo de profil du compte owner (``/media/...``) ; ``None`` si absente.
+
+        Visible par tous ceux qui voient le profil — identité visuelle, même
+        règle que ``display_name`` (donnée moins sensible que l'email).
+        """
+        user = obj.user
+        if not user or not user.photo:
+            return None
+        return f"/media/{str(user.photo.name).lstrip('/')}"
 
 
 class CreateAthleteSerializer(serializers.Serializer):
