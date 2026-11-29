@@ -23,6 +23,9 @@ hiddenimports = [
     *collect_submodules("uvicorn"),
     "rumps",
     "Crypto.Cipher.AES",  # keyring (chiffrage du trousseau fichier)
+    # Parsers capteurs chargés dynamiquement via adapters.parsers.parser_for.
+    "emg_agent.adapters.myoware.parser",
+    "emg_agent.adapters.prototype_v1.parser",
 ]
 
 a = Analysis(

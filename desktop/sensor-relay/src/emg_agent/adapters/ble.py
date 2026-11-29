@@ -2,7 +2,8 @@
 
 Un adaptateur BLE = profil du capteur (``adapters/profiles/``) + parser pur
 (``adapters/<modele>/parser.py``) + ce transport générique. Le reste du code ne
-connaît jamais le modèle de capteur.
+connaît jamais le modèle de capteur. Le parser est sélectionné par le profil
+(``adapters.parsers.parser_for``).
 
 Spécificités macOS (docs/P10-ble-adapter-macos.md) :
 - pas d'adresse MAC stable (CoreBluetooth) : l'identifiant local est un UUID ;
@@ -33,8 +34,8 @@ from emg_agent.adapters.base import (
     AdapterError,
     SensorAdapter,
 )
+from emg_agent.adapters.parsers import parser_for
 from emg_agent.adapters.profiles import SensorProfile, default_profile_path, load_profile
-from emg_agent.adapters.prototype_v1.parser import make_parser_state, parse
 from emg_agent.adapters.types import (
     AdapterEvent,
     AdapterEventKind,
@@ -106,10 +107,13 @@ class BleAdapter(SensorAdapter):
         self._client: Any = None
         self._connected = False
         self._device_lost = False
+        # Sélection du parser pur par profil (``adapters.parsers.parser_for``).
+        self._parse_fn, self._state_factory = parser_for(self._profile)
+        self._characteristic_uuid: str | None = None  # caractéristique réelle utilisée
         # L'état du parser survit aux reconnexions : reprise du flux sans
         # doublon (un compteur déjà vu est dé-dupliqué).
         self._lost_task: asyncio.Task[None] | None = None
-        self._parser_state = make_parser_state()
+        self._parser_state = self._state_factory()
         self._frames: asyncio.Queue[SampleFrame | _DeviceLost | None] = asyncio.Queue(
             maxsize=_FRAME_QUEUE_MAXSIZE
         )
@@ -168,14 +172,41 @@ class BleAdapter(SensorAdapter):
             firmware=firmware,
             channels=channels,
         )
-        try:
-            await client.start_notify(self._profile.data_characteristic_uuid, self._on_notify)
-        except Exception as exc:
-            with contextlib.suppress(Exception):
-                await client.disconnect()
-            raise AdapterConnectionError(
-                f"Abonnement aux notifications impossible : {exc!r}"
-            ) from exc
+        # Abonnement aux notifications : d'abord la caractéristique déclarée
+        # par le profil ; repli « POC » (première caractéristique non standard
+        # avec notify) si le firmware ne correspond pas au profil documenté.
+        used_uuid: str | None = None
+        documented = self._profile.data_characteristic_uuid
+        if documented:
+            try:
+                await client.start_notify(documented, self._on_notify)
+                used_uuid = str(documented)
+            except Exception as exc:
+                _log.info(
+                    "caractéristique documentée %s inutilisable (%r) — repli dynamique",
+                    documented,
+                    exc,
+                )
+        if used_uuid is None:  # repli POC
+            characteristic = await _find_notify_characteristic(client)
+            if characteristic is None:
+                with contextlib.suppress(Exception):
+                    await client.disconnect()
+                raise AdapterConnectionError(
+                    "Abonnement aux notifications impossible : aucune caractéristique "
+                    "non standard « notify » trouvée sur le capteur"
+                )
+            try:
+                await client.start_notify(str(characteristic.uuid), self._on_notify)
+            except Exception as exc:
+                with contextlib.suppress(Exception):
+                    await client.disconnect()
+                raise AdapterConnectionError(
+                    f"Abonnement aux notifications impossible : {exc!r}"
+                ) from exc
+            used_uuid = str(characteristic.uuid)
+            _log.info("caractéristique notify dynamique utilisée : %s", used_uuid)
+        self._characteristic_uuid = used_uuid
 
         # Files propres à chaque connexion (les sentinelles d'un flux précédent
         # ne doivent pas polluer le nouveau).
@@ -215,8 +246,10 @@ class BleAdapter(SensorAdapter):
             with contextlib.suppress(Exception):
                 if hasattr(client, "set_disconnection_callback"):
                     client.set_disconnection_callback(None)
-                await client.stop_notify(self._profile.data_characteristic_uuid)
+                if self._characteristic_uuid:
+                    await client.stop_notify(self._characteristic_uuid)
                 await client.disconnect()
+        self._characteristic_uuid = None
         previous_info = self._info
         self._info = None
         await self._events.put(
@@ -267,7 +300,7 @@ class BleAdapter(SensorAdapter):
 
     def _on_notify(self, characteristic: Any, data: bytearray) -> None:
         """Callback de notification (thread de la boucle asyncio, synchrone)."""
-        frames = parse(bytes(data), self._profile, self._parser_state)
+        frames = self._parse_fn(bytes(data), self._profile, self._parser_state)
         # Aucune perte silencieuse : les compteurs du parser sont exposés ici.
         self.stats.invalid_payloads = self._parser_state.invalid_payloads
         self.stats.duplicate_notifications = self._parser_state.duplicates
@@ -352,14 +385,45 @@ def _default_client_factory(address: str) -> Any:
     return BleakClient(address)
 
 
+async def _find_notify_characteristic(client: Any) -> Any | None:
+    """Repli POC : première caractéristique non standard avec notify.
+
+    Même logique que le script POC (``find_notify_characteristic``) : on ignore
+    les services BLE standard (Generic Access/GATT) et on choisit la première
+    caractéristique dont les propriétés incluent ``notify``.
+    """
+    try:
+        services = client.services
+        if not services:
+            return None
+        for service in services:
+            if str(service.uuid).lower().startswith(("00001800", "00001801")):
+                continue
+            for characteristic in service.characteristics:
+                if "notify" in (characteristic.properties or []):
+                    return characteristic
+    except (AttributeError, TypeError):
+        pass
+    return None
+
+
 def _default_discover(
     profile: SensorProfile,
 ) -> Callable[[float], Awaitable[list[tuple[str, str]]]]:
-    """Scan ``bleak`` filtré par l'UUID de service du profil (si déclaré)."""
+    """Scan ``bleak`` filtré par profil (UUID de service et/ou préfixe d'annonce)."""
     from bleak import BleakScanner
 
     async def _discover(timeout: float) -> list[tuple[str, str]]:
-        if profile.service_uuid:
+        prefix = profile.advertisement_name_prefix
+        if prefix:
+            # Filtre par nom d'annonce UNIQUEMENT (comme le POC) : le shield
+            # BLE publie un nom stable « MyoWare* » ; CoreBluetooth n'expose pas
+            # d'adresse MAC stable et le service UUID n'est pas toujours annoncé
+            # dans la réponse de scan — le filtre par nom est la seule option
+            # fiable (POC validé sur le shield réel).
+            devices = await BleakScanner.discover(timeout=timeout)
+            devices = [d for d in devices if (d.name or "").startswith(prefix)]
+        elif profile.service_uuid:
             devices = await BleakScanner.discover(
                 timeout=timeout, service_uuids=[profile.service_uuid]
             )

@@ -124,6 +124,11 @@ sensors_app = typer.Typer(help="Opérations sur les capteurs.", no_args_is_help=
 app.add_typer(sensors_app, name="sensors")
 
 
+#: Adaptateurs possibles (``--adapter``). ``myoware`` = BLE + profil
+#: TEMPORAIRE MyoWare 2.0 (cf. ``adapters/profiles/myoware_2_0.toml``).
+_ADAPTER_CHOICES = ("synthetic", "replay", "ble", "myoware", "serial")
+
+
 def _make_scan_adapter(name: str):  # type: ignore[no-untyped-def]
     if name == "synthetic":
         from emg_agent.adapters.synthetic import SyntheticAdapter
@@ -137,18 +142,28 @@ def _make_scan_adapter(name: str):  # type: ignore[no-untyped-def]
         from emg_agent.adapters.ble import BleAdapter
 
         return BleAdapter()
+    if name == "myoware":
+        from emg_agent.adapters.ble import BleAdapter
+        from emg_agent.adapters.profiles import load_profile, profile_path
+
+        return BleAdapter(profile=load_profile(profile_path("myoware_2_0")))
     if name == "serial":
         from emg_agent.adapters.serial import SerialAdapter
 
         return SerialAdapter()
     raise typer.BadParameter(
-        f"Adaptateur inconnu: {name!r} (attendu: synthetic, replay, ble, serial)"
+        f"Adaptateur inconnu: {name!r} (attendu: {', '.join(_ADAPTER_CHOICES)})"
     )
 
 
 @sensors_app.command("scan")
 def sensors_scan(
-    adapter: str = typer.Option("synthetic", "--adapter", help="Adaptateur à utiliser."),
+    adapter: str = typer.Option(
+        "myoware",
+        "--adapter",
+        help=f"Adaptateur à utiliser (défaut : myoware — temporaire). "
+        f"Choix : {', '.join(_ADAPTER_CHOICES)}.",
+    ),
 ) -> None:
     """Détecte les capteurs disponibles via un adaptateur."""
 
@@ -170,7 +185,12 @@ def sensors_scan(
 
 @sensors_app.command("info")
 def sensors_info(
-    adapter: str = typer.Option("ble", "--adapter", help="Adaptateur à utiliser."),
+    adapter: str = typer.Option(
+        "myoware",
+        "--adapter",
+        help=f"Adaptateur à utiliser (défaut : myoware — temporaire). "
+        f"Choix : {', '.join(_ADAPTER_CHOICES)}.",
+    ),
     identifier: str | None = typer.Option(None, help="Identifiant du capteur (sinon le 1er)."),
 ) -> None:
     """Connecte au capteur et affiche ses informations (modèle, série, firmware, canaux)."""
@@ -203,7 +223,12 @@ def sensors_info(
 
 @sensors_app.command("dump")
 def sensors_dump(
-    adapter: str = typer.Option("ble", "--adapter", help="Adaptateur à utiliser."),
+    adapter: str = typer.Option(
+        "myoware",
+        "--adapter",
+        help=f"Adaptateur à utiliser (défaut : myoware — temporaire). "
+        f"Choix : {', '.join(_ADAPTER_CHOICES)}.",
+    ),
     seconds: float = typer.Option(30.0, "--seconds", min=1.0, help="Durée d'enregistrement."),
     out: str = typer.Option("dump.npz", "--out", help="Fichier .npz de sortie."),
 ) -> None:
@@ -419,19 +444,26 @@ async def _api_request(
     return data
 
 
-def _daemon_args(fake: bool) -> tuple[Settings, Sequence[SensorAdapter]]:
-    """Configuration + adaptateurs du daemon (``--fake`` : capteur simulé)."""
+def _daemon_args(
+    fake: bool,
+    sensor_adapter: str = "myoware",
+) -> tuple[Settings, Sequence[SensorAdapter]]:
+    """Configuration + adaptateurs du daemon.
+
+    ``--fake`` : capteur simulé + faux backend (port 8100). Sinon, adaptateur
+    ``--adapter`` (défaut : ``myoware`` — capteur TEMPORAIRE MyoWare 2.0 ; à
+    remplacer par le profil du capteur maison quand il sera disponible).
+    """
     overrides: dict[str, object] = {}
     if fake:
         overrides["api_base_url"] = "http://127.0.0.1:8100"
     settings = load_config(**overrides)
-    adapters: Sequence[SensorAdapter] = ()
     if fake:
         from emg_agent.adapters.synthetic import SyntheticAdapter
 
         # Flux infini : le capteur simulé « tourne » comme un vrai capteur.
-        adapters = (SyntheticAdapter(num_frames=None),)
-    return settings, adapters
+        return settings, (SyntheticAdapter(num_frames=None),)
+    return settings, (_make_scan_adapter(sensor_adapter),)
 
 
 def _core_for(
@@ -448,6 +480,11 @@ def _core_for(
 @app.command()
 def daemon(
     fake: bool = typer.Option(False, "--fake", help="Capteur simulé + faux backend (port 8100)."),
+    adapter: str = typer.Option(
+        "myoware",
+        "--adapter",
+        help="Adaptateur du capteur (défaut : myoware — temporaire).",
+    ),
     port: int | None = typer.Option(
         None, "--port", help="Port de l'API locale (défaut : configuration)."
     ),
@@ -458,7 +495,7 @@ def daemon(
     ),
 ) -> None:
     """Démarre le daemon (cœur asyncio + API locale sur 127.0.0.1)."""
-    settings, adapters = _daemon_args(fake)
+    settings, adapters = _daemon_args(fake, adapter)
     core = _core_for(settings, adapters, insecure_file_store=insecure_file_store)
 
     async def _run() -> None:
@@ -581,6 +618,11 @@ def _run_app(
 @app.command(name="app")
 def application(
     fake: bool = typer.Option(False, "--fake", help="Capteur simulé + faux backend (port 8100)."),
+    adapter: str = typer.Option(
+        "myoware",
+        "--adapter",
+        help="Adaptateur du capteur (défaut : myoware — temporaire).",
+    ),
     port: int | None = typer.Option(
         None, "--port", help="Port de l'API locale (défaut : configuration)."
     ),
@@ -591,7 +633,7 @@ def application(
     ),
 ) -> None:
     """Lance la barre de menus + le daemon (P12 ; « emg-agent app »)."""
-    settings, adapters = _daemon_args(fake)
+    settings, adapters = _daemon_args(fake, adapter)
     code = _run_app(
         settings, adapters, preferred_port=port, insecure_file_store=insecure_file_store
     )
@@ -840,6 +882,11 @@ def diagnostics_export(
 @app.command()
 def run(
     fake: bool = typer.Option(False, "--fake", help="Capteur simulé + faux backend (port 8100)."),
+    adapter: str = typer.Option(
+        "myoware",
+        "--adapter",
+        help="Adaptateur du capteur (défaut : myoware — temporaire).",
+    ),
     port: int | None = typer.Option(None, "--port", help="Port de l'API locale."),
     athlete: str | None = typer.Option(
         None, "--athlete", help="Démarre l'enregistrement immédiatement (ID athlète)."
@@ -854,7 +901,7 @@ def run(
     l'enregistrement (connexion requise au préalable :
     ``emg-agent login --api-base-url …``). Ctrl+C pour arrêter proprement.
     """
-    settings, adapters = _daemon_args(fake)
+    settings, adapters = _daemon_args(fake, adapter)
     core = AgentCore(settings, adapters=adapters)
 
     async def _run() -> None:
@@ -898,6 +945,11 @@ def run(
 
 def main() -> None:
     """Point d'entrée console (``emg-agent``)."""
+    # App empaquetée (PyInstaller, .app) lancée SANS argument : démarre le mode
+    # barre de menus (``emg-agent app``) au lieu d'afficher l'aide — c'est ce
+    # qu'implique ``LSUIElement`` + l'install via DMG (P14).
+    if getattr(sys, "frozen", False) and len(sys.argv) == 1:
+        sys.argv.append("app")
     app()
 
 
@@ -936,6 +988,102 @@ def outbox() -> None:
             await store.aclose()
 
     asyncio.run(_run())
+
+
+@app.command(name="setup")
+def setup(
+    api_base_url: str | None = typer.Option(
+        None, "--api-base-url", help="URL de base du backend à configurer."
+    ),
+    web_base_url: str | None = typer.Option(
+        None, "--web-base-url", help="URL du frontend web (liens partagés avec l'utilisateur)."
+    ),
+    block_duration_ms: int | None = typer.Option(
+        None, "--block-duration-ms", help="Durée d'un bloc (défaut : 200 ms)."
+    ),
+    spool_max_mb: int | None = typer.Option(
+        None, "--spool-max-mb", help="Taille max du spool (défaut : 2048 Mo)."
+    ),
+    yes: bool = typer.Option(
+        False, "--yes", help="Pas d'interaction (CI/scripts) : utilise les options."
+    ),
+    check: bool = typer.Option(
+        True, "--check/--no-check", help="Sonde GET /protocol/ du backend avant d'écrire la config."
+    ),
+) -> None:
+    """Installe/configure le relay au premier démarrage (install → config → login).
+
+    Écrit le fichier TOML de configuration (``paths.config_file_path()``) avec
+    les paramètres demandés et vérifie le backend (optionnel). Sans ``--yes``,
+    lance un mini-assistant interactif. Aucun secret n'y est stocké (les jetons
+    restent dans le trousseau OS — voir ``emg-agent login``).
+    """
+    from emg_agent.config import save_config
+
+    settings = load_config()
+    console.print("[bold]Configuration actuelle :[/bold]")
+    console.print(f"  backend API  : {settings.api_base_url}")
+    console.print(f"  frontend web : {settings.web_base_url or '—'}")
+    console.print(f"  bloc         : {settings.block_duration_ms} ms")
+    console.print(f"  spool max    : {settings.spool_max_mb} Mo")
+
+    if not yes:
+        api_base_url = typer.prompt(
+            "URL du backend (laisser vide pour garder l'actuelle)",
+            default=str(settings.api_base_url).rstrip("/"),
+            show_default=False,
+        )
+        web_base_url = typer.prompt(
+            "URL du frontend web (optionnel — vide = désactivé)",
+            default=str(settings.web_base_url or ""),
+            show_default=False,
+        )
+        if not web_base_url.strip():
+            web_base_url = None
+
+    api_base_url = (api_base_url or "").strip().rstrip("/")
+    if not api_base_url:
+        err_console.print("[red]✗ URL du backend requise (option --api-base-url).[/red]")
+        raise typer.Exit(code=1)
+
+    if check:
+
+        async def _probe() -> str:
+            async with httpx.AsyncClient(timeout=5.0) as client:
+                resp = await client.get(f"{api_base_url}/protocol/")
+                return f"HTTP {resp.status_code}"
+
+        try:
+            result = asyncio.run(_probe())
+            console.print(f"[green]✓ Backend joignable : {api_base_url} ({result})[/green]")
+        except Exception as exc:
+            console.print(
+                f"[yellow]⚠ Backend injoignable ({api_base_url}) : {exc!r} — "
+                "la configuration sera quand même écrite ; vérifiez la connexion "
+                "plus tard.[/yellow]"
+            )
+
+    try:
+        new_settings = settings.model_copy(
+            update={
+                "api_base_url": api_base_url,
+                "web_base_url": web_base_url if web_base_url else None,
+                "block_duration_ms": block_duration_ms
+                if block_duration_ms
+                else settings.block_duration_ms,
+                "spool_max_mb": spool_max_mb if spool_max_mb else settings.spool_max_mb,
+            }
+        )
+        out = save_config(new_settings)
+    except Exception as exc:
+        err_console.print(f"[red]✗ Écriture impossible : {exc}[/red]")
+        raise typer.Exit(code=1) from exc
+
+    console.print(f"[green]✓ Configuration écrite : {out}[/green]")
+    console.print("\nProchaines étapes :")
+    console.print("  1. `emg-agent login`            — connexion au backend (device code)")
+    console.print("  2. `emg-agent sensors scan`     — détection du capteur MyoWare")
+    console.print("  3. `emg-agent app`              — barre de menus + daemon + UI locale")
 
 
 @app.command()

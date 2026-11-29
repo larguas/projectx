@@ -71,3 +71,33 @@ Pour chaque enregistrement :
 - Scripts : `scripts/sensor_spike/README.md` (workflow complet).
 - Protocole supposé (point de départ, à aligner ici-dessus) : `shared/protocol/PROTOCOL.md`.
 - Consommateur en aval : `backend/docs/07-ingestion.md` (mis à jour avec les décisions).
+
+---
+
+## Addendum — Capture MyoWare 2.0 Wireless Shield (POC, 2026-11-29)
+
+⚠️ **Ceci n'est pas un spike de mesures physiques du capteur maison.** Ce sont
+les faits établis par le POC `myo_live.py` (sur Mac, capteur réel branché) et par la
+documentations officielle de la lib Arduino. Le spike ci-dessus reste **à faire**
+pour le capteur maison.
+
+- Transport : BLE peripheral (ESP32-WROOM, firmware `MyoWareBLEPeripheral`).
+- Annonce : nom commençant par `MyoWare` (`MyoWareSensor1`…) — filtre de découverte.
+- Format par notification : **une chaîne ASCII = UNE mesure**
+  (`String(myoware.readSensorOutput(outputType))`, ex. `"12.34"`) — pas de compteur,
+  pas de timestamp capteur, pas de CRC.
+- UUID documentés par la lib Arduino officielle : service
+  `EC3AF789-2154-49F4-A9FC-BC6C88E9E930`, caractéristique
+  `F3A56EDF-8F1E-4533-93BF-5601B2E91308` (à confirmer sur le shield réel).
+- **Débit réel (Hz) : inconnu** — le firmware `MyoWareBLEPeripheral` boucle à la
+  fréquence du `loop()` ; 50 Hz = hypothèse de départ du profil (à mesurer avec
+  `sensors dump`).
+- **Nature du signal : inconnu** (ENV envelope / RAW / rectifié selon firmware) —
+  le signal envoyé est conservé tel quel (un seul canal, mV, scale 1.0).
+- Le relay capture via le profil TEMPORAIRE `myoware_2_0`
+  (`desktop/sensor-relay/src/emg_agent/adapters/profiles/myoware_2_0.toml`,
+  parser `adapters/myoware/parser.py`) — voir `docs/P16-capture-myo-ware.md`.
+- Ce capteur est **temporaire** : il sera remplacé par le profil du capteur maison
+  dès qu'il existe ; le BLE du shield garde un repli dynamique (première
+  caractéristique non standard « notify ») si les UUIDs documentés ne correspondent
+  pas au firmware.

@@ -24,6 +24,7 @@ __all__ = [
     "default_serial_profile_path",
     "list_profiles",
     "load_profile",
+    "profile_path",
 ]
 
 _PROFILES_DIR = Path(__file__).resolve().parent
@@ -101,6 +102,18 @@ def default_serial_profile_path() -> Path:
 def list_profiles() -> list[Path]:
     """Tous les profils TOML disponibles dans le package."""
     return sorted(_PROFILES_DIR.glob("*.toml"))
+
+
+def profile_path(code: str) -> Path:
+    """Chemin du profil TOML associé à un code de capteur connu.
+
+    Raises ``ValueError`` si le profil n'existe pas : un code inconnu ne doit
+    pas tomber sur un profil "défaut" silencieusement.
+    """
+    path = _PROFILES_DIR / f"{code}.toml"
+    if not path.is_file():
+        raise ValueError(f"Profil capteur inconnu : {code!r} ({path}) — cf. list_profiles()")
+    return path
 
 
 def load_profile(path: Path) -> SensorProfile:

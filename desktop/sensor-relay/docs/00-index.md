@@ -19,6 +19,7 @@ Chaque feature = une session opencode. Ordre à respecter (dépendances indiqué
 | P13 | `P13-monitoring-robustness.md` | Métriques, diagnostics, tests de robustesse | P08 | M |
 | P14 | `P14-packaging-macos.md` | `.app`, signature, notarisation, démarrage auto | P12 | L |
 | P15 | `P15-windows-port.md` | Port Windows (plus tard) | P14 | M |
+| P16 | `P16-capture-myo-ware.md` | Capture MyoWare 2.0 Wireless Shield (capteur TEMPORAIRE) — profil/parser/ADAPTATEUR + configuration au premier démarrage | P10, P14 | M |
 
 ## Lien avec le spike backend (06b)
 

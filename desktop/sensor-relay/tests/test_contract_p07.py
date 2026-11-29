@@ -107,13 +107,9 @@ def test_client_routes_exist_in_openapi(openapi: dict[str, Any]) -> None:
         for method, route in CLIENT_ROUTES
         if _norm(route) not in known or method not in known[_norm(route)]
     ]
-    # /protocol/, /data/ et /ingestion/ arrivent avec la feature backend 07 (phase B).
-    expected_gaps = {
-        ("GET", "/protocol/"),
-        ("POST", "/sessions/{session_id}/data/"),
-        ("GET", "/sessions/{session_id}/ingestion/"),
-    }
-    assert set(missing) == expected_gaps, f"Écarts inattendus : {missing}"
+    # Aucune route du client n'est manquante côté backend (phase B livrée :
+    # /protocol/, /sessions/{id}/data/ et /ingestion/ sont dans openapi.yaml).
+    assert set(missing) == set(), f"Écarts inattendus : {missing}"
 
 
 # -- Corps de requête capturé vs schéma OpenAPI -------------------------------
