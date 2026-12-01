@@ -109,6 +109,12 @@ def _upload_path(instance, filename: str) -> str:
     return f"exercise-images/upload/{uuid.uuid4().hex}{Path(filename).suffix.lower() or '.jpg'}"
 
 
+def _animation_upload_path(instance, filename: str) -> str:
+    """Chemin d'une animation uploadée (boucle mp4/webm), nom aléatoire."""
+    suffix = Path(filename).suffix.lower() or ".mp4"
+    return f"exercise-media/clip/{uuid.uuid4().hex}{suffix}"
+
+
 class ExerciseImageLibrary(TimestampedModel, UUIDModel):
     """Entrée de la bibliothèque de photos d'exercices (stockée backend).
 
@@ -197,6 +203,38 @@ class Exercise(TimestampedModel, UUIDModel):
         upload_to=_upload_path,
         null=True,
         blank=True,
+    )
+    # Animation optionnelle (boucle mp4/webm) : jouée en lecture continue dans
+    # l'interface à la place de la photo statique. Le fichier est stocké backend
+    # sous ``exercise-media/clip/`` (jamais embarqué dans le repo). Absente pour
+    # la plupart des exercices — l'interface retombe alors sur la photo.
+    animation_upload = models.FileField(
+        "animation",
+        upload_to=_animation_upload_path,
+        null=True,
+        blank=True,
+    )
+    # Données de détail issues du catalogue (feature F08) : pas d'image ni
+    # d'animation ne les empêche. ``instructions`` est la liste ordonnée des
+    # étapes (« comment faire ») ; ``equipment``/``body_part``/``category`` sont
+    # des libellés de taxonomie libres (valeurs du catalogue source).
+    instructions = models.JSONField(
+        "étapes",
+        default=list,
+        blank=True,
+        help_text="Liste ordonnée d'étapes de réalisation (chaînes de caractères).",
+    )
+    equipment = models.CharField("équipement", max_length=100, blank=True)
+    body_part = models.CharField("zone du corps", max_length=50, blank=True)
+    category = models.CharField("catégorie", max_length=30, blank=True)
+    # Provenance de l'exercice importé (ex. ``exercisedb:0001``) : clé stable qui
+    # rend l'import idempotent et traçable. NULL pour les exercices créés à la main.
+    source_id = models.CharField(
+        "identifiant source",
+        max_length=40,
+        null=True,
+        blank=True,
+        help_text="Identifiant stable du catalogue d'origine (ex. exercisedb:0001).",
     )
     muscles = models.ManyToManyField(
         Muscle,

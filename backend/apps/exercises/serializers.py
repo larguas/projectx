@@ -78,9 +78,13 @@ class ExerciseSerializer(serializers.ModelSerializer):
     """
 
     muscles = ExerciseMuscleSerializer(source="muscle_links", many=True, read_only=True)
+    # Déclaré explicitement (liste de chaînes) pour que le schéma OpenAPI émette
+    # `type: array, items: { type: string }` au lieu d'un champ indiscret.
+    instructions = serializers.ListField(child=serializers.CharField(), read_only=True)
     editable = serializers.SerializerMethodField()
     image_url = serializers.SerializerMethodField()
     image_library_slug = serializers.SerializerMethodField()
+    animation_url = serializers.SerializerMethodField()
 
     class Meta:
         model = Exercise
@@ -95,6 +99,11 @@ class ExerciseSerializer(serializers.ModelSerializer):
             "muscles",
             "image_url",
             "image_library_slug",
+            "animation_url",
+            "instructions",
+            "equipment",
+            "body_part",
+            "category",
             "editable",
             "created_at",
             "updated_at",
@@ -105,6 +114,11 @@ class ExerciseSerializer(serializers.ModelSerializer):
             "muscles",
             "image_url",
             "image_library_slug",
+            "animation_url",
+            "instructions",
+            "equipment",
+            "body_part",
+            "category",
             "editable",
             "created_at",
             "updated_at",
@@ -129,6 +143,16 @@ class ExerciseSerializer(serializers.ModelSerializer):
         """Slug de l'entrée de bibliothèque associée (pour le picker), ou ``None``."""
         if obj.image_library:
             return obj.image_library.slug
+        return None
+
+    def get_animation_url(self, obj) -> str | None:
+        """URL servie sous ``/media/`` de la boucle d'animation, ou ``None``.
+
+        L'interface joue cette vidéo en lecture continue quand elle est présente,
+        et retombe sur la photo (``image_url``) sinon.
+        """
+        if obj.animation_upload:
+            return _media_url(obj.animation_upload.name)
         return None
 
 

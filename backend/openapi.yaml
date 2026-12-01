@@ -12065,6 +12065,32 @@ components:
           description: Slug de l'entrée de bibliothèque associée (pour le picker),
             ou ``None``.
           readOnly: true
+        animation_url:
+          type: string
+          nullable: true
+          description: |-
+            URL servie sous ``/media/`` de la boucle d'animation, ou ``None``.
+
+            L'interface joue cette vidéo en lecture continue quand elle est présente,
+            et retombe sur la photo (``image_url``) sinon.
+          readOnly: true
+        instructions:
+          type: array
+          items:
+            type: string
+          readOnly: true
+        equipment:
+          type: string
+          readOnly: true
+          title: Équipement
+        body_part:
+          type: string
+          readOnly: true
+          title: Zone du corps
+        category:
+          type: string
+          readOnly: true
+          title: Catégorie
         editable:
           type: boolean
           readOnly: true
@@ -12077,11 +12103,16 @@ components:
           format: date-time
           readOnly: true
       required:
+      - animation_url
+      - body_part
+      - category
       - created_at
       - editable
+      - equipment
       - id
       - image_library_slug
       - image_url
+      - instructions
       - is_global
       - muscles
       - name
