@@ -85,6 +85,11 @@ function baseExercise(overrides: Record<string, unknown> = {}) {
     muscles: [],
     image_url: null,
     image_library_slug: null,
+    animation_url: null,
+    instructions: [],
+    equipment: '',
+    body_part: '',
+    category: '',
     editable: true,
     created_at: '2026-11-16T08:00:00Z',
     updated_at: '2026-11-16T08:00:00Z',
@@ -258,6 +263,11 @@ describe('ExerciseFormDialog (F08 — photo d’exercice)', () => {
       baseExercise({
         image_url: '/media/exercise-images/upload/abc.jpg',
         image_library_slug: null,
+        animation_url: null,
+        instructions: [],
+        equipment: '',
+        body_part: '',
+        category: '',
       }),
     )
     const user = userEvent.setup()
@@ -278,6 +288,11 @@ describe('ExerciseFormDialog (F08 — photo d’exercice)', () => {
       baseExercise({
         image_url: '/media/exercise-images/upload/abc.jpg',
         image_library_slug: null,
+        animation_url: null,
+        instructions: [],
+        equipment: '',
+        body_part: '',
+        category: '',
       }),
     )
     const user = userEvent.setup()

@@ -41,6 +41,11 @@ const EXERCISE = {
   muscles: [{ id: LINK_ID, muscle: MUSCLE, role: 'primary' as const }],
   image_url: null,
   image_library_slug: null,
+  animation_url: null,
+  instructions: [],
+  equipment: '',
+  body_part: '',
+  category: '',
   editable: true,
   created_at: '2026-11-16T08:00:00Z',
   updated_at: '2026-11-16T08:00:00Z',
@@ -148,6 +153,40 @@ describe('ExercisesPanel (F08)', () => {
     expect(within(dialog).getByText('(Principal)')).toBeInTheDocument()
   })
 
+  it('affiche la boucle animée quand l’exercice a une animation', async () => {
+    const withAnimation = {
+      ...EXERCISE,
+      name: 'Développé couché',
+      animation_url: '/media/exercise-media/clip/x.mp4',
+      image_url: null,
+      instructions: ['Allongé sur le banc.', 'Descendez la barre.'],
+      equipment: 'barbell',
+      body_part: 'chest',
+      category: 'strength',
+    }
+    server.use(
+      ...catalogHandlers(),
+      http.get(`${O}/api/v1/exercises/`, () => HttpResponse.json(paginated([withAnimation]))),
+    )
+    const user = userEvent.setup()
+    renderPanel()
+
+    await screen.findByText('Développé couché')
+    expect(screen.getByLabelText('Image de l’exercice « Développé couché »')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Détail' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('barbell')).toBeInTheDocument()
+    expect(within(dialog).getByText('chest')).toBeInTheDocument()
+    expect(within(dialog).getByText('strength')).toBeInTheDocument()
+    expect(within(dialog).getByText('Allongé sur le banc.')).toBeInTheDocument()
+    expect(within(dialog).getByText('Descendez la barre.')).toBeInTheDocument()
+    // La vidéo animée du détail est la même structure que la vignette.
+    expect(
+      within(dialog).getByLabelText('Image de l’exercice « Développé couché »'),
+    ).toBeInTheDocument()
+  })
+
   it('affiche la photo réelle d’un exercice (vignette + détail, servie backend)', async () => {
     const withPhoto = {
       ...EXERCISE,
@@ -202,6 +241,47 @@ describe('ExercisesPanel (F08)', () => {
 
     expect(searchbox).toHaveValue('')
     expect(screen.queryByRole('button', { name: 'Effacer la recherche' })).not.toBeInTheDocument()
+  })
+
+  it('pagineur : indique « Page X sur Y » et navigue (first/prev/next/last)', async () => {
+    // 120 exercices → 3 pages de 50. La page 2 renvoie un libellé distinct.
+    const seen: string[] = []
+    const pages2: object[] = [{ ...EXERCISE, id: 'p2-1', name: 'Exercice page 2' }]
+    const pages1: object[] = [{ ...EXERCISE, id: 'p1-1', name: 'Exercice page 1' }]
+    server.use(
+      ...catalogHandlers(),
+      http.get(`${O}/api/v1/exercises/`, ({ request }) => {
+        const page = Number(new URL(request.url).searchParams.get('page') ?? '1')
+        seen.push(String(page))
+        return HttpResponse.json({
+          count: 120,
+          next: page < 3 ? 'http://x/page=' + (page + 1) : null,
+          previous: page > 1 ? 'http://x/page=' + (page - 1) : null,
+          results: page === 2 ? pages2 : pages1,
+        })
+      }),
+    )
+    const user = userEvent.setup()
+    renderPanel()
+
+    // Page 1 : « Page 1 sur 3 », première page désactivée.
+    await screen.findByText('Page 1 sur 3')
+    expect(screen.getByRole('button', { name: 'Première page' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Précédent' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Suivant' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Dernière page' })).toBeEnabled()
+
+    await user.click(screen.getByRole('button', { name: 'Suivant' }))
+    expect(await screen.findByText('Exercice page 2')).toBeInTheDocument()
+    expect(screen.getByText('Page 2 sur 3')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Dernière page' }))
+    await waitFor(() => expect(seen[seen.length - 1]).toBe('3'))
+    expect(screen.getByText('Page 3 sur 3')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Première page' }))
+    await waitFor(() => expect(seen[seen.length - 1]).toBe('1'))
+    expect(screen.getByText('Page 1 sur 3')).toBeInTheDocument()
   })
 
   it('archivage confirmé : PATCH `is_archived` puis liste actualisée (badge « Archivé »)', async () => {

@@ -3,21 +3,40 @@ import { useTranslation } from 'react-i18next'
 
 import { cn } from '@/lib/utils'
 
+import { ClipVideo } from './ClipVideo'
+
 export interface ExerciseThumbnailProps {
+  /** URL de la boucle d'animation (`animation_url`), ou `null`. */
+  animationUrl?: string | null
   /** URL de l'image, ou `null` → placeholder neutre (aucune image inventée). */
-  imageUrl: string | null
+  imageUrl?: string | null
   /** Nom affiché de l'exercice (utilisé dans l'attribut `alt`). */
   name: string
   className?: string
 }
 
 /**
- * Miniature d'un exercice (F08) : photo originale (bibliothèque ou upload, servie
- * backend sous `/media/`) ou placeholder (barre de charge) quand l'exercice n'a pas de photo.
+ * Miniature d'un exercice (F08) : boucle d'animation quand elle existe (jouée en
+ * lecture continue), photo originale sinon, placeholder neutre (barre de charge)
+ * quand l'exercice n'a ni animation ni photo.
  */
-export function ExerciseThumbnail({ imageUrl, name, className }: ExerciseThumbnailProps) {
+export function ExerciseThumbnail({
+  animationUrl,
+  imageUrl,
+  name,
+  className,
+}: ExerciseThumbnailProps) {
   const { t } = useTranslation()
-  if (imageUrl === null) {
+  if (animationUrl) {
+    return (
+      <ClipVideo
+        src={animationUrl}
+        alt={t('exercises.imageAlt', { name })}
+        className={cn('shrink-0 rounded-md', className)}
+      />
+    )
+  }
+  if (!imageUrl) {
     return (
       <span
         className={cn(

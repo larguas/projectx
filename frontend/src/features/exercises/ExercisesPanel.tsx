@@ -1,5 +1,14 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Dumbbell, Plus, Search, X } from 'lucide-react'
+import {
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
+  Dumbbell,
+  Plus,
+  Search,
+  X,
+} from 'lucide-react'
 import { toast } from 'sonner'
 import { useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
@@ -32,6 +41,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 
 import {
+  PAGE_SIZE,
   listExercises,
   updateExercise,
   deleteExercise,
@@ -46,6 +56,64 @@ import { useMuscleCatalog } from './useMuscleCatalog'
 /** Noms des muscles d'un exercice (lecture directe : le backend renvoie `{id, muscle, role}`). */
 function muscleNames(exercise: Exercise): string {
   return exercise.muscles.map((entry) => entry.muscle.name).join(', ')
+}
+
+/** Numéro de page et compte total, avec les flèches first/prev/next/last. */
+function Paginator({
+  page,
+  pageCount,
+  onFirst,
+  onPrevious,
+  onNext,
+  onLast,
+}: {
+  page: number
+  pageCount: number
+  onFirst: () => void
+  onPrevious: () => void
+  onNext: () => void
+  onLast: () => void
+}) {
+  const { t } = useTranslation()
+  const atFirst = page <= 1
+  const atLast = page >= pageCount
+  return (
+    <nav aria-label={t('dataTable.pagination')} className="flex items-center justify-between gap-2">
+      <span className="text-sm text-muted-foreground" aria-live="polite">
+        {t('exercises.pageInfo', { page, pageCount })}
+      </span>
+      <div className="flex items-center gap-1">
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={atFirst}
+          onClick={onFirst}
+          aria-label={t('exercises.firstPage')}
+        >
+          <ChevronsLeft className="size-4" aria-hidden />
+          <span className="sr-only">{t('exercises.firstPage')}</span>
+        </Button>
+        <Button variant="secondary" size="sm" disabled={atFirst} onClick={onPrevious}>
+          <ChevronLeft className="size-4" aria-hidden />
+          {t('dataTable.previous')}
+        </Button>
+        <Button variant="secondary" size="sm" disabled={atLast} onClick={onNext}>
+          {t('dataTable.next')}
+          <ChevronRight className="size-4" aria-hidden />
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={atLast}
+          onClick={onLast}
+          aria-label={t('exercises.lastPage')}
+        >
+          <ChevronsRight className="size-4" aria-hidden />
+          <span className="sr-only">{t('exercises.lastPage')}</span>
+        </Button>
+      </div>
+    </nav>
+  )
 }
 
 /** Valeur du filtre « tous » (le Select shadcn n'accepte pas de valeur vide). */
@@ -160,6 +228,7 @@ export function ExercisesPanel() {
   }
 
   const exercises = data?.results ?? []
+  const pageCount = data ? Math.max(1, Math.ceil(data.count / PAGE_SIZE)) : 1
 
   return (
     <div className="space-y-6">
@@ -360,6 +429,7 @@ export function ExercisesPanel() {
                           <td className="py-3 pr-4">
                             <div className="flex items-center gap-3">
                               <ExerciseThumbnail
+                                animationUrl={exercise.animation_url}
                                 imageUrl={exercise.image_url}
                                 name={exercise.name}
                                 className="size-12"
@@ -386,7 +456,7 @@ export function ExercisesPanel() {
                           <td className="py-3 text-right">
                             <div className="flex justify-end gap-1">
                               <Button variant="ghost" size="sm" onClick={() => setDetail(exercise)}>
-                                {t('exercises.detail')}
+                                {t('exercises.detailTitle')}
                               </Button>
                               {exercise.editable ? (
                                 <>
@@ -437,6 +507,7 @@ export function ExercisesPanel() {
                     <li key={exercise.id} className="space-y-3 p-4">
                       <div className="flex items-start gap-3">
                         <ExerciseThumbnail
+                          animationUrl={exercise.animation_url}
                           imageUrl={exercise.image_url}
                           name={exercise.name}
                           className="size-12"
@@ -465,7 +536,7 @@ export function ExercisesPanel() {
                       </dl>
                       <div className="flex flex-wrap gap-1">
                         <Button variant="secondary" size="sm" onClick={() => setDetail(exercise)}>
-                          {t('exercises.detail')}
+                          {t('exercises.detailTitle')}
                         </Button>
                         {exercise.editable ? (
                           <>
@@ -508,30 +579,19 @@ export function ExercisesPanel() {
                   ))}
                 </ul>
               )}
-
-              <div className="flex items-center justify-between">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={!data?.previous}
-                  onClick={() => setParam('page', String(page - 1))}
-                >
-                  {t('dataTable.previous')}
-                </Button>
-                <span className="text-sm text-muted-foreground" aria-live="polite">
-                  {t('exercises.pageInfo', { page })}
-                </span>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={!data?.next}
-                  onClick={() => setParam('page', String(page + 1))}
-                >
-                  {t('dataTable.next')}
-                </Button>
-              </div>
             </>
           )}
+
+          {data && !isError ? (
+            <Paginator
+              page={page}
+              pageCount={pageCount}
+              onFirst={() => setParam('page', '1')}
+              onPrevious={() => setParam('page', String(page - 1))}
+              onNext={() => setParam('page', String(page + 1))}
+              onLast={() => setParam('page', String(pageCount))}
+            />
+          ) : null}
         </CardContent>
       </Card>
 
@@ -614,9 +674,13 @@ function ExerciseDetailDialog({
   const { t } = useTranslation()
   if (!exercise) return null
 
+  const meta = [exercise.equipment, exercise.body_part, exercise.category].filter(
+    (value): value is string => Boolean(value),
+  )
+
   return (
     <Dialog open={exercise !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{exercise.name}</DialogTitle>
           <DialogDescription>
@@ -626,20 +690,33 @@ function ExerciseDetailDialog({
 
         <div className="space-y-4">
           <ExerciseThumbnail
+            animationUrl={exercise.animation_url}
             imageUrl={exercise.image_url}
             name={exercise.name}
-            className="mx-auto size-16"
+            className="mx-auto aspect-square w-full max-w-72 rounded-xl"
           />
+          {meta.length > 0 ? (
+            <ul
+              className="flex flex-wrap justify-center gap-1.5"
+              aria-label={t('exercises.detail.tagsLabel')}
+            >
+              {meta.map((tag) => (
+                <li key={tag}>
+                  <Badge variant="secondary">{tag}</Badge>
+                </li>
+              ))}
+            </ul>
+          ) : null}
           {exercise.description ? (
             <p className="text-sm text-muted-foreground">{exercise.description}</p>
           ) : null}
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-            <dt className="text-muted-foreground">{t('exercises.column.movementType')}</dt>
-            <dd>
-              {exercise.movement_type
-                ? t(`exercises.movementTypes.${exercise.movement_type}`)
-                : '—'}
-            </dd>
+            {exercise.movement_type ? (
+              <>
+                <dt className="text-muted-foreground">{t('exercises.column.movementType')}</dt>
+                <dd>{t(`exercises.movementTypes.${exercise.movement_type}`)}</dd>
+              </>
+            ) : null}
             <dt className="text-muted-foreground">{t('exercises.column.muscles')}</dt>
             <dd>
               {exercise.muscles.length === 0 ? (
@@ -658,6 +735,27 @@ function ExerciseDetailDialog({
               )}
             </dd>
           </dl>
+
+          {exercise.instructions.length > 0 ? (
+            <section aria-labelledby="exercise-detail-instructions">
+              <h3 id="exercise-detail-instructions" className="mb-2 text-sm font-semibold">
+                {t('exercises.detail.howTo')}
+              </h3>
+              <ol className="space-y-2 text-sm text-muted-foreground">
+                {exercise.instructions.map((step, index) => (
+                  <li key={index} className="flex gap-2">
+                    <span
+                      className="flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-foreground"
+                      aria-hidden
+                    >
+                      {index + 1}
+                    </span>
+                    <span>{step}</span>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ) : null}
         </div>
 
         <DialogFooter>

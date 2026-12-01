@@ -1854,7 +1854,15 @@ export const en: { translation: Translation } = {
         muscles: 'Muscles',
         actions: 'Actions',
       },
-      detail: 'Details',
+      detailTitle: 'Details',
+      detail: {
+        howTo: 'How to do it',
+        tagsLabel: 'Equipment, body part and category',
+      },
+      clip: {
+        tapToPlay: 'Tap to play',
+        tapToPause: 'Tap to pause',
+      },
       edit: 'Edit',
       archive: 'Archive',
       delete: 'Delete',
@@ -1870,7 +1878,9 @@ export const en: { translation: Translation } = {
       deleting: 'Deleting…',
       deletedToast: 'Exercise deleted.',
       cancel: 'Cancel',
-      pageInfo: 'Page {{page}}',
+      pageInfo: 'Page {{page}} of {{pageCount}}',
+      firstPage: 'First page',
+      lastPage: 'Last page',
       createTitle: 'New exercise',
       createDescription:
         'Exercises created here are personal; the global library is maintained by the team.',

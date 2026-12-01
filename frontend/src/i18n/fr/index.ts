@@ -1882,7 +1882,15 @@ export const fr = {
         muscles: 'Muscles',
         actions: 'Actions',
       },
-      detail: 'Détail',
+      detailTitle: 'Détail',
+      detail: {
+        howTo: 'Comment réaliser',
+        tagsLabel: 'Équipement, zone et catégorie',
+      },
+      clip: {
+        tapToPlay: 'Appuyez pour lire',
+        tapToPause: 'Appuyez pour mettre en pause',
+      },
       edit: 'Modifier',
       archive: 'Archiver',
       delete: 'Supprimer',
@@ -1898,7 +1906,9 @@ export const fr = {
       deleting: 'Suppression en cours…',
       deletedToast: 'Exercice supprimé.',
       cancel: 'Annuler',
-      pageInfo: 'Page {{page}}',
+      pageInfo: 'Page {{page}} sur {{pageCount}}',
+      firstPage: 'Première page',
+      lastPage: 'Dernière page',
       createTitle: 'Nouvel exercice',
       createDescription:
         'Les exercices créés ici sont personnels ; la bibliothèque globale est alimentée par l’équipe.',

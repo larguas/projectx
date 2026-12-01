@@ -54,6 +54,9 @@ async function callVoid(fn: () => Promise<ApiResult<unknown>>): Promise<void> {
   }
 }
 
+/** Taille de page explicitée : la pagination affichée (compte des pages) est cohérente avec le backend. */
+export const PAGE_SIZE = 50
+
 /** Bibliothèque d'exercices visibles (globaux + personnels) : liste paginée, filtres du backend. */
 export function listExercises(
   page = 1,
@@ -62,6 +65,7 @@ export function listExercises(
   // `null` (filtre « tous ») n'est pas transmise au backend (`undefined`).
   const query = {
     page,
+    page_size: PAGE_SIZE,
     search: filters?.search,
     muscle: filters?.muscle,
     muscles__muscle_group: filters?.muscles__muscle_group,

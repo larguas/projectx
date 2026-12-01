@@ -3558,6 +3558,20 @@ export interface components {
             readonly image_url: string | null;
             /** @description Slug de l'entrée de bibliothèque associée (pour le picker), ou ``None``. */
             readonly image_library_slug: string | null;
+            /**
+             * @description URL servie sous ``/media/`` de la boucle d'animation, ou ``None``.
+             *
+             *     L'interface joue cette vidéo en lecture continue quand elle est présente,
+             *     et retombe sur la photo (``image_url``) sinon.
+             */
+            readonly animation_url: string | null;
+            readonly instructions: string[];
+            /** Équipement */
+            readonly equipment: string;
+            /** Zone du corps */
+            readonly body_part: string;
+            /** Catégorie */
+            readonly category: string;
             readonly editable: boolean;
             /** Format: date-time */
             readonly created_at: string;

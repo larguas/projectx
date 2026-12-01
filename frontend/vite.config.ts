@@ -79,6 +79,12 @@ function contentTypeFor(extension: string): string {
     '.csv': 'text/csv; charset=utf-8',
     '.json': 'application/json; charset=utf-8',
     '.txt': 'text/plain; charset=utf-8',
+    // Clips animés d'exercices (F08) : servis comme vidéo, pas octets bruts —
+    // les navigateurs refusent les médias `application/octet-stream`.
+    '.mp4': 'video/mp4',
+    '.webm': 'video/webm',
+    '.ogv': 'video/ogg',
+    '.mov': 'video/quicktime',
   }
   return types[extension.toLowerCase()] ?? 'application/octet-stream'
 }
