@@ -27,6 +27,7 @@ from core.pagination import apply_sorting, sorting_query_parameters
 _ERROR_STATUS = {
     "forbidden": status.HTTP_403_FORBIDDEN,
     "conflict": status.HTTP_409_CONFLICT,
+    "subscription_required": status.HTTP_403_FORBIDDEN,
 }
 
 
@@ -82,14 +83,22 @@ class CoachMeView(generics.RetrieveAPIView):
     """Profil coach de l'utilisateur connecté (``GET /api/v1/coaches/me/``).
 
     Permet au frontend de repérer « soi » sans persister d'identifiant en
-    local ; 404 si l'utilisateur n'a pas encore activé son profil coach.
+    local. 403 ``subscription_required`` si l'utilisateur n'a pas un
+    abonnement coach actif ; 404 si l'utilisateur n'a pas encore activé son
+    profil coach.
     """
 
     permission_classes = [permissions.IsAuthenticated]
     serializer_class = serializers.CoachProfileSerializer
 
-    def get_object(self) -> CoachProfile:
-        return get_object_or_404(CoachProfile, user=self.request.user)
+    def get(self, request, *args, **kwargs):
+        try:
+            services.require_coach_subscription(request.user)
+        except services.CoachesServiceError as exc:
+            return _service_error(exc)
+        profile = get_object_or_404(CoachProfile, user=request.user)
+        output = self.get_serializer(profile)
+        return Response(output.data)
 
 
 class CoachDetailView(generics.RetrieveUpdateAPIView):

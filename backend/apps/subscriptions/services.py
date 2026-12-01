@@ -111,6 +111,71 @@ def effective_plan(user, now: datetime | None = None):
         return essential
 
 
+#: Entitlement machines « espace coach » (plan Coach : ``["basic", "analytics", "insights", "coach"]``).
+COACH_ENTITLEMENT = "coach"
+
+
+def has_entitlement(user, entitlement: str, now: datetime | None = None) -> bool:
+    """Vrai si ``user`` possède ``entitlement`` via son offre EFFECTIVE.
+
+    Le plan effectif suit ``effective_plan`` (repli ``essential`` si l'abonnement
+    est terminal ou absent — l'offre gratuite ne porte pas l'entitlement coach).
+    """
+    plan = effective_plan(user, now)
+    if plan is None:
+        return False
+    entitlements = plan.entitlements if isinstance(plan.entitlements, list) else []
+    return entitlement in entitlements
+
+
+def ensure_coach_subscription(user, now: datetime | None = None):
+    """Abonnement Coach ACTIF pour ``user`` (offre seedée ``coach``) — idempotent.
+
+    Crée l'abonnement s'il n'existe pas, sinon le ramène à un état valide :
+    statut ``active``, période courante en cours (la période est rouverte si
+    elle est expirée), ``cancel_at_period_end`` remis à ``False``. Sert aux
+    seeders de données démo / comptes de test — ne touche jamais un abonnement
+    d'une AUTRE offre.
+
+    Raises:
+        SubscriptionsServiceError: code ``coach_plan_missing`` si l'offre Coach
+        est absente de la base (seed manquant).
+    """
+    from datetime import timedelta
+
+    from apps.subscriptions.models import Plan, Subscription
+
+    if now is None:
+        now = timezone.now()
+    plan = Plan.objects.filter(slug="coach").first()
+    if plan is None:
+        raise SubscriptionsServiceError(
+            "coach_plan_missing",
+            "Offre 'coach' absente de la base : exécutez d'abord les migrations "
+            "(l'offre est seedée par apps.subscriptions.migrations 0002).",
+        )
+    subscription, _created = Subscription.objects.get_or_create(
+        user=user,
+        plan=plan,
+        defaults={
+            "status": Subscription.Status.ACTIVE,
+            "billing_period": Subscription.BillingPeriod.MONTHLY,
+            "current_period_start": now - timedelta(days=30),
+            "current_period_end": now + timedelta(days=30),
+            "cancel_at_period_end": False,
+        },
+    )
+    subscription.status = Subscription.Status.ACTIVE
+    if not subscription.billing_period:
+        subscription.billing_period = Subscription.BillingPeriod.MONTHLY
+    subscription.cancel_at_period_end = False
+    if subscription.current_period_end is None or subscription.current_period_end <= now:
+        subscription.current_period_start = now - timedelta(days=30)
+        subscription.current_period_end = now + timedelta(days=30)
+    subscription.save()
+    return subscription
+
+
 def get_me_payload(user, now: datetime | None = None) -> dict[str, Any]:
     """Payload ``GET /api/v1/subscriptions/me/`` : abonnement, plan, droits, quotas.
 

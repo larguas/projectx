@@ -54,10 +54,16 @@ def _active_grants_for(user) -> QuerySet:
     est vide ou futur. Les statuts ``pending`` / ``revoked`` / ``expired`` et
     les dates dépassées sont exclus ICI (niveau sélecteur), indépendamment des
     vues : c'est le point de contrôle unique.
+
+    Un grant adressé à un coach n'ouvre l'accès que si le coach bénéficiaire
+    possède un abonnement Coach actif (entitlement ``coach`` de son offre
+    effective) : l'espace coach appartient aux abonnés Coach. Les grants
+    adressés à une équipe restent inchangés (modèle organisationnel).
     """
+    from apps.subscriptions.services import COACH_ENTITLEMENT, has_entitlement
     from apps.teams.models import AccessGrant, TeamMembership
 
-    return (
+    qs = (
         AccessGrant.objects.filter(
             status=AccessGrant.Status.ACTIVE,
         )
@@ -72,6 +78,11 @@ def _active_grants_for(user) -> QuerySet:
         )
         .distinct()
     )
+    if qs.filter(grantee_type=AccessGrant.GranteeType.COACH).exists() and not has_entitlement(
+        user, COACH_ENTITLEMENT
+    ):
+        qs = qs.exclude(grantee_type=AccessGrant.GranteeType.COACH)
+    return qs
 
 
 def _has_access(user, athlete) -> bool:

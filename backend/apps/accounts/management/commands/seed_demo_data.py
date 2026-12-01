@@ -43,6 +43,7 @@ from apps.exercises.models import Exercise, Muscle
 from apps.measurements.services import finalize_session, ingest_block
 from apps.sessions.models import Session, SessionAnnotation, SessionChannel, SessionDevice
 from apps.signal_processing.engine.types import ALGORITHM_VERSION
+from apps.subscriptions.services import SubscriptionsServiceError, ensure_coach_subscription
 from apps.teams.models import AccessGrant, Team, TeamMembership
 from apps.workouts.models import Workout, WorkoutExercise
 
@@ -681,6 +682,13 @@ class Command(BaseCommand):
         coaches = {
             email: self._ensure_coach(users[email], org, bio) for email, *_rest, org, bio in COACHES
         }
+        # Un coach n'a accès à son espace Coach que s'il est abonné : on
+        # garantit l'abonnement Coach actif de chaque coach démo.
+        for email in coaches:
+            try:
+                ensure_coach_subscription(users[email], now)
+            except SubscriptionsServiceError as exc:
+                raise CommandError(exc.message) from exc
 
         team, _created = Team.objects.get_or_create(
             name=TEAM_NAME, owner=users["julien.martin@example.com"]

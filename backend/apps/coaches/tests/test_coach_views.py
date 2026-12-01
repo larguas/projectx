@@ -3,6 +3,10 @@
 L'annuaire est ouvert à tout utilisateur authentifié (pas de grant requis) ;
 l'email n'est jamais exposé. Le champ ``is_owner`` permet de repérer « soi »
 dans l'annuaire et le détail sans stocker d'identifiant côté client.
+
+Seules la création, la lecture de ``me/`` et la mise à jour exigent un abonnement
+Coach actif (entitlement ``coach`` de l'offre effective) : l'espace coach
+appartient aux utilisateurs qui ont payé l'offre Coach.
 """
 
 import json
@@ -10,7 +14,8 @@ import json
 from apps.accounts.tests.factories import UserFactory
 from apps.accounts.tests.helpers import auth_headers, post_json
 from apps.coaches.models import CoachProfile
-from apps.coaches.tests.factories import CoachProfileFactory
+from apps.coaches.tests.factories import CoachProfileFactory, coach_subscription_for
+from apps.subscriptions.models import Subscription
 
 
 def patch_json(client, url: str, payload: dict, **extra):
@@ -42,6 +47,7 @@ class TestCoachDirectory:
 class TestCreateCoachProfile:
     def test_creates_own_profile(self, client):
         user = UserFactory()
+        coach_subscription_for(user)  # abonnement Coach actif requis
         payload = {"organization_name": "Club Alpin", "bio": "10 ans d'expérience"}
         response = post_json(client, "/api/v1/coaches/", payload, **auth_headers(user))
         assert response.status_code == 201, response.data
@@ -52,6 +58,7 @@ class TestCreateCoachProfile:
 
     def test_second_creation_conflict(self, client):
         user = UserFactory()
+        coach_subscription_for(user)
         post_json(client, "/api/v1/coaches/", {}, **auth_headers(user))
         response = post_json(client, "/api/v1/coaches/", {}, **auth_headers(user))
         assert response.status_code == 409
@@ -61,12 +68,31 @@ class TestCreateCoachProfile:
         response = post_json(client, "/api/v1/coaches/", {})
         assert response.status_code == 401
 
+    def test_without_coach_subscription_refused(self, client):
+        user = UserFactory()  # aucun abonnement
+        response = post_json(client, "/api/v1/coaches/", {}, **auth_headers(user))
+        assert response.status_code == 403
+        assert response.json()["error"]["code"] == "subscription_required"
+        assert not CoachProfile.objects.filter(user=user).exists()
+
+    def test_without_coach_profile_refused_even_with_essential_plan(self, client):
+        # L'offre gratuite (essential) ne donne accès ni au profil coach ni à l'espace coach.
+        from apps.subscriptions.models import Plan
+        from apps.subscriptions.tests.factories import SubscriptionFactory
+
+        user = UserFactory()
+        SubscriptionFactory(user=user, plan=Plan.objects.get(slug="essential"))
+        response = post_json(client, "/api/v1/coaches/", {}, **auth_headers(user))
+        assert response.status_code == 403
+        assert response.json()["error"]["code"] == "subscription_required"
+
 
 class TestCoachMe:
     """``GET /api/v1/coaches/me/`` : propre profil coach de l'utilisateur."""
 
     def test_returns_own_profile(self, client):
         owner = UserFactory()
+        coach_subscription_for(owner)
         profile = CoachProfileFactory(user=owner, organization_name="Club Alpin", bio="10 ans")
         response = client.get("/api/v1/coaches/me/", **auth_headers(owner))
         assert response.status_code == 200
@@ -79,9 +105,26 @@ class TestCoachMe:
 
     def test_without_profile_404(self, client):
         user = UserFactory()
+        coach_subscription_for(user)
         response = client.get("/api/v1/coaches/me/", **auth_headers(user))
         assert response.status_code == 404
         assert response.json()["error"]["code"] == "not_found"
+
+    def test_without_coach_subscription_403(self, client):
+        user = UserFactory()
+        CoachProfileFactory(user=user)
+        Subscription.objects.filter(user=user).delete()  # abonnement expiré : repli essentiel
+        response = client.get("/api/v1/coaches/me/", **auth_headers(user))
+        assert response.status_code == 403
+        assert response.json()["error"]["code"] == "subscription_required"
+
+    def test_without_subscription_and_no_profile_also_403(self, client):
+        # La règle de l'espace coach prime sur la présence du profil : un abonné
+        # absent reçoit la même 403, quelle que soit son histoire.
+        user = UserFactory()
+        response = client.get("/api/v1/coaches/me/", **auth_headers(user))
+        assert response.status_code == 403
+        assert response.json()["error"]["code"] == "subscription_required"
 
     def test_anonymous_refused(self, client):
         response = client.get("/api/v1/coaches/me/")
@@ -103,8 +146,8 @@ class TestIsOwner:
 
     def test_own_detail_is_owner_true(self, client):
         owner = UserFactory()
-        profile = CoachProfileFactory(user=owner)
-        response = client.get(f"/api/v1/coaches/{profile.pk}/", **auth_headers(owner))
+        own = CoachProfileFactory(user=owner)
+        response = client.get(f"/api/v1/coaches/{own.pk}/", **auth_headers(owner))
         assert response.status_code == 200
         assert response.json()["is_owner"] is True
 
@@ -147,6 +190,18 @@ class TestCoachDetail:
         )
         assert response.status_code == 403
         assert response.json()["error"]["code"] == "forbidden"
+
+    def test_owner_without_coach_subscription_cannot_update(self, client):
+        owner = UserFactory()
+        profile = CoachProfileFactory(user=owner)
+        Subscription.objects.filter(user=owner).delete()
+        response = patch_json(
+            client, f"/api/v1/coaches/{profile.pk}/", {"bio": "x"}, **auth_headers(owner)
+        )
+        assert response.status_code == 403
+        assert response.json()["error"]["code"] == "subscription_required"
+        profile.refresh_from_db()
+        assert profile.bio == ""
 
     def test_anonymous_cannot_update(self, client):
         profile = CoachProfileFactory()
