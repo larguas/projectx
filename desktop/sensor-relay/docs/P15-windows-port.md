@@ -1,5 +1,9 @@
 # P15 — Port Windows (à faire plus tard)
 
+> ⚠️ **Packaging remplacé par P17** : l'installeur Windows est produit par
+> Tauri (NSIS/MSI) — PyInstaller + Inno Setup remplacés. Conservé comme
+> historique (plateforme Windows, BLE/série).
+
 ## Objectif
 Faire tourner le module sur Windows sans réécrire le cœur : seuls `platform/`, les adaptateurs et le packaging changent. Si le garde-fou de P01 a été respecté, le travail est limité.
 

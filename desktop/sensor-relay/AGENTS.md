@@ -14,14 +14,16 @@ Chaque feature a son fichier `desktop/sensor-relay/docs/PNN-*.md` : ne traiter q
 
 ## Stack
 
-Python 3.12, **uv uniquement** (`uv add`, `uv sync`, `uv run`), asyncio, httpx, pydantic v2, structlog, typer, platformdirs, keyring, numpy, bleak (BLE), pyserial, FastAPI + uvicorn (API de contrôle locale), SQLite (stdlib). Tests : pytest, pytest-asyncio, respx, pytest-cov. Qualité : ruff, mypy.
+**Sidecar daemon (Python, inchangé)** : Python 3.12, **uv uniquement** (`uv add`, `uv sync`, `uv run`), asyncio, httpx, pydantic v2, structlog, typer, platformdirs, keyring, numpy, bleak (BLE), pyserial, FastAPI + uvicorn (API de contrôle locale), SQLite (stdlib). Tests : pytest, pytest-asyncio, respx, pytest-cov. Qualité : ruff, mypy.
+
+**Coque native (P17, nouveau)** : Tauri v2 (Rust) + React 18/Vite/Tailwind/TypeScript (SPA embarquée dans la coque). Le daemon Python tourne en *sidecar* (PyInstaller, `externalBin`) — aucun métier dans la coque. Tests Rust : `cargo test` ; tests SPA : `npx vitest run`.
 
 ## Structure
 
 ```text
 desktop/sensor-relay/
 ├── pyproject.toml  uv.lock  Makefile  AGENTS.md
-├── docs/              # 00-index.md + P01…P15 (consignes de développement)
+├── docs/              # 00-index.md + P01…P18 (consignes de développement)
 ├── src/emg_agent/
 │   ├── cli.py  config.py  paths.py  logging.py
 │   ├── platform/      # TOUT ce qui dépend de l'OS (base.py, macos.py, generic.py)
@@ -36,10 +38,21 @@ desktop/sensor-relay/
 │   ├── sessions/      # orchestration d'une séance
 │   ├── control/       # API locale (FastAPI) + événements
 │   ├── monitoring/    # métriques, diagnostics
-│   └── ui/            # (P12) UI locale statique embarquée + tray
+│   └── ui/            # (P12, dev-only) UI statique servie pour le dev navigateur
 └── tests/  (fake_backend/, data/, soak/)
+
+desktop/sensor-relay-shell/   # (P17, nouveau) coque Tauri
+├── src/                      # SPA (portée depuis sensor-relay-ui/)
+├── src-tauri/                # Rust : fenêtre, tray, notifications, spawn sidecar
+└── dist/                     # build Vite → assets embarqués
 ```
 Écart assumé par rapport au spec (§15) : package `src/emg_agent/` (layout uv) au lieu de `app/` + `requirements/`.
+
+**Découplages de coque vs daemon (P17)** — à respecter dans toutes les features :
+- Le daemon Python n'est **jamais** importé par la coque : elle spawn la commande `emg-agent daemon` et consomme l'API locale.
+- La coque ne contient **aucune** logique métier : pas de capteur, pas de séance, pas d'outbox, pas de backend. Elle poll `/v1/status`, affiche, et appelle les endpoints existants.
+- Les fonctions pures d'état/tray (`tray_state_for`, `label_for`, `session_active`…) sont portées en TypeScript dans `src/lib/tray-logic.ts` — jamais réimplémentées à la main côté Rust.
+
 
 ## Règles de code
 

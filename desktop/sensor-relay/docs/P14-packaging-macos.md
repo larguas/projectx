@@ -1,5 +1,10 @@
 # P14 — Packaging macOS : application installable
 
+> ⚠️ **Superseded par P17** : le `.app`/`.dmg` est désormais produit par
+> `tauri build` (coque Tauri embarquant le sidecar PyInstaller) — signature,
+> notarisation et démarrage auto restent les mêmes outils. Conservé comme
+> historique et modèle de référence.
+
 ## Objectif
 Un `.app` (dans un `.dmg`) qu'un coach installe par glisser-déposer, sans avertissement de sécurité, qui demande les autorisations au bon moment et peut démarrer à l'ouverture de session.
 

@@ -1,6 +1,6 @@
 # Module PC (sensor-relay) — Découpage en features
 
-Chaque feature = une session opencode. Ordre à respecter (dépendances indiquées). Cible : **macOS d'abord**, Windows ensuite (P15). Les fichiers sont nommés `P01` à `P15` pour ne pas les confondre avec ceux du backend.
+Chaque feature = une session opencode. Ordre à respecter (dépendances indiquées). Cible : **macOS d'abord**, Windows ensuite (P15). Les fichiers sont nommés `P01` à `P18` pour ne pas les confondre avec ceux du backend.
 
 | # | Fichier | Feature | Dépend de | Taille |
 |---|---|---|---|---|
@@ -15,11 +15,13 @@ Chaque feature = une session opencode. Ordre à respecter (dépendances indiqué
 | P09 | `P09-control-api-cli.md` | API locale sécurisée + CLI + daemon | P08 | M |
 | P10 | `P10-ble-adapter-macos.md` | Adaptateur BLE (bleak) + profil du capteur | P03, 06b | L |
 | P11 | `P11-serial-adapter.md` | Adaptateur USB/série (si le capteur en a besoin) | P03, 06b | M |
-| P12 | `P12-local-ui-menubar.md` | UI locale + barre de menus macOS | P09 | L |
+| P12 | `P12-local-ui-menubar.md` | UI locale + barre de menus macOS — **superseded par P17** (page localhost → fenêtre native) | P09 | L |
 | P13 | `P13-monitoring-robustness.md` | Métriques, diagnostics, tests de robustesse | P08 | M |
-| P14 | `P14-packaging-macos.md` | `.app`, signature, notarisation, démarrage auto | P12 | L |
-| P15 | `P15-windows-port.md` | Port Windows (plus tard) | P14 | M |
+| P14 | `P14-packaging-macos.md` | `.app`, signature, notarisation, démarrage auto — **superseded par P17** (packaging PyInstaller → Tauri) | P12 | L |
+| P15 | `P15-windows-port.md` | Port Windows (plus tard) — packaging remplacé par P17 | P14 | M |
 | P16 | `P16-capture-myo-ware.md` | Capture MyoWare 2.0 Wireless Shield (capteur TEMPORAIRE) — profil/parser/ADAPTATEUR + configuration au premier démarrage | P10, P14 | M |
+| P17 | `P17-tauri-shell.md` | Coque Tauri : fenêtre native, barre système, sidecar inchangé, packaging Tauri | P09, P12 | L |
+| P18 | `P18-first-launch-setup.md` | Premier lancement dans la fenêtre native (wizard) | P17 | M |
 
 ## Lien avec le spike backend (06b)
 
@@ -30,7 +32,7 @@ Prérequis avant P02 : `shared/protocol/PROTOCOL.md` et `block.schema.json` exis
 ## Parcours le plus court « capteur → backend »
 
 P01 → P02 → (P03 ∥ P05) → P04 → P06 → P07 → P08 → P09 → P10.
-**MVP module PC = P01 à P10** : un utilisateur lance `emg-agent record ...` dans un terminal et la séance arrive dans le backend. P12 à P14 rendent le module installable par un coach non technique.
+**MVP module PC = P01 à P10** : un utilisateur lance `emg-agent record ...` dans un terminal et la séance arrive dans le backend. P12 à P14 rendent le module installable par un coach non technique — **superseded par P17/P18** (coque Tauri native, première configuration dans la fenêtre, packaging Tauri).
 
 ## Prérequis backend par feature
 
@@ -65,7 +67,7 @@ P01 → P02 → (P03 ∥ P05) → P04 → P06 → P07 → P08 → P09 → P10.
 
 - **Nom du produit** : la commande s'appelle `emg-agent` en attendant ; elle est renommable (un seul endroit : `pyproject.toml`).
 - **Compte Apple Developer (99 $/an)** : indispensable en P14 pour distribuer l'appli sans avertissement Gatekeeper. Pas nécessaire avant.
-- **UI locale** (P12) : par défaut React + Vite (même stack que le frontend). Alternative plus légère : pages servies par Python avec htmx.
+- **UI locale** (P12) : par défaut React + Vite (même stack que le frontend). Alternative plus légère : pages servies par Python avec htmx. **Superseded par P17** : la SPA est embarquée dans la coque Tauri, pas servie par le daemon ; localhost reste l'IPC interne et jamais un écran pour l'utilisateur final.
 - **Architectures Mac** : Apple Silicon d'abord ; Intel en build séparé (pas de universal2 garanti avec numpy/pyobjc).
 
 ## Format de chaque fichier

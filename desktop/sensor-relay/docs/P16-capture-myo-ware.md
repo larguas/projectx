@@ -1,5 +1,9 @@
 # P16 — Capture du MyoWare 2.0 Wireless Shield (CAPTURE TEMPORAIRE)
 
+> ℹ️ **Premier lancement** : la configuration au premier démarrage est déplacée
+> dans la fenêtre native (wizard P18), pas dans le CLI. P16 garde le profil
+> capteur (myoware) inchangé.
+
 ## Objectif
 Capturer le capteur de test **MyoWare 2.0 Wireless Shield** (SparkFun DEV-23387)
 avec le relay (`emg-agent`), via une feature explicite ajoutée au module —

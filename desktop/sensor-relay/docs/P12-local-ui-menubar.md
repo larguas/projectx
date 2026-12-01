@@ -1,5 +1,10 @@
 # P12 — Interface locale et barre de menus macOS
 
+> ⚠️ **Superseded par P17** (coque Tauri) : l'UI n'est plus servie par le
+> daemon sur localhost et ouverte dans le navigateur — la SPA est embarquée
+> dans une fenêtre native Tauri, le tray/notifications sont natifs. P12 reste
+> conservé comme historique et pour le chemin de développement navigateur.
+
 ## Objectif
 Permettre à un coach non technique d'utiliser le module sans terminal : se connecter, choisir le sportif et le capteur, enregistrer, voir l'état.
 
