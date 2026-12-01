@@ -45,18 +45,6 @@ export function AppLayout() {
             </Suspense>
           </RouteErrorBoundary>
         </main>
-        {/* Attributions légales des illustrations (cf. docs/photo-credits.md) :
-            lien visible requis par la licence Free tier de RepDB (terme 2). */}
-        <footer className="px-4 pb-3 text-center text-xs text-muted-foreground sm:px-6 lg:px-8">
-          <a
-            href="https://repdb.co"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="underline underline-offset-2 transition-colors hover:text-foreground"
-          >
-            Exercise data by RepDB (repdb.co)
-          </a>
-        </footer>
         {/* Modale globale de consentement (F20) : jamais absente des écrans */}
         <ConsentModal />
       </div>
