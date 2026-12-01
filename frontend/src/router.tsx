@@ -1,5 +1,5 @@
 import { lazy } from 'react'
-import { createBrowserRouter, type RouteObject } from 'react-router'
+import { createBrowserRouter, Navigate, type RouteObject } from 'react-router'
 
 import { DesignDemoPage } from '@/features/design-demo/DesignDemoPage'
 import { DevStatusPage } from '@/features/dev-status/DevStatusPage'
@@ -37,23 +37,23 @@ const VerifyEmailPage = lazy(() =>
 const DashboardPage = lazy(() =>
   import('@/pages/app/DashboardPage').then((m) => ({ default: m.DashboardPage })),
 )
-const SettingsLayoutPage = lazy(() =>
-  import('@/features/account-settings/SettingsLayout').then((m) => ({ default: m.SettingsLayout })),
+const AccountLayoutPage = lazy(() =>
+  import('@/features/account/AccountLayout').then((m) => ({ default: m.AccountLayout })),
 )
-const ProfilePage = lazy(() =>
-  import('@/pages/app/settings/ProfilePage').then((m) => ({ default: m.ProfilePage })),
+const AccountProfilePage = lazy(() =>
+  import('@/pages/app/account/ProfilePage').then((m) => ({ default: m.ProfilePage })),
 )
-const SecurityPage = lazy(() =>
-  import('@/pages/app/settings/SecurityPage').then((m) => ({ default: m.SecurityPage })),
+const AccountSecurityPage = lazy(() =>
+  import('@/pages/app/account/SecurityPage').then((m) => ({ default: m.SecurityPage })),
 )
-const PreferencesPage = lazy(() =>
-  import('@/pages/app/settings/PreferencesPage').then((m) => ({ default: m.PreferencesPage })),
+const AccountPreferencesPage = lazy(() =>
+  import('@/pages/app/account/PreferencesPage').then((m) => ({ default: m.PreferencesPage })),
 )
-const ClientsPage = lazy(() =>
-  import('@/pages/app/settings/ClientsPage').then((m) => ({ default: m.ClientsPage })),
+const AccountClientsPage = lazy(() =>
+  import('@/pages/app/account/ClientsPage').then((m) => ({ default: m.ClientsPage })),
 )
-const BillingPage = lazy(() =>
-  import('@/pages/app/settings/BillingPage').then((m) => ({ default: m.BillingPage })),
+const AccountBillingPage = lazy(() =>
+  import('@/pages/app/account/BillingPage').then((m) => ({ default: m.BillingPage })),
 )
 const PricingPage = lazy(() =>
   import('@/pages/marketing/PricingPage').then((m) => ({ default: m.PricingPage })),
@@ -64,34 +64,31 @@ const BillingSuccessPage = lazy(() =>
 const BillingCancelPage = lazy(() =>
   import('@/pages/marketing/BillingReturnPage').then((m) => ({ default: m.BillingCancelPage })),
 )
-const AthletesLayoutPage = lazy(() =>
-  import('@/features/athletes/AthletesLayout').then((m) => ({ default: m.AthletesLayout })),
-)
 const AthleteProfilePage = lazy(() =>
-  import('@/pages/app/athletes/AthleteProfilePage').then((m) => ({
+  import('@/pages/app/account/AthleteProfilePage').then((m) => ({
     default: m.AthleteProfilePage,
   })),
 )
-const CoachProfilePage = lazy(() =>
-  import('@/pages/app/athletes/CoachProfilePage').then((m) => ({
-    default: m.CoachProfilePage,
-  })),
-)
 const SharingPage = lazy(() =>
-  import('@/pages/app/athletes/SharingPage').then((m) => ({ default: m.SharingPage })),
-)
-const InvitationsPage = lazy(() =>
-  import('@/pages/app/athletes/InvitationsPage').then((m) => ({ default: m.InvitationsPage })),
-)
-const MyAthletesPage = lazy(() =>
-  import('@/pages/app/athletes/MyAthletesPage').then((m) => ({ default: m.MyAthletesPage })),
+  import('@/pages/app/account/SharingPage').then((m) => ({ default: m.SharingPage })),
 )
 const TeamsPage = lazy(() =>
-  import('@/pages/app/athletes/TeamsPage').then((m) => ({ default: m.TeamsPage })),
+  import('@/pages/app/account/TeamsPage').then((m) => ({ default: m.TeamsPage })),
 )
 // Espace coach (F16) : coque + sections en différé, derrière la garde de rôle.
 const CoachLayoutPage = lazy(() =>
   import('@/features/coach-space/CoachLayout').then((m) => ({ default: m.CoachLayout })),
+)
+const CoachProfilePage = lazy(() =>
+  import('@/pages/app/coach/CoachProfilePage').then((m) => ({
+    default: m.CoachProfilePage,
+  })),
+)
+const CoachInvitationsPage = lazy(() =>
+  import('@/pages/app/coach/InvitationsPage').then((m) => ({ default: m.InvitationsPage })),
+)
+const CoachMyAthletesPage = lazy(() =>
+  import('@/pages/app/coach/MyAthletesPage').then((m) => ({ default: m.MyAthletesPage })),
 )
 const CoachDashboardPage = lazy(() =>
   import('@/pages/app/coach/CoachDashboardPage').then((m) => ({ default: m.CoachDashboardPage })),
@@ -235,20 +232,36 @@ const appRoutes: RouteObject[] = [
     ),
     children: [
       { index: true, element: <DashboardPage /> },
-      // Sportifs (F07) : coque partagée + sections en différé.
+      // Espace utilisateur (F06+F07) : coque partagée + sections en différé.
       {
-        path: 'athletes',
-        element: <AthletesLayoutPage />,
+        path: 'account',
+        element: <AccountLayoutPage />,
         children: [
-          { index: true, element: <AthleteProfilePage /> },
-          { path: 'profile', element: <AthleteProfilePage /> },
-          { path: 'coach', element: <CoachProfilePage /> },
+          { index: true, element: <AccountProfilePage /> },
+          { path: 'profile', element: <AccountProfilePage /> },
+          { path: 'sport', element: <AthleteProfilePage /> },
           { path: 'sharing', element: <SharingPage /> },
-          { path: 'invitations', element: <InvitationsPage /> },
-          { path: 'my-athletes', element: <MyAthletesPage /> },
           { path: 'teams', element: <TeamsPage /> },
+          { path: 'security', element: <AccountSecurityPage /> },
+          { path: 'preferences', element: <AccountPreferencesPage /> },
+          { path: 'clients', element: <AccountClientsPage /> },
+          { path: 'billing', element: <AccountBillingPage /> },
         ],
       },
+      // Redirections des anciennes routes (/app/athletes, /app/settings).
+      { path: 'athletes', element: <Navigate to="/app/account/profile" replace /> },
+      { path: 'athletes/profile', element: <Navigate to="/app/account/sport" replace /> },
+      { path: 'athletes/sharing', element: <Navigate to="/app/account/sharing" replace /> },
+      { path: 'athletes/teams', element: <Navigate to="/app/account/teams" replace /> },
+      { path: 'settings', element: <Navigate to="/app/account/profile" replace /> },
+      { path: 'settings/profile', element: <Navigate to="/app/account/profile" replace /> },
+      { path: 'settings/security', element: <Navigate to="/app/account/security" replace /> },
+      {
+        path: 'settings/preferences',
+        element: <Navigate to="/app/account/preferences" replace />,
+      },
+      { path: 'settings/clients', element: <Navigate to="/app/account/clients" replace /> },
+      { path: 'settings/billing', element: <Navigate to="/app/account/billing" replace /> },
       // Capteurs, exercices et entraînements (F08).
       { path: 'devices', element: <DevicesPage /> },
       { path: 'exercises', element: <ExercisesPage /> },
@@ -270,6 +283,9 @@ const appRoutes: RouteObject[] = [
         ),
         children: [
           { index: true, element: <CoachDashboardPage /> },
+          { path: 'profile', element: <CoachProfilePage /> },
+          { path: 'my-athletes', element: <CoachMyAthletesPage /> },
+          { path: 'invitations', element: <CoachInvitationsPage /> },
           { path: 'athletes/:athleteId', element: <CoachAthleteDetailPage /> },
           { path: 'compare', element: <CoachComparisonPage /> },
           { path: 'teams', element: <CoachTeamsPage /> },
@@ -283,18 +299,6 @@ const appRoutes: RouteObject[] = [
       { path: 'notifications', element: <NotificationsPage /> },
       // Import CSV sans capteur (F17).
       { path: 'imports', element: <ImportsPage /> },
-      // Paramètres du compte (F06) : coque partagée + sections en différé.
-      {
-        path: 'settings',
-        element: <SettingsLayoutPage />,
-        children: [
-          { index: true, element: <ProfilePage /> },
-          { path: 'security', element: <SecurityPage /> },
-          { path: 'preferences', element: <PreferencesPage /> },
-          { path: 'clients', element: <ClientsPage /> },
-          { path: 'billing', element: <BillingPage /> },
-        ],
-      },
       // Confidentialité (F20) : coque partagée + sections en différé.
       {
         path: 'privacy',

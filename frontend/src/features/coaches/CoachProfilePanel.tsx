@@ -34,6 +34,7 @@ import {
   updateCoachProfile,
   type CoachProfile,
 } from './coachApi'
+import { CoachAccessUpgrade } from './CoachAccessUpgrade'
 
 interface CoachValues {
   organizationName: string
@@ -100,6 +101,12 @@ function CoachProfileForm({
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
         setFormError(t('coachProfile.errors.conflict'))
+      } else if (
+        error instanceof ApiError &&
+        error.status === 403 &&
+        error.code === 'subscription_required'
+      ) {
+        setFormError(t('coachProfile.errors.subscriptionRequired'))
       } else if (error instanceof ApiError && error.status === 403) {
         setFormError(t('coachProfile.errors.forbidden'))
       } else if (error instanceof ApiError && error.status === 404) {
@@ -233,9 +240,17 @@ export function CoachProfilePanel() {
   }
 
   if (isError) {
-    // `not_found` : le profil coach n'est pas encore activé → mode activation.
+    // `not_found` : abonné Coach mais profil pas encore activé → mode activation.
     if (error instanceof ApiError && error.status === 404) {
       return <CoachProfileForm profile={null} onCreated={handleCreated} onGone={handleGone} />
+    }
+    // `subscription_required` : pas d'abonnement Coach actif → offre requise.
+    if (
+      error instanceof ApiError &&
+      error.status === 403 &&
+      error.code === 'subscription_required'
+    ) {
+      return <CoachAccessUpgrade />
     }
     return <ErrorState onRetry={() => void refetch()} />
   }

@@ -130,12 +130,12 @@ export function PlanCard({
   if (!isBackend) {
     // Vitrine : aucun checkout POST — lien simple.
     cta = authenticated
-      ? { label: t('pricing.ctaBilling'), href: '/app/settings/billing', onClick: null }
+      ? { label: t('pricing.ctaBilling'), href: '/app/account/billing', onClick: null }
       : { label: t('marketing.pricing.cta'), href: '/register?next=/pricing', onClick: null }
   } else if (isCurrent && cancelPending) {
-    cta = { label: t('pricing.ctaResume'), href: '/app/settings/billing', onClick: null }
+    cta = { label: t('pricing.ctaResume'), href: '/app/account/billing', onClick: null }
   } else if (isCurrent) {
-    cta = { label: t('pricing.ctaCurrent'), href: '/app/settings/billing', onClick: null }
+    cta = { label: t('pricing.ctaCurrent'), href: '/app/account/billing', onClick: null }
   } else if (!authenticated) {
     cta = { label: t('pricing.ctaRegister'), href: '/register?next=/pricing', onClick: null }
   } else if (hasCheckout) {
@@ -147,7 +147,7 @@ export function PlanCard({
       onClick: () => onCheckout?.(slug),
     }
   } else {
-    cta = { label: t('pricing.ctaBilling'), href: '/app/settings/billing', onClick: null }
+    cta = { label: t('pricing.ctaBilling'), href: '/app/account/billing', onClick: null }
   }
 
   return (

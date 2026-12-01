@@ -65,8 +65,10 @@ describe('coque d’application (AppLayout)', () => {
     renderLayout()
 
     expect(await screen.findByRole('link', { name: 'Tableau de bord' })).toBeTruthy()
-    // F07 : la section « Sportifs » a une page (hub `/app/athletes`).
-    expect(screen.getByRole('link', { name: 'Sportifs' })).toBeTruthy()
+    // L'espace utilisateur (sportif + compte) n'est plus dans la sidebar : il
+    // est accessible depuis l'icône utilisateur de la barre supérieure (F05+F06).
+    expect(screen.queryByRole('link', { name: 'Sportifs' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Paramètres' })).toBeNull()
     // F08 : capteurs, exercices et entraînements ont leur page.
     expect(screen.getByRole('link', { name: 'Appareils' })).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Exercices' })).toBeTruthy()

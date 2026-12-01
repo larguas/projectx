@@ -144,7 +144,7 @@ export function SharingSummaryPanel() {
           <CardDescription>{t('privacy.sharing.description')}</CardDescription>
         </div>
         <Button asChild variant="secondary" className="shrink-0">
-          <Link to="/app/athletes/sharing">{t('privacy.sharing.emptyAction')}</Link>
+          <Link to="/app/account/sharing">{t('privacy.sharing.emptyAction')}</Link>
         </Button>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -181,7 +181,7 @@ export function SharingSummaryPanel() {
               {t('privacy.sharing.emptyMessage')}
             </p>
             <Button asChild variant="secondary" size="sm" className="mt-2">
-              <Link to="/app/athletes/sharing">{t('privacy.sharing.emptyAction')}</Link>
+              <Link to="/app/account/sharing">{t('privacy.sharing.emptyAction')}</Link>
             </Button>
           </div>
         ) : (

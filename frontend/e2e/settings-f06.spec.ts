@@ -142,7 +142,7 @@ test.describe('paramètres du compte et activation module PC (vrai backend)', ()
     expect(tokens.refresh).toBeTruthy()
 
     // L'application autorisée apparaît dans les paramètres.
-    await page.goto('/app/settings/clients')
+    await page.goto('/app/account/clients')
     await expect(page.getByText(clientName)).toBeVisible()
 
     await harvestRefresh(page)
@@ -156,10 +156,10 @@ interface CaptureRoute {
 }
 
 const SETTINGS_PAGES: readonly CaptureRoute[] = [
-  { name: 'settings-profile', path: '/app/settings' },
-  { name: 'settings-security', path: '/app/settings/security' },
-  { name: 'settings-preferences', path: '/app/settings/preferences' },
-  { name: 'settings-clients', path: '/app/settings/clients' },
+  { name: 'account-profile', path: '/app/account/profile' },
+  { name: 'account-security', path: '/app/account/security' },
+  { name: 'account-preferences', path: '/app/account/preferences' },
+  { name: 'account-clients', path: '/app/account/clients' },
   // Code factice : l'état du formulaire est déterministe, aucun appel API.
   { name: 'activate', path: '/activate?code=ABCD-EFGH' },
 ]

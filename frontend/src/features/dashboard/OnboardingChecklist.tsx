@@ -17,9 +17,9 @@ import type { OnboardingSignals, OnboardingStepId } from './types'
 
 /** Écran visé par chaque étape de la checklist. */
 const STEP_HREF: Record<OnboardingStepId, string> = {
-  profile: '/app/athletes/profile',
+  profile: '/app/account/sport',
   device: '/app/devices',
-  pcClient: '/app/settings/clients',
+  pcClient: '/app/account/clients',
   firstSession: '/app/sessions',
 }
 

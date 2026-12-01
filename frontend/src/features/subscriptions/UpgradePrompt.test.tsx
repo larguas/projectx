@@ -29,12 +29,12 @@ describe('UpgradePrompt (F19)', () => {
     expect(link.getAttribute('href')).toBe('/pricing')
   })
 
-  it('propose un lien vers /app/settings/billing aux utilisateurs connectés', async () => {
+  it('propose un lien vers /app/account/billing aux utilisateurs connectés', async () => {
     state.status = 'authenticated'
     renderPrompt()
 
     const link = await screen.findByRole('link', { name: /voir les offres/i })
-    expect(link.getAttribute('href')).toBe('/app/settings/billing')
+    expect(link.getAttribute('href')).toBe('/app/account/billing')
   })
 
   it('affiche un bouton déclenchant onCta quand on lui en donne un', async () => {

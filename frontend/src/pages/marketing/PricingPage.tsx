@@ -188,7 +188,7 @@ export function PricingPage() {
                       : t('pricing.checkoutErrorMessage')}
                   </p>
                   <Button variant="secondary" size="sm" asChild>
-                    <Link to="/app/settings/billing">{t('pricing.notConfiguredLink')}</Link>
+                    <Link to="/app/account/billing">{t('pricing.notConfiguredLink')}</Link>
                   </Button>
                 </div>
               ) : null}

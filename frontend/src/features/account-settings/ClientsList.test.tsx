@@ -47,8 +47,8 @@ const CLIENT = {
 }
 
 function renderList() {
-  return renderWithProviders([{ path: '/app/settings/clients', element: <ClientsList /> }], {
-    initialEntries: ['/app/settings/clients'],
+  return renderWithProviders([{ path: '/app/account/clients', element: <ClientsList /> }], {
+    initialEntries: ['/app/account/clients'],
   })
 }
 

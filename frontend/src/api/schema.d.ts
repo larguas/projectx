@@ -788,7 +788,9 @@ export interface paths {
          * @description Profil coach de l'utilisateur connecté (``GET /api/v1/coaches/me/``).
          *
          *     Permet au frontend de repérer « soi » sans persister d'identifiant en
-         *     local ; 404 si l'utilisateur n'a pas encore activé son profil coach.
+         *     local. 403 ``subscription_required`` si l'utilisateur n'a pas un
+         *     abonnement coach actif ; 404 si l'utilisateur n'a pas encore activé son
+         *     profil coach.
          */
         get: operations["coaches_me_retrieve"];
         put?: never;

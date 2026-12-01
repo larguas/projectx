@@ -84,7 +84,7 @@ test.describe('abonnements (F19) — panneau, tarifs et checkout', () => {
     page,
   }) => {
     await seedSession(page)
-    await page.goto('/app/settings/billing')
+    await page.goto('/app/account/billing')
     // L’état vide est HONNÊTE : aucun plan actif n’est inventé.
     await expect(await page.getByText('Aucune offre active')).toBeVisible()
     // La navigation de paramètres propose « Abonnement ».
@@ -115,7 +115,7 @@ test.describe('abonnements (F19) — panneau, tarifs et checkout', () => {
 // --- Captures des pages d’abonnement ─────────────────────────────────────────
 const BILLING_PAGES = [
   { name: 'pricing', path: '/pricing', authenticated: false },
-  { name: 'settings-billing', path: '/app/settings/billing', authenticated: true },
+  { name: 'account-billing', path: '/app/account/billing', authenticated: true },
 ] as const
 
 for (const viewport of VIEWPORTS) {
@@ -183,7 +183,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     expect(await axeViolations(page, colorScheme === 'dark')).toEqual([])
 
     await seedSession(page)
-    await page.goto('/app/settings/billing')
+    await page.goto('/app/account/billing')
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
     expect(await axeViolations(page, colorScheme === 'dark')).toEqual([])
 

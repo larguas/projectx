@@ -83,10 +83,10 @@ function mockLists(athletes: object[], grants: object[]) {
 function renderPanel() {
   return renderWithProviders(
     [
-      { path: '/app/athletes/my-athletes', element: <MyAthletesPanel /> },
+      { path: '/app/coach/my-athletes', element: <MyAthletesPanel /> },
       { path: '/app', element: <div data-testid="dashboard-marker">Tableau de bord</div> },
     ],
-    { initialEntries: ['/app/athletes/my-athletes'] },
+    { initialEntries: ['/app/coach/my-athletes'] },
   )
 }
 

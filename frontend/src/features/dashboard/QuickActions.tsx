@@ -56,7 +56,7 @@ export function QuickActions({ onCreateSession }: QuickActionsProps) {
           <Plus aria-hidden="true" />
           {t('appDashboard.quickActions.newSession')}
         </Button>
-        <ActionLink to="/app/settings/clients" icon={MonitorSmartphone}>
+        <ActionLink to="/app/account/clients" icon={MonitorSmartphone}>
           {t('appDashboard.quickActions.connectPcModule')}
         </ActionLink>
         <ActionLink to="/app/setups" icon={Crosshair}>

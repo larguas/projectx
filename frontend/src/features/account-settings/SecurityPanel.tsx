@@ -34,7 +34,7 @@ function buildPasswordSchema(t: TFunction) {
       confirmPassword: z.string(),
     })
     .refine((values) => values.newPassword === values.confirmPassword, {
-      message: t('settings.security.passwordMismatch'),
+      message: t('account.security.passwordMismatch'),
       path: ['confirmPassword'],
     })
 }
@@ -69,7 +69,7 @@ export function SecurityPanel() {
     setFormError(null)
     try {
       await changePassword(values.currentPassword, values.newPassword)
-      toast(t('settings.security.changedToast'))
+      toast(t('account.security.changedToast'))
       form.reset()
     } catch (error) {
       if (
@@ -108,8 +108,8 @@ export function SecurityPanel() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t('settings.security.title')}</CardTitle>
-        <CardDescription>{t('settings.security.description')}</CardDescription>
+        <CardTitle>{t('account.security.title')}</CardTitle>
+        <CardDescription>{t('account.security.description')}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
         {/* Statut de vérification de l'adresse e-mail. */}
@@ -137,8 +137,8 @@ export function SecurityPanel() {
               >
                 {t(
                   isEmailVerified
-                    ? 'settings.security.emailVerified'
-                    : 'settings.security.emailUnverified',
+                    ? 'account.security.emailVerified'
+                    : 'account.security.emailUnverified',
                 )}
               </p>
               {user ? (
@@ -182,9 +182,9 @@ export function SecurityPanel() {
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="space-y-4">
             <div>
-              <p className="text-sm font-medium">{t('settings.security.passwordTitle')}</p>
+              <p className="text-sm font-medium">{t('account.security.passwordTitle')}</p>
               <p className="text-sm text-muted-foreground">
-                {t('settings.security.passwordDescription')}
+                {t('account.security.passwordDescription')}
               </p>
             </div>
 
@@ -202,7 +202,7 @@ export function SecurityPanel() {
               name="currentPassword"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>{t('settings.security.currentPasswordLabel')}</FormLabel>
+                  <FormLabel>{t('account.security.currentPasswordLabel')}</FormLabel>
                   <FormControl>
                     <Input type="password" autoComplete="current-password" {...field} />
                   </FormControl>
@@ -216,7 +216,7 @@ export function SecurityPanel() {
                 name="newPassword"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>{t('settings.security.newPasswordLabel')}</FormLabel>
+                    <FormLabel>{t('account.security.newPasswordLabel')}</FormLabel>
                     <FormControl>
                       <Input type="password" autoComplete="new-password" {...field} />
                     </FormControl>
@@ -229,7 +229,7 @@ export function SecurityPanel() {
                 name="confirmPassword"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>{t('settings.security.confirmPasswordLabel')}</FormLabel>
+                    <FormLabel>{t('account.security.confirmPasswordLabel')}</FormLabel>
                     <FormControl>
                       <Input type="password" autoComplete="new-password" {...field} />
                     </FormControl>
@@ -240,7 +240,7 @@ export function SecurityPanel() {
             </div>
 
             <Button type="submit" disabled={submitting}>
-              {submitting ? t('settings.security.changing') : t('settings.security.change')}
+              {submitting ? t('account.security.changing') : t('account.security.change')}
             </Button>
           </form>
         </Form>

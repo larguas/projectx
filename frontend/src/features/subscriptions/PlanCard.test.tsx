@@ -47,7 +47,7 @@ describe('PlanCard (F19)', () => {
     )
 
     const cta = screen.getByRole('link', { name: /Offre actuelle/i })
-    expect(cta.getAttribute('href')).toBe('/app/settings/billing')
+    expect(cta.getAttribute('href')).toBe('/app/account/billing')
   })
 
   it('propose « Reprendre dès maintenant » quand l’abonnement est en cours d’annulation', () => {
@@ -62,7 +62,7 @@ describe('PlanCard (F19)', () => {
     )
 
     const cta = screen.getByRole('link', { name: /Reprendre dès maintenant/i })
-    expect(cta.getAttribute('href')).toBe('/app/settings/billing')
+    expect(cta.getAttribute('href')).toBe('/app/account/billing')
   })
 
   it('affiche le repli statique (vitrine) sans checkout : CTA simple de la vitrine', () => {

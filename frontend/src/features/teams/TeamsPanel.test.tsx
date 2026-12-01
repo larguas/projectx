@@ -109,8 +109,8 @@ function mockMembers() {
 }
 
 function renderPanel() {
-  return renderWithProviders([{ path: '/app/athletes/teams', element: <TeamsPanel /> }], {
-    initialEntries: ['/app/athletes/teams'],
+  return renderWithProviders([{ path: '/app/account/teams', element: <TeamsPanel /> }], {
+    initialEntries: ['/app/account/teams'],
   })
 }
 

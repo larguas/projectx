@@ -1,7 +1,10 @@
 import {
   ArrowLeftRight,
+  GraduationCap,
+  Inbox,
   LayoutDashboard,
   MonitorSmartphone,
+  UserRound,
   UsersRound,
   type LucideIcon,
 } from 'lucide-react'
@@ -31,6 +34,24 @@ const ITEMS: readonly CoachNavItem[] = [
     labelKey: 'coachSpace.nav.dashboard',
     to: '/app/coach',
     icon: LayoutDashboard,
+  },
+  {
+    id: 'profile',
+    labelKey: 'coachSpace.nav.profile',
+    to: '/app/coach/profile',
+    icon: GraduationCap,
+  },
+  {
+    id: 'myAthletes',
+    labelKey: 'coachSpace.nav.myAthletes',
+    to: '/app/coach/my-athletes',
+    icon: UserRound,
+  },
+  {
+    id: 'invitations',
+    labelKey: 'coachSpace.nav.invitations',
+    to: '/app/coach/invitations',
+    icon: Inbox,
   },
   {
     id: 'compare',

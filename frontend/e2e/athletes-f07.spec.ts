@@ -103,7 +103,7 @@ async function dismissConsentModal(page: Page): Promise<void> {
 test.describe('cycle de vie d’un partage sportif → coach (vrai backend)', () => {
   test('sportif : révocation immédiate d’un partage actif', async ({ page }) => {
     await seedSession(page, DEMO_ATHLETE)
-    await page.goto('/app/athletes/sharing')
+    await page.goto('/app/account/sharing')
 
     // Le partage démo (coach « Cabinet Démo EMG ») est actif ; seul ce rangée porte le bouton.
     const activeRow = page.getByRole('row').filter({ hasText: 'Actif' }).first()
@@ -140,7 +140,7 @@ test.describe('cycle de vie d’un partage sportif → coach (vrai backend)', ()
     page,
   }) => {
     await seedSession(page, DEMO_ATHLETE)
-    await page.goto('/app/athletes/sharing')
+    await page.goto('/app/account/sharing')
 
     await page.getByRole('button', { name: 'Nouveau partage' }).click()
     const dialog = page.getByRole('dialog')
@@ -166,7 +166,7 @@ test.describe('cycle de vie d’un partage sportif → coach (vrai backend)', ()
 
   test('coach : acceptation de l’invitation reçue', async ({ page }) => {
     await seedSession(page, DEMO_COACH)
-    await page.goto('/app/athletes/invitations')
+    await page.goto('/app/coach/invitations')
     // Le modal « nouveau document à accepter » (F20) apparaît pour tout compte
     // encore non consentant (le coach démo n'en a jamais enregistré) : on le
     // ferme sans enregistrer — le parcours F07 ne couvre pas les consentements.
@@ -192,7 +192,7 @@ test.describe('cycle de vie d’un partage sportif → coach (vrai backend)', ()
     page,
   }) => {
     await seedSession(page, DEMO_COACH)
-    await page.goto('/app/athletes/my-athletes')
+    await page.goto('/app/coach/my-athletes')
     await dismissConsentModal(page)
 
     // Le sportif partagé apparaît avec son niveau d’accès (lecture seule).
@@ -224,19 +224,16 @@ interface CaptureRoute {
 // après le cycle ci-dessus, l'équipe démo a deux membres.
 const ATHLETE_PAGES: readonly CaptureRoute[] = [
   { name: 'app-dashboard', path: '/app' },
-  { name: 'athletes-profile', path: '/app/athletes' },
-  { name: 'athletes-coach', path: '/app/athletes/coach' },
-  { name: 'athletes-sharing', path: '/app/athletes/sharing' },
-  { name: 'athletes-invitations', path: '/app/athletes/invitations' },
-  { name: 'athletes-my-athletes', path: '/app/athletes/my-athletes' },
-  { name: 'athletes-teams', path: '/app/athletes/teams' },
+  { name: 'account-profile', path: '/app/account/sport' },
+  { name: 'account-sharing', path: '/app/account/sharing' },
+  { name: 'account-teams', path: '/app/account/teams' },
 ]
 
 // Côté coach : profil coach en mode édition, sportif partagé visible.
 const COACH_PAGES: readonly CaptureRoute[] = [
   { name: 'coach-app-dashboard', path: '/app' },
-  { name: 'coach-athletes-coach', path: '/app/athletes/coach' },
-  { name: 'coach-athletes-my-athletes', path: '/app/athletes/my-athletes' },
+  { name: 'coach-profile', path: '/app/coach/profile' },
+  { name: 'coach-my-athletes', path: '/app/coach/my-athletes' },
 ]
 
 async function captureRoute(

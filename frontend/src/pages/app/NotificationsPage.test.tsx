@@ -71,7 +71,7 @@ describe('NotificationsPage (F18)', () => {
     const sessionLink = screen.getByRole('link', { name: /Analyse terminée/ })
     expect(sessionLink).toHaveAttribute('href', `/app/sessions/${SESSION_ID}`)
     const grantLink = screen.getByRole('link', { name: /Invitation de partage/ })
-    expect(grantLink).toHaveAttribute('href', '/app/athletes/sharing')
+    expect(grantLink).toHaveAttribute('href', '/app/account/sharing')
   })
 
   it('affiche les compteurs et le bouton « Tout marquer comme lu » quand des non lus existent', async () => {

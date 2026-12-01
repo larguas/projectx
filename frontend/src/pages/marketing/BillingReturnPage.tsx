@@ -48,7 +48,7 @@ function BillingReturnPage({ variant }: SharedProps) {
   const sessionId = useSessionId()
 
   const isSuccess = variant === 'success'
-  const ctaHref = isSuccess ? (authenticated ? '/app/settings/billing' : '/') : '/pricing'
+  const ctaHref = isSuccess ? (authenticated ? '/app/account/billing' : '/') : '/pricing'
 
   return (
     <>

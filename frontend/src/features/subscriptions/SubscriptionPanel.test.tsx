@@ -15,8 +15,8 @@ const { makeSubscriptionMe, makeSubscription } = await import('./fixtures')
 const O = TEST_API_ORIGIN
 
 function renderPanel() {
-  return renderWithProviders([{ path: '/app/settings/billing', element: <SubscriptionPanel /> }], {
-    initialEntries: ['/app/settings/billing'],
+  return renderWithProviders([{ path: '/app/account/billing', element: <SubscriptionPanel /> }], {
+    initialEntries: ['/app/account/billing'],
   })
 }
 

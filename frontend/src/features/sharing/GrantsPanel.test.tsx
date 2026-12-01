@@ -100,8 +100,8 @@ function paginated(results: object[]) {
 
 function renderPanel() {
   state.user = USER
-  return renderWithProviders([{ path: '/app/athletes/sharing', element: <GrantsPanel /> }], {
-    initialEntries: ['/app/athletes/sharing'],
+  return renderWithProviders([{ path: '/app/account/sharing', element: <GrantsPanel /> }], {
+    initialEntries: ['/app/account/sharing'],
   })
 }
 

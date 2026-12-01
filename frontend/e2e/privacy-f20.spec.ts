@@ -139,9 +139,9 @@ test('parcours F20 : consentements → partage → historique → révocation (v
   await revokeDialog.getByRole('button', { name: 'Révoquer le partage' }).click()
   await expect(page.getByRole('row').filter({ hasText: 'Actif' })).toHaveCount(0)
 
-  // 3) Nouveau partage via la section Sportifs (autorisé une fois le partage
+  // 3) Nouveau partage via la section Mes autorisations (autorisé une fois le partage
   // précédent révoqué) : il atteint « En attente ».
-  await page.goto('/app/athletes/sharing')
+  await page.goto('/app/account/sharing')
   await page.getByRole('button', { name: 'Nouveau partage' }).click()
   const grantDialog = page.getByRole('dialog')
   const search = grantDialog.getByLabel('Rechercher un coach')
@@ -172,7 +172,7 @@ test('parcours F20 : consentements → partage → historique → révocation (v
     (token) => window.localStorage.setItem('emg.auth.refresh', token),
     coachRefresh,
   )
-  await page.goto('/app/athletes/invitations')
+  await page.goto('/app/coach/invitations')
   // Le modal « nouveau document à accepter » (F20) apparaît pour tout compte
   // encore non consentant (le coach démo n'en a jamais enregistré) : on le
   // ferme sans enregistrer — le parcours F20 ne couvre pas les consentements

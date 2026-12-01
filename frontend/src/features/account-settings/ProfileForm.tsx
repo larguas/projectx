@@ -77,7 +77,7 @@ export function ProfileForm() {
         locale: values.locale,
         timezone: values.timezone,
       })
-      toast(t('settings.profile.savedToast'))
+      toast(t('account.profile.savedToast'))
     } catch (error) {
       if (
         error instanceof ApiError &&
@@ -100,8 +100,8 @@ export function ProfileForm() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t('settings.profile.title')}</CardTitle>
-        <CardDescription>{t('settings.profile.description')}</CardDescription>
+        <CardTitle>{t('account.profile.title')}</CardTitle>
+        <CardDescription>{t('account.profile.description')}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
         <ProfilePhotoUploader photoUrl={user?.photo ?? null} />
@@ -123,7 +123,7 @@ export function ProfileForm() {
                 name="firstName"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>{t('settings.profile.firstNameLabel')}</FormLabel>
+                    <FormLabel>{t('account.profile.firstNameLabel')}</FormLabel>
                     <FormControl>
                       <Input autoComplete="given-name" {...field} />
                     </FormControl>
@@ -136,7 +136,7 @@ export function ProfileForm() {
                 name="lastName"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>{t('settings.profile.lastNameLabel')}</FormLabel>
+                    <FormLabel>{t('account.profile.lastNameLabel')}</FormLabel>
                     <FormControl>
                       <Input autoComplete="family-name" {...field} />
                     </FormControl>
@@ -152,10 +152,10 @@ export function ProfileForm() {
                 name="locale"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>{t('settings.profile.localeLabel')}</FormLabel>
+                    <FormLabel>{t('account.profile.localeLabel')}</FormLabel>
                     <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
-                        <SelectTrigger aria-label={t('settings.profile.localeLabel')}>
+                        <SelectTrigger aria-label={t('account.profile.localeLabel')}>
                           <SelectValue />
                         </SelectTrigger>
                       </FormControl>
@@ -163,8 +163,8 @@ export function ProfileForm() {
                         {PROFILE_LOCALES.map((locale) => (
                           <SelectItem key={locale} value={locale}>
                             {locale === 'fr'
-                              ? t('settings.preferences.languageFr')
-                              : t('settings.preferences.languageEn')}
+                              ? t('account.preferences.languageFr')
+                              : t('account.preferences.languageEn')}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -178,10 +178,10 @@ export function ProfileForm() {
                 name="timezone"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>{t('settings.profile.timezoneLabel')}</FormLabel>
+                    <FormLabel>{t('account.profile.timezoneLabel')}</FormLabel>
                     <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
-                        <SelectTrigger aria-label={t('settings.profile.timezoneLabel')}>
+                        <SelectTrigger aria-label={t('account.profile.timezoneLabel')}>
                           <SelectValue />
                         </SelectTrigger>
                       </FormControl>
@@ -200,7 +200,7 @@ export function ProfileForm() {
             </div>
 
             <Button type="submit" disabled={submitting}>
-              {submitting ? t('settings.profile.saving') : t('settings.profile.save')}
+              {submitting ? t('account.profile.saving') : t('account.profile.save')}
             </Button>
           </form>
         </Form>

@@ -31,7 +31,7 @@ export function DegradedBanner() {
     return null
   }
 
-  const linkTo = authenticated ? '/app/settings/billing' : '/pricing'
+  const linkTo = authenticated ? '/app/account/billing' : '/pricing'
 
   return (
     <div

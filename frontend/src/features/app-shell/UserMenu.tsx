@@ -1,4 +1,4 @@
-import { LogOut, Settings } from 'lucide-react'
+import { LogOut, UserRound } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
@@ -89,6 +89,11 @@ export function UserMenu() {
           ) : null}
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={() => navigate('/app/account')}>
+          <UserRound className="size-4" aria-hidden />
+          {t('appShell.topbar.userSpace')}
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
         <DropdownMenuSub>
           <DropdownMenuSubTrigger>{t('appShell.topbar.appearance')}</DropdownMenuSubTrigger>
           <DropdownMenuSubContent>
@@ -118,11 +123,6 @@ export function UserMenu() {
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={() => navigate('/app/settings')}>
-          <Settings className="size-4" aria-hidden />
-          {t('appShell.nav.settings')}
-        </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem disabled={signingOut} onClick={() => void onSignOut()}>
           <LogOut className="size-4" aria-hidden />

@@ -16,7 +16,7 @@ export function notificationHref(notification: Notification): string | null {
   if (notification.object_type === 'grant') {
     // La liste des partages dépend du rôle de l'utilisateur courant : pas de
     // détail de grant dans l'UI, on mène vers la page des partages.
-    return '/app/athletes/sharing'
+    return '/app/account/sharing'
   }
   return null
 }

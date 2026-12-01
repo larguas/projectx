@@ -45,8 +45,8 @@ const USER: SessionUser = {
 function renderPanel(overrides: { verified?: boolean } = {}) {
   state.user = USER
   state.isEmailVerified = overrides.verified ?? false
-  return renderWithProviders([{ path: '/app/settings/security', element: <SecurityPanel /> }], {
-    initialEntries: ['/app/settings/security'],
+  return renderWithProviders([{ path: '/app/account/security', element: <SecurityPanel /> }], {
+    initialEntries: ['/app/account/security'],
   })
 }
 

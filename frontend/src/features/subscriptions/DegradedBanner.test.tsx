@@ -47,7 +47,7 @@ describe('DegradedBanner (F19)', () => {
 
     expect(await screen.findByText('Abonnement en difficulté')).toBeTruthy()
     const link = screen.getByRole('link', { name: /gérer mon abonnement/i })
-    expect(link.getAttribute('href')).toBe('/app/settings/billing')
+    expect(link.getAttribute('href')).toBe('/app/account/billing')
   })
 
   it('ne s’affiche pas pour un abonnement actif', async () => {

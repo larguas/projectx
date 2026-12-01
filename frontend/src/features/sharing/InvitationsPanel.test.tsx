@@ -81,12 +81,9 @@ function paginated(results: object[]) {
 
 function renderPanel() {
   state.user = USER
-  return renderWithProviders(
-    [{ path: '/app/athletes/invitations', element: <InvitationsPanel /> }],
-    {
-      initialEntries: ['/app/athletes/invitations'],
-    },
-  )
+  return renderWithProviders([{ path: '/app/coach/invitations', element: <InvitationsPanel /> }], {
+    initialEntries: ['/app/coach/invitations'],
+  })
 }
 
 describe('Invitations reçues (F07)', () => {

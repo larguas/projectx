@@ -19,17 +19,17 @@ export function PreferencesPanel() {
 
   const themeOptions = useMemo<ReadonlyArray<SegmentedOption<ThemePreference>>>(
     () => [
-      { value: 'system', label: t('settings.preferences.themeSystem') },
-      { value: 'light', label: t('settings.preferences.themeLight') },
-      { value: 'dark', label: t('settings.preferences.themeDark') },
+      { value: 'system', label: t('account.preferences.themeSystem') },
+      { value: 'light', label: t('account.preferences.themeLight') },
+      { value: 'dark', label: t('account.preferences.themeDark') },
     ],
     [t],
   )
 
   const languageOptions = useMemo<ReadonlyArray<SegmentedOption<AppLanguage>>>(
     () => [
-      { value: 'fr', label: t('settings.preferences.languageFr') },
-      { value: 'en', label: t('settings.preferences.languageEn') },
+      { value: 'fr', label: t('account.preferences.languageFr') },
+      { value: 'en', label: t('account.preferences.languageEn') },
     ],
     [t],
   )
@@ -37,15 +37,15 @@ export function PreferencesPanel() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t('settings.preferences.title')}</CardTitle>
-        <CardDescription>{t('settings.preferences.description')}</CardDescription>
+        <CardTitle>{t('account.preferences.title')}</CardTitle>
+        <CardDescription>{t('account.preferences.description')}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-sm font-medium">{t('settings.preferences.themeTitle')}</p>
+            <p className="text-sm font-medium">{t('account.preferences.themeTitle')}</p>
             <p className="text-sm text-muted-foreground">
-              {t('settings.preferences.themeDescription')}
+              {t('account.preferences.themeDescription')}
             </p>
           </div>
           <SegmentedControl
@@ -60,9 +60,9 @@ export function PreferencesPanel() {
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-sm font-medium">{t('settings.preferences.languageTitle')}</p>
+            <p className="text-sm font-medium">{t('account.preferences.languageTitle')}</p>
             <p className="text-sm text-muted-foreground">
-              {t('settings.preferences.languageDescription')}
+              {t('account.preferences.languageDescription')}
             </p>
           </div>
           <SegmentedControl

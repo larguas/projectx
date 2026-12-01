@@ -43,22 +43,27 @@ export function getCoach(id: string): Promise<CoachProfile> {
 
 /**
  * Le propre profil coach (`GET /coaches/me/`) : permet de repérer « soi »
- * côté serveur, sans persister d'identifiant en local. Erreur stable
- * `not_found` (404) si le profil n'est pas encore activé.
+ * côté serveur, sans persister d'identifiant en local. Erreurs stables :
+ * `not_found` (404) si le profil n'est pas encore activé,
+ * `subscription_required` (403) si l'abonnement Coach n'est pas actif.
  */
 export function getMyCoachProfile(): Promise<CoachProfile> {
   return call(() => api.GET('/api/v1/coaches/me/'))
 }
 
 /**
- * Crée le propre profil coach (annuaire) ; le corps est optionnel.
- * Erreur stable : `conflict` (409) si un profil existe déjà.
+ * Crée le propre profil coach ; le corps est optionnel.
+ * Erreurs stables : `conflict` (409) si un profil existe déjà,
+ * `subscription_required` (403) sans abonnement Coach actif.
  */
 export function createCoachProfile(input: CoachProfileRequest = {}): Promise<CoachProfile> {
   return call(() => api.POST('/api/v1/coaches/', { body: input }))
 }
 
-/** Met à jour le propre profil coach (propriétaire uniquement, `forbidden` sinon). */
+/**
+ * Met à jour le propre profil coach (propriétaire uniquement, `forbidden` sinon).
+ * Erreurs stables : `subscription_required` (403) sans abonnement Coach actif.
+ */
 export function updateCoachProfile(
   id: string,
   input: PatchedCoachProfileRequest,

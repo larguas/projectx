@@ -552,7 +552,6 @@ export const en: { translation: Translation } = {
         label: 'Main navigation',
         dashboard: 'Dashboard',
         sessions: 'Sessions',
-        athletes: 'Athletes',
         devices: 'Devices',
         exercises: 'Exercises',
         workouts: 'Workouts',
@@ -561,7 +560,6 @@ export const en: { translation: Translation } = {
         coach: 'Coach',
         reports: 'Reports',
         imports: 'Imports',
-        settings: 'Settings',
         privacy: 'Privacy',
       },
       sidebar: {
@@ -582,6 +580,7 @@ export const en: { translation: Translation } = {
           empty: 'No authorized athlete',
         },
         notifications: 'Notifications',
+        userSpace: 'User space',
         themeSystem: 'System',
         themeLight: 'Light',
         themeDark: 'Dark',
@@ -719,13 +718,17 @@ export const en: { translation: Translation } = {
         emptyMessage: 'A setup declared on both sides is required to compare left and right.',
       },
     },
-    // Account settings and PC module activation (F06).
-    settings: {
-      title: 'Settings',
-      description: 'Profile, security and connected apps.',
-      navLabel: 'Settings sections',
+    // User space (F06+F07): identity, sportif, sharing, teams, security,
+    // preferences, connected apps, subscription.
+    account: {
+      title: 'User space',
+      description: 'Identity, sportif, sharing, teams, security, preferences and subscription.',
+      navLabel: 'User space sections',
       nav: {
         profile: 'Profile',
+        athleteProfile: 'Athlete profile',
+        sharing: 'My authorizations',
+        teams: 'Teams',
         security: 'Security',
         preferences: 'Preferences',
         clients: 'Connected apps',
@@ -1322,20 +1325,6 @@ export const en: { translation: Translation } = {
         dates: ['Nov 12, 2026', 'Nov 11, 2026', 'Nov 8, 2026', 'Nov 5, 2026', 'Nov 3, 2026'],
       },
     },
-    // Athletes, coaches, teams and data sharing (F07).
-    athletes: {
-      title: 'Athletes',
-      description: 'Athlete and coach profiles, data sharing, invitations and teams.',
-      navLabel: 'Athletes sections',
-      nav: {
-        athleteProfile: 'My athlete profile',
-        coachProfile: 'Coach profile',
-        grants: 'My authorizations',
-        invitations: 'Received invitations',
-        myAthletes: 'My athletes',
-        teams: 'Teams',
-      },
-    },
     athleteProfile: {
       title: 'My athlete profile',
       description: 'Your physical and sport information, used for the analyses.',
@@ -1392,6 +1381,7 @@ export const en: { translation: Translation } = {
         conflict: 'A coach profile already exists for your account.',
         forbidden: 'Only the owner can update this profile.',
         notFound: 'This coach profile no longer exists.',
+        subscriptionRequired: 'An active Coach subscription is required to use your coach profile.',
       },
     },
     profilePhoto: {
@@ -1599,9 +1589,19 @@ export const en: { translation: Translation } = {
       navLabel: 'Coach space navigation',
       nav: {
         dashboard: 'Dashboard',
+        profile: 'Coach profile',
+        myAthletes: 'My athletes',
+        invitations: 'Received invitations',
         compare: 'Comparison',
         teams: 'Teams',
         module: 'PC module',
+      },
+      upgrade: {
+        badge: 'Coach plan',
+        title: 'Coach plan required',
+        message:
+          'The coach space and your coach profile are reserved for Coach subscribers. Switch to the Coach plan to activate your profile, receive athletes’ invitations and access your athletes’ data.',
+        cta: 'See the plans',
       },
       guard: {
         errorTitle: 'Unable to check your coach profile',
@@ -1642,7 +1642,7 @@ export const en: { translation: Translation } = {
         actionError: 'The action failed. Please try again.',
         emptyTitle: 'No athlete has authorized you yet',
         emptyDescription:
-          'An athlete can grant you access to their data from their “Sharing” page (Athletes section). You will receive an invitation here to accept, with the access level chosen by the athlete.',
+          'An athlete can grant you access to their data from their “My authorizations” page in their user space. You will receive an invitation here to accept, with the access level chosen by the athlete.',
       },
       detail: {
         banner: 'You are viewing {{name}}’s data — this belongs to another user.',

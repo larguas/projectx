@@ -7,11 +7,9 @@ import {
   FileText,
   LayoutDashboard,
   Plug2,
-  Settings,
   ShieldCheck,
   Stethoscope,
   Upload,
-  Users,
   type LucideIcon,
 } from 'lucide-react'
 
@@ -39,7 +37,6 @@ export interface NavItem {
 export const NAV_ITEMS: readonly NavItem[] = [
   { id: 'dashboard', labelKey: 'appShell.nav.dashboard', path: '/app', icon: LayoutDashboard },
   { id: 'sessions', labelKey: 'appShell.nav.sessions', path: '/app/sessions', icon: Activity },
-  { id: 'athletes', labelKey: 'appShell.nav.athletes', path: '/app/athletes', icon: Users },
   { id: 'devices', labelKey: 'appShell.nav.devices', path: '/app/devices', icon: Plug2 },
   { id: 'exercises', labelKey: 'appShell.nav.exercises', path: '/app/exercises', icon: Dumbbell },
   { id: 'workouts', labelKey: 'appShell.nav.workouts', path: '/app/workouts', icon: ClipboardList },
@@ -62,7 +59,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { id: 'reports', labelKey: 'appShell.nav.reports', path: '/app/reports', icon: FileText },
   // Import CSV sans capteur (F17).
   { id: 'imports', labelKey: 'appShell.nav.imports', path: '/app/imports', icon: Upload },
-  { id: 'settings', labelKey: 'appShell.nav.settings', path: '/app/settings', icon: Settings },
   // Confidentialité (F20) : synthèse des partages, historique, export, suppression, consentements.
   { id: 'privacy', labelKey: 'appShell.nav.privacy', path: '/app/privacy', icon: ShieldCheck },
 ]

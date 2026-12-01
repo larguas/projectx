@@ -557,7 +557,6 @@ export const fr = {
         label: 'Navigation principale',
         dashboard: 'Tableau de bord',
         sessions: 'Séances',
-        athletes: 'Sportifs',
         devices: 'Appareils',
         exercises: 'Exercices',
         workouts: 'Entraînements',
@@ -566,7 +565,6 @@ export const fr = {
         coach: 'Coach',
         reports: 'Rapports',
         imports: 'Imports',
-        settings: 'Paramètres',
         privacy: 'Confidentialité',
       },
       sidebar: {
@@ -587,6 +585,7 @@ export const fr = {
           empty: 'Aucun athlète autorisé',
         },
         notifications: 'Notifications',
+        userSpace: 'Espace utilisateur',
         themeSystem: 'Système',
         themeLight: 'Clair',
         themeDark: 'Sombre',
@@ -727,13 +726,17 @@ export const fr = {
           'Un placement déclaré sur les deux côtés est nécessaire pour comparer gauche et droite.',
       },
     },
-    // Paramètres du compte et activation du module PC (F06).
-    settings: {
-      title: 'Paramètres',
-      description: 'Profil, sécurité et applications connectées.',
-      navLabel: 'Sections des paramètres',
+    // Espace utilisateur (F06+F07) : identité, sportif, partages, équipes,
+    // sécurité, préférences, applications connectées, abonnement.
+    account: {
+      title: 'Espace utilisateur',
+      description: 'Identité, sportif, partages, équipes, sécurité, préférences et abonnement.',
+      navLabel: 'Sections de l’espace utilisateur',
       nav: {
         profile: 'Profil',
+        athleteProfile: 'Profil sportif',
+        sharing: 'Mes autorisations',
+        teams: 'Équipes',
         security: 'Sécurité',
         preferences: 'Préférences',
         clients: 'Applications connectées',
@@ -1341,20 +1344,6 @@ export const fr = {
         dates: ['12 nov. 2026', '11 nov. 2026', '8 nov. 2026', '5 nov. 2026', '3 nov. 2026'],
       },
     },
-    // Sportifs, coachs, équipes et partage de données (F07).
-    athletes: {
-      title: 'Sportifs',
-      description: 'Profil sportif et coach, partages de données, invitations et équipes.',
-      navLabel: 'Sections Sportifs',
-      nav: {
-        athleteProfile: 'Mon profil sportif',
-        coachProfile: 'Profil coach',
-        grants: 'Mes autorisations',
-        invitations: 'Invitations reçues',
-        myAthletes: 'Mes sportifs',
-        teams: 'Équipes',
-      },
-    },
     athleteProfile: {
       title: 'Mon profil sportif',
       description: 'Vos informations physiques et sportives, utilisées pour les analyses.',
@@ -1412,6 +1401,8 @@ export const fr = {
         conflict: 'Un profil coach existe déjà pour votre compte.',
         forbidden: 'Seul le propriétaire peut modifier ce profil.',
         notFound: 'Ce profil coach n’existe plus.',
+        subscriptionRequired:
+          'Un abonnement Coach actif est requis pour utiliser votre profil coach.',
       },
     },
     profilePhoto: {
@@ -1624,9 +1615,19 @@ export const fr = {
       navLabel: 'Navigation espace coach',
       nav: {
         dashboard: 'Tableau de bord',
+        profile: 'Profil coach',
+        myAthletes: 'Mes sportifs',
+        invitations: 'Invitations reçues',
         compare: 'Comparaison',
         teams: 'Équipes',
         module: 'Module PC',
+      },
+      upgrade: {
+        badge: 'Offre Coach',
+        title: 'Offre Coach requise',
+        message:
+          'L’espace coach et votre profil coach sont réservés aux abonnés Coach. Passez à l’offre Coach pour activer votre fiche, recevoir les invitations des sportifs et accéder aux données de vos sportifs.',
+        cta: 'Voir les offres',
       },
       guard: {
         errorTitle: 'Impossible de vérifier votre profil coach',
@@ -1667,7 +1668,7 @@ export const fr = {
         actionError: 'L’action a échoué. Réessayez.',
         emptyTitle: 'Aucun sportif ne vous a encore autorisé',
         emptyDescription:
-          'Un sportif peut vous donner accès à ses données depuis sa page « Partages » (section Sportifs). Vous recevrez ici une invitation à accepter, avec le niveau d’accès choisi par le sportif.',
+          'Un sportif peut vous donner accès à ses données depuis sa page « Mes autorisations » de son Espace utilisateur. Vous recevrez ici une invitation à accepter, avec le niveau d’accès choisi par le sportif.',
       },
       detail: {
         banner: 'Vous consultez les données de {{name}} — ce sont celles d’un autre utilisateur.',

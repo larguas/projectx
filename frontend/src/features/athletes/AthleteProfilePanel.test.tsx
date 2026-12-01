@@ -53,10 +53,9 @@ function listResponse(athletes: object[]) {
 }
 
 function renderPanel() {
-  return renderWithProviders(
-    [{ path: '/app/athletes/profile', element: <AthleteProfilePanel /> }],
-    { initialEntries: ['/app/athletes/profile'] },
-  )
+  return renderWithProviders([{ path: '/app/account/sport', element: <AthleteProfilePanel /> }], {
+    initialEntries: ['/app/account/sport'],
+  })
 }
 
 describe('profil sportif (F07)', () => {

@@ -25,8 +25,8 @@ import { listClients, revokeClient, type DeviceAuthorization } from './accountAp
 /** Libellé du type de client (les valeurs viennent du schéma généré). */
 function typeLabel(t: (key: string) => string, clientType: DeviceAuthorization['client_type']) {
   return clientType === 'pc_agent'
-    ? t('settings.clients.typePcAgent')
-    : t('settings.clients.typeMobile')
+    ? t('account.clients.typePcAgent')
+    : t('account.clients.typeMobile')
 }
 
 /** Badge du type de client (module PC ou mobile), avec icône. */
@@ -48,7 +48,7 @@ function TypeBadge({ clientType }: { clientType: DeviceAuthorization['client_typ
 function StatusBadge({ status }: { status: DeviceAuthorization['status'] }) {
   const { t } = useTranslation()
   if (status !== 'pending') return null
-  return <Badge variant="warning">{t('settings.clients.statusPending')}</Badge>
+  return <Badge variant="warning">{t('account.clients.statusPending')}</Badge>
 }
 
 /**
@@ -85,7 +85,7 @@ export function ClientsList() {
     setRevokeError(null)
     try {
       await revokeClient(target.id)
-      toast(t('settings.clients.revokedToast'))
+      toast(t('account.clients.revokedToast'))
       setTarget(null)
       void queryClient.invalidateQueries({ queryKey: queryKeys.clients.all })
     } catch (error) {
@@ -100,7 +100,7 @@ export function ClientsList() {
   }
 
   const formatActivity = (value: string | null) => {
-    if (!value) return t('settings.clients.neverActive')
+    if (!value) return t('account.clients.neverActive')
     try {
       return new Intl.DateTimeFormat(i18n.resolvedLanguage ?? 'fr', {
         dateStyle: 'medium',
@@ -116,8 +116,8 @@ export function ClientsList() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t('settings.clients.title')}</CardTitle>
-        <CardDescription>{t('settings.clients.description')}</CardDescription>
+        <CardTitle>{t('account.clients.title')}</CardTitle>
+        <CardDescription>{t('account.clients.description')}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         {isError ? (
@@ -144,9 +144,9 @@ export function ClientsList() {
         ) : clients.length === 0 ? (
           <div className="flex flex-col items-center gap-2 py-10 text-center">
             <MonitorSmartphone className="size-8 text-muted-foreground/60" aria-hidden />
-            <p className="text-sm font-medium">{t('settings.clients.emptyTitle')}</p>
+            <p className="text-sm font-medium">{t('account.clients.emptyTitle')}</p>
             <p className="max-w-sm text-sm text-muted-foreground">
-              {t('settings.clients.emptyMessage')}
+              {t('account.clients.emptyMessage')}
             </p>
           </div>
         ) : (
@@ -157,19 +157,19 @@ export function ClientsList() {
                   <thead>
                     <tr className="border-b border-border text-left text-muted-foreground">
                       <th scope="col" className="py-2 pr-4 font-medium">
-                        {t('settings.clients.appColumn')}
+                        {t('account.clients.appColumn')}
                       </th>
                       <th scope="col" className="py-2 pr-4 font-medium">
-                        {t('settings.clients.typeColumn')}
+                        {t('account.clients.typeColumn')}
                       </th>
                       <th scope="col" className="py-2 pr-4 font-medium">
-                        {t('settings.clients.versionColumn')}
+                        {t('account.clients.versionColumn')}
                       </th>
                       <th scope="col" className="py-2 pr-4 font-medium">
-                        {t('settings.clients.lastActivityColumn')}
+                        {t('account.clients.lastActivityColumn')}
                       </th>
                       <th scope="col" className="py-2 text-right font-medium">
-                        <span className="sr-only">{t('settings.clients.revoke')}</span>
+                        <span className="sr-only">{t('account.clients.revoke')}</span>
                       </th>
                     </tr>
                   </thead>
@@ -198,7 +198,7 @@ export function ClientsList() {
                             className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                             onClick={() => openConfirmation(client)}
                           >
-                            {t('settings.clients.revoke')}
+                            {t('account.clients.revoke')}
                           </Button>
                         </td>
                       </tr>
@@ -224,20 +224,20 @@ export function ClientsList() {
                         className="shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
                         onClick={() => openConfirmation(client)}
                       >
-                        {t('settings.clients.revoke')}
+                        {t('account.clients.revoke')}
                       </Button>
                     </div>
                     <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
                       {client.client_version ? (
                         <>
                           <dt className="text-muted-foreground">
-                            {t('settings.clients.versionColumn')}
+                            {t('account.clients.versionColumn')}
                           </dt>
                           <dd>{client.client_version}</dd>
                         </>
                       ) : null}
                       <dt className="text-muted-foreground">
-                        {t('settings.clients.lastActivityColumn')}
+                        {t('account.clients.lastActivityColumn')}
                       </dt>
                       <dd>{formatActivity(client.last_polled_at)}</dd>
                     </dl>
@@ -256,7 +256,7 @@ export function ClientsList() {
                 {t('dataTable.previous')}
               </Button>
               <span className="text-sm text-muted-foreground" aria-live="polite">
-                {t('settings.clients.pageInfo', { page })}
+                {t('account.clients.pageInfo', { page })}
               </span>
               <Button
                 variant="ghost"
@@ -275,9 +275,9 @@ export function ClientsList() {
       <Dialog open={target !== null} onOpenChange={(open) => !open && setTarget(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{t('settings.clients.revokeTitle')}</DialogTitle>
+            <DialogTitle>{t('account.clients.revokeTitle')}</DialogTitle>
             <DialogDescription>
-              {target ? t('settings.clients.revokeDescription', { name: target.client_name }) : ''}
+              {target ? t('account.clients.revokeDescription', { name: target.client_name }) : ''}
             </DialogDescription>
           </DialogHeader>
           {revokeError ? (
@@ -287,14 +287,14 @@ export function ClientsList() {
           ) : null}
           <DialogFooter>
             <Button variant="ghost" onClick={() => setTarget(null)} disabled={revoking}>
-              {t('settings.clients.cancel')}
+              {t('account.clients.cancel')}
             </Button>
             <Button
               variant="destructive"
               onClick={() => void onConfirmRevoke()}
               disabled={revoking}
             >
-              {revoking ? t('settings.clients.revoking') : t('settings.clients.confirmRevoke')}
+              {revoking ? t('account.clients.revoking') : t('account.clients.confirmRevoke')}
             </Button>
           </DialogFooter>
         </DialogContent>

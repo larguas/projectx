@@ -43,8 +43,8 @@ const USER: SessionUser = {
 
 function renderForm(overrides: Partial<SessionUser> = {}) {
   state.user = { ...USER, ...overrides }
-  return renderWithProviders([{ path: '/app/settings', element: <ProfileForm /> }], {
-    initialEntries: ['/app/settings'],
+  return renderWithProviders([{ path: '/app/account/profile', element: <ProfileForm /> }], {
+    initialEntries: ['/app/account/profile'],
   })
 }
 

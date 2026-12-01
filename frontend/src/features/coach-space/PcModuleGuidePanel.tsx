@@ -38,9 +38,7 @@ function ClientTypeBadge({ clientType }: { clientType: DeviceAuthorization['clie
       ) : (
         <Smartphone aria-hidden className="size-3.5" />
       )}
-      {t(
-        clientType === 'pc_agent' ? 'settings.clients.typePcAgent' : 'settings.clients.typeMobile',
-      )}
+      {t(clientType === 'pc_agent' ? 'account.clients.typePcAgent' : 'account.clients.typeMobile')}
     </Badge>
   )
 }
@@ -67,7 +65,7 @@ function ClientRow({ client }: { client: DeviceAuthorization }) {
       <div className="flex shrink-0 items-center gap-2">
         {/* Seul « en attente » est signalé (les autres statuts sont normaux). */}
         {client.status === 'pending' ? (
-          <Badge variant="warning">{t('settings.clients.statusPending')}</Badge>
+          <Badge variant="warning">{t('account.clients.statusPending')}</Badge>
         ) : null}
         <ClientTypeBadge clientType={client.client_type} />
       </div>

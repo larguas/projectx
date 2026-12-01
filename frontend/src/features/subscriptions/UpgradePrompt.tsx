@@ -13,7 +13,7 @@ interface UpgradePromptProps {
   message?: string
   /** Libellé de la CTA (défaut i18n). */
   ctaLabel?: string
-  /** Cible de la CTA ; défaut : /app/settings/billing (authentifié) ou /pricing. */
+  /** Cible de la CTA ; défaut : /app/account/billing (authentifié) ou /pricing. */
   ctaHref?: string
   /** Action au clic de la CTA (remplace le lien). */
   onCta?: () => void
@@ -28,7 +28,7 @@ export function UpgradePrompt({ title, message, ctaLabel, ctaHref, onCta }: Upgr
   const { t } = useTranslation()
   const { status } = useAuth()
   const authenticated = status === 'authenticated'
-  const href = ctaHref ?? (authenticated ? '/app/settings/billing' : '/pricing')
+  const href = ctaHref ?? (authenticated ? '/app/account/billing' : '/pricing')
 
   return (
     <div

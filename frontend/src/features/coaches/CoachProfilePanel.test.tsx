@@ -27,8 +27,8 @@ function meProfile404(): Response {
 }
 
 function renderPanel() {
-  return renderWithProviders([{ path: '/app/athletes/coach', element: <CoachProfilePanel /> }], {
-    initialEntries: ['/app/athletes/coach'],
+  return renderWithProviders([{ path: '/app/coach/profile', element: <CoachProfilePanel /> }], {
+    initialEntries: ['/app/coach/profile'],
   })
 }
 
@@ -107,6 +107,46 @@ describe('profil coach (F07)', () => {
     expect(await screen.findByText('Un profil coach existe déjà pour votre compte.')).toBeTruthy()
     // Pas de fuite du message brut.
     expect(screen.queryByText(/Conflict/)).toBeNull()
+  })
+
+  it("affiche la page d'offre requise quand l'abonnement Coach est absent (403)", async () => {
+    server.use(
+      http.get(`${O}/api/v1/coaches/me/`, () =>
+        HttpResponse.json(
+          { error: { code: 'subscription_required', message: 'No subscription' } },
+          { status: 403 },
+        ),
+      ),
+    )
+    renderPanel()
+
+    expect(await screen.findByText('Offre Coach requise')).toBeTruthy()
+    expect(screen.queryByText('Activez votre profil coach')).toBeNull()
+    expect(screen.queryByText(/No subscription/)).toBeNull()
+  })
+
+  it('affiche un message dédié sur 403 au PATCH (subscription_required)', async () => {
+    server.use(
+      http.get(`${O}/api/v1/coaches/me/`, () => HttpResponse.json(COACH)),
+      http.patch(`${O}/api/v1/coaches/:id/`, () =>
+        HttpResponse.json(
+          { error: { code: 'subscription_required', message: 'No subscription' } },
+          { status: 403 },
+        ),
+      ),
+    )
+    const user = userEvent.setup()
+    renderPanel()
+
+    await screen.findByRole('button', { name: 'Enregistrer' })
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+
+    expect(
+      await screen.findByText(
+        'Un abonnement Coach actif est requis pour utiliser votre profil coach.',
+      ),
+    ).toBeTruthy()
+    expect(screen.queryByText(/No subscription/)).toBeNull()
   })
 
   it('affiche un message dédié sur 403 (propriétaire uniquement)', async () => {

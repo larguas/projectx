@@ -9,9 +9,9 @@ const { PreferencesPanel } = await import('@/features/account-settings/Preferenc
 
 function renderPanel() {
   return renderWithProviders(
-    [{ path: '/app/settings/preferences', element: <PreferencesPanel /> }],
+    [{ path: '/app/account/preferences', element: <PreferencesPanel /> }],
     {
-      initialEntries: ['/app/settings/preferences'],
+      initialEntries: ['/app/account/preferences'],
     },
   )
 }

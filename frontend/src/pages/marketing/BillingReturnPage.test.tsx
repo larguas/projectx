@@ -30,7 +30,7 @@ describe('BillingReturnPage (F19)', () => {
     expect(screen.getByText(/hébergé par notre prestataire/)).toBeTruthy()
     // Lucide claim: nothing was transferred by the app.
     const cta = screen.getByRole('link', { name: /Voir mon abonnement/i })
-    expect(cta.getAttribute('href')).toBe('/app/settings/billing')
+    expect(cta.getAttribute('href')).toBe('/app/account/billing')
   })
 
   it('success : mention discrète du paiement non configuré', async () => {
