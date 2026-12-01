@@ -24,7 +24,6 @@ from django.core.management.base import BaseCommand, CommandError
 
 from apps.exercises.models import Exercise, ExerciseMuscle, Muscle
 
-
 # Correspondance libellé catalogue → code projectx (cf. migration 0003). Un libellé absent
 # de ce dictionnaire n'a pas d'équivalent : la liaison est ignorée, rien n'est inventé.
 MUSCLE_CODE_BY_LABEL = {

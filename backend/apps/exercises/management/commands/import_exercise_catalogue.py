@@ -26,7 +26,6 @@ from django.core.management.base import BaseCommand, CommandError
 
 from apps.exercises.models import Exercise, ExerciseMuscle, Muscle
 
-
 # Correspondance entre le libellé libre de muscle (ExerciseDB) et le code du
 # catalogue projectx (cf. migration 0003). Un libellé absent de ce dictionnaire
 # n'a pas d'équivalent dans le catalogue : la liaison est ignorée, rien n'est

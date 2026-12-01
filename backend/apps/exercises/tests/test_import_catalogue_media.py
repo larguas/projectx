@@ -68,7 +68,9 @@ class TestImportCatalogue:
 
     def test_creates_full_entry_with_opengym_text(self, tmp_path):
         """Les entrées non MIT portent leurs descriptions/étapes (importé à la demande de l'exploitant)."""
-        catalogue = _make_catalogue(tmp_path, [_entry("0200", textSource="opengym", name="leaning press")])
+        catalogue = _make_catalogue(
+            tmp_path, [_entry("0200", textSource="opengym", name="leaning press")]
+        )
         call_command("import_catalogue", catalogue_dir=catalogue)
 
         exercise = Exercise.objects.get(source_id="catalogue:0200")

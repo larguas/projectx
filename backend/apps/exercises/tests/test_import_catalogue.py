@@ -9,7 +9,6 @@ import json
 
 from django.core.management import call_command
 
-from apps.accounts.tests.factories import UserFactory
 from apps.exercises.models import Exercise, ExerciseMuscle
 from apps.exercises.tests.factories import ExerciseFactory
 

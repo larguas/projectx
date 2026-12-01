@@ -228,8 +228,9 @@ class Exercise(TimestampedModel, UUIDModel):
     body_part = models.CharField("zone du corps", max_length=50, blank=True)
     category = models.CharField("catégorie", max_length=30, blank=True)
     # Provenance de l'exercice importé (ex. ``exercisedb:0001``) : clé stable qui
-    # rend l'import idempotent et traçable. NULL pour les exercices créés à la main.
-    source_id = models.CharField(
+    # rend l'import idempotent et traçable. NULL pour les exercices créés à la main
+    # (sémantiquement significatif : « pas importé », pas juste « vide »).
+    source_id = models.CharField(  # noqa: DJ001
         "identifiant source",
         max_length=40,
         null=True,
