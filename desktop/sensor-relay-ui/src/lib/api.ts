@@ -156,7 +156,8 @@ export const api = (base: string) => ({
 
 interface SessionBody {
   athlete_id: string;
-  setup_id: string;
+  /** Absent/vide : le placement est repris automatiquement (dernier placement du sportif). */
+  setup_id?: string | null;
   calibration_type?: string;
   sensor?: string;
 }

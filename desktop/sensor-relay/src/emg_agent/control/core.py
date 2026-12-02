@@ -428,7 +428,15 @@ class AgentCore:
     async def connect_sensor(self, identifier: str) -> dict[str, Any]:
         for conn in self.devices.list_connections():
             if conn.descriptor.identifier == identifier:
-                return {"identifier": identifier, "connected": True}
+                # Connexion déjà établie : on rapporte l'état d'enregistrement
+                # réel (idempotent — le lien existant est retrouvé).
+                registration = await self._register_sensor_device(conn)
+                return {
+                    "identifier": identifier,
+                    "name": conn.descriptor.name,
+                    "connected": True,
+                    **registration,
+                }
         descriptor = next(
             (d for d in await self.devices.scan() if d.identifier == identifier), None
         )
@@ -436,7 +444,12 @@ class AgentCore:
             raise SensorNotFoundError(identifier)
         conn = await self.devices.connect(descriptor)
         registration = await self._register_sensor_device(conn)
-        return {"identifier": identifier, "connected": True, **registration}
+        return {
+            "identifier": identifier,
+            "name": conn.descriptor.name,
+            "connected": True,
+            **registration,
+        }
 
     async def _register_sensor_device(self, conn: ManagedConnection) -> dict[str, Any]:
         """Enregistrement best-effort du capteur côté backend.
@@ -559,11 +572,23 @@ class AgentCore:
         calibration_type: str | None = None,
         sensor_identifier: str | None = None,
     ) -> dict[str, Any]:
-        """Démarre l'enregistrement (P08) : capteur connecté requis."""
+        """Démarre l'enregistrement (P08) : capteur connecté requis.
+
+        Le placement est transparent : s'il n'est pas fourni explicitement et
+        que la séance n'est pas une calibration (qui exige un placement choisi),
+        le placement proposé (« même placement que la dernière fois ») est
+        appliqué automatiquement — le code n'invente jamais un placement. Si
+        aucune proposition n'existe, la séance démarre sans placement.
+        """
         from emg_agent.pipeline import PipelineConfig, RecordingPipeline
+        from emg_agent.sessions import preparation as prep
 
         if self.orchestrator is not None and self.session_state in _ACTIVE_STATES:
             raise SessionAlreadyActiveError()
+        if setup_id is None and calibration_type is None:
+            resolved = await prep.resolve_setup(self.client, athlete_id)
+            if resolved is not None:
+                setup_id = resolved.id
         conn = await self._require_sensor(sensor_identifier)
         sensor_info = conn.info
         if sensor_info is None:

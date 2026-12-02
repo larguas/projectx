@@ -22,7 +22,7 @@ Packaging (P14), analyses (restent dans l'application web).
 1. **Connexion** : affiche le code, ouvre le navigateur, attend l'approbation.
 2. **Accueil** : état serveur, capteur, file d'envoi, séances à synchroniser.
 3. **Capteurs** : scan, connexion, état, qualité du signal en direct.
-4. **Nouvelle séance** (assistant) : sportif → placement (« même que la dernière fois ? ») → capteurs/canaux → type (entraînement/calibration) → contrôle préalable.
+4. **Nouvelle séance** (assistant) : sportif → contrôle préalable → démarrage — le placement est repris automatiquement (dernier placement du sportif, via `suggested-setup`), jamais demandé à l'utilisateur.
 5. **Enregistrement** : chronomètre, signal décimé par canal (WebSocket `live`), indicateurs (pertes, saturation, qualité), file d'envoi, boutons de marqueurs, arrêt.
 6. **Fin** : progression du vidage, confirmation, lien « ouvrir dans l'application web ».
 7. **Réglages** : serveur, durée des blocs, limites du spool, démarrage à l'ouverture de session, langue.

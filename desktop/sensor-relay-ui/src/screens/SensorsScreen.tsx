@@ -73,7 +73,7 @@ export function SensorsScreen() {
         >
           {registration.device_registered
             ? t("sensors.registered")
-            : `${t("sensors.registration_failed")} : ${registration.registration_error ?? ""}`}
+            : `${t("sensors.registration_failed")} (${registration.name ?? registration.identifier}) : ${registration.registration_error ?? ""}`}
         </div>
       )}
       <Card title={t("sensors.scan")}>

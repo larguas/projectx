@@ -82,13 +82,12 @@ const fr: Dict = {
 
   "new.title": "Nouvelle séance",
   "new.athlete": "Athlète",
-  "new.setup": "Protocole (setup)",
-  "new.calibration": "Calibration",
+  "new.setup_hint": "Le placement est repris automatiquement (celui de votre dernière séance).",
   "new.preflight": "Vérifications préalables",
   "new.start": "Démarrer la séance",
   "new.check_ok": "OK",
   "new.check_fail": "Échec",
-  "new.select_first": "Sélectionnez un athlète et un protocole.",
+  "new.select_first": "Sélectionnez un athlète.",
 
   "rec.title": "Enregistrement",
   "rec.live": "Signal en direct",
@@ -204,13 +203,12 @@ const en: Dict = {
 
   "new.title": "New session",
   "new.athlete": "Athlete",
-  "new.setup": "Protocol (setup)",
-  "new.calibration": "Calibration",
+  "new.setup_hint": "The placement is picked up automatically (from your last session).",
   "new.preflight": "Preflight checks",
   "new.start": "Start the session",
   "new.check_ok": "OK",
   "new.check_fail": "Failed",
-  "new.select_first": "Select an athlete and a protocol first.",
+  "new.select_first": "Select an athlete.",
 
   "rec.title": "Recording",
   "rec.live": "Live signal",

@@ -204,6 +204,27 @@ async def test_connect_registers_sensor_immediately(
         assert device["device_model"]["id"] == "dm-synthetic"
 
 
+async def test_connect_twice_reports_registration_status(
+    fake_clock: FakeClock, fake_app: FastAPI
+) -> None:
+    """Reconnexion du même capteur : l'état d'enregistrement est rapporté.
+
+    La réponse doit toujours porter les champs d'enregistrement — même si la
+    connexion existait déjà (la connexion n'a pas besoin d'être « refaite »).
+    """
+    adapter = SyntheticAdapter(serial_number="SYN-CONNECT-2")
+    async with _make_client(adapter, fake_clock, fake_app) as (api, backend):
+        first = (await api.post("/v1/sensors/synthetic-001/connect")).json()
+        assert first["device_registered"] is True
+        second = (await api.post("/v1/sensors/synthetic-001/connect")).json()
+        assert second["connected"] is True
+        assert second["device_registered"] is True
+        assert second["device_id"] == first["device_id"]
+
+        devices = (await backend.get("/api/v1/devices/")).json()
+        assert devices["count"] == 1
+
+
 async def test_connect_without_serial_reports_registration_failure(
     fake_clock: FakeClock, fake_app: FastAPI
 ) -> None:

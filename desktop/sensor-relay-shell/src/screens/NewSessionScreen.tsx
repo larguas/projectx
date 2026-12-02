@@ -14,19 +14,16 @@ export function NewSessionScreen() {
   const { t } = useT();
   const navigate = useNavigate();
   const [athletes, setAthletes] = useState<Option[]>([]);
-  const [setups, setSetups] = useState<Option[]>([]);
   const [athleteId, setAthleteId] = useState("");
-  const [setupId, setupSetter] = useState("");
   const [checks, setChecks] = useState<PreflightCheck[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const [a, s] = await Promise.all([api(getBase()).athletes(), api(getBase()).setups()]);
+      const a = await api(getBase()).athletes();
       // L'API locale renvoie first_name/last_name (pas de champ « name »).
       setAthletes(a.athletes.map((x) => ({ id: x.id, name: athleteLabel(x) })));
-      setSetups(s.setups);
       setError(null);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : String(err));
@@ -51,7 +48,7 @@ export function NewSessionScreen() {
   const start = async () => {
     setBusy(true);
     try {
-      await api(getBase()).sessionStart({ athlete_id: athleteId, setup_id: setupId });
+      await api(getBase()).sessionStart({ athlete_id: athleteId, setup_id: null });
       navigate("/recording");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : String(err));
@@ -59,7 +56,7 @@ export function NewSessionScreen() {
     }
   };
 
-  const ready = athleteId !== "" && setupId !== "";
+  const ready = athleteId !== "";
   const allOk = checks?.every((c) => c.ok) ?? false;
 
   return (
@@ -80,20 +77,7 @@ export function NewSessionScreen() {
           ))}
         </select>
       </Card>
-      <Card title={t("new.setup")}>
-        <select
-          value={setupId}
-          onChange={(e) => setupSetter(e.target.value)}
-          className="w-full rounded border border-zinc-300 bg-white px-2 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-900"
-        >
-          <option value="">—</option>
-          {setups.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </select>
-      </Card>
+      <p className="text-xs text-zinc-600 dark:text-zinc-400">{t("new.setup_hint")}</p>
       {!ready && <p className="text-sm text-zinc-600 dark:text-zinc-400">{t("new.select_first")}</p>}
       {ready && checks === null && (
         <Button variant="ghost" onClick={() => void preflight()} disabled={busy}>

@@ -19,7 +19,7 @@ Interface graphique (P12).
 - `emg-agent daemon` : cœur asyncio + API locale ; **instance unique** (`filelock`) ; arrêt propre sur SIGTERM/SIGINT : en cours d'enregistrement, vider l'outbox et conserver l'état (ne **jamais** terminer automatiquement la séance).
 
 ## CLI (client de l'API, typer + rich)
-`daemon`, `status`, `login`/`logout`/`whoami`, `sensors scan|connect|disconnect|info`, `athletes`, `record start --athlete … --setup … --sensor … [--type calibration]`, `record stop`, `mark KIND [texte]`, `outbox`, `doctor`, `logs`. Barre de progression à l'arrêt (vidage). `emg-agent run` : daemon + session interactive en un seul processus pour les essais.
+`daemon`, `status`, `login`/`logout`/`whoami`, `sensors scan|connect|disconnect|info`, `athletes`, `record start --athlete … [--setup …] [--sensor …] [--type calibration]`, `record stop`, `mark KIND [texte]`, `outbox`, `doctor`, `logs`. Barre de progression à l'arrêt (vidage). `emg-agent run` : daemon + session interactive en un seul processus pour les essais. `--setup` est facultatif : absent, le placement de la dernière séance du sportif est appliqué automatiquement (ou la séance démarre sans placement).
 
 ## Tâches
 - [x] Application FastAPI, authentification par jeton, contrôles `Host`/`Origin`.
