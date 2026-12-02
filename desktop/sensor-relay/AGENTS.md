@@ -91,3 +91,6 @@ desktop/sensor-relay-shell/   # (P17, nouveau) coque Tauri
 | `make schema-check` | cohérence `openapi-local.yaml` ↔ routes de l'API locale (P09) |
 | `make sync-protocol` | copie `shared/protocol/block.schema.json` dans le package |
 | `make build-macos` | `.app` macOS (P14) |
+| `make shell-check` | vérification coque Tauri (P17) : tsc + lint + vitest + cargo test |
+| `make shell-dev` | coque Tauri en dev (sidecar PyInstaller + `tauri dev`) |
+| `make bundle` | artefact macOS P17 (UI → sidecar → Tauri → `.app` + `.dmg`, unsigned) |

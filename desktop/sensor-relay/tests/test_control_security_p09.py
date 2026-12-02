@@ -63,6 +63,8 @@ def test_origin_allowed() -> None:
     assert origin_allowed(None)
     assert origin_allowed("http://localhost:8420")
     assert origin_allowed("http://127.0.0.1")
+    # Origine du webview de la coque native (P17) — celle que plugin-http ajoute.
+    assert origin_allowed("tauri://localhost")
     assert not origin_allowed("")
     assert not origin_allowed("null")  # page file://
     assert not origin_allowed("https://localhost:8420")  # l'UI embarquée est http

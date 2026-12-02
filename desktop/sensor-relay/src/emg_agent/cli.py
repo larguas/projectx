@@ -632,7 +632,13 @@ def application(
         help="Jetons en fichier 0600 au lieu du trousseau (dev. sans keyring).",
     ),
 ) -> None:
-    """Lance la barre de menus + le daemon (P12 ; « emg-agent app »)."""
+    """Lance la barre de menus + le daemon (P12 ; « emg-agent app ») — DEV ONLY.
+
+    Ce chemin ouvre la page web dans le navigateur : il est conservé pour le
+    développement. Le mode produit est la coque Tauri de P17 (fenêtre native,
+    aucun localhost).
+    """
+    os.environ["EMGAGENT_DEV_MODE"] = "1"  # P17 — ne sert /ui/ qu'en dev
     settings, adapters = _daemon_args(fake, adapter)
     code = _run_app(
         settings, adapters, preferred_port=port, insecure_file_store=insecure_file_store
@@ -1239,3 +1245,7 @@ def whoami(
         raise _store_errors(1, exc) from exc
     if code != 0:
         raise typer.Exit(code=code)
+
+
+if __name__ == "__main__":
+    main()

@@ -11,7 +11,7 @@ Interface graphique (P12).
 
 ## API locale (`control/`)
 - Écoute **127.0.0.1 uniquement** (port configurable ; repli sur un port libre, écrit dans un fichier d'exécution).
-- **Sécurité** : jeton aléatoire généré à l'installation (fichier 0600 dans le dossier de données), exigé dans `Authorization: Bearer` ; contrôle strict des en-têtes `Host` et `Origin` (refus de tout ce qui n'est pas localhost/l'origine de l'UI embarquée) pour empêcher qu'une page web quelconque pilote le module (DNS rebinding, requêtes cross-site) ; CORS désactivé par défaut.
+- **Sécurité** : jeton aléatoire généré à l'installation (fichier 0600 dans le dossier de données), exigé dans `Authorization: Bearer` ; contrôle strict des en-têtes `Host` et `Origin` (refus de tout ce qui n'est pas localhost/l'origine de l'UI embarquée/l'origine de la coque native) pour empêcher qu'une page web quelconque pilote le module (DNS rebinding, requêtes cross-site) ; CORS désactivé par défaut. P17 : `tauri://localhost` (webview de la coque) est acceptée — c'est l'origine qu'ajoute le plugin HTTP Tauri à chaque requête de la fenêtre native.
 - Endpoints (préfixe `/v1`) : `status` (agrégat : connexion, serveur, protocole, capteurs, séance, outbox, qualité, horloge) · `events` (SSE ou WebSocket) · `auth/login` (démarrer/état/annuler), `auth/logout` · `sensors` (scan, liste, connexion, déconnexion) · `athletes`, `setups` · `session` (préparer, contrôle préalable, démarrer, arrêter, annuler, reprendre, forcer la fin) · `markers` · `outbox` (stats, relancer les rejets, séances à synchroniser) · `diagnostics/export` · `live` (WebSocket de signal décimé pour l'UI).
 - Schéma OpenAPI local committé (`desktop/sensor-relay/openapi-local.yaml`) + `make schema-check`.
 

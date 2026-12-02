@@ -11,6 +11,7 @@ import asyncio
 import dataclasses
 import json
 import mimetypes
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
@@ -72,6 +73,17 @@ def _media_type(path: Path) -> str:
     return guessed or "application/octet-stream"
 
 
+def _dev_mode_enabled() -> bool:
+    """Mode développement (P17) : ``/ui/`` n'est servi qu'en dev navigateur.
+
+    Dans la coque Tauri (mode produit, P17), la UI est embarquée dans la
+    fenêtre native et le daemon ne sert JAMAIS ``/ui/``. Le flag est lus à
+    chaque requête (env var ``EMGAGENT_DEV_MODE``) : ``emg-agent app`` et le
+    chemin navigateur développement l'activent explicitement.
+    """
+    return os.environ.get("EMGAGENT_DEV_MODE", "").strip().lower() in {"1", "true", "yes", "on"}
+
+
 def create_app(core: AgentCore, *, token: str | None = None) -> FastAPI:
     """Fabrique l'application de contrôle pour le cœur donné.
 
@@ -103,7 +115,13 @@ def create_app(core: AgentCore, *, token: str | None = None) -> FastAPI:
         # P12 — UI embarquée : la page et son amorçage (/ui/config) sont servis
         # en loopback sans jeton ; sans en-têtes CORS, aucun site tiers ne peut
         # lire ces réponses (le navigateur bloque la lecture cross-origin).
+        # P17 — dev-only : en production (coque Tauri), /ui/ n'existe pas.
         if request.url.path == "/ui" or request.url.path.startswith("/ui/"):
+            if not _dev_mode_enabled():
+                raise HTTPException(
+                    status_code=404,
+                    detail="UI locale indisponible hors du mode développement (P17).",
+                )
             return
         if not security.origin_allowed(request.headers.get("origin")):
             raise HTTPException(status_code=403, detail="Origin non autorisée")

@@ -88,13 +88,13 @@ Les appels wizard ↔ daemon passent par l'API locale existante :
 Le shell ne fait **aucun** accès disque au fichier `config.toml` ; le daemon `PUT /v1/settings` reste l'unique écriture.
 
 ## Tâches
-- [ ] `/setup` route dans la SPA (`App.tsx`) ; wizard hors du layout principal (pas de barre système latérale — plein écran, en-tête minimal).
-- [ ] Détection du premier lancement côté shell/frontend : si `logged_in: false` → ouvrir `/setup?firstRun=1`.
-- [ ] Composants du wizard : `SetupBienvenue`, `SetupBackend`, `SetupLogin`, `SetupSensor`, `SetupDone` (mêmes patterns que les écrans existants).
-- [ ] Polling du flux device code : interval ~2 s, `phase` ciblée, cap de tentatives (ex. 3 min) avec message clair si timeout.
-- [ ] Bouton « Continuer » / « Passer » par étape ; possibilité de re-entrer depuis les réglages.
-- [ ] Tests : wizard complet (happy path + chaque étape d'erreur), détection (config absente / non loggé / déjà configuré), ré-entrée depuis les réglages, bornes de polling, idempotence des PUT.
-- [ ] i18n FR/EN des écrans du wizard (miroir des écrans Settings existants).
+- [x] `/setup` route dans la SPA (`App.tsx`) ; wizard hors du layout principal (pas de barre système latérale — plein écran, en-tête minimal).
+- [x] Détection du premier lancement — **côté frontend** (`FirstRunGuard` dans `App.tsx`) : `whoami` + `settings` (parallel) → `/setup?firstRun=1` si nécessaire, fail-open. *Écart assumé vs le spec : la détection n'est pas faite dans la coque (le shell ne lit pas le TOML) ; c'est l'état du daemon qui décide (jamais une écriture de config côté coque).*
+- [x] Composants du wizard : `SetupWelcome`, `SetupBackend`, `SetupLogin`, `SetupSensor`, `SetupDone` (mêmes patterns que les écrans existants).
+- [x] Polling du flux device code : interval ~2 s, cap 3 min (90 tentatives) avec message clair si timeout.
+- [x] Bouton « Continuer » / « Passer » par étape ; possibililité de re-entrer depuis les réglages (card « Reprendre la configuration initiale » dans Settings → `/setup`).
+- [~] Tests : logique pure du wizard (`setup-logic.ts` — 12 cas : étapes, `isFirstRun` backend/non-loggé/déjà configuré, progression localStorage, re-entrée). **Non couvert** : tests composants par étape (happy path + erreurs), ré-entrée depuis les réglages, bornes de polling et idempotence des PUT (polling encapsulé dans le composant `SetupLogin`).
+- [x] i18n FR/EN des écrans du wizard (miroir des écrans Settings existants, parité i18n testée).
 
 ## Tests
 - Vitest (SPA) : chaque étape (champs, validation, appels API via MSW, boutons, erreurs) ;
@@ -103,12 +103,12 @@ Le shell ne fait **aucun** accès disque au fichier `config.toml` ; le daemon `P
 - Aucun fichier de config/secrets ne doit être écrit par la SPA — la SPA n'écrit jamais directement le TOML.
 
 ## Critères d'acceptation
-- [ ] Un coach installé l'app, ouvre la fenêtre, et voit le wizard — aucun terminal ni navigateur visible.
-- [ ] Le wizard configure (backend + login + capteur) dans la fenêtre native, sans taper d'URL au clavier d'un terminal.
-- [ ] Au premier lancement réussi, la fenêtre passe au Home ; les étapes marquées comme terminées ne se re-déclenchent pas au prochain démarrage.
-- [ ] Le wizard est **ré-enterrable** depuis Settings (étape de re-configuration).
-- [ ] Aucune étape n'écrit le TOML directement ; `PUT /v1/settings` reste l'unique écriture.
-- [ ] Le wizard n'invite jamais à ouvrir une page localhost dans le navigateur.
+- [~] Un coach installé l'app, ouvre la fenêtre, et voit le wizard — aucun terminal ni navigateur visible. *Non joué en GUI (headless).*
+- [~] Le wizard configure (backend + login + capteur) dans la fenêtre native, sans taper d'URL au clavier d'un terminal. *Non joué en GUI.*
+- [x] Au premier lancement réussi, la fenêtre passe au Home (`/connection`, puis `/`) ; les étapes terminées ne se re-déclenchent pas : le marqueur c'est l'état du daemon (compte configuré + loggé), pas un fichier. *Ré-entrée depuis les réglages : le wizard re-démarre à l'étape welcome ou à la progression enregistrée — vérifiée par les tests de progression.*
+- [x] Le wizard est **ré-enterrable** depuis Settings (card « Reprendre la configuration initiale » → `/setup`).
+- [x] Aucune étape n'écrit le TOML directement ; `PUT /v1/settings` reste l'unique écriture.
+- [x] Le wizard n'invite jamais à ouvrir une page localhost dans le navigateur (`verification_uri` du daemon + `open_external` plugin-opener ; jamais d'URL loopback).
 
 ## Points ouverts
 - Choix de l'étape « Capteur » — non obligatoire au premier lancement (skippable) — confirmé ;
