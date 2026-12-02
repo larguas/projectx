@@ -207,3 +207,44 @@ async def test_network_error_wrapped() -> None:
     client = make_client(handler)
     with pytest.raises(NetworkError):
         await client.me()
+
+
+async def test_protocol_incompatible_schema_raises_backend_error() -> None:
+    """Schéma hors contrat de /protocol/ (ex. backend ancien) → BackendError
+    (code incompatible_backend), jamais une ValidationError brute."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={"current_version": "1.0", "server_time": "2026-12-01T21:54:33.363Z"},
+        )
+
+    client = make_client(handler)
+    with pytest.raises(BackendError) as excinfo:
+        await client.protocol()
+    assert excinfo.value.code == "incompatible_backend"
+
+
+async def test_incompatible_schema_on_health_raises_backend_error() -> None:
+    """Même contrat sur /health/ : schéma inattendu → BackendError, pas de
+    ValidationError qui ferait planter la boucle de sonde."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"unexpected": True})
+
+    client = make_client(handler)
+    with pytest.raises(BackendError) as excinfo:
+        await client.health()
+    assert excinfo.value.code == "incompatible_backend"
+
+
+async def test_non_json_response_raises_backend_error() -> None:
+    """Réponse non-JSON (proxy/erreurs) → BackendError, pas de JSONDecodeError."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, text="<html>not json</html>")
+
+    client = make_client(handler)
+    with pytest.raises(BackendError) as excinfo:
+        await client.me()
+    assert excinfo.value.code == "incompatible_backend"

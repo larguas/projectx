@@ -21,7 +21,7 @@ from datetime import UTC, datetime
 from typing import Any, TypeVar
 
 import httpx
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from emg_agent.protocol.models import Block, iso_z
 from emg_agent.protocol.versions import headers as _version_headers
@@ -126,6 +126,43 @@ class ServerError(BackendError):
     """5xx — erreur serveur, transitoire."""
 
     status_code = 500
+
+
+# ---------------------------------------------------------------------------
+# Helpers de validation (frontière réseau : jamais de fuite de pydantic)
+# ----------------------------------------------------------------------------
+
+
+def _parse[T: BaseModel](model_cls: type[T], response: httpx.Response, what: str) -> T:
+    """Valide ``response.json()`` contre ``model_cls``.
+
+    Un backend qui répond avec un JSON illisible ou hors schéma est en
+    violation de contrat : on le surface comme ``BackendError`` (code
+    ``incompatible_backend``) — jamais comme ``ValidationError`` brute qui
+    remonterait hors du module vers le cœur du daemon, la CLI ou la boucle
+    d'envoi, et ferait tomber le démarrage au premier incident.
+    """
+    try:
+        return model_cls.model_validate(response.json())
+    except (json.JSONDecodeError, ValidationError) as exc:
+        raise BackendError(
+            f"Réponse backend incompatible pour {what}",
+            code="incompatible_backend",
+        ) from exc
+
+
+def _parse_list[T: BaseModel](model_cls: type[T], response: httpx.Response, what: str) -> list[T]:
+    """Variante liste : ``response.json()`` doit être un tableau de ``model_cls``."""
+    try:
+        data = response.json()
+        if not isinstance(data, list):
+            raise TypeError("expected JSON list")
+        return [model_cls.model_validate(item) for item in data]
+    except (json.JSONDecodeError, ValidationError, TypeError) as exc:
+        raise BackendError(
+            f"Réponse backend incompatible pour {what}",
+            code="incompatible_backend",
+        ) from exc
 
 
 # ---------------------------------------------------------------------------
@@ -475,35 +512,35 @@ class BackendClient:
         """``GET /protocol/`` + en-têtes de réponse (clés normalisées en minuscules)."""
         response = await self._get("/protocol/")
         headers = {key.lower(): value for key, value in response.headers.items()}
-        return ProtocolInfo.model_validate(response.json()), headers
+        return _parse(ProtocolInfo, response, "/protocol/"), headers
 
     async def me(self) -> MeProfile:
         response = await self._get("/users/me/")
-        return MeProfile.model_validate(response.json())
+        return _parse(MeProfile, response, "MeProfile")
 
     async def health(self) -> HealthStatus:
         """Sonde légère d'état du backend (Connection Manager)."""
         response = await self._get("/health/")
-        return HealthStatus.model_validate(response.json())
+        return _parse(HealthStatus, response, "HealthStatus")
 
     # -- athlètes -------------------------------------------------------------
 
     async def list_athletes(self, *, page: int = 1, page_size: int = 50) -> Paginated[Athlete]:
         response = await self._get(f"/athletes/?page={page}&page_size={page_size}")
-        return Paginated[Athlete].model_validate(response.json())
+        return _parse(Paginated[Athlete], response, "Paginated[Athlete]")
 
     async def get_athlete(self, athlete_id: str) -> Athlete:
         response = await self._get(f"/athletes/{athlete_id}/")
-        return Athlete.model_validate(response.json())
+        return _parse(Athlete, response, "Athlete")
 
     async def create_athlete(self, data: dict[str, Any]) -> Athlete:
         response = await self._request("POST", "/athletes/", json_body=data)
-        return Athlete.model_validate(response.json())
+        return _parse(Athlete, response, "Athlete")
 
     async def suggested_setup(self, athlete_id: str) -> SuggestedSetup:
         """Placement de la dernière séance du sportif (ou ``setup=None``)."""
         response = await self._get(f"/athletes/{athlete_id}/sessions/suggested-setup/")
-        return SuggestedSetup.model_validate(response.json())
+        return _parse(SuggestedSetup, response, "SuggestedSetup")
 
     # -- accès accordés ----------------------------------------------------------
 
@@ -521,7 +558,7 @@ class BackendClient:
         if grantee_type is not None:
             params = f"grantee_type={grantee_type}&{params}"
         response = await self._get(f"/access-grants/?{params}")
-        return Paginated[AccessGrant].model_validate(response.json())
+        return _parse(Paginated[AccessGrant], response, "Paginated[AccessGrant]")
 
     # -- appareils et modèles --------------------------------------------------
 
@@ -529,23 +566,23 @@ class BackendClient:
         self, *, page: int = 1, page_size: int = 50
     ) -> Paginated[DeviceModelInfo]:
         response = await self._get(f"/device-models/?page={page}&page_size={page_size}")
-        return Paginated[DeviceModelInfo].model_validate(response.json())
+        return _parse(Paginated[DeviceModelInfo], response, "Paginated[DeviceModelInfo]")
 
     async def list_devices(self, *, page: int = 1, page_size: int = 50) -> Paginated[Device]:
         response = await self._get(f"/devices/?page={page}&page_size={page_size}")
-        return Paginated[Device].model_validate(response.json())
+        return _parse(Paginated[Device], response, "Paginated[Device]")
 
     async def create_device(self, data: dict[str, Any]) -> Device:
         response = await self._request("POST", "/devices/", json_body=data)
-        return Device.model_validate(response.json())
+        return _parse(Device, response, "Device")
 
     async def get_device(self, device_id: str) -> Device:
         response = await self._get(f"/devices/{device_id}/")
-        return Device.model_validate(response.json())
+        return _parse(Device, response, "Device")
 
     async def patch_device(self, device_id: str, data: dict[str, Any]) -> Device:
         response = await self._request("PATCH", f"/devices/{device_id}/", json_body=data)
-        return Device.model_validate(response.json())
+        return _parse(Device, response, "Device")
 
     async def delete_device(self, device_id: str) -> None:
         await self._request("DELETE", f"/devices/{device_id}/")
@@ -554,26 +591,26 @@ class BackendClient:
 
     async def list_setups(self, *, page: int = 1, page_size: int = 50) -> Paginated[SensorSetup]:
         response = await self._get(f"/setups/?page={page}&page_size={page_size}")
-        return Paginated[SensorSetup].model_validate(response.json())
+        return _parse(Paginated[SensorSetup], response, "Paginated[SensorSetup]")
 
     async def get_setup(self, setup_id: str) -> SensorSetup:
         response = await self._get(f"/setups/{setup_id}/")
-        return SensorSetup.model_validate(response.json())
+        return _parse(SensorSetup, response, "SensorSetup")
 
     async def create_setup(self, data: dict[str, Any]) -> SensorSetup:
         response = await self._request("POST", "/setups/", json_body=data)
-        return SensorSetup.model_validate(response.json())
+        return _parse(SensorSetup, response, "SensorSetup")
 
     async def patch_setup(self, setup_id: str, data: dict[str, Any]) -> SensorSetup:
         response = await self._request("PATCH", f"/setups/{setup_id}/", json_body=data)
-        return SensorSetup.model_validate(response.json())
+        return _parse(SensorSetup, response, "SensorSetup")
 
     async def delete_setup(self, setup_id: str) -> None:
         await self._request("DELETE", f"/setups/{setup_id}/")
 
     async def get_setup_channels(self, setup_id: str) -> list[SetupChannel]:
         response = await self._get(f"/setups/{setup_id}/channels/")
-        return [SetupChannel.model_validate(item) for item in response.json()]
+        return _parse_list(SetupChannel, response, "SetupChannel")
 
     async def replace_setup_channels(self, setup_id: str, channels: list[dict[str, Any]]) -> None:
         await self._request(
@@ -584,35 +621,35 @@ class BackendClient:
 
     async def list_sessions(self, *, page: int = 1, page_size: int = 50) -> Paginated[SessionInfo]:
         response = await self._get(f"/sessions/?page={page}&page_size={page_size}")
-        return Paginated[SessionInfo].model_validate(response.json())
+        return _parse(Paginated[SessionInfo], response, "Paginated[SessionInfo]")
 
     async def create_session(self, data: dict[str, Any]) -> SessionInfo:
         response = await self._request("POST", "/sessions/", json_body=data)
-        return SessionInfo.model_validate(response.json())
+        return _parse(SessionInfo, response, "SessionInfo")
 
     async def get_session(self, session_id: str) -> SessionInfo:
         response = await self._get(f"/sessions/{session_id}/")
-        return SessionInfo.model_validate(response.json())
+        return _parse(SessionInfo, response, "SessionInfo")
 
     async def patch_session(self, session_id: str, data: dict[str, Any]) -> SessionInfo:
         response = await self._request("PATCH", f"/sessions/{session_id}/", json_body=data)
-        return SessionInfo.model_validate(response.json())
+        return _parse(SessionInfo, response, "SessionInfo")
 
     async def start_session(self, session_id: str) -> SessionInfo:
         response = await self._request("POST", f"/sessions/{session_id}/start/")
-        return SessionInfo.model_validate(response.json())
+        return _parse(SessionInfo, response, "SessionInfo")
 
     async def complete_session(self, session_id: str) -> SessionInfo:
         response = await self._request("POST", f"/sessions/{session_id}/complete/")
-        return SessionInfo.model_validate(response.json())
+        return _parse(SessionInfo, response, "SessionInfo")
 
     async def cancel_session(self, session_id: str) -> SessionInfo:
         response = await self._request("POST", f"/sessions/{session_id}/cancel/")
-        return SessionInfo.model_validate(response.json())
+        return _parse(SessionInfo, response, "SessionInfo")
 
     async def get_session_channels(self, session_id: str) -> list[SessionChannelInfo]:
         response = await self._get(f"/sessions/{session_id}/channels/")
-        return [SessionChannelInfo.model_validate(item) for item in response.json()]
+        return _parse_list(SessionChannelInfo, response, "SessionChannelInfo")
 
     async def replace_session_channels(
         self, session_id: str, channels: list[dict[str, Any]]
@@ -623,7 +660,7 @@ class BackendClient:
 
     async def get_session_devices(self, session_id: str) -> list[Device]:
         response = await self._get(f"/sessions/{session_id}/devices/")
-        return [Device.model_validate(item) for item in response.json()]
+        return _parse_list(Device, response, "Device")
 
     async def replace_session_devices(self, session_id: str, device_ids: list[str]) -> None:
         await self._request(
@@ -638,17 +675,17 @@ class BackendClient:
         response = await self._get(
             f"/sessions/{session_id}/annotations/?page={page}&page_size={page_size}"
         )
-        return Paginated[Annotation].model_validate(response.json())
+        return _parse(Paginated[Annotation], response, "Paginated[Annotation]")
 
     async def create_annotation(self, session_id: str, data: dict[str, Any]) -> Annotation:
         response = await self._request(
             "POST", f"/sessions/{session_id}/annotations/", json_body=data
         )
-        return Annotation.model_validate(response.json())
+        return _parse(Annotation, response, "Annotation")
 
     async def get_annotation(self, session_id: str, annotation_id: str) -> Annotation:
         response = await self._get(f"/sessions/{session_id}/annotations/{annotation_id}/")
-        return Annotation.model_validate(response.json())
+        return _parse(Annotation, response, "Annotation")
 
     async def patch_annotation(
         self, session_id: str, annotation_id: str, data: dict[str, Any]
@@ -656,7 +693,7 @@ class BackendClient:
         response = await self._request(
             "PATCH", f"/sessions/{session_id}/annotations/{annotation_id}/", json_body=data
         )
-        return Annotation.model_validate(response.json())
+        return _parse(Annotation, response, "Annotation")
 
     async def delete_annotation(self, session_id: str, annotation_id: str) -> None:
         await self._request("DELETE", f"/sessions/{session_id}/annotations/{annotation_id}/")
@@ -674,9 +711,9 @@ class BackendClient:
             raw_body=gzip.compress(body),
             extra_headers={"Content-Type": "application/json", "Content-Encoding": "gzip"},
         )
-        return IngestionReceipt.model_validate(response.json())
+        return _parse(IngestionReceipt, response, "IngestionReceipt")
 
     async def ingestion_stats(self, session_id: str) -> IngestionStats:
         """``GET /sessions/{id}/ingestion/`` — statistiques et trous de séquence."""
         response = await self._get(f"/sessions/{session_id}/ingestion/")
-        return IngestionStats.model_validate(response.json())
+        return _parse(IngestionStats, response, "IngestionStats")
