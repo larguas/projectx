@@ -122,6 +122,10 @@ class AgentCore:
         self._last_quality: tuple[int, int, int] | None = None
         self._sensor_connected_ever = False
         self._last_conn_state: ConnectionState | None = None
+        # Dernière tentative d'enregistrement backend par capteur (par
+        # identifiant) : {"device_id": str|None, "synced": bool, "error": str|None}.
+        # Exposé via ``sensors_list`` : c'est le « synchro backend » de P08.
+        self._backend_sync: dict[str, dict[str, Any]] = {}
         # Information de mise à jour (P14) : ``unknown`` au démarrage, puis
         # ``available`` (upgrade_url signalé par le backend) ou ``required`` (426).
         self._update_info: dict[str, Any] = {"state": "unknown", "upgrade_url": None}
@@ -415,15 +419,32 @@ class AgentCore:
                 if info is not None
                 else []
             )
+            sync = self._backend_sync.get(conn.descriptor.identifier)
             result.append(
                 {
                     "identifier": conn.descriptor.identifier,
                     "name": conn.descriptor.name,
                     "connected": conn.connected,
                     "channels": channels,
+                    # Deux preuves distinctes pour l'utilisateur (P08) :
+                    # en ligne = bluetooth ; synchro = enregistré au backend.
+                    "backend_synced": bool(sync and sync.get("synced")),
+                    "device_id": sync.get("device_id") if sync else None,
+                    "backend_sync_error": sync.get("error") if sync else None,
                 }
             )
         return result
+
+    def _record_backend_sync(self, identifier: str, result: dict[str, Any]) -> None:
+        """Consigne la dernière tentative d'enregistrement backend d'un capteur."""
+        self._backend_sync[identifier] = {
+            "device_id": result.get("device_id"),
+            "synced": bool(result.get("device_registered")),
+            "error": result.get("registration_error"),
+        }
+
+    def _forget_backend_sync(self, identifier: str) -> None:
+        self._backend_sync.pop(identifier, None)
 
     async def connect_sensor(self, identifier: str) -> dict[str, Any]:
         for conn in self.devices.list_connections():
@@ -431,11 +452,14 @@ class AgentCore:
                 # Connexion déjà établie : on rapporte l'état d'enregistrement
                 # réel (idempotent — le lien existant est retrouvé).
                 registration = await self._register_sensor_device(conn)
+                self._record_backend_sync(identifier, registration)
                 return {
                     "identifier": identifier,
                     "name": conn.descriptor.name,
                     "connected": True,
                     **registration,
+                    "backend_synced": bool(registration.get("device_registered")),
+                    "backend_sync_error": registration.get("registration_error"),
                 }
         descriptor = next(
             (d for d in await self.devices.scan() if d.identifier == identifier), None
@@ -444,11 +468,14 @@ class AgentCore:
             raise SensorNotFoundError(identifier)
         conn = await self.devices.connect(descriptor)
         registration = await self._register_sensor_device(conn)
+        self._record_backend_sync(identifier, registration)
         return {
             "identifier": identifier,
             "name": conn.descriptor.name,
             "connected": True,
             **registration,
+            "backend_synced": bool(registration.get("device_registered")),
+            "backend_sync_error": registration.get("registration_error"),
         }
 
     async def _register_sensor_device(self, conn: ManagedConnection) -> dict[str, Any]:
@@ -487,6 +514,7 @@ class AgentCore:
 
     async def disconnect_sensor(self, identifier: str) -> None:
         await self.devices.disconnect(identifier)
+        self._forget_backend_sync(identifier)
 
     # -- catalogue backend ------------------------------------------------------
 
@@ -593,7 +621,29 @@ class AgentCore:
         sensor_info = conn.info
         if sensor_info is None:
             raise SensorNotFoundError(sensor_identifier or "?")
-        device_id = await self._link_backend_device(conn)
+        try:
+            device_id = await self._link_backend_device(conn)
+        except Exception as exc:
+            # Le lien backend est un préalable à la séance : on consigne la
+            # raison sur le capteur (l'écran Capteurs la relaye) puis on
+            # propage la erreur — le message reste affiché tel quel (P08).
+            self._record_backend_sync(
+                conn.descriptor.identifier,
+                {
+                    "device_id": None,
+                    "device_registered": False,
+                    "registration_error": str(exc),
+                },
+            )
+            raise
+        self._record_backend_sync(
+            conn.descriptor.identifier,
+            {
+                "device_id": device_id,
+                "device_registered": True,
+                "registration_error": None,
+            },
+        )
 
         def factory(server_session_id: str) -> RecordingPipeline:
             cfg = PipelineConfig(
