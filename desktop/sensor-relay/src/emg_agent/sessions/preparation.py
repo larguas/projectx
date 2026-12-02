@@ -16,6 +16,7 @@ par le ``BackendClient`` typé.
 from __future__ import annotations
 
 import asyncio
+import re
 import shutil
 from collections.abc import AsyncIterator, Mapping, Sequence
 from dataclasses import dataclass
@@ -32,6 +33,7 @@ from emg_agent.transport.client import (
     BackendClient,
     BackendError,
     Device,
+    DeviceModelInfo,
     ProtocolTooOld,
     SetupChannel,
     SetupReference,
@@ -146,6 +148,38 @@ async def link_device_by_serial(
     device = await client.create_device(payload)
     log.info("preparation.device_created", device_id=device.id, serial=serial_number)
     return DeviceLink(device=device, created=True)
+
+
+def _normalize_model_key(text: str) -> str:
+    """Normalisation pour la comparaison : minuscules, alphanumériques seulement."""
+    return re.sub(r"[^a-z0-9]+", "", text.lower())
+
+
+async def resolve_device_model(client: BackendClient, model_code: str) -> DeviceModelInfo | None:
+    """Résout le modèle du catalogue correspondant au capteur (P08).
+
+    Correspondance exacte puis normalisée (casse et séparateurs ignorés) sur
+    ``id`` et ``name`` du catalogue ``device-models``. Retourne ``None`` si
+    aucun modèle ne correspond : P08 exige le modèle via ``device-models`` —
+    le code n'en invente jamais un.
+    """
+    code = (model_code or "").strip()
+    if not code:
+        return None
+    normalized = _normalize_model_key(code)
+    page = 1
+    while True:
+        batch = await client.list_device_models(page=page, page_size=100)
+        for model in batch.results:
+            for candidate in (model.id, model.name):
+                if candidate is None:
+                    continue
+                if candidate == code or _normalize_model_key(candidate) == normalized:
+                    return model
+        if batch.next is None:
+            break
+        page += 1
+    return None
 
 
 # --- Mappage canaux ----------------------------------------------------------

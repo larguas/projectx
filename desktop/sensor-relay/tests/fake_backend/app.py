@@ -717,7 +717,23 @@ def create_app(state: FakeBackendState | None = None) -> FastAPI:
             "protocol_version": 1,
             "connection_types": ["ble"],
             "capabilities": {"channels": 8},
-        }
+        },
+        {
+            "id": "dm-synthetic",
+            "manufacturer": "Test",
+            "name": "synthetic",
+            "protocol_version": 1,
+            "connection_types": ["synthetic"],
+            "capabilities": {"channels": 2},
+        },
+        {
+            "id": "dm-myoware-2-0",
+            "manufacturer": "SparkFun",
+            "name": "Myoware 2.0",
+            "protocol_version": 1,
+            "connection_types": ["ble"],
+            "capabilities": {"channels": 1},
+        },
     ]
 
     session_types = {"training", "calibration", "test"}

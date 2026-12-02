@@ -525,8 +525,10 @@ class BackendClient:
 
     # -- appareils et modèles --------------------------------------------------
 
-    async def list_device_models(self) -> Paginated[DeviceModelInfo]:
-        response = await self._get("/device-models/")
+    async def list_device_models(
+        self, *, page: int = 1, page_size: int = 50
+    ) -> Paginated[DeviceModelInfo]:
+        response = await self._get(f"/device-models/?page={page}&page_size={page_size}")
         return Paginated[DeviceModelInfo].model_validate(response.json())
 
     async def list_devices(self, *, page: int = 1, page_size: int = 50) -> Paginated[Device]:

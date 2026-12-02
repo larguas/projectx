@@ -642,32 +642,47 @@ class AgentCore:
         raise SensorNotFoundError(identifier)
 
     async def _link_backend_device(self, conn: ManagedConnection) -> str:
-        """Trouve ou crée le Device backend (P08 : lien par numéro de série)."""
+        """Trouve ou crée le Device backend (P08 : lien par numéro de série).
+
+        Échoue avec ``PreparationDeviceError`` (422, message affiché tel quel)
+        quand le capteur ne permet pas d'enregistrer un Device fidèlement :
+
+        - pas de ``serial_number`` (Device Information illisible) : le backend
+          exige un numéro de série non vide — le code n'en invente pas un ;
+        - pas de modèle rattachable au catalogue : P08 exige le modèle via
+          ``device-models`` — le code n'en invente pas un.
+        """
         from emg_agent.sessions import preparation as prep
 
         info = conn.info
         if info is None:
             raise PreparationDeviceError("Capteur sans informations de modèle.")
-        device_model_id: str | None = None
-        models = await self.client.list_device_models()
-        for model in models.results:
-            if model.name == info.model_code or model.id == info.model_code:
-                device_model_id = model.id
-                break
-        if info.serial_number is not None:
-            link = await prep.link_device_by_serial(
-                self.client,
-                name=conn.descriptor.name,
-                device_model_id=device_model_id,
-                serial_number=info.serial_number,
+
+        sensor_name = conn.descriptor.name
+        if info.serial_number is None:
+            raise PreparationDeviceError(
+                f"Le capteur « {sensor_name} » n'expose pas de numéro de série "
+                "(Device Information illisible) : le Device backend n'est pas "
+                "enregistré. Le numéro de série est obligatoire côté backend — "
+                "vérifiez le capteur ou reconnectez un capteur dont la série est lisible."
             )
-            return link.device.id
-        # Sans numéro de série : création directe (pas de faux « unknown » persisté).
-        payload: dict[str, object] = {"name": conn.descriptor.name}
-        if device_model_id is not None:
-            payload["device_model"] = device_model_id
-        device = await self.client.create_device(payload)
-        return device.id
+        model = await prep.resolve_device_model(self.client, info.model_code)
+        if model is None:
+            batch = await self.client.list_device_models(page=1, page_size=100)
+            available = ", ".join(m.name or m.id for m in batch.results)
+            raise PreparationDeviceError(
+                f"Le modèle « {info.model_code} » du capteur « {sensor_name} » n'est pas "
+                "présent dans le catalogue du backend"
+                + (f" (présents : {available})" if available else "")
+                + ". Ajoutez-le au catalogue du backend, puis relancez la séance."
+            )
+        link = await prep.link_device_by_serial(
+            self.client,
+            name=sensor_name,
+            device_model_id=model.id,
+            serial_number=info.serial_number,
+        )
+        return link.device.id
 
     # -- outbox -----------------------------------------------------------------
 

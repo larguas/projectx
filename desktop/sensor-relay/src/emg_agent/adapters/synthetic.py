@@ -43,6 +43,9 @@ class SyntheticAdapter(SensorAdapter):
         disconnect_after_frames: int | None = None,
         counter_wrap_at: int | None = None,
         realtime: bool = False,
+        model_code: str = "synthetic",
+        serial_number: str | None = "SYN-0001",
+        firmware: str = "0.0.0",
     ) -> None:
         self._emg_channels = emg_channels
         self._imu_channels = imu_channels
@@ -58,6 +61,9 @@ class SyntheticAdapter(SensorAdapter):
         self._disconnect_after_frames = disconnect_after_frames
         self._counter_wrap_at = counter_wrap_at
         self._realtime = realtime
+        self._model_code = model_code
+        self._serial_number = serial_number
+        self._firmware = firmware
         self._info: SensorInfo | None = None
         self._connected = False
         self._disconnecting = False
@@ -93,9 +99,9 @@ class SyntheticAdapter(SensorAdapter):
                 )
             )
         self._info = SensorInfo(
-            model_code="synthetic",
-            serial_number="SYN-0001",
-            firmware="0.0.0",
+            model_code=self._model_code,
+            serial_number=self._serial_number,
+            firmware=self._firmware,
             channels=tuple(channels),
         )
         self._connected = True
