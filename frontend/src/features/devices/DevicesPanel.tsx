@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Activity, Cpu } from 'lucide-react'
+import { Activity } from 'lucide-react'
 import { toast } from 'sonner'
 import { useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
@@ -37,7 +37,6 @@ import {
   type Device,
   type DeviceStatus,
 } from './deviceApi'
-import { DeviceCreateDialog } from './DeviceCreateDialog'
 
 /** Valeur du filtre « tous les statuts » (le Select shadcn n'accepte pas de valeur vide). */
 const ALL_STATUSES = 'all'
@@ -51,8 +50,9 @@ function StatusBadge({ status }: { status: DeviceStatus }) {
 
 /**
  * Capteurs (F08) : liste des capteurs visibles (propres + partages `devices:read`),
- * filtre de statut synchronisé avec l'URL, pagination backend. Enregistrement via
- * `DeviceCreateDialog`, détail des capacités du modèle en dialogue, désactivation
+ * filtre de statut synchronisé avec l'URL, pagination backend. Le panneau est en
+ * lecture seule : les capteurs sont enregistrés par le relay (desktop), jamais
+ * depuis l'application. Détail des capacités du modèle en dialogue, désactivation
  * logique confirmée (irréversible côté backend).
  */
 export function DevicesPanel() {
@@ -78,7 +78,6 @@ export function DevicesPanel() {
     setSearchParams(next)
   }
 
-  const [createOpen, setCreateOpen] = useState(false)
   const [detail, setDetail] = useState<Device | null>(null)
   const [retireTarget, setRetireTarget] = useState<Device | null>(null)
   const [retiring, setRetiring] = useState(false)
@@ -131,12 +130,6 @@ export function DevicesPanel() {
         eyebrow={t('devices.eyebrow')}
         title={t('devices.title')}
         description={t('devices.description')}
-        actions={
-          <Button onClick={() => setCreateOpen(true)}>
-            <Cpu className="size-4" aria-hidden />
-            {t('devices.register')}
-          </Button>
-        }
       />
 
       <Card>
@@ -191,14 +184,6 @@ export function DevicesPanel() {
               <Activity className="size-8 text-muted-foreground/60" aria-hidden />
               <p className="text-sm font-medium">{t('devices.emptyTitle')}</p>
               <p className="max-w-sm text-sm text-muted-foreground">{t('devices.emptyMessage')}</p>
-              <Button
-                variant="secondary"
-                size="sm"
-                className="mt-2"
-                onClick={() => setCreateOpen(true)}
-              >
-                {t('devices.register')}
-              </Button>
             </div>
           ) : (
             <>
@@ -351,8 +336,6 @@ export function DevicesPanel() {
           )}
         </CardContent>
       </Card>
-
-      <DeviceCreateDialog open={createOpen} onOpenChange={setCreateOpen} />
 
       {/* Détail d'un capteur : caractéristiques + capacités du modèle. */}
       <DeviceDetailDialog

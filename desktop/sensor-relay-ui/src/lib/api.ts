@@ -81,6 +81,13 @@ export interface SensorInfo {
   [key: string]: unknown;
 }
 
+/** Réponse de POST /v1/sensors/{id}/connect : le relay enregistre le capteur côté backend. */
+export interface ConnectResult extends SensorInfo {
+  device_id: string | null;
+  device_registered: boolean;
+  registration_error: string | null;
+}
+
 export interface LoginState {
   phase: "idle" | "awaiting_approval" | "completed" | "cancelled" | "failed";
   user_code: string | null;
@@ -116,7 +123,7 @@ export const api = (base: string) => ({
   whoami: () => get<{ logged_in: boolean; profile: unknown }>(base, "/v1/auth/whoami"),
   scanSensors: () => post<{ sensors: SensorInfo[] }>(base, "/v1/sensors/scan"),
   sensors: () => get<{ sensors: SensorInfo[] }>(base, "/v1/sensors"),
-  connectSensor: (id: string) => post<SensorInfo>(base, `/v1/sensors/${id}/connect`),
+  connectSensor: (id: string) => post<ConnectResult>(base, `/v1/sensors/${id}/connect`),
   disconnectSensor: (id: string) => post<{ identifier: string; connected: boolean }>(
     base,
     `/v1/sensors/${id}/disconnect`,

@@ -173,3 +173,110 @@ async def test_session_start_registers_sensor_end_to_end(
         device = devices["results"][0]
         assert device["serial_number"] == "SYN-REG-1"
         assert device["device_model"]["id"] == "dm-synthetic"
+
+
+# -- enregistrement au moment de la connexion (le relay enregistre) -----------------
+
+
+async def test_connect_registers_sensor_immediately(
+    fake_clock: FakeClock, fake_app: FastAPI
+) -> None:
+    """Le capteur est rattaché côté backend dès qu'il est connecté.
+
+    Le relay est l'unique auteur d'écriture de capteurs : la connexion déclenche
+    l'enregistrement (par numéro de série) pour que le capteur apparaisse
+    côté frontend dès détecté — sans attendre un démarrage de séance.
+    """
+    adapter = SyntheticAdapter(serial_number="SYN-CONNECT-1")
+    async with _make_client(adapter, fake_clock, fake_app) as (api, backend):
+        resp = await api.post("/v1/sensors/synthetic-001/connect")
+        assert resp.status_code == 200, resp.text
+        body = resp.json()
+        assert body["connected"] is True
+        assert body["device_registered"] is True
+        assert body["device_id"]
+        assert body["registration_error"] is None
+
+        devices = (await backend.get("/api/v1/devices/")).json()
+        assert devices["count"] == 1
+        device = devices["results"][0]
+        assert device["serial_number"] == "SYN-CONNECT-1"
+        assert device["device_model"]["id"] == "dm-synthetic"
+
+
+async def test_connect_without_serial_reports_registration_failure(
+    fake_clock: FakeClock, fake_app: FastAPI
+) -> None:
+    """Pas de série lisible : la connexion est valide, l'enregistrement refusé.
+
+    Le message est actionnable (dans la réponse), aucune série n'est inventée,
+    et aucun Device n'est créé côté backend.
+    """
+    adapter = SyntheticAdapter(serial_number=None)
+    async with _make_client(adapter, fake_clock, fake_app) as (api, backend):
+        resp = await api.post("/v1/sensors/synthetic-001/connect")
+        assert resp.status_code == 200, resp.text
+        body = resp.json()
+        assert body["connected"] is True
+        assert body["device_registered"] is False
+        assert body["device_id"] is None
+        assert "numéro de série" in body["registration_error"]
+
+        devices = (await backend.get("/api/v1/devices/")).json()
+        assert devices["count"] == 0
+
+
+async def test_connect_with_model_absent_reports_registration_failure(
+    fake_clock: FakeClock, fake_app: FastAPI
+) -> None:
+    """Modèle hors catalogue : la connexion est valide, l'enregistrement refusé."""
+    adapter = SyntheticAdapter(model_code="nonexistent_sensor_xyz")
+    async with _make_client(adapter, fake_clock, fake_app) as (api, backend):
+        resp = await api.post("/v1/sensors/synthetic-001/connect")
+        assert resp.status_code == 200, resp.text
+        body = resp.json()
+        assert body["connected"] is True
+        assert body["device_registered"] is False
+        assert "nonexistent_sensor_xyz" in body["registration_error"]
+        assert "catalogue" in body["registration_error"]
+
+        devices = (await backend.get("/api/v1/devices/")).json()
+        assert devices["count"] == 0
+
+
+async def test_connect_backend_down_stays_connected(
+    fake_clock: FakeClock, fake_app: FastAPI
+) -> None:
+    """Backend indisponible : la connexion reste valide, l'enregistrement échoue.
+
+    La connexion capteur n'a jamais dépendu d'un backend joignable ; l'échec
+    d'enregistrement est rapporté dans la réponse, sans bloquer le capteur.
+    """
+    # Pas de transport ASGI : le backend est injoignable (nom non résoluble).
+    settings = load_config(api_base_url=BASE)
+    adapter = SyntheticAdapter(serial_number="SYN-OFFLINE-1")
+    core = AgentCore(
+        settings,
+        adapters=(adapter,),
+        token_store=TokenStore(BASE, insecure_file_store=True),
+        login_sleep=_login_sleep(fake_clock),
+        login_now=fake_clock.now,
+    )
+    await core.start()
+    try:
+        app = create_app(core, token=TOKEN)
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app),
+            base_url="http://127.0.0.1",
+            headers={"Authorization": f"Bearer {TOKEN}"},
+            timeout=15.0,
+        ) as client:
+            resp = await client.post("/v1/sensors/synthetic-001/connect")
+            assert resp.status_code == 200, resp.text
+            body = resp.json()
+            assert body["connected"] is True
+            assert body["device_registered"] is False
+            assert body["device_id"] is None
+            assert body["registration_error"]
+    finally:
+        await core.shutdown()

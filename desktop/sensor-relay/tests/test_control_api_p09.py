@@ -255,7 +255,12 @@ async def test_sensors_scan_connect_disconnect(api: httpx.AsyncClient) -> None:
     assert [s["identifier"] for s in body["sensors"]] == ["synthetic-001"]
 
     body = (await api.post("/v1/sensors/synthetic-001/connect")).json()
-    assert body == {"identifier": "synthetic-001", "connected": True}
+    # Le relay enregistre le capteur côté backend à la connexion (best-effort).
+    assert body["identifier"] == "synthetic-001"
+    assert body["connected"] is True
+    assert body["device_registered"] is True
+    assert body["device_id"]
+    assert body["registration_error"] is None
 
     body = (await api.get("/v1/sensors")).json()
     sensor = body["sensors"][0]

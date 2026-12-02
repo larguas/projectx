@@ -77,6 +77,8 @@ const fr: Dict = {
   "sensors.none": "Aucun capteur détecté.",
   "sensors.connected": "connecté",
   "sensors.scanning": "Scan en cours…",
+  "sensors.registered": "Capteur enregistré côté backend — visible côté frontend.",
+  "sensors.registration_failed": "Capteur non enregistré",
 
   "new.title": "Nouvelle séance",
   "new.athlete": "Athlète",
@@ -197,6 +199,8 @@ const en: Dict = {
   "sensors.none": "No sensor detected.",
   "sensors.connected": "connected",
   "sensors.scanning": "Scanning…",
+  "sensors.registered": "Sensor registered on the backend — visible in the web app.",
+  "sensors.registration_failed": "Sensor not registered",
 
   "new.title": "New session",
   "new.athlete": "Athlete",

@@ -671,7 +671,7 @@ export const fr = {
           'Quelques étapes pour activer votre espace ; chacune est cochée par vos données réelles.',
         steps: {
           profile: 'Activer le profil sportif',
-          device: 'Enregistrer un capteur',
+          device: 'Connecter un capteur',
           pcClient: 'Installer et autoriser le module PC',
           firstSession: 'Réaliser une première séance',
         },
@@ -1770,8 +1770,7 @@ export const fr = {
       eyebrow: 'Matériel',
       title: 'Capteurs',
       description:
-        'Enregistrez et gérez vos capteurs EMG ; un coach voit ceux de ses sportifs autorisés.',
-      register: 'Enregistrer un capteur',
+        'Vos capteurs EMG enregistrés par le relay de capture ; un coach voit ceux de ses sportifs autorisés.',
       count: '{{count}} capteur(s) visible(s)',
       filter: {
         statusLabel: 'Filtrer par statut',
@@ -1781,9 +1780,9 @@ export const fr = {
         active: 'Actif',
         retired: 'Retiré',
       },
-      emptyTitle: 'Aucun capteur enregistré',
+      emptyTitle: 'Aucun capteur détecté',
       emptyMessage:
-        'Enregistrez votre premier capteur avec son modèle et son numéro de série pour commencer à capter des séances.',
+        'Les capteurs apparaissent ici dès qu’ils sont enregistrés par le relay de capture (module embarqué).',
       column: {
         name: 'Capteur',
         model: 'Modèle',
@@ -1804,32 +1803,6 @@ export const fr = {
       cancel: 'Annuler',
       retiredToast: 'Capteur désactivé.',
       pageInfo: 'Page {{page}}',
-      createTitle: 'Enregistrer un capteur',
-      createDescription:
-        'Le modèle et le numéro de série identifient le matériel ; le nom est optionnel.',
-      form: {
-        modelLabel: 'Modèle',
-        modelPlaceholder: 'Choisir un modèle du catalogue',
-        serialLabel: 'Numéro de série',
-        serialPlaceholder: 'Ex. : EMG-0001',
-        nameLabel: 'Nom (optionnel)',
-        namePlaceholder: 'Ex. : Capteur bras droit',
-        firmwareLabel: 'Version du firmware (optionnelle)',
-        firmwarePlaceholder: 'Ex. : 1.4.2',
-      },
-      errors: {
-        modelRequired: 'Choisissez un modèle dans le catalogue.',
-        serialInvalid: 'Le numéro de série est requis (100 caractères maximum).',
-        nameInvalid: 'Le nom doit contenir 200 caractères maximum.',
-        firmwareInvalid: 'La version du firmware doit contenir 50 caractères maximum.',
-        duplicateSerial:
-          'Ce numéro de série est déjà enregistré pour ce modèle. Vérifiez la plaque du capteur ou choisissez un autre appareil.',
-        validation: 'Vérifiez les champs du formulaire : certains sont invalides.',
-        forbidden: 'Vous n’avez pas les droits pour effectuer cette action.',
-      },
-      submitting: 'Enregistrement en cours…',
-      submit: 'Enregistrer le capteur',
-      created: 'Capteur enregistré.',
       detailDialog: {
         capabilities: 'Capacités du modèle',
         channelsMax: 'Canaux EMG max',
@@ -2139,7 +2112,7 @@ export const fr = {
         channelId: 'N° de canal',
         chooseOption: 'Choisir…',
         noDevices:
-          'Aucun capteur enregistré : ajoutez-en un dans « Appareils » avant de déclarer des canaux.',
+          'Aucun capteur enregistré : enregistrez-en un via le relay de capture avant de déclarer des canaux.',
         notesLabel: 'Notes (optionnel)',
         submit: 'Créer la séance',
         success: 'Séance créée.',

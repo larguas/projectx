@@ -4,11 +4,7 @@ import type { components } from '@/api/schema'
 type Device = components['schemas']['Device']
 type DeviceModel = components['schemas']['DeviceModel']
 type PaginatedDeviceList = components['schemas']['PaginatedDeviceList']
-type PaginatedDeviceModelList = components['schemas']['PaginatedDeviceModelList']
 type DeviceStatus = components['schemas']['DeviceStatusEnum']
-
-/** Corps d'enregistrement d'un capteur (`CreateDeviceRequest`, documenté dans le schéma généré) : modèle du catalogue (PK), numéro de série, nom et firmware. */
-export type CreateDeviceInput = components['schemas']['CreateDeviceRequest']
 
 /** Corps de mise à jour partielle (`PatchedDeviceRequest`) : `serial_number` et modèle ne sont pas modifiables. */
 export type UpdateDeviceInput = components['schemas']['PatchedDeviceRequest']
@@ -50,14 +46,6 @@ export function listDevices(
   return call(() => api.GET('/api/v1/devices/', { params: { query: { page, ...filters } } }))
 }
 
-/**
- * Enregistre un capteur pour le compte courant (201). Erreurs stables :
- * `validation` (400), `conflict` (409, numéro de série déjà enregistré).
- */
-export function createDevice(input: CreateDeviceInput): Promise<Device> {
-  return call(() => api.POST('/api/v1/devices/', { body: input }))
-}
-
 /** Détail d'un capteur. Erreurs stables : `not_found` (404), `forbidden` (403). */
 export function getDevice(id: string): Promise<Device> {
   return call(() => api.GET('/api/v1/devices/{id}/', { params: { path: { id } } }))
@@ -71,11 +59,6 @@ export function updateDevice(id: string, input: UpdateDeviceInput): Promise<Devi
 /** Désactivation logique (le capteur passe « retiré », aucune re-réactivation). Erreurs stables : `forbidden` (403), `not_found` (404). */
 export function retireDevice(id: string): Promise<void> {
   return callVoid(() => api.DELETE('/api/v1/devices/{id}/', { params: { path: { id } } }))
-}
-
-/** Catalogue des modèles de capteurs (lecture seule) : liste paginée. */
-export function listDeviceModels(page = 1): Promise<PaginatedDeviceModelList> {
-  return call(() => api.GET('/api/v1/device-models/', { params: { query: { page } } }))
 }
 
 /**

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, ApiError, type SensorInfo } from "../lib/api";
+import { api, ApiError, type ConnectResult, type SensorInfo } from "../lib/api";
 import { useT } from "../lib/i18n-context";
 import { Button, Card, ErrorBox } from "../components/ui";
 
@@ -11,6 +11,7 @@ export function SensorsScreen() {
   const [detected, setDetected] = useState<SensorInfo[]>([]);
   const [scanning, setScanning] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [registration, setRegistration] = useState<ConnectResult | null>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -38,7 +39,10 @@ export function SensorsScreen() {
 
   const connect = async (id: string) => {
     try {
-      await api(base).connectSensor(id);
+      const result = await api(base).connectSensor(id);
+      // Le relay enregistre le capteur côté backend à la connexion : on
+      // rapporte le résultat (le frontend web affiche ce que le relay enregistre).
+      setRegistration(result);
       void refresh();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : String(err));
@@ -58,6 +62,20 @@ export function SensorsScreen() {
     <div className="mx-auto flex max-w-2xl flex-col gap-4">
       <h1 className="text-xl font-semibold">{t("sensors.title")}</h1>
       {error && <ErrorBox message={error} onRetry={() => void refresh()} />}
+      {registration && (
+        <div
+          role="status"
+          className={`rounded border px-3 py-2 text-sm ${
+            registration.device_registered
+              ? "border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-100"
+              : "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100"
+          }`}
+        >
+          {registration.device_registered
+            ? t("sensors.registered")
+            : `${t("sensors.registration_failed")} : ${registration.registration_error ?? ""}`}
+        </div>
+      )}
       <Card title={t("sensors.scan")}>
         <div className="flex items-center gap-3">
           <Button onClick={() => void scan()} disabled={scanning}>

@@ -19,7 +19,7 @@ Comparaisons détaillées (F14), vue coach multi-sportifs (F16).
 - **Dernières séances** : liste compacte avec statut et accès direct.
 - **À examiner** : séances échouées ou avec données manquantes, analyses en erreur.
 - **Actions rapides** : nouvelle séance, connecter le module PC, déclarer un placement.
-- **Onboarding** (si peu de données) : étapes à cocher — activer le profil sportif, enregistrer un capteur, installer et autoriser le module PC, réaliser une première séance ; chaque étape a un lien et un état.
+- **Onboarding** (si peu de données) : étapes à cocher — activer le profil sportif, connecter un capteur (via le relay de capture), installer et autoriser le module PC, réaliser une première séance ; chaque étape a un lien et un état.
 
 ## Tâches
 - [x] Page et composants du tableau de bord, mise en page responsive.

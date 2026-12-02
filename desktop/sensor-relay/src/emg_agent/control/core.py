@@ -435,7 +435,42 @@ class AgentCore:
         if descriptor is None:
             raise SensorNotFoundError(identifier)
         conn = await self.devices.connect(descriptor)
-        return {"identifier": identifier, "connected": True}
+        registration = await self._register_sensor_device(conn)
+        return {"identifier": identifier, "connected": True, **registration}
+
+    async def _register_sensor_device(self, conn: ManagedConnection) -> dict[str, Any]:
+        """Enregistrement best-effort du capteur côté backend.
+
+        Le relay est le seul auteur d'écriture de capteurs : le backend stocke
+        ce catalogue (le frontend n'enregistre rien — il affiche ce que le
+        relay enregistre). Best-effort : la connexion reste valide même si
+        l'enregistrement échoue (réseau absent, pas de numéro de série, modèle
+        absent du catalogue) — l'échec est rapporté dans la réponse, les logs
+        et une alerte, jamais masqué ni forcé.
+
+        ``PreparationDeviceError`` porte une erreur de configuration (pas de
+        série, modèle absent) avec un message actionnable ; ``BackendError``
+        couvre backend absent/indisponible ou authentification.
+        """
+        log = structlog.get_logger()
+        try:
+            device_id = await self._link_backend_device(conn)
+        except PreparationDeviceError as exc:
+            log.warning("core.sensor_enregistrement_refuse", erreur=str(exc))
+            self._emit_alert("sensor_registration_failed", str(exc))
+            return {
+                "device_id": None,
+                "device_registered": False,
+                "registration_error": str(exc),
+            }
+        except BackendError as exc:
+            log.warning("core.sensor_enregistrement_indisponible", erreur=str(exc))
+            return {
+                "device_id": None,
+                "device_registered": False,
+                "registration_error": str(exc),
+            }
+        return {"device_id": device_id, "device_registered": True, "registration_error": None}
 
     async def disconnect_sensor(self, identifier: str) -> None:
         await self.devices.disconnect(identifier)

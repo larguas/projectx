@@ -7,10 +7,8 @@ import { server } from '@/test/server'
 vi.stubEnv('VITE_API_BASE_URL', TEST_API_ORIGIN)
 
 const {
-  createDevice,
   getDevice,
   listDevices,
-  listDeviceModels,
   modelCapabilities,
   modelConnectionTypes,
   retireDevice,
@@ -71,50 +69,6 @@ describe('deviceApi (F08)', () => {
     expect(page.results[0].serial_number).toBe('EMG-DEMO-0001')
   })
 
-  it('enregistre un capteur (201) avec le corps réel modèle + série', async () => {
-    server.use(
-      http.post(`${O}/api/v1/devices/`, async ({ request }) => {
-        const body = (await request.json()) as Record<string, unknown>
-        expect(body).toEqual({
-          device_model: MODEL_ID,
-          serial_number: 'EMG-0042',
-          name: 'Bras droit',
-          firmware_version: '',
-        })
-        return HttpResponse.json({ ...DEVICE, serial_number: 'EMG-0042' }, { status: 201 })
-      }),
-    )
-
-    const device = await createDevice({
-      device_model: MODEL_ID,
-      serial_number: 'EMG-0042',
-      name: 'Bras droit',
-      firmware_version: '',
-    })
-
-    expect(device.serial_number).toBe('EMG-0042')
-  })
-
-  it('numéro de série déjà enregistré : `conflict` (409) stable', async () => {
-    server.use(
-      http.post(`${O}/api/v1/devices/`, () =>
-        HttpResponse.json(
-          { error: { code: 'conflict', message: 'Numéro de série déjà enregistré.' } },
-          { status: 409 },
-        ),
-      ),
-    )
-
-    await expect(
-      createDevice({
-        device_model: MODEL_ID,
-        serial_number: 'EMG-DEMO-0001',
-        name: '',
-        firmware_version: '',
-      }),
-    ).rejects.toMatchObject({ status: 409, code: 'conflict' })
-  })
-
   it('lit le détail d’un capteur', async () => {
     server.use(
       http.get(`${O}/api/v1/devices/:id/`, ({ request }) => {
@@ -154,20 +108,6 @@ describe('deviceApi (F08)', () => {
     )
 
     await expect(retireDevice(DEVICE_ID)).resolves.toBeUndefined()
-  })
-
-  it('liste le catalogue des modèles (lecture seule)', async () => {
-    server.use(
-      http.get(`${O}/api/v1/device-models/`, ({ request }) => {
-        const url = new URL(request.url)
-        expect(url.searchParams.get('page')).toBe('1')
-        return HttpResponse.json(paginated([MODEL]))
-      }),
-    )
-
-    const page = await listDeviceModels()
-
-    expect(page.results[0].name).toBe('Prototype v1')
   })
 
   it('retype les capacités et connexions du modèle (schéma `unknown`)', () => {

@@ -665,7 +665,7 @@ export const en: { translation: Translation } = {
           'A few steps to activate your space; each one is checked off by your real data.',
         steps: {
           profile: 'Activate the athlete profile',
-          device: 'Register a sensor',
+          device: 'Connect a sensor',
           pcClient: 'Install and authorize the PC module',
           firstSession: 'Complete a first session',
         },
@@ -1744,8 +1744,7 @@ export const en: { translation: Translation } = {
       eyebrow: 'Hardware',
       title: 'Sensors',
       description:
-        'Register and manage your EMG sensors; a coach sees the sensors of their authorized athletes.',
-      register: 'Register a sensor',
+        'Your EMG sensors registered by the capture relay; a coach sees the sensors of their authorized athletes.',
       count: '{{count}} visible sensor(s)',
       filter: {
         statusLabel: 'Filter by status',
@@ -1755,9 +1754,9 @@ export const en: { translation: Translation } = {
         active: 'Active',
         retired: 'Retired',
       },
-      emptyTitle: 'No sensor registered',
+      emptyTitle: 'No sensor detected',
       emptyMessage:
-        'Register your first sensor with its model and serial number to start recording sessions.',
+        'Sensors appear here as soon as they are registered by the capture relay (embedded module).',
       column: {
         name: 'Sensor',
         model: 'Model',
@@ -1778,31 +1777,6 @@ export const en: { translation: Translation } = {
       cancel: 'Cancel',
       retiredToast: 'Sensor retired.',
       pageInfo: 'Page {{page}}',
-      createTitle: 'Register a sensor',
-      createDescription: 'The model and serial number identify the hardware; the name is optional.',
-      form: {
-        modelLabel: 'Model',
-        modelPlaceholder: 'Choose a model from the catalog',
-        serialLabel: 'Serial number',
-        serialPlaceholder: 'e.g. EMG-0001',
-        nameLabel: 'Name (optional)',
-        namePlaceholder: 'e.g. Right arm sensor',
-        firmwareLabel: 'Firmware version (optional)',
-        firmwarePlaceholder: 'e.g. 1.4.2',
-      },
-      errors: {
-        modelRequired: 'Choose a model from the catalog.',
-        serialInvalid: 'The serial number is required (100 characters maximum).',
-        nameInvalid: 'The name must contain at most 200 characters.',
-        firmwareInvalid: 'The firmware version must contain at most 50 characters.',
-        duplicateSerial:
-          'This serial number is already registered for this model. Check the sensor label or pick another device.',
-        validation: 'Check the form fields: some of them are invalid.',
-        forbidden: 'You do not have permission to perform this action.',
-      },
-      submitting: 'Registering…',
-      submit: 'Register the sensor',
-      created: 'Sensor registered.',
       detailDialog: {
         capabilities: 'Model capabilities',
         channelsMax: 'Max EMG channels',
@@ -2104,7 +2078,8 @@ export const en: { translation: Translation } = {
         channelDevice: 'Device',
         channelId: 'Channel no.',
         chooseOption: 'Choose…',
-        noDevices: 'No registered sensor: add one in “Devices” before declaring channels.',
+        noDevices:
+          'No registered sensor: register one via the capture relay before declaring channels.',
         notesLabel: 'Notes (optional)',
         submit: 'Create session',
         success: 'Session created.',

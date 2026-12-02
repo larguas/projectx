@@ -34,6 +34,17 @@ et noter : débit réel (Hz), nature du signal (ENV/RAW), amplitude de repos.
 Le champ `sample_rate` du profil est une hypothèse (50 Hz) — **le corriger**
 après cette mesure.
 
+## Enregistrement côté backend
+Le modèle `MyoWare 2.0` est présent dans le catalogue backend (migration
+`0004_seed_myoware_2_0`), résolu par le relay via `resolve_device_model()`. Au
+moment de la connexion du capteur, le relay tente l'enregistrement du Device
+(par numéro de série) — best-effort : la connexion reste valide même si
+l'enregistrement échoue (message actionnable dans la réponse/l'UI/les logs,
+jamais forcé). Le MyoWare de test ne devrait **pas** exposer de numéro de
+série (pas de Device Information) : tant que ce n'est pas le cas, l'enregistrement
+est refusé avec un message clair et le capteur n'apparaît pas côté frontend.
+Aucune série n'est inventée.
+
 ## Périmètre
 - `adapters/profiles/myoware_2_0.toml` : profil capteur (UUID BLE, préfixe d'annonce, un canal).
 - `adapters/myoware/parser.py` : parser pur `bytes → [SampleFrame]` (chaîne ASCII → valeur).

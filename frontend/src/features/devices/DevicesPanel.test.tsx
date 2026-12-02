@@ -83,13 +83,14 @@ describe('DevicesPanel (F08)', () => {
     await waitFor(() => expect(seen).toContain('retired'))
   })
 
-  it('aucun capteur : état vide avec action d’enregistrement', async () => {
+  it('aucun capteur : état vide orienté vers le relay (pas d’enregistrement côté app)', async () => {
     server.use(http.get(`${O}/api/v1/devices/`, () => HttpResponse.json(paginated([]))))
     renderPanel()
 
-    expect(await screen.findByText('Aucun capteur enregistré')).toBeInTheDocument()
-    // Deux entrées vers le même dialogue (en-tête + état vide).
-    expect(screen.getAllByRole('button', { name: 'Enregistrer un capteur' })).toHaveLength(2)
+    // État vide : aucun bouton d’enregistrement (l’app est en lecture seule ;
+    // le relay de capture enregistre les capteurs).
+    expect(await screen.findByText('Aucun capteur détecté')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Enregistrer|Register/i })).not.toBeInTheDocument()
   })
 
   it('erreur de chargement : message + « Réessayer » relance la requête', async () => {

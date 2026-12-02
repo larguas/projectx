@@ -71,8 +71,6 @@ export const queryKeys = {
       [...queryKeys.devices.all, 'list', page, JSON.stringify(filters ?? {})] as const,
     /** Détail d'un capteur (`GET /devices/{id}/`). */
     detail: (id: string) => [...queryKeys.devices.all, 'detail', id] as const,
-    /** Catalogue des modèles de capteurs, agrégé sur plusieurs pages. */
-    models: () => [...queryKeys.devices.all, 'models'] as const,
     /** Capteurs visibles, agrégés sur plusieurs pages (options de formulaires). */
     catalog: () => [...queryKeys.devices.all, 'catalog'] as const,
   },
