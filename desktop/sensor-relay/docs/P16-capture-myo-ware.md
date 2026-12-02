@@ -38,7 +38,9 @@ après cette mesure.
 - `adapters/profiles/myoware_2_0.toml` : profil capteur (UUID BLE, préfixe d'annonce, un canal).
 - `adapters/myoware/parser.py` : parser pur `bytes → [SampleFrame]` (chaîne ASCII → valeur).
 - `adapters/parsers.py` : registre profil → parser (ajout de ligne pour un nouveau capteur).
-- `adapters/ble.py` : découverte filtrée par préfixe d'annonce ; repli « POC »
+- `adapters/ble.py` : découverte filtrée par préfixe d'annonce (comme le POC :
+  nom d'annonce `local_name`, repli `name` de l'OS, fenêtre de 10 s, **toutes** les
+  annonces correspondantes dédupliquées par adresse) ; repli « POC »
   (première caractéristique non standard avec notify) si l'UUID documenté ne convient pas.
 - CLI : `--adapter myoware` (daemon/app/run/sensors) ; valeur par défaut du capteur
   au premier lancement ; `emg-agent setup` (configuration d'installation).
@@ -62,6 +64,7 @@ après cette mesure.
 ## Tâches
 - [x] `myoware_2_0.toml` + parser pur (nettoyage chaîne, garde-fous NaN/Inf, bornes)
 - [x] Registre de parsers + câblage `ble.py` (préfixe d'annonce + repli POC)
+- [x] Découverte POC-fidèle : `adv.local_name` → repli `name`, 10 s, toutes les annonces (jamais qu'un seul résultat)
 - [x] CLI `--adapter myoware` + défaut du daemon/app ; commande `setup`
 - [x] Fix `.app` : lancement par double-clic → mode barre de menus (`main()`)
 - [x] Packaging : parser MyoWare remonté dans `emg-agent.spec`

@@ -92,7 +92,7 @@ class BleAdapter(SensorAdapter):
         client_factory: ClientFactory | None = None,
         discover_fn: DiscoverFn | None = None,
         connect_timeout: float = 10.0,
-        scan_timeout: float = 5.0,
+        scan_timeout: float = 10.0,  # comme le POC (myo_live.py) : fenêtre de scan large
         identities_path: Path | None = None,
     ) -> None:
         self._profile = profile if profile is not None else load_profile(default_profile_path())
@@ -416,14 +416,22 @@ def _default_discover(
     async def _discover(timeout: float) -> list[tuple[str, str]]:
         prefix = profile.advertisement_name_prefix
         if prefix:
-            # Filtre par nom d'annonce UNIQUEMENT (comme le POC) : le shield
-            # BLE publie un nom stable « MyoWare* » ; CoreBluetooth n'expose pas
-            # d'adresse MAC stable et le service UUID n'est pas toujours annoncé
-            # dans la réponse de scan — le filtre par nom est la seule option
-            # fiable (POC validé sur le shield réel).
-            devices = await BleakScanner.discover(timeout=timeout)
-            devices = [d for d in devices if (d.name or "").startswith(prefix)]
-        elif profile.service_uuid:
+            # Filtre par nom d'annonce UNIQUEMENT, comme le POC myo_live.py :
+            # le shield publie un nom stable « MyoWare* » ; CoreBluetooth n'expose
+            # pas d'adresse MAC stable et le service UUID n'est pas toujours
+            # annoncé dans la réponse de scan — le nom d'annonce est la seule
+            # option fiable (POC validé sur le shield réel). On collecte TOUS les
+            # appareils correspondants (dédupliqués par adresse — ``return_adv``
+            # indexe par adresse) plutôt qu'un seul premier résultat
+            # (comportement de ``find_device_by_filter``).
+            found = await BleakScanner.discover(timeout=timeout, return_adv=True)
+            seen: list[tuple[str, str]] = []
+            for address, (device, adv) in found.items():
+                name = adv.local_name or device.name or ""
+                if name.startswith(prefix):
+                    seen.append((address, name))
+            return seen
+        if profile.service_uuid:
             devices = await BleakScanner.discover(
                 timeout=timeout, service_uuids=[profile.service_uuid]
             )

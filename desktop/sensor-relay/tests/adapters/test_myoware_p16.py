@@ -373,13 +373,56 @@ async def test_discover_filters_by_advertisement_prefix(monkeypatch: pytest.Monk
             self.address = address
             self.name = name
 
-    async def _fake_discover(timeout: float, **kwargs: Any) -> list[FakeDevice]:
+    class FakeAdvertisement:
+        def __init__(self, local_name: str | None) -> None:
+            self.local_name = local_name
+
+    async def _fake_discover(timeout: float, **kwargs: Any) -> dict[str, Any]:
         assert kwargs.get("service_uuids") is None  # filtre par préfixe seul (POC)
-        return [
-            FakeDevice("AA:AA:AA:AA:AA:AA", "MyoWareSensor1"),
-            FakeDevice("BB:BB:BB:BB:BB:BB", "AutrePeriphe"),
-            FakeDevice("CC:CC:CC:CC:CC:CC", None),
-        ]
+        assert kwargs.get("return_adv") is True
+        return {
+            "AA:AA:AA:AA:AA:AA": (
+                FakeDevice("AA:AA:AA:AA:AA:AA", "MyoWareSensor1"),
+                FakeAdvertisement("MyoWareSensor1"),
+            ),
+            "BB:BB:BB:BB:BB:BB": (
+                FakeDevice("BB:BB:BB:BB:BB:BB", "AutrePeriphe"),
+                FakeAdvertisement("AutrePeriphe"),
+            ),
+            "CC:CC:CC:CC:CC:CC": (FakeDevice("CC:CC:CC:CC:CC:CC", None), FakeAdvertisement(None)),
+        }
+
+    monkeypatch.setattr(bleak.BleakScanner, "discover", _fake_discover)
+
+    discover_fn = ble_module._default_discover(PROFILE)
+    found = await discover_fn(5.0)
+    assert found == [("AA:AA:AA:AA:AA:AA", "MyoWareSensor1")]
+
+
+async def test_discover_uses_os_name_fallback_when_advertisement_missing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Repli identique au POC : nom d'OS quand l'annonce ne fournit pas de nom."""
+    import bleak
+
+    import emg_agent.adapters.ble as ble_module
+
+    class FakeDevice:
+        def __init__(self, address: str, name: str | None) -> None:
+            self.address = address
+            self.name = name
+
+    class FakeAdvertisement:
+        def __init__(self, local_name: str | None) -> None:
+            self.local_name = local_name
+
+    async def _fake_discover(timeout: float, **kwargs: Any) -> dict[str, Any]:
+        return {
+            "AA:AA:AA:AA:AA:AA": (
+                FakeDevice("AA:AA:AA:AA:AA:AA", "MyoWareSensor1"),
+                FakeAdvertisement(None),
+            ),
+        }
 
     monkeypatch.setattr(bleak.BleakScanner, "discover", _fake_discover)
 
