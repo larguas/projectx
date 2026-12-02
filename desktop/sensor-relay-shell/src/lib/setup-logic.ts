@@ -4,9 +4,11 @@
 // connexion) est fournie par l'appelant. La progression du wizard est stockée
 // dans localStorage (clé dédiée) et re-lue à la ré-entrée, étape par étape.
 
-export type SetupStep = "welcome" | "backend" | "login" | "sensor" | "done";
+export type SetupStep = "welcome" | "backend" | "login" | "done";
 
-export const SETUP_STEPS: readonly SetupStep[] = ["welcome", "backend", "login", "sensor", "done"];
+// Le capteur n'est PAS configuré ici : il n'est scanné qu'après le lancement,
+// dans l'espace Capteurs (établissage volontaire du couplage).
+export const SETUP_STEPS: readonly SetupStep[] = ["welcome", "backend", "login", "done"];
 
 export const PROGRESS_KEY = "emg-agent.setup.progress";
 

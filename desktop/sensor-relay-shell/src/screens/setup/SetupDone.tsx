@@ -6,7 +6,6 @@ import { Button, Card, Spinner } from "../../components/ui";
 interface Summary {
   api_base_url: string;
   logged_in: boolean;
-  sensor_count: number;
   backend_state: string;
 }
 
@@ -20,11 +19,10 @@ export function SetupDone({ onFinish, onSkip }: { onFinish: () => void; onSkip: 
         setSummary({
           api_base_url: settings.api_base_url,
           logged_in: whoami.logged_in,
-          sensor_count: status.sensors?.filter((s) => s.connected).length ?? 0,
           backend_state: status.connection,
         });
       })
-      .catch(() => setSummary({ api_base_url: "", logged_in: false, sensor_count: 0, backend_state: "unknown" }));
+      .catch(() => setSummary({ api_base_url: "", logged_in: false, backend_state: "unknown" }));
   }, []);
 
   if (!summary) return <Spinner />;
@@ -41,10 +39,6 @@ export function SetupDone({ onFinish, onSkip }: { onFinish: () => void; onSkip: 
           <dd className="font-mono text-xs">{summary.backend_state}</dd>
           <dt>{t("conn.logged_in_as")}</dt>
           <dd>{summary.logged_in ? t("common.yes") : t("common.no")}</dd>
-          <dt>{t("setup.sensor.title")}</dt>
-          <dd>
-            {summary.sensor_count} {t("setup.done.sensors")}
-          </dd>
         </dl>
       </Card>
       <div className="flex items-center justify-between gap-2">

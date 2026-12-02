@@ -53,20 +53,12 @@ Le marqueur « premier lancement terminé » n'est **pas** une écriture directe
 - Polling `GET /v1/auth/login` (toutes les ~2 s) jusqu'à `phase: completed` (succès → étape 3) ou `phase: failed`/`cancelled` (erreur exploitable, bouton « Retenter ») ;
 - Bouton « Annuler » → `POST /v1/auth/login/cancel` → retour à « Se connecter ».
 
-### Étape 3 — Capteur
-- Bouton « Scanner les capteurs » → `POST /v1/sensors/scan` → liste des capteurs (identifiant, nom, transport) ;
-- Sélection du capteur (radio) ;
-- Bouton « Connecter » → `POST /v1/sensors/{id}/connect` (téléphone + infos affichées) — optionnel : l'utilisateur peut « Passer » (capteur choisi plus tard dans Capteurs) ;
-- État visible (connecté/découvert/erreur) + bouton « Continuer ».
-
-### Étape 4 — Terminé
-- Récapitulatif (backend, compte, capteur) — toutes les données affichées viennent du daemon, aucune invention ;
-- Bouton « Ouvrir l'agent » → fin du wizard → Home.
+### Étape 3 — Terminé
+- Récapitulatif (backend, compte) — toutes les données affichées viennent du daemon, aucune invention ;
+- Bouton « Ouvrir l'agent » → fin du wizard → **l'espace Capteurs** (`/sensors`). Le capteur n'est PAS couplé ici : il n'est scanné qu'après le lancement (l'espace Capteurs) — jamais au démarrage ni au premier lancement.
 
 ## États et erreurs (tous les écrans)
-- **Backend injoignable** sur une étape optionnelle (capteur) : bannière explicite, pas de blocage.
 - **Backend injoignable** sur le « Tester la connexion » (étape 1) : avertissement + confirmation obligatoire (`PUT /v1/settings` malgré tout — comme `emg-agent setup`) ;
-- **Capteur inaccessible** : liste vide (avec « Nouveau scan ») + message clair ;
 - **Trousseau indisponible** : message clair + lien de documentation (n'empêche pas le wizard d'avancer) ;
 - **Erreur de réseau** pendant le polling du login : message + bouton « Reprendre » ;
 - **Lockout partagé** : si `GET /v1/auth/whoami` répond `logged_in: false` en re-entrant, le wizard re-affiche uniquement les étapes manquantes (pas de redémarrage du wizard).
@@ -75,14 +67,13 @@ Le marqueur « premier lancement terminé » n'est **pas** une écriture directe
 - Connexion dans un navigateur : non ;
 - Configuration en CLI : non (le CLI reste pour le dev headless, jamais pour l'utilisateur) ;
 - Transfert de données bureau → web : non ;
-- Configurer les réglages avancés (block_duration, spool_max) : reste dans les réglages (SettingsScreen) — le wizard ne touche que l'indispensable (backend + compte + capteur) ;
+- Configurer les réglages avancés (block_duration, spool_max) : reste dans les réglages (SettingsScreen) — le wizard ne touche que l'indispensable (backend + compte) ;
 - Autostart (LaunchAgent/HKCU) : reste dans les réglages ;
 
 ## IPC et API (inchangés)
 Les appels wizard ↔ daemon passent par l'API locale existante :
 - `GET /v1/auth/whoami`, `POST /v1/auth/login`, `GET /v1/auth/login`, `POST /v1/auth/login/cancel` ;
 - `GET /v1/settings`, `PUT /v1/settings` (via `lib/api.ts` ; base_url + token injectés par IPC P17) ;
-- `POST /v1/sensors/scan`, `POST /v1/sensors/{id}/connect` ;
 - `GET /v1/status` (état pour bannière).
 
 Le shell ne fait **aucun** accès disque au fichier `config.toml` ; le daemon `PUT /v1/settings` reste l'unique écriture.
@@ -90,7 +81,7 @@ Le shell ne fait **aucun** accès disque au fichier `config.toml` ; le daemon `P
 ## Tâches
 - [x] `/setup` route dans la SPA (`App.tsx`) ; wizard hors du layout principal (pas de barre système latérale — plein écran, en-tête minimal).
 - [x] Détection du premier lancement — **côté frontend** (`FirstRunGuard` dans `App.tsx`) : `whoami` + `settings` (parallel) → `/setup?firstRun=1` si nécessaire, fail-open. *Écart assumé vs le spec : la détection n'est pas faite dans la coque (le shell ne lit pas le TOML) ; c'est l'état du daemon qui décide (jamais une écriture de config côté coque).*
-- [x] Composants du wizard : `SetupWelcome`, `SetupBackend`, `SetupLogin`, `SetupSensor`, `SetupDone` (mêmes patterns que les écrans existants).
+- [x] Composants du wizard : `SetupWelcome`, `SetupBackend`, `SetupLogin`, `SetupDone` (mêmes patterns que les écrans existants).
 - [x] Polling du flux device code : interval ~2 s, cap 3 min (90 tentatives) avec message clair si timeout.
 - [x] Bouton « Continuer » / « Passer » par étape ; possibililité de re-entrer depuis les réglages (card « Reprendre la configuration initiale » dans Settings → `/setup`).
 - [~] Tests : logique pure du wizard (`setup-logic.ts` — 12 cas : étapes, `isFirstRun` backend/non-loggé/déjà configuré, progression localStorage, re-entrée). **Non couvert** : tests composants par étape (happy path + erreurs), ré-entrée depuis les réglages, bornes de polling et idempotence des PUT (polling encapsulé dans le composant `SetupLogin`).
@@ -98,18 +89,18 @@ Le shell ne fait **aucun** accès disque au fichier `config.toml` ; le daemon `P
 
 ## Tests
 - Vitest (SPA) : chaque étape (champs, validation, appels API via MSW, boutons, erreurs) ;
-- E2E Tauri (tauri-driver, macOS) : parcours complet premier lancement → Home (backend réel ou faux backend) ;
+- E2E Tauri (tauri-driver, macOS) : parcours complet premier lancement → espace Capteurs (`/sensors`, backend réel ou faux backend) ;
 - Aucune régression des tests unitaires python (aucun touch du daemon) ;
 - Aucun fichier de config/secrets ne doit être écrit par la SPA — la SPA n'écrit jamais directement le TOML.
 
 ## Critères d'acceptation
 - [~] Un coach installé l'app, ouvre la fenêtre, et voit le wizard — aucun terminal ni navigateur visible. *Non joué en GUI (headless).*
-- [~] Le wizard configure (backend + login + capteur) dans la fenêtre native, sans taper d'URL au clavier d'un terminal. *Non joué en GUI.*
-- [x] Au premier lancement réussi, la fenêtre passe au Home (`/connection`, puis `/`) ; les étapes terminées ne se re-déclenchent pas : le marqueur c'est l'état du daemon (compte configuré + loggé), pas un fichier. *Ré-entrée depuis les réglages : le wizard re-démarre à l'étape welcome ou à la progression enregistrée — vérifiée par les tests de progression.*
+- [~] Le wizard configure (backend + compte) dans la fenêtre native, sans taper d'URL au clavier d'un terminal. *Non joué en GUI.*
+- [x] Au premier lancement réussi, la fenêtre passe à l'espace Capteurs (`/sensors`) ; les étapes terminées ne se re-déclenchent pas : le marqueur c'est l'état du daemon (compte configuré + loggé), pas un fichier. *Ré-entrée depuis les réglages : le wizard re-démarre à l'étape welcome ou à la progression enregistrée — vérifiée par les tests de progression.*
 - [x] Le wizard est **ré-enterrable** depuis Settings (card « Reprendre la configuration initiale » → `/setup`).
 - [x] Aucune étape n'écrit le TOML directement ; `PUT /v1/settings` reste l'unique écriture.
 - [x] Le wizard n'invite jamais à ouvrir une page localhost dans le navigateur (`verification_uri` du daemon + `open_external` plugin-opener ; jamais d'URL loopback).
 
 ## Points ouverts
-- Choix de l'étape « Capteur » — non obligatoire au premier lancement (skippable) — confirmé ;
+- Capteur : pas d'étape dans le wizard — le couplage se fait dans l'espace Capteurs après le lancement (jamais au démarrage) — confirmé ;
 - Notifications/Bluetooth : les invites système du macOS apparaissent aux premiers usages (scan, envoi) ; pas de requête explicite dans le wizard (l'invite est laissée au système).

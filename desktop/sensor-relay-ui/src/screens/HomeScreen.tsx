@@ -49,7 +49,29 @@ export function HomeScreen() {
           <dt>{t("conn.backend")}</dt>
           <dd className="font-mono">{status.connection}</dd>
           <dt>{t("home.sensor")}</dt>
-          <dd>{sensor ? `${sensor.name ?? sensor.identifier} (${t("sensors.connected")})` : t("common.none")}</dd>
+          <dd className="flex flex-col gap-1">
+            {sensor ? (
+              <>
+                <span>{sensor.name ?? sensor.identifier}</span>
+                <span className="text-xs">
+                  <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200">
+                    {t("sensors.bluetooth.online")}
+                  </span>{" "}
+                  <span
+                    className={`rounded px-1.5 py-0.5 ${
+                      sensor.backend_synced
+                        ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200"
+                        : "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200"
+                    }`}
+                  >
+                    {sensor.backend_synced ? t("sensors.backend.synced") : t("sensors.backend.not_synced")}
+                  </span>
+                </span>
+              </>
+            ) : (
+              <span>{t("common.none")}</span>
+            )}
+          </dd>
         </dl>
       </Card>
       <Card title={t("home.session")}>

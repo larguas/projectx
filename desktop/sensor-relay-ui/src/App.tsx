@@ -15,7 +15,7 @@ export function App() {
     <I18nProvider>
       <Layout>
         <Routes>
-          <Route path="/" element={<Navigate to="/connection" replace />} />
+          <Route path="/" element={<Navigate to="/sensors" replace />} />
           <Route path="/connection" element={<ConnectionScreen />} />
           <Route path="/home" element={<HomeScreen />} />
           <Route path="/sensors" element={<SensorsScreen />} />
@@ -24,7 +24,7 @@ export function App() {
           <Route path="/end" element={<EndScreen />} />
           <Route path="/settings" element={<SettingsScreen />} />
           <Route path="/diagnostics" element={<DiagnosticsScreen />} />
-          <Route path="*" element={<Navigate to="/connection" replace />} />
+          <Route path="*" element={<Navigate to="/sensors" replace />} />
         </Routes>
       </Layout>
     </I18nProvider>

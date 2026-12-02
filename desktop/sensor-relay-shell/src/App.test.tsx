@@ -43,7 +43,7 @@ function Probe() {
 function FinishButton() {
   const navigate = useNavigate();
   return (
-    <button onClick={() => navigate("/connection", { replace: true })}>Fin du wizard</button>
+    <button onClick={() => navigate("/sensors", { replace: true })}>Fin du wizard</button>
   );
 }
 
@@ -76,6 +76,6 @@ describe("FirstRunGuard (P18)", () => {
     });
 
     // Il reste dans l'app — pas de retour à la première étape.
-    await waitFor(() => expect(screen.getByTestId("loc").textContent).toBe("/connection"));
+    await waitFor(() => expect(screen.getByTestId("loc").textContent).toBe("/sensors"));
   });
 });

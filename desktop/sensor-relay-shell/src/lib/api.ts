@@ -108,6 +108,12 @@ export interface SensorInfo {
   name?: string;
   kind?: string;
   connected: boolean;
+  /** P08 — Device enregistré côté backend (par série) ? */
+  backend_synced?: boolean;
+  /** P08 — identifiant du Device côté backend (si enregistré). */
+  device_id?: string | null;
+  /** P08 — raison du dernier échec d'enregistrement (si synchro impossible). */
+  backend_sync_error?: string | null;
   [key: string]: unknown;
 }
 
@@ -116,6 +122,9 @@ export interface ConnectResult extends SensorInfo {
   device_id: string | null;
   device_registered: boolean;
   registration_error: string | null;
+  /** P08 — même état que sensors_list (pour l'écran appeant). */
+  backend_synced?: boolean;
+  backend_sync_error?: string | null;
 }
 
 export interface LoginState {

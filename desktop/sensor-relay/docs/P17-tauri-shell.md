@@ -98,7 +98,7 @@ desktop/sensor-relay/                 # DAEMON — INCHANGÉ (P17)
 - **Notifications** : plugin `notification` de Tauri (notifications natives). Triggers : mêmes transitions que P12 (capteur perdu, envoi bloqué, séance terminée/annulée/échec, reauth, mise à jour). Pas de pilotage dans la coque.
 - **Sidecar = PyInstaller embarqué** (`externalBin`) : binaire unique par plateforme (arm64/x86_64 macOS, x64 Windows) ; mêmes dépendances natives (bleak/pyobjc/pyserial) ; signature identique. Aucune réévaluation du `.spec` Python.
 - **Dev** : `make dev` = `tauri dev` (hot reload) + sidecar lancé par le shell (mode dev : le sidecar vient du venv local, pas du binaire) ; le chemin navigateur (`emg-agent daemon` + page web) reste disponible en dev uniquement.
-- **Fenêtre au démarrage** : ouverte (jamais cachée) — wizard P18 au premier lancement, sinon écran principal.
+- **Fenêtre au démarrage** : ouverte (jamais cachée) — wizard P18 au premier lancement, sinon l'espace Capteurs (`/sensors`). Jamais de scan au démarrage : seul le backend et la connexion (sonde `/v1/status`) sont vérifiés pendant le lancement ; le couplage du capteur (scan + connexion) est volontaire et se fait dans l'espace Capteurs.
 
 ## Tâches
 ### Échafaudage (P17)

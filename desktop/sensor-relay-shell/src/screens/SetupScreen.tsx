@@ -6,7 +6,6 @@ import { Button } from "../components/ui";
 import { SetupWelcome } from "./setup/SetupWelcome";
 import { SetupBackend } from "./setup/SetupBackend";
 import { SetupLogin } from "./setup/SetupLogin";
-import { SetupSensor } from "./setup/SetupSensor";
 import { SetupDone } from "./setup/SetupDone";
 import {
   SETUP_STEPS,
@@ -58,7 +57,7 @@ export function SetupScreen() {
 
   const finish = () => {
     clearSetupProgress(window.localStorage);
-    navigate("/connection", { replace: true });
+    navigate("/sensors", { replace: true });
   };
 
   const skipAll = () => finish();
@@ -89,7 +88,6 @@ export function SetupScreen() {
       {step === "welcome" && <SetupWelcome onNext={nextStep} />}
       {step === "backend" && <SetupBackend onDone={nextStep} onSkip={skipStep} />}
       {step === "login" && <SetupLogin onDone={nextStep} onSkip={skipStep} />}
-      {step === "sensor" && <SetupSensor onDone={nextStep} onSkip={skipStep} />}
       {step === "done" && <SetupDone onFinish={finish} onSkip={finish} />}
       {step !== "done" && (
         <div className="mt-auto flex justify-end gap-2 border-t pt-4">

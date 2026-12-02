@@ -78,6 +78,12 @@ export interface SensorInfo {
   name?: string;
   kind?: string;
   connected: boolean;
+  /** P08 — Device enregistré côté backend (par série) ? */
+  backend_synced?: boolean;
+  /** P08 — identifiant du Device côté backend (si enregistré). */
+  device_id?: string | null;
+  /** P08 — raison du dernier échec d'enregistrement (si synchro impossible). */
+  backend_sync_error?: string | null;
   [key: string]: unknown;
 }
 

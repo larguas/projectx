@@ -28,14 +28,13 @@ class MemStorage {
 
 describe("étapes du wizard", () => {
   it("contient welcome → done dans l'ordre", () => {
-    expect(SETUP_STEPS).toEqual(["welcome", "backend", "login", "sensor", "done"]);
+    expect(SETUP_STEPS).toEqual(["welcome", "backend", "login", "done"]);
   });
 
   it("stepAfter suit l'ordre", () => {
     expect(stepAfter("welcome")).toBe("backend");
     expect(stepAfter("backend")).toBe("login");
-    expect(stepAfter("login")).toBe("sensor");
-    expect(stepAfter("sensor")).toBe("done");
+    expect(stepAfter("login")).toBe("done");
   });
 
   it("stepAfter(done) est null", () => {
@@ -91,7 +90,7 @@ describe("progression localStorage", () => {
 
   it("clearSetupProgress efface la clé", () => {
     const storage = new MemStorage() as unknown as Storage;
-    writeSetupProgress(storage, "sensor");
+    writeSetupProgress(storage, "backend");
     clearSetupProgress(storage);
     expect(readSetupProgress(storage)).toBeNull();
   });
