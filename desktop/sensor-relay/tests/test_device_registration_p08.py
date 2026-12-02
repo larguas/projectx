@@ -102,7 +102,7 @@ async def _athlete(backend: httpx.AsyncClient) -> dict[str, Any]:
         "/api/v1/athletes/", json={"first_name": "Ana", "email": "user@example.com"}
     )
     assert resp.status_code == 201, resp.text
-    return resp.json()
+    return dict(resp.json())
 
 
 # -- résolution du modèle (helper public) ------------------------------------------
@@ -110,8 +110,10 @@ async def _athlete(backend: httpx.AsyncClient) -> dict[str, Any]:
 
 async def test_resolve_device_model_exact_by_name_and_id(fake_app: FastAPI) -> None:
     async with _typed_client(fake_app) as api:
-        assert (await prep.resolve_device_model(api, "synthetic")).name == "synthetic"
-        assert (await prep.resolve_device_model(api, "dm-synthetic")).name == "synthetic"
+        by_name = await prep.resolve_device_model(api, "synthetic")
+        by_id = await prep.resolve_device_model(api, "dm-synthetic")
+        assert by_name is not None and by_name.name == "synthetic"
+        assert by_id is not None and by_id.name == "synthetic"
 
 
 async def test_resolve_device_model_normalized_match(fake_app: FastAPI) -> None:

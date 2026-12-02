@@ -161,9 +161,14 @@ def _make_adapter(
         if descriptor.identifier != sensor.path:
             raise OSError(f"port introuvable : {descriptor.identifier}")
         fd = os.open(sensor.path, os.O_RDWR | os.O_NOCTTY)
+        # Le port doit passer en mode raw/vide AVANT que le capteur ne produise
+        # de données : `tcsetattr` sur un pty avec données en attente se bloque
+        # en noyau sous macOS (reproduit — et ne correspond pas à la vraie
+        # voie : pyserial applique le mode raw à la création du port).
+        port = FakePort(fd)
         if auto_start:
             sensor.start()
-        return FakePort(fd)
+        return port
 
     return SerialAdapter(
         profile=profile,

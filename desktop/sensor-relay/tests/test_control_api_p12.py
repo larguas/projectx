@@ -30,6 +30,7 @@ from emg_agent.sessions.orchestrator import MARKER_KINDS
 from fake_backend.app import FakeBackendState
 from fake_backend.app import create_app as create_fake
 
+
 @pytest.fixture(autouse=True)
 def dev_mode(monkeypatch: pytest.MonkeyPatch) -> object:
     """La UI embarquée n'est servie qu'en mode développement (P17)."""

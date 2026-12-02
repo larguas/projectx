@@ -227,7 +227,10 @@ async def _login(api: httpx.AsyncClient, state: FakeBackendState) -> None:
             break
         assert body["phase"] in ("idle", "awaiting_approval"), body
         assert asyncio.get_running_loop().time() < deadline, "code non reçu"
-        await asyncio.sleep(0.05)
+        # Poll agressif (sleep(0) : une simple itération de boucle) : le core
+        # consomme son budget simulé en ~60 ms réel — une veille artificielle
+        # (50 ms) laissait l'autorisation expirer avant qu'on l'approuve.
+        await asyncio.sleep(0)
     state.approve(user_code or "", approve=True)
     while True:
         body = (await api.get("/v1/auth/login")).json()
