@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- Application de barre de menus : pas d'icône dans le Dock (redoublé
+         par bundle.macOS.dockIcon: false — belt and braces). -->
+    <key>LSUIElement</key>
+    <true/>
+    <!-- Autorisation Bluetooth demandée au bon moment (P17). -->
+    <key>NSBluetoothAlwaysUsageDescription</key>
+    <string>EMG Agent se connecte au capteur EMG en Bluetooth pour enregistrer vos séances. / EMG Agent connects to the EMG sensor over Bluetooth to record your sessions.</string>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+</dict>
+</plist>

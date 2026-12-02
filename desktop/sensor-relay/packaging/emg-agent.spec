@@ -3,8 +3,26 @@
 # Lancement : uv run --with pyinstaller python -m PyInstaller packaging/emg-agent.spec
 
 import os
+import plistlib
 
 from PyInstaller.utils.hooks import collect_submodules
+
+# Chemins relatifs au spec : SPECPATH = dossier contenant le spec (packaging/) ;
+# ce n'est PAS le dossier du module (PyInstaller peut-être exécuté d'ailleurs).
+_SPEC_DIR = os.path.abspath(SPECPATH)  # packaging/
+_MODULE_ROOT = os.path.dirname(_SPEC_DIR)  # desktop/sensor-relay/
+
+
+def _rel(path: str) -> str:
+    """Résout un chemin relatif au module en chemin absolu."""
+    return os.path.join(_MODULE_ROOT, path)
+
+
+# Info.plist rendu par build_macos.sh (substitution de @BUNDLE_ID@/@PRODUCT_NAME@/
+# @VERSION@ depuis pyproject.toml) — PyInstaller 6.22 n'accepte que le dict, pas le chemin.
+with open(_rel("packaging/Info.plist.rendered"), "rb") as _fh:
+    INFO_PLIST = plistlib.load(_fh)
+
 
 # Identifiant de bundle variable en build (défaut : dev) — lu depuis l'Info.plist
 # rendu par build_macos.sh ; le daemon le relit à l'exécution (running_bundle_id).
@@ -12,9 +30,9 @@ BUNDLE_ID = os.environ.get("EMG_BUNDLE_ID", "com.emgagent.desktop")
 
 datas = [
     # UI statique embarquée (P12) + schéma de protocole + profils capteurs.
-    ("src/emg_agent/ui/static", "emg_agent/ui/static"),
-    ("src/emg_agent/protocol/block.schema.json", "emg_agent/protocol"),
-    ("src/emg_agent/adapters/profiles", "emg_agent/adapters/profiles"),
+    (_rel("src/emg_agent/ui/static"), "emg_agent/ui/static"),
+    (_rel("src/emg_agent/protocol/block.schema.json"), "emg_agent/protocol"),
+    (_rel("src/emg_agent/adapters/profiles"), "emg_agent/adapters/profiles"),
 ]
 
 hiddenimports = [
@@ -29,8 +47,8 @@ hiddenimports = [
 ]
 
 a = Analysis(
-    ["src/emg_agent/cli.py"],
-    pathex=["src"],
+    [_rel("src/emg_agent/cli.py")],
+    pathex=[_rel("src")],
     binaries=[],
     datas=datas,
     hiddenimports=hiddenimports,
@@ -67,5 +85,5 @@ app = BUNDLE(
     name="emg-agent.app",
     icon=None,  # icône ajoutée par le build (packaging/app.icns) si disponible.
     bundle_identifier=BUNDLE_ID,  # variable en build (EMG_BUNDLE_ID) ; cf. release.md.
-    info_plist="packaging/Info.plist.rendered",
+    info_plist=INFO_PLIST,
 )

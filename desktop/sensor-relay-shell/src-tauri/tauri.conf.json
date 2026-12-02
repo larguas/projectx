@@ -1,0 +1,51 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "productName": "EMG Agent",
+  "version": "0.1.0",
+  "identifier": "com.emgagent.desktop",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "beforeBuildCommand": "npm run build",
+    "devUrl": "http://localhost:1420",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "EMG Agent",
+        "width": 960,
+        "height": 720,
+        "minWidth": 720,
+        "minHeight": 520,
+        "resizable": true,
+        "decorations": true,
+        "visible": false,
+        "fullscreen": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src ipc: http://localhost:* ws://localhost:* http://127.0.0.1:* ws://127.0.0.1:*"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "app",
+      "dmg"
+    ],
+    "icon": [
+      "icons/icon.icns"
+    ],
+    "externalBin": [
+      "binaries/emg-agent"
+    ],
+    "macOS": {
+      "minimumSystemVersion": "13.0"
+    },
+    "category": "DeveloperTool",
+    "copyright": "EMG Agent",
+    "shortDescription": "EMG sensor relay — desktop shell",
+    "longDescription": "EMG Agent — daemon de capteur EMG + coque native (fenêtre, barre système, notifications)."
+  }
+}

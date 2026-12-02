@@ -20,5 +20,7 @@ export default defineConfig({
     setupFiles: ["./src/test/setup.ts"],
     // Les specs Playwright (e2e/) tournent via `npx playwright test`, pas Vitest.
     include: ["src/**/*.{test,spec}.{ts,tsx}"],
+    // Node 22+ expose un `localStorage` natif expérimental qui masque celui de
+    // jsdom ; voir src/test/setup.ts pour le remède.
   },
 });

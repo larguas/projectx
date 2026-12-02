@@ -36,7 +36,10 @@ emg-agent doctor    # vérifie l'installation (chemins, config, dépendances opt
 | `make lint` / `make format` / `make typecheck` | ruff, ruff format, mypy |
 | `make check` | lint + format --check + typecheck + tests |
 | `make sync-protocol` | copie `shared/protocol/block.schema.json` dans le package |
-| `make build-macos` | `.app` + DMG : `build-macos`, `sign`, `notarize`, `dmg` (P14) |
+| `make bundle` | artefact macOS **P17** (coque Tauri) : UI → sidecar → `.app` + `.dmg` (non signé/notarisé ; signature/notarisation hors périmètre) |
+| `make shell-check` | coque Tauri : tsc + lint + vitest + cargo test |
+| `make shell-dev` | coque Tauri en dev (sidecar PyInstaller + `tauri dev`) |
+| `make build-macos` | `.app` + DMG : `build-macos`, `sign`, `notarize`, `dmg` (P14, pipeline legacy) |
 | `make build-windows` | `emg-agent/` PyInstaller onedir ; `sign-windows` (signtool), `installer-windows` (Inno Setup) (P15) |
 
 ## Configuration
@@ -61,6 +64,8 @@ contrôle (FastAPI sur 127.0.0.1) + CLI/daemon, adaptateurs BLE (`bleak`) et
 série USB (pyserial, encadrement pur), UI locale embarquée + barre système
 (macOS `rumps` / Windows `pystray`), surveillance/diagnostics/robustesse,
 packaging signé **macOS** (`.app` + DMG, P14) et **Windows** (PyInstaller +
-installateur Inno Setup, P15). CI : macOS + Ubuntu + Windows.
+installateur Inno Setup, P15). P17/P18 — **coque Tauri native** (`desktop/sensor-relay-shell/`) :
+fenêtre native + barre système + notifications + wizard de premier lancement, daemon en
+sidecar PyInstaller (`/ui/` servi par le daemon en dev uniquement). CI : macOS + Ubuntu + Windows.
 
 Compte rendu détaillé par feature : [`../../prompts/desktop/PROGRESSION.md`](../../prompts/desktop/PROGRESSION.md).
