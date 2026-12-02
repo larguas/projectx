@@ -17,6 +17,8 @@ eggs/
 lib/
 !desktop/sensor-relay-ui/src/lib/
 !desktop/sensor-relay-ui/src/lib/**
+!desktop/sensor-relay-shell/src/lib/
+!desktop/sensor-relay-shell/src/lib/**
 !frontend/src/lib/
 !frontend/src/lib/**
 lib64/
