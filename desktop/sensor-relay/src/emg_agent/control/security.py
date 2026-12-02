@@ -8,7 +8,8 @@ Trois barrières, dans l'ordre :
 2. **Host** : seul le loopback est accepté (``127.0.0.1``, ``localhost``,
    ``::1``) — refuse les rebonds DNS qui pointerait ailleurs.
 3. **Origin** : si présent (requête navigateur), doit être une origine
-   http sur le loopback — c'est l'origine de l'UI embarquée (P12).
+   http sur le loopback — c'est l'origine de l'UI embarquée (P12) — ou
+   ``tauri://localhost``, l'origine du webview de la coque native (P17).
 
 Aucun CORS : sans en-tête ``Access-Control-Allow-Origin``, aucun site web ne
 peut lire les réponses.
@@ -30,6 +31,12 @@ TOKEN_FILE_NAME: str = "control-token"
 
 #: Noms d'hôtes autorisés (loopback uniquement).
 ALLOWED_HOSTS: frozenset[str] = frozenset({"127.0.0.1", "localhost", "::1"})
+
+#: Origine du webview de la coque Tauri (P17) — celle que ``plugin-http``
+#: ajoute automatiquement à chaque requête sortante de la fenêtre native.
+#: Seuls les clients locaux peuvent la forger ; elle identifie l'app elle-même,
+#: pas un navigateur externe (un page web ne peut jamais la produire).
+TAURI_ORIGIN: str = "tauri://localhost"
 
 
 def token_path() -> Path:
@@ -100,16 +107,21 @@ def host_allowed(host_header: str | None) -> bool:
 
 
 def origin_allowed(origin_header: str | None) -> bool:
-    """L'``Origin`` (requête navigateur) est-il une origine http du loopback ?
+    """L'``Origin`` (requête navigateur) est-il une origine autorisée ?
 
     Une origine absente (requête non navigateur, CLI) est acceptée : le jeton
-    fait le travail. ``null`` (page ``file://``) est refusé.
+    fait le travail. ``null`` (page ``file://``) est refusé. L'origine de la
+    coque Tauri (``tauri://localhost``) est acceptée — c'est celle que
+    ``plugin-http`` ajoute à chaque requête sortante de l'app native (P17).
+    Les origines http du loopback restent acceptées (UI embarquée P12).
     """
     if origin_header is None:
         return True  # requête non navigateur (CLI) : le jeton fait le travail
     value = origin_header.strip()
     if not value or value.lower() == "null":
         return False  # origine absente ou page file:// : refusé
+    if value.lower() == TAURI_ORIGIN:
+        return True  # webview de la coque native (P17)
     try:
         url = httpx.URL(value)
     except httpx.InvalidURL:

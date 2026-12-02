@@ -126,6 +126,9 @@ async def test_reject_foreign_and_empty_origin(core: AgentCore, api: httpx.Async
     # Origine loopback autorisée (UI embarquée P12).
     resp = await api.get("/v1/status", headers={"Origin": "http://127.0.0.1"})
     assert resp.status_code == 200
+    # Origine de la coque native (P17) — celle que le plugin HTTP ajoute.
+    resp = await api.get("/v1/status", headers={"Origin": "tauri://localhost"})
+    assert resp.status_code == 200
 
 
 # -- statut & diagnostics -------------------------------------------------------

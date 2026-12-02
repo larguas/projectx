@@ -3,6 +3,9 @@
 Même dispositif que P09 : cœur branché sur le faux backend in-process, API
 testée par httpx ASGITransport (pas de lifespan). Le service statique est
 testé avec un dossier d'assets factice injecté dans ``emg_agent.control.api``.
+
+P17 — l'UI embarquée est dev-only (``EMGAGENT_DEV_MODE=1``) : le daemon de
+production (coque Tauri) ne sert jamais ``/ui/``.
 """
 
 from __future__ import annotations
@@ -26,6 +29,13 @@ from emg_agent.paths import config_file_path
 from emg_agent.sessions.orchestrator import MARKER_KINDS
 from fake_backend.app import FakeBackendState
 from fake_backend.app import create_app as create_fake
+
+@pytest.fixture(autouse=True)
+def dev_mode(monkeypatch: pytest.MonkeyPatch) -> object:
+    """La UI embarquée n'est servie qu'en mode développement (P17)."""
+    monkeypatch.setenv("EMGAGENT_DEV_MODE", "1")
+    return None
+
 
 TOKEN = "test-control-token"
 BASE = "http://fake-backend"
@@ -209,3 +219,13 @@ def test_ws_token_query_param(fake_app: FastAPI) -> None:
             f"/v1/events/ws?token={TOKEN}", headers={"host": "127.0.0.1"}
         ) as ws:
             ws.close()
+
+
+async def test_ui_disabled_in_production(
+    raw_api: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """P17 — hors mode développement (coque Tauri), /ui/ n'existe plus."""
+    monkeypatch.delenv("EMGAGENT_DEV_MODE", raising=False)
+    resp = await raw_api.get("/ui/")
+    assert resp.status_code == 404
+    assert "développement" in resp.json()["detail"]
