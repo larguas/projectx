@@ -1,55 +1,50 @@
-# sensor-relay — agent PC (`emg-agent`)
+# sensor-relay — agent PC
 
-Module PC du projet : collecte les données des capteurs EMG et les relaie vers le
-backend. Cœur headless asyncio + API de contrôle locale ; la CLI est un client de
-ce cœur. macOS et Windows 10/11 supportés (P15).
+Module PC du projet : collecte les données des capteurs EMG/IMU et les relaie vers le
+backend. Daemon Rust headless + API locale de contrôle (127.0.0.1). macOS et Windows 10/11
+supportés (coque Tauri P17, `desktop/sensor-relay-shell/`).
 
 Consignes de développement : [`docs/00-index.md`](docs/00-index.md) et
-`docs/P01-bootstrap.md` … `docs/P15-windows-port.md`. Conventions :
+`docs/P01-bootstrap.md` … `docs/P18-first-launch-setup.md`. Conventions :
 [`AGENTS.md`](AGENTS.md).
 
 ## Installation
 
-Chemin principal : **`.dmg` glisser-déposer** (macOS) ou **installateur signé**
-(Windows), publiés dans les GitHub Releases (`agent-v<version>`). Guide complet,
-y compris la version développeur `uv` : [`INSTALL.md`](INSTALL.md).
+Chemin principal : **`.dmg` glisser-déposer** (coque Tauri, P17), publié dans les
+GitHub Releases. Guide complet : [`INSTALL.md`](INSTALL.md).
 
-Version développeur — prérequis : [uv](https://docs.astral.sh/uv/) et Python 3.12.
+Version développeur — prérequis : `cargo` (Rust ≥ 1.94 pour la coque) et Node.js.
 
 ```bash
-make install        # uv sync (venv local .venv)
-emg-agent doctor    # vérifie l'installation (chemins, config, dépendances optionnelles)
+make build        # cargo build --locked
+make run          # daemon (adaptateur synthetic)
+make doctor       # vérifie l'installation (chemins, config)
 ```
 
 ## Commandes
 
 | Commande | Rôle |
 |---|---|
-| `make install` | `uv sync` |
-| `make run` | `emg-agent daemon` (implémenté en P09) |
-| `make run-fake` | daemon avec capteur simulé + faux backend (P08/P09) |
-| `make fake-backend` | lance le faux backend local (P07) |
-| `make test` / `make test-cov` | pytest (sans hardware/integration/soak) |
-| `make test-hw` | tests avec le vrai capteur |
-| `make integration` | tests contre le vrai backend |
-| `make soak` | tests de robustesse longs |
-| `make lint` / `make format` / `make typecheck` | ruff, ruff format, mypy |
-| `make check` | lint + format --check + typecheck + tests |
-| `make sync-protocol` | copie `shared/protocol/block.schema.json` dans le package |
-| `make bundle` | artefact macOS **P17** (coque Tauri) : UI → sidecar → `.app` + `.dmg` (non signé/notarisé ; signature/notarisation hors périmètre) |
+| `make build` | `cargo build --locked` |
+| `make test` | `cargo test` |
+| `make check` | build + test + UI (lint + vitest) + coque Tauri (tsc/lint/vitest/cargo test) |
+| `make run` | `cargo run -- daemon` |
+| `make doctor` | diagnostic de l'installation |
+| `make version` | version du module |
+| `make build-ui` | copie l'UI React (`../sensor-relay-ui`) dans `static/` (servie en dev) |
+| `make ui-check` | lint + tests de l'UI embarquée |
 | `make shell-check` | coque Tauri : tsc + lint + vitest + cargo test |
-| `make shell-dev` | coque Tauri en dev (sidecar PyInstaller + `tauri dev`) |
-| `make build-macos` | `.app` + DMG : `build-macos`, `sign`, `notarize`, `dmg` (P14, pipeline legacy) |
-| `make build-windows` | `emg-agent/` PyInstaller onedir ; `sign-windows` (signtool), `installer-windows` (Inno Setup) (P15) |
+| `make shell-dev` | coque Tauri en dev (sidecar Rust + `tauri dev`) |
+| `make bundle` | artefact macOS **P17** (UI → sidecar Rust → Tauri → `.app` + `.dmg`) |
 
 ## Configuration
 
-Variables d'environnement préfixées `EMGAGENT_` et/ou fichier TOML
-`config.toml` dans le dossier de configuration utilisateur (voir
-`emg-agent doctor` pour l'emplacement). Exemple :
+Variables d'environnement préfixées `SENSOR_RELAY_` (préfixe historique `EMGAGENT_`
+accepté) et/ou fichier TOML `config.toml` dans le dossier de configuration utilisateur
+(voir `sensor-relay doctor` pour l'emplacement). Exemple :
 
 ```bash
-export EMGAGENT_API_BASE_URL=http://localhost:8000
+export SENSOR_RELAY_API_BASE_URL=http://localhost:8000
 ```
 
 Champs : `api_base_url`, `web_base_url`, `block_duration_ms`, `spool_max_mb`,
@@ -57,15 +52,13 @@ Champs : `api_base_url`, `web_base_url`, `block_duration_ms`, `spool_max_mb`,
 
 ## État
 
-P01–P15 livrées : socle (projet uv, config, chemins, logs structurés masqués,
-couche `platform/`), authentification « device code » + trousseau OS, client API
-+ outbox SQLite (écriture avant envoi), orchestration de séance, API locale de
-contrôle (FastAPI sur 127.0.0.1) + CLI/daemon, adaptateurs BLE (`bleak`) et
-série USB (pyserial, encadrement pur), UI locale embarquée + barre système
-(macOS `rumps` / Windows `pystray`), surveillance/diagnostics/robustesse,
-packaging signé **macOS** (`.app` + DMG, P14) et **Windows** (PyInstaller +
-installateur Inno Setup, P15). P17/P18 — **coque Tauri native** (`desktop/sensor-relay-shell/`) :
-fenêtre native + barre système + notifications + wizard de premier lancement, daemon en
-sidecar PyInstaller (`/ui/` servi par le daemon en dev uniquement). CI : macOS + Ubuntu + Windows.
+P01–P18 livrées : socle, authentification « device code » + trousseau OS, client API +
+outbox SQLite (écriture avant envoi), orchestration de séance, API locale de contrôle
+(127.0.0.1) + CLI/daemon, adaptateurs BLE et série USB, UI locale embarquée, surveillance/
+diagnostics/robustesse, packaging **macOS Tauri** (P17 — fenêtre native + barre système +
+notifications + wizard de premier lancement, avec auto-mise à jour, `desktop/sensor-relay-shell/`).
+
+Le daemon est en **Rust** (`src/*.rs`) ; la coque native est en TypeScript/Tauri
+(`desktop/sensor-relay-shell/`). Le backend est Django (hors périmètre).
 
 Compte rendu détaillé par feature : [`../../prompts/desktop/PROGRESSION.md`](../../prompts/desktop/PROGRESSION.md).

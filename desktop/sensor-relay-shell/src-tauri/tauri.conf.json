@@ -38,7 +38,7 @@
       "icons/icon.icns"
     ],
     "externalBin": [
-      "binaries/emg-agent"
+      "binaries/sensor-relay"
     ],
     "macOS": {
       "minimumSystemVersion": "13.0"
@@ -46,6 +46,15 @@
     "category": "DeveloperTool",
     "copyright": "EMG Agent",
     "shortDescription": "EMG sensor relay — desktop shell",
-    "longDescription": "EMG Agent — daemon de capteur EMG + coque native (fenêtre, barre système, notifications)."
+    "longDescription": "EMG Agent — daemon de capteur EMG + coque native (fenêtre, barre système, notifications).",
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": [
+        "https://github.com/larguas/projectx/releases/latest/download/latest.json"
+      ],
+      "pubkey": "REPLACE_WITH_RELEASE_PUBKEY"
+    }
   }
 }

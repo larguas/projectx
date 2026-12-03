@@ -1,251 +1,129 @@
-# Installation de sensor-relay (`emg-agent`)
+# Installation de sensor-relay
 
-Guide d'installation sur PC : **macOS** (`.dmg` glisser-déposer) et **Windows**
-(installateur signé). Le code source est dans `desktop/sensor-relay/` du dépôt ;
-la version développeur (`uv`) est en [§ Version développeur](#version-développeur-uv).
+Guide d'installation du module PC : **macOS** (coque Tauri, `.dmg` glisser-déposer)
+et build développeur (Rust). Les versions sont publiées dans les GitHub Releases
+(`agent-v<version>`). Le code source est dans `desktop/sensor-relay/` du dépôt.
+
+> **Note** : la branche « Python / `uv` » a été supprimée. Le daemon est un binaire
+> Rust (`sensor-relay`, crate `desktop/sensor-relay/`) embarqué comme sidecar de la
+> coque Tauri (`desktop/sensor-relay-shell/`). Le backend est Django (hors périmètre).
 
 ## Statut par plateforme
 
 | Plateforme | Statut | Chemin principal |
 |---|---|---|
-| macOS 13+ (Apple Silicon / Intel) | ✅ Supporté | `.dmg` glisser-déposer (P14) |
-| Windows 10/11 x64 | ✅ Supporté (P15) | installateur Inno Setup signé |
-
-Les versions sont publiées dans les **GitHub Releases** sous l'étiquette
-`agent-v<version>` : `EMG-Agent-<version>-<arch>.dmg` (macOS, arm64 et x86_64)
-et `emg-agent-setup-<version>.exe` (Windows).
+| macOS 13+ (Apple Silicon / Intel) | ✅ Supporté | `.dmg` glisser-déposer (coque Tauri, P17) |
+| Windows 10/11 x64 | ⏳ Hors périmètre (coque Tauri à démarrer) | — |
 
 ## Installation complète (macOS) — du DMG à la capture du capteur
 
-Ce guide couvre l'**installation du relay sur un Mac**, la **configuration de la
-connexion au backend à l'installation** (premier lancement) et la **capture du
-capteur MyoWare 2.0 Wireless Shield** (DEV-23387, capteur de test **TEMPORAIRE** —
-voir `docs/P16-capture-myo-ware.md`).
-
 ### 1. Prérequis
 
-- Un Mac (macOS 13+ ; Apple Silicon ou Intel). **Le build et le DMG se produisent
-  sur le Mac — pas sous Linux** (`make build-macos` / `make dmg` échouent ailleurs).
+- Un Mac (macOS 13+ ; Apple Silicon ou Intel). **Le build et le `.dmg` se produisent
+  sur le Mac — pas sous Linux** (`make bundle` échoue ailleurs).
 - Le backend joignable par le relay (`GET <api_base_url>/protocol/` répond).
-- Bluetooth activé et l'app autorisée à utiliser Bluetooth
-  (Réglages Système → Confidentialité et sécurité → Bluetooth) — exigé pour la
-  découverte du capteur.
+- Bluetooth activé et l'app autorisée à utiliser Bluetooth — exigé pour la découverte
+  du capteur.
 
 ### 2. Construire et installer le `.dmg`
 
-Depuis le dépôt, **dans `desktop/sensor-relay/`** (avec `uv` installé) :
+Depuis le dépôt, **dans `desktop/sensor-relay/`** (avec `cargo` et Node.js installés) :
 
 ```bash
-make build-macos      # emg-agent.app via PyInstaller (EMG_ARCH=arm64|x86_64)
-make dmg              # dist/EMG-Agent-<version>-<arch>.dmg (recommandé : create-dmg,
-                      # sinon hdiutil) — nécessite macOS
+make bundle          # UI (Vite) → sidecar Rust (cargo) → Tauri (.app + .dmg)
 ```
 
-Pour un build guidé (avec l'agent opencode sur le Mac, sans toucher au backend/frontend) :
-`docs/BUILD-DMG.md` (prompt + interdits).
-
-Alternative CI : pousser un tag `agent-v<version>` (voir
-[`documentation/desktop/release.md`](../../documentation/desktop/release.md)) — la release publie `EMG-Agent-<version>-arm64.dmg` et
-`-x86_64.dmg` automatiquement.
+Ceci produit `desktop/sensor-relay-shell/src-tauri/target/release/bundle/macos/EMG Agent.app`
+et le `.dmg` correspondant (non signé/notarisé — signature/notarisation hors périmètre).
 
 Installation : ouvrir le `.dmg`, **glisser « EMG Agent » dans Applications**.
-Au premier lancement : si la release est signée + notarisée, l'app s'ouvre telle
-quelle ; sinon clic droit → **Ouvrir** une fois (Gatekeeper).
+Si la release est signée + notarisée, l'app s'ouvre telle quelle ; sinon clic droit →
+**Ouvrir** une fois (Gatekeeper).
 
-**App lancée par double-clic** : le `.app` lancé sans argument démarre la barre
-de menus + le daemon + la UI locale (<http://127.0.0.1:8420/ui>) — c'est le mode
-`emg-agent app` implicite (P14). L'UI permet aussi de configurer le backend
-(onglet **Settings**) — voir §3.
+**App lancée par double-clic** : la coque Tauri démarre le sidecar `sensor-relay daemon`
+et l'interface (fenêtre native + barre système + wizard de premier lancement). Tout le
+flux (connexion, capteurs, séance, statut) passe par l'interface — pas de CLI.
 
-### 3. Configuration à l'installation (premier lancement)
+### 3. Configuration — premier lancement
 
-Le relay a besoin d'au moins une URL de backend. Trois sources de configuration,
-dans l'ordre de priorité (la plus forte d'abord) :
+Le relay a besoin d'au moins une URL de backend. Trois sources, dans l'ordre de priorité
+(la plus forte d'abord) :
 
 | Source | Exemple |
 |---|---|
-| Options CLI (`--api-base-url`) | `emg-agent setup --api-base-url …` |
-| Variables `EMGAGENT_*` | `EMGAGENT_API_BASE_URL=http://… ` |
-| Fichier TOML `[emgagent]` | `~/Library/Application Support/emg-agent/config.toml` |
+| Variables `SENSOR_RELAY_*` | `SENSOR_RELAY_API_BASE_URL=https://…` |
+| Fichier TOML `[sensor-relay]` | `~/Library/Application Support/emg-agent/config.toml` |
 | Valeurs par défaut | `http://localhost:8000` |
 
-**A. Assistant interactif `emg-agent setup` (recommandé à l'installation) :**
+(Le préfixe historique `EMGAGENT_*` est accepté.)
+
+**Configuration via l'interface** : l'onglet **Réglages** de la coque permet de poser
+l'URL du backend. En glanage via terminal :
 
 ```bash
-# dans l'app : ouvrir le menu → ou bien via terminal (PATH configuré)
-# installation : ~/Applications/EMG Agent.app — cliquer droit → “Ouvrir le terminal”
-emg-agent setup
+export SENSOR_RELAY_API_BASE_URL=https://backend.example.test
 ```
 
-Sans option, l'assistant pose les questions (URL backend, URL frontend, taille
-du bloc, etc.), **sonde `GET /<backend>/protocol/`** (avec `--no-check` pour
-ignorer la sonde), puis écrit le TOML de configuration. En CI/scripts :
-
-```bash
-emg-agent setup --api-base-url https://backend.example.test \
-               --web-base-url https://web.example.test \
-               --block-duration-ms 200 --spool-max-mb 2048 --yes
-```
-
-**B. Fichier TOML manuel** (`~/Library/Application Support/emg-agent/config.toml`) :
-
-```toml
-[emgagent]
-api_base_url = "https://backend.example.test"
-web_base_url = "https://web.example.test"   # optionnel
-control_port = 8420
-log_level = "INFO"
-```
-
-**C. UI locale** : onglet **Settings** de la UI (<http://127.0.0.1:8420/ui>) —
-`api_base_url` y est éditable et persisté (prend effet au prochain démarrage).
-
-Aucune valeur ne fixe de secret : les jetons de connexion restent dans le
-trousseau macOS (voir §4).
+Le TOML écrit par `sensor-relay doctor`/`daemon` indique la valeur effective — l'app
+lit la même configuration au démarrage.
 
 ### 4. Connexion au backend (compte)
 
-```bash
-emg-agent login    # flux « device code » : code affiché + navigateur
-```
+La connexion se fait **via l'interface de l'app** (wizard de premier lancement → étape
+connexion → flux « device code » : code affiché + navigateur). Les jetons sont stockés
+dans le Trousseau macOS (`--insecure-file-store` pour un fichier 0600 en dev).
 
-Jetons stockés dans le Trousseau macOS (`--insecure-file-store` pour le
-fichier 0600 en dev). `emg-agent logout` pour déconnecter.
+### 5. Vérifier que tout fonctionne (checklist)
 
-### 5. Capture du capteur MyoWare 2.0 Wireless Shield ⚠️ (TEMPORAIRE)
-
-Le profil `myoware_2_0` capture le shield DEV-23387 via BLE. La valeur
-`--adapter` est **`myoware` par défaut** (daemon, app, run, `sensors scan/info/dump`).
-
-```bash
-emg-agent sensors scan            # découvre le shield (annonce "MyoWare*")
-emg-agent sensors info            # informations du capteur (modèle, canaux)
-emg-agent sensors dump --seconds 30 --out myo-dump.npz   # enregistrement local .npz
-```
-
-- Découplé du backend : `--out <fichier>.npz` écrit la capture localement sans
-  connexion.
-- Le daemon expose la capture via l'app (barre de menus) : `emg-agent app` —
-  détection/séance via l'UI.
-- **⚠️ À vérifier sur le shield réel** (premier branchement) :
-  débit réel, nature du signal (ENV/RAW), amplitude de repos — corriger
-  `sample_rate` dans `adapters/profiles/myoware_2_0.toml` (hypothèse 50 Hz).
-  Les UUIDs officiels peuvent ne pas correspondre au firmware — le relay
-  retombe automatiquement sur la première caractéristique non standard « notify »
-  (repli POC), et logge l'UUID utilisé.
-  Détails : `docs/P16-capture-myo-ware.md`.
-
-### 6. Vérifier que tout fonctionne (checklist)
-
-1. App ouvre sur le passage de lancement (pas d'aide/erreur au démarrage).
-2. `sensors scan` voit le shield (nom `MyoWare…`).
-3. `sensors dump` produit un `.npz` non vide (ou la séance affiche des frames).
-4. UI locale <http://127.0.0.1:8420/ui> : backend joignable, capteur listé.
-5. `emg-agent setup` (ou Settings UI) a écrit le backend et `/protocol/` répond.
-6. `emg-agent login` a stocké le jeton (Trousseau) — le sync/outbox démarre.
+1. L'app s'ouvre sur le wizard de premier lancement (pas d'erreur au démarrage).
+2. Le backend est joignable depuis l'interface (sondage `/protocol/` OK).
+3. La connexion au backend a réussi (profil visible).
+4. Un capteur est découvert (badge/liste) ; une séance démarre et s'arrête proprement.
+5. Le statut de synchronisation (outbox) est à zéro à la fin de séance.
 
 ### Points de vigilance honnêtes
 
-- **Le `.dmg` n'est pas fabriqué ici** (environnement Linux) — build à effectuer
-  sur le Mac (ci-dessus) ou via la release CI `agent-v*`. L'absence de build
-  local ne doit pas faire conclure que le chemin d'installation est vérifié.
-- **Le profil MyoWare est une approximation** (cf. `docs/P16-capture-myo-ware.md`) :
-  il repose sur le POC du 2026-11-29, pas sur une campagne de mesures. La
-  valeur `sample_rate` (50 Hz) est une hypothèse ; les UUID documentés sont
-  à confirmer. C'est un capteur de test TEMPORAIRE pour valider le chemin de
-  capture, **pas** une configuration de référence du capteur maison.
+- **Le `.dmg` n'est pas fabriqué sous Linux** — build sur le Mac (ci-dessus) ou via la CI
+  de release (`agent-v*`). L'absence de build local ne doit pas faire conclure que le
+  chemin d'installation est vérifié.
+- **Le profil MyoWare est une approximation** (cf. `docs/P16-capture-myo-ware.md`) : il
+  repose sur le POC d'origine, pas sur une campagne de mesures.
 
+## Version développeur (Rust)
 
-## macOS — installateur `.dmg`
+Prérequis : macOS 13+ (Apple Silicon ou Intel) ou Linux pour le daemon lui-même,
+Rust ≥ 1.94 (coque), Node.js 20+, et les dépendances système de Tauri si vous build
+la coque (`tauri` CLI, Xcode, WebKit).
 
-1. Télécharger `EMG-Agent-<version>-arm64.dmg` (Apple Silicon) ou
-   `-x86_64.dmg` (Intel) depuis la release.
-2. Ouvrir le `.dmg` et **glisser « EMG Agent » dans Applications**.
-3. Lancer l'app : icône de barre de menus + UI locale sur
-   <http://127.0.0.1:8420/ui>.
+```bash
+cd desktop/sensor-relay
+make build        # cargo build --locked (debug)
+make run          # daemon (adaptateur synthetic, API locale sur 127.0.0.1:8420)
+make doctor       # diagnostic de l'installation
+make version      # version du module
+```
 
-Premier lancement : si la release est signée et notarisée, macOS ouvre
-directement ; sinon (builds internes) clic droit → **Ouvrir** une fois pour
-passer Gatekeeper. Autorisations demandées au besoin : Bluetooth (scan du
-capteur), notifications, Trousseau (jetons de connexion).
+Variables d'environnement : `SENSOR_RELAY_*` (préfixe historique `EMGAGENT_*` accepté) —
+`SENSOR_RELAY_API_BASE_URL`, `SENSOR_RELAY_CONTROL_PORT`, `SENSOR_RELAY_LOG_LEVEL`, etc.
 
-## Windows — installateur signé
+Commande de dev de l'UI statique (dev uniquement, voir P12) :
 
-1. Télécharger `emg-agent-setup-<version>.exe` depuis la release.
-2. Lancer l'installateur : **pas d'UAC** (installation par utilisateur,
-   `PrivilegesRequired=lowest`). Raccourci menu Démarrer (+ Bureau optionnel).
-3. Lancer « EMG Agent » : icône de barre système + UI locale sur
-   <http://127.0.0.1:8420/ui>.
+```bash
+make build-ui     # copie ../sensor-relay-ui/dist → static/
+```
 
-**SmartScreen** : l'installateur est signé (certificat OV/EV) ; avec un
-certificat OV, Windows peut afficher « Plus d'informations → Exécuter quand
-même » tant que la réputation n'est pas acquise. Un certificat EV supprime
-l'avertissement. Pilotes série USB selon la puce du bridge : FTDI
-(<https://ftdichip.com/drivers/>), CP210x (Silicon Labs VCP), CH340/CH341
-(tiers) — ports `COMx`.
-
-## Utiliser l'app (les deux plateformes)
-
-- **UI locale** : <http://127.0.0.1:8420/ui> (port = `control_port`, jeton lu
-  automatiquement). Connexion au backend, capteurs, séance et marqueurs s'y
-  pilotent ; le statut de synchronisation (outbox) y est visible.
-- **Démarrage automatique** : réglage dans l'app — écrit une entrée utilisateur
-  (LaunchAgent sous macOS, clé `HKCU\…\Run` sous Windows), sans élévation.
-- **Configuration** : fichier TOML `[emgagent]` (`api_base_url`, `control_port`,
-  `log_level`) ; variables d'environnement `EMGAGENT_*` et options CLI ont la
-  priorité. Configuration complète (installation, premier lancement, MyoWare) :
-  voir la section « Installation complète » plus haut dans ce fichier. Chemins exacts des dossiers (data / config / logs / cache) :
-  `emg-agent doctor` en version développeur, ou :
-  - macOS : `~/Library/Application Support/emg-agent`, logs dans `~/Library/Logs/emg-agent` ;
-  - Windows : `%APPDATA%\emg-agent`, logs et cache sous `%LOCALAPPDATA%\emg-agent`.
-- **Mises à jour** : l'app sonde le backend au démarrage (sonde `/protocol/`)
-  et affiche une bannière « mise à jour disponible / requise » avec lien —
-  pas d'installation automatique ; télécharger la nouvelle release.
+Puis lancer le daemon avec `--dev-mode` pour servir `/ui/*` (404 sinon).
 
 ## Désinstallation
 
 - **macOS** : glisser « EMG Agent » à la Corbeille. Données conservées dans
-  `~/Library` (voir ci-dessus) ; les jetons restent au Trousseau jusqu'à
-  `emg-agent logout`.
-- **Windows** : Paramètres → Applications → désinstaller « EMG Agent »
-  (entrée créée par l'installateur). Données conservées dans `%APPDATA%` /
-  `%LOCALAPPDATA%` ; suppression manuelle si souhaité.
-
-## Version développeur (`uv`)
-
-Pour contribuer ou tester une version non publiée : macOS 13+ ou Windows
-10/11 x64, Python 3.12+, [uv](https://docs.astral.sh/uv/)
-(`curl -LsSf https://astral.sh/uv/install.sh | sh` sur macOS).
-
-```bash
-cd desktop/sensor-relay
-make install            # uv sync → venv local .venv
-uv run emg-agent doctor # vérifie l'installation (chemins exacts, dépendances)
-```
-
-Extras plateforme : `uv sync --extra macos` (barre de menus `rumps`) ou
-`uv sync --extra windows` (tray `pystray`, notifications `winotify`).
-
-Commandes principales :
-
-```bash
-uv run emg-agent login    # flux « device code » (jeton dans le trousseau OS)
-uv run emg-agent app      # barre système + daemon + UI locale
-uv run emg-agent daemon   # headless : API locale sur 127.0.0.1:8420
-uv run emg-agent status   # connexion, capteurs, séance, outbox
-uv run emg-agent sensors scan                 # capteur par défaut : myoware (TEMPORAIRE)
-uv run emg-agent sensors scan --adapter ble       # profil prototype_v1 (hypothèse) ; --adapter serial (COMx sous Windows)
-uv run emg-agent record start --athlete <id>  # puis : mark / stop
-```
-
-Essai sans capteur ni backend réel : `make fake-backend` (terminal 1) puis
-`EMGAGENT_API_BASE_URL=http://localhost:8100 make run-fake` (terminal 2).
+  `~/Library/Application Support/emg-agent` ; les jetons restent au Trousseau.
+- Le sidecar n'écrit rien en dehors de `~/Library/Application Support/emg-agent`
+  (données, config, logs, jetons).
 
 ## Références
 
 - Conventions de développement : [`AGENTS.md`](AGENTS.md)
-- Consignes par feature : [`docs/00-index.md`](docs/00-index.md), `docs/P01…P15`
-- Procédures de release : [`../documentation/desktop/release.md`](../../documentation/desktop/release.md) (macOS),
-  [`release-windows.md`](../../documentation/desktop/release-windows.md) (Windows)
-- Cibles Makefile (`install`, `run`, `run-fake`, `check`, `build-macos`,
-  `build-windows`, …) : voir README.
+- Consignes par feature : [`docs/00-index.md`](docs/00-index.md), `docs/P01…P18`
+- Procédure de release : [`../../documentation/desktop/release.md`](../../documentation/desktop/release.md) (macOS)
+- Coque Tauri : [`../sensor-relay-shell/README.md`](../sensor-relay-shell/README.md)

@@ -65,7 +65,7 @@ P01 → P02 → (P03 ∥ P05) → P04 → P06 → P07 → P08 → P09 → P10.
 
 ## Décisions à prendre par toi
 
-- **Nom du produit** : la commande s'appelle `emg-agent` en attendant ; elle est renommable (un seul endroit : `pyproject.toml`).
+- **Nom du produit** : la commande s'appelle `sensor-relay` (crate Rust — `Cargo.toml`) ; la coque affiche « EMG Agent ».
 - **Compte Apple Developer (99 $/an)** : indispensable en P14 pour distribuer l'appli sans avertissement Gatekeeper. Pas nécessaire avant.
 - **UI locale** (P12) : par défaut React + Vite (même stack que le frontend). Alternative plus légère : pages servies par Python avec htmx. **Superseded par P17** : la SPA est embarquée dans la coque Tauri, pas servie par le daemon ; localhost reste l'IPC interne et jamais un écran pour l'utilisateur final.
 - **Architectures Mac** : Apple Silicon d'abord ; Intel en build séparé (pas de universal2 garanti avec numpy/pyobjc).

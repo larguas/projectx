@@ -1,6 +1,6 @@
 #!/bin/bash
 # P17 — Build complet de la coque Tauri (macOS).
-# Ordre des builds : UI (Vite) → sidecar (PyInstaller) → Tauri (tauri build).
+# Ordre des builds : UI (Vite) → sidecar Rust (cargo release) → Tauri (tauri build).
 # Sorties :
 #   desktop/sensor-relay-shell/src-tauri/target/release/bundle/macos/EMG Agent.app
 #   desktop/sensor-relay-shell/src-tauri/target/release/bundle/dmg/EMG-Agent-<ver>-<arch>.dmg
@@ -26,7 +26,7 @@ cd "$SHELL_DIR"
 npm install
 npm run build
 
-echo "=== 2/3 — Sidecar (PyInstaller) ==="
+echo "=== 2/3 — Sidecar (Rust cargo release) ==="
 cd "$MODULE_ROOT"
 bash packaging/build_sidecar_macos.sh
 
@@ -39,7 +39,7 @@ npx tauri build --bundles app
 
 cd "$MODULE_ROOT"
 echo "=== dmg (hdiutil) ==="
-VERSION="$(uv run python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
+VERSION="$(grep -m1 '^version = ' "$SHELL_DIR/src-tauri/Cargo.toml" | sed 's/.*"\(.*\)".*/\1/')"
 ARCH="$(uname -m)"
 case "$ARCH" in
     arm64|aarch64) ARCH_NAME="arm64" ;;

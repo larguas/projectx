@@ -1,8 +1,10 @@
 #!/bin/bash
-# P17 — Build du sidecar PyInstaller (daemon Python unique) embarqué par la
-# coque Tauri (externalBin : binaries/emg-agent).
-# Sortie : desktop/sensor-relay-shell/src-tauri/binaries/emg-agent-<triple>
+# P17 — Build du sidecar Rust (daemon sensor-relay natif) embarqué par la
+# coque Tauri (externalBin : binaries/sensor-relay).
+# Sortie : desktop/sensor-relay-shell/src-tauri/binaries/sensor-relay-<triple>
 # Variables : EMG_SHELL_DIR (défaut : ../sensor-relay-shell par rapport à ce module)
+# Note : le sidecar est maintenant un binaire cargo (pas PyInstaller) — le corps
+# P14 (emg-agent.app + dmg) reste sur le chemin Python, indépendant.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -17,18 +19,17 @@ case "$ARCH" in
     x86_64)        TRIPLE="x86_64-apple-darwin" ;;
     *) echo "build_sidecar_macos.sh : architecture non supportée ($ARCH)." >&2; exit 1 ;;
 esac
-VERSION="$(uv run python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
+VERSION="$(grep -m1 '^version = ' Cargo.toml | sed 's/.*"\(.*\)".*/\1/')"
 
-echo "Sidecar : emg-agent v$VERSION → $BINARIES_DIR/emg-agent-$TRIPLE"
+echo "Sidecar : sensor-relay v$VERSION ($TRIPLE) → $BINARIES_DIR/sensor-relay-$TRIPLE"
 
-# PyInstaller (onefile). Sortie dist/emg-agent.
-rm -rf build dist/emg-agent
-uv run --with "pyinstaller>=6.10" python -m PyInstaller \
-    --distpath dist --workpath build packaging/emg-agent-sidecar.spec --noconfirm
+# Binaire release (onefile par nature — cargo ne produit qu'un binaire).
+rm -rf "$MODULE_ROOT/target/aarch64-apple-darwin" "$MODULE_ROOT/target/x86_64-apple-darwin"
+cargo build --release --locked --target "$TRIPLE"
 
 # Binaire final : renommage + chmod +x (Tauri externalBin exige l'exécution).
 mkdir -p "$BINARIES_DIR"
-cp dist/emg-agent "$BINARIES_DIR/emg-agent-$TRIPLE"
-chmod +x "$BINARIES_DIR/emg-agent-$TRIPLE"
+cp "target/$TRIPLE/release/sensor-relay" "$BINARIES_DIR/sensor-relay-$TRIPLE"
+chmod +x "$BINARIES_DIR/sensor-relay-$TRIPLE"
 
-echo "OK : $BINARIES_DIR/emg-agent-$TRIPLE"
+echo "OK : $BINARIES_DIR/sensor-relay-$TRIPLE"

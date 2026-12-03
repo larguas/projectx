@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { NavLink } from "react-router-dom";
 import { useT } from "../lib/i18n-context";
 import { SidecarBanner } from "./SidecarBanner";
+import { UpdateBanner } from "./UpdateBanner";
 import { applyTheme, initialTheme, toggleTheme, type Theme } from "../lib/theme";
 
 const NAV = [
@@ -45,6 +46,7 @@ export function Layout({ children }: { children: ReactNode }) {
       </nav>
       <div className="flex min-w-0 flex-1 flex-col">
         <SidecarBanner />
+        <UpdateBanner />
         <header className="flex items-center justify-end gap-2 border-b border-zinc-300 px-4 py-2 dark:border-zinc-800">
           <label className="text-sm text-zinc-600 dark:text-zinc-400">
             {t("common.language")}{" "}

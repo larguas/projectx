@@ -1,99 +1,80 @@
-# Release macOS — EMG Agent (P14)
+# Release macOS — sensor-relay (P17)
 
-Procédure de release du module PC sous macOS : build, signature, notarisation,
-DMG, et désinstallation. Le chemin principal d'installation est le **`.dmg`
-glisser-déposer** ; le chemin `uv` (développeur) reste documenté dans
-`INSTALL.md`.
+Procédure de release du module PC sous macOS : coque Tauri (`.app` + `.dmg`),
+sidecar Rust embarqué, auto-mise à jour. Le chemin principal d'installation est le
+**`.dmg` glisser-déposer** ; la version développeur (Rust) est dans `INSTALL.md`.
 
-## Pré-requis
-
-- Compte **Apple Developer Program** : certificat « Developer ID Application »
-  + identifiants de notarisation. Sans eux, l'app fonctionne en local mais
-  macOS affiche des avertissements Gatekeeper.
-- Machine macOS (Apple Silicon recommandé) ou la CI de release (ci-dessous).
+> **Statut de la CI** : le workflow de release n'est pas encore implémenté. Tant
+> qu'il ne l'est pas, la release se fait **manuellement** sur un Mac (ci-dessous).
+> La procédure ci-dessous décrit le build et la signature attendus ; les secrets et la
+> clé de signature de l'updater restent à créer (§ « Auto-mise à jour »).
 
 ## Versions et étiquettes
 
-- La version est unique : `pyproject.toml` (`[project].version`) =
-  `CFBundleShortVersionString` de l'app = en-tête `X-Client-Version`.
-- Une release = une étiquette git **`agent-v<version>`** (ex. `agent-v0.2.0`),
-  qui doit être égale à la version de `pyproject.toml` (vérifié par la CI).
+- La version est **unique à la coque** (`desktop/sensor-relay-shell/src-tauri/Cargo.toml`
+  → `bundle.version` implicite de Tauri). Elle apparaît dans le nom de l'app et du DMG
+  (`EMG-Agent-<version>-<arch>.dmg`).
+- Une release = une étiquette git **`agent-v<version>`** (ex. `agent-v0.1.0`), égale à
+  `version` du crate de la coque.
+- Le sidecar (crate `desktop/sensor-relay/`) embarque sa propre version, propagée
+  dans la release comme artefact de build documenté — le **nom du paquet** et la
+  **v1.2.3** du produit viennent de la coque.
 
-## Procédure de release (CI)
-
-1. Bump de la version dans `desktop/sensor-relay/pyproject.toml`, commit + tag :
-   ```bash
-   git tag agent-v0.2.0 && git push origin agent-v0.2.0
-   ```
-2. Le workflow `.github/workflows/agent-release.yml` (sur tag `agent-v*`) :
-   - build `emg-agent.app` (PyInstaller, `make build-macos`) ;
-   - signature Developer ID hardened runtime (`make sign`) ;
-   - notarisation + stapler (`make notarize`) ;
-   - vérifications automatiques : `codesign --verify --deep --strict`,
-     `stapler validate` ;
-   - DMG glisser-déposer avec raccourci Applications (`make dmg`) ;
-   - artefacts `emg-agent-arm64.dmg` / `emg-agent-x86_64.dmg`.
-
-### Secrets GitHub (Settings → Secrets and variables → Actions)
-
-| Secret | Contenu |
-|---|---|
-| `EMG_SIGN_IDENTITY` | `Developer ID Application: Nom (TEAMID)` |
-| `APPLE_CERTIFICATE` | certificat `.p12` en base64 |
-| `APPLE_CERTIFICATE_PASSWORD` | mot de passe du `.p12` |
-| `KEYCHAIN_PASSWORD` | mot de passe du keychain éphémère CI |
-| `APPLE_ID` / `APPLE_APP_PASSWORD` / `APPLE_TEAM_ID` | notarisation |
-
-## Architectures
-
-- **Apple Silicon d'abord** ; **Intel en build séparé** (`EMG_ARCH=x86_64`).
-- Pas de `universal2` : non garanti avec numpy/pyobjc (binaire double = taille
-  et signature aléatoires). Deux DMG, un par architecture.
-
-## Build local (sans CI)
+## Procédure de release (manuelle, sur Mac)
 
 ```bash
 cd desktop/sensor-relay
-make build-macos          # dist/emg-agent.app (EMG_ARCH=arm64|x86_64)
-make sign                 # EMG_SIGN_IDENTITY="Developer ID Application: …"
-make notarize             # APPLE_ID / APPLE_APP_PASSWORD / APPLE_TEAM_ID
-make dmg                  # dist/EMG-Agent-<version>-<arch>.dmg
+make bundle                      # UI → sidecar Rust → Tauri → .app + .dmg
 ```
 
-Variables d'environnement optionnelles : `EMG_BUNDLE_ID` (défaut
-`com.emgagent.desktop`), `EMG_PRODUCT_NAME` (défaut `EMG Agent`). L'identifiant
-de bundle est variable en build ; le nom du produit n'est pas figé.
+Sorties (dans `desktop/sensor-relay-shell/src-tauri/target/release/bundle/`) :
+
+- `macos/EMG Agent.app`
+- `dmg/EMG-Agent-<version>-<arch>.dmg`
+
+Le build produit **aussi** les artefacts d'updater (`.app.tar.gz` + `.sig`) si la
+configuration d'updater est complète (§ ci-dessous).
+
+### Signature et notarisation (hors périmètre actuel)
+
+Le pipeline actuel produit un `.app` **non signé/notarisé** : Gatekeeper demande un
+« Ouvrir » explicite au premier lancement. Pour une release distribuable :
+
+1. Exporter `Developer ID Application` en `.p12` (certificat Apple).
+2. Signer avec le hardened runtime (`xcrun codesign --deep --force --options runtime --timestamp …`).
+3. Notariser (`xcrun notarytool submit … --wait`) + stapler (`xcrun stapler staple …`).
+4. Vérifier : `codesign --verify --deep --strict` + `stapler validate`.
+
+## Auto-mise à jour (Tauri updater)
+
+La coque vérifie **au démarrage** la manifeste de release configurée dans
+`desktop/sensor-relay-shell/src-tauri/tauri.conf.json` (section `plugins.updater`) :
+
+- endpoint (défaut) : `https://github.com/larguas/projectx/releases/latest/download/latest.json`
+- `bundle.createUpdaterArtifacts: true` — le build produit les artefacts d'updater
+  (`.app.tar.gz` + `.sig`) et la signature de la manifeste `latest.json`.
+
+Prérequis de release (**à créer avant la première mise en production**) :
+
+- clé de signature de l'updater (`npx tauri signer generate` / `tauri signer`) — la
+  **clé privée** est stockée en secret (`TAURI_SIGNING_PRIVATE_KEY` +
+  `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`), la **clé publique** est écrite dans
+  `plugins.updater.pubkey` (remplacer `REPLACE_WITH_RELEASE_PUBKEY`) ;
+- CI publier `latest.json` (liste des plateformes supportées + URL des artefacts +
+  `signature`/`publicSignature`) et les artefacts dans la même release GitHub ;
+- la release doit être créée via les GitHub Releases (tags `agent-v*`).
+
+Sans ces prérequis, la bannière de mise à jour n'apparaît jamais (échec silencieux) —
+l'app fonctionne normalement.
 
 ## Checklist manuelle — Mac « propre »
 
-À faire sur une machine vierge ou une session utilisateur neuve :
-
-- [ ] Ouverture du `.dmg`, glisser-déposer dans Applications, **sans avertissement**.
-- [ ] Première ouverture : écran d'accueil expliquant les autorisations
-      (Bluetooth, notifications, Trousseau) avant qu'elles ne soient demandées.
-- [ ] Invite Bluetooth au premier appairage du capteur ; connexion OK.
-- [ ] Séance simulée (`--fake`) puis séance réelle : enregistrement, envoi, fin.
-- [ ] Réglages → « Démarrage automatique » : le LaunchAgent est créé/supprimé
-      (`~/Library/LaunchAgents/<bundle-id>.plist`) ; redémarrage → app relancée.
-- [ ] `spctl --assess --type execute -v /Applications/EMG\ Agent.app` (post-notarisation).
-- [ ] Désinstallation complète (ci-dessous), vérification qu'aucun résidu actif.
-
-## Démarrage automatique
-
-LaunchAgent `~/Library/LaunchAgents/<bundle-id>.plist` (label = identifiant de
-bundle, `RunAtLoad`, journaux dans le dossier de logs standard du module).
-Activable/désactivable depuis les réglages de l'app (`PUT /v1/settings`,
-`autostart_enabled`). Désinstaller supprime le plist.
+- [ ] Overture du `.dmg`, glisser-déposer, **sans avertissement** (post-notarisation).
+- [ ] Première ouverture : écran de wizard explique les autorisations.
+- [ ] Séance complète : enregistrement, envoi (outbox à zéro), fin.
+- [ ] Mise à jour : la bannière apparaît si une release plus récente est publiée.
+- [ ] Désinstallation complète (§ `INSTALL.md`).
 
 ## Désinstallation
 
-1. Désactiver « Démarrage automatique » (ou supprimer directement le LaunchAgent) :
-   `~/Library/LaunchAgents/<bundle-id>.plist`.
-2. Supprimer l'app : `/Applications/EMG Agent.app` (ou `emg-agent.app`).
-3. Données utilisateur (optionnel, irréversible — **contient les séances non purgées**) :
-   - données/outbox : dossier de données `platformdirs` (`emg-agent`) ;
-   - configuration : dossier de configuration `emg-agent` ;
-   - journaux : dossier de logs `emg-agent`.
-4. Trousseau : supprimer l'entrée du module (jetons backend) depuis
-   « Gestionnaire d'identifiants » — sans elle, la prochaine installation
-   demandera une reconnexion.
+Voir `desktop/sensor-relay/INSTALL.md` § Désinstallation.

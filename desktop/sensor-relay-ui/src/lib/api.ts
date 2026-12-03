@@ -137,7 +137,7 @@ export const api = (base: string) => ({
   athletes: () => get<{ athletes: Athlete[] }>(base, "/v1/athletes"),
   setups: () => get<{ setups: { id: string; name: string }[] }>(base, "/v1/setups"),
   sessionPrepare: (body: SessionBody) => post<unknown>(base, "/v1/session/prepare", j(body)),
-  sessionPreflight: () => get<{ checks: PreflightCheck[] }>(base, "/v1/session/preflight"),
+  sessionPreflight: () => post<{ checks: PreflightCheck[] }>(base, "/v1/session/preflight"),
   sessionStart: (body: SessionBody) => post<unknown>(base, "/v1/session/start", j(body)),
   sessionStop: () => post<SessionOutcome>(base, "/v1/session/stop"),
   sessionResume: () => post<SessionOutcome>(base, "/v1/session/resume"),

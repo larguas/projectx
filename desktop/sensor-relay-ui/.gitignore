@@ -1,6 +1,3 @@
 node_modules/
 dist/
 *.local
-playwright-report/
-test-results/
-e2e/.e2e-state.json

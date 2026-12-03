@@ -213,7 +213,7 @@ export const api = (base: string) => ({
     `/v1/sensors/${id}/disconnect`,
   ),
   athletes: () => get<{ athletes: Athlete[] }>(base, "/v1/athletes"),
-  sessionPreflight: () => get<{ checks: PreflightCheck[] }>(base, "/v1/session/preflight"),
+  sessionPreflight: () => post<{ checks: PreflightCheck[] }>(base, "/v1/session/preflight"),
   sessionStart: (body: SessionBody) => post<unknown>(base, "/v1/session/start", j(body)),
   sessionStop: () => post<SessionOutcome>(base, "/v1/session/stop"),
   sessionResume: () => post<SessionOutcome>(base, "/v1/session/resume"),

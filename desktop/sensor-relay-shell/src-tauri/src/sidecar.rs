@@ -54,15 +54,15 @@ pub(crate) fn backoff_delay(attempt: u32) -> Duration {
     Duration::from_secs(secs)
 }
 
-/// Spawn unique : construit la commande (`emg-agent daemon`) et lance le
+/// Spawn unique : construit la commande (`sensor-relay daemon`) et lance le
 /// processus. Retourne le récepteur des événements stdout/stderr/terminé.
 fn spawn_once(
     app: &AppHandle,
 ) -> Result<(tauri::async_runtime::Receiver<CommandEvent>, CommandChild), String> {
     let sidecar = app
         .shell()
-        .sidecar("emg-agent")
-        .map_err(|e| format!("sidecar « emg-agent » introuvable : {e}"))?;
+        .sidecar("sensor-relay")
+        .map_err(|e| format!("sidecar « sensor-relay » introuvable : {e}"))?;
 
     let command = sidecar
         .args(["daemon"])
@@ -75,7 +75,7 @@ fn spawn_once(
         .map_err(|e| format!("échec du spawn : {e}"))
 }
 
-/// Spawn le daemon (`emg-agent daemon`) : logue les événements et re-spawn
+/// Spawn le daemon (`sensor-relay daemon`) : logue les événements et re-spawn
 /// avec backoff si le processus meurt. Never blocks the caller — erreurs
 /// loggées puis retentées au même endroit. Arrêt propre via `kill()`.
 pub fn spawn(app: &AppHandle) {

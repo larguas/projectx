@@ -69,6 +69,9 @@ const fr: Dict = {
   "update.available": "Mise à jour disponible",
   "update.required": "Mise à jour requise : cette version n'est plus supportée.",
   "update.open_link": "Voir la mise à jour",
+  "update.app_banner": "Mise à jour de l'application disponible :",
+  "update.install": "Installer et redémarrer",
+  "update.installing": "Installation…",
 
   "sensors.title": "Capteurs",
   "sensors.intro": "Scannez et couplez votre capteur EMG ici. Le capteur n'est pas scanné au lancement.",
@@ -233,6 +236,9 @@ const en: Dict = {
   "update.available": "Update available",
   "update.required": "Update required: this version is no longer supported.",
   "update.open_link": "See the update",
+  "update.app_banner": "A new app update is available:",
+  "update.install": "Install and restart",
+  "update.installing": "Installing…",
 
   "sensors.title": "Sensors",
   "sensors.intro": "Scan and couple your EMG sensor here. The sensor is not scanned at launch.",
