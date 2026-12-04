@@ -28,11 +28,13 @@ profil + parser + adaptateur testé — sans changer le code backend ni
   service `EC3AF789-2154-49F4-A9FC-BC6C88E9E930`,
   caractéristique `F3A56EDF-8F1E-4533-93BF-5601B2E91308`.
 
-⚠️ **À confirmer sur le shield réel (une seule commande)** :
-`uv run emg-agent sensors dump --seconds 30 --out myo-dump.npz`
-et noter : débit réel (Hz), nature du signal (ENV/RAW), amplitude de repos.
-Le champ `sample_rate` du profil est une hypothèse (50 Hz) — **le corriger**
-après cette mesure.
+⚠️ **Confirmé sur le shield réel** (2026-12-04, capture relay, `ble.frames_parsees`) :
+- débit réel mesuré : **~331 trames/s** (fenêtres de 10–45 s : 320–345 Hz) — `sample_rate` du profil corrigé de 50 → 331 ;
+- caractéristique documentée `F3A56EDF-…` répond (uuid sélectionné, `documented: true`) ;
+- le service Device Information n'est **pas** exposé (modèle/série/firmware = None) —
+  l'enregistrement DeviceBackend échoue donc avec message clair (comportement voulu :
+  aucune série inventée) ;
+- nature/amplitude du signal : non mesurée ici (besoin d'un enregistrement brut).
 
 ## Enregistrement côté backend
 Le modèle `MyoWare 2.0` est présent dans le catalogue backend (migration
@@ -80,8 +82,8 @@ Aucune série n'est inventée.
 - [x] Fix `.app` : lancement par double-clic → mode barre de menus (`main()`)
 - [x] Packaging : parser MyoWare remonté dans `emg-agent.spec`
 - [x] Tests (unitaires parser/profil, adaptateur avec faux client, CLI `setup`)
-- [ ] Mesure réelle sur Mac et correction `sample_rate` (à faire avec le capteur)
-- [ ] Confirmation des UUIDs réels du shield (le repli POC fait le travail si besoin)
+- [x] Mesure réelle sur Mac et correction `sample_rate` — ~331 Hz (2026-12-04)
+- [x] Confirmation des UUIDs réels du shield — caractéristique `F3A56EDF-…` répond (2026-12-04)
 
 ## Tests
 - Parser : chaînes valides (espaces, NULs, notation scientifique, négatifs),

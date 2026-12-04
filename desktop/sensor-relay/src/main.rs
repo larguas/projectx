@@ -35,8 +35,10 @@ enum Command {
 
 #[derive(clap::Args, Debug)]
 struct DaemonArgs {
-    /// Adaptateur du capteur (défaut : synthetic).
-    #[arg(long, default_value = "synthetic")]
+    /// Adaptateur du capteur (défaut : myoware — BLE, CoreBluetooth).
+    /// Le synthétique n'est PAS disponible ici : seul le vrai capteur BLE
+    /// est pris en charge en production.
+    #[arg(long, default_value = "myoware")]
     adapter: String,
     /// Backend local simulé (port 8100) : force l'URL du backend.
     #[arg(long)]
@@ -154,20 +156,14 @@ fn run_daemon(args: DaemonArgs) {
         }
     };
 
-    let adapters: Vec<std::sync::Arc<sensor_relay::adapters::SyntheticAdapter>> = vec![
-        std::sync::Arc::new(match args.adapter.as_str() {
-            "synthetic" => sensor_relay::adapters::SyntheticAdapter::new(),
-            "replay" | "myoware" => {
-                // Adaptateurs temporaires : seul synthetic est implémenté.
-                eprintln!("⚠ Adaptateur « {} » non implémenté ; fallback sur synthetic.", args.adapter);
-                sensor_relay::adapters::SyntheticAdapter::new()
-            }
-            other => {
-                eprintln!("⚠ Adaptateur inconnu « {other} » ; fallback sur synthetic.");
-                sensor_relay::adapters::SyntheticAdapter::new()
-            }
-        }),
-    ];
+    let adapter: std::sync::Arc<dyn sensor_relay::adapters::SensorAdapter> = match args.adapter.as_str() {
+        "myoware" => std::sync::Arc::new(sensor_relay::ble::MyowareBleAdapter::new()),
+        other => {
+            eprintln!("✗ Adaptateur inconnu « {other} » (valides : myoware).");
+            std::process::exit(1);
+        }
+    };
+    let adapters: Vec<std::sync::Arc<dyn sensor_relay::adapters::SensorAdapter>> = vec![adapter];
 
     let core = sensor_relay::core::AgentCore::new(settings.clone(), adapters, args.insecure_file_store);
 
@@ -282,9 +278,14 @@ fn pid_alive(pid: u32) -> bool {
     {
         std::path::Path::new(&format!("/proc/{pid}")).exists()
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(target_os = "macos")]
     {
-        // Fallback : supposer vivant (la course est acceptée par le jeton).
+        // macOS : kill(pid, 0) → 0 = vivant, ESRCH = mort.
+        unsafe { libc::kill(pid as libc::pid_t, 0) == 0 }
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+    {
+        // Windows (et autres) : fallback documenté.
         true
     }
 }

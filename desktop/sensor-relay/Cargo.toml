@@ -10,6 +10,9 @@ name = "sensor-relay"
 path = "src/main.rs"
 
 [dependencies]
+btleplug = "0.13"
+async-trait = "0.1"
+libc = "0.2"
 tokio = { version = "1", features = ["full"] }
 axum = { version = "0.8", features = ["macros", "ws"] }
 tower-http = { version = "0.6", features = ["fs", "cors"] }

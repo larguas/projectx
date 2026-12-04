@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 
 use tokio::task::JoinHandle;
 
-use crate::adapters::{DeviceManager, SyntheticAdapter};
+use crate::adapters::{DeviceManager, SensorAdapter};
 use crate::types::ConnectionInfo;
 use crate::auth::{self, AuthSession, TokenStore};
 use crate::backend::BackendClient;
@@ -61,7 +61,7 @@ impl AgentCore {
     /// Assemble le cœur. `insecure_file` = trousseau absent → fichier 0600 explicite.
     pub fn new(
         config: Settings,
-        adapters: Vec<Arc<SyntheticAdapter>>,
+        adapters: Vec<Arc<dyn SensorAdapter>>,
         insecure_file: bool,
     ) -> Arc<Self> {
         let _ = paths::ensure_dirs();
@@ -466,8 +466,12 @@ impl AgentCore {
     // -- capteurs ─────────────────────────────────────────────────────────────
 
     /// Liste les capteurs découverts (avec leur état de connexion).
-    pub async fn scan_sensors(&self) -> Vec<serde_json::Value> {
-        let descriptors = self.devices.scan().await;
+    pub async fn scan_sensors(&self) -> Result<Vec<serde_json::Value>, ControlError> {
+        let descriptors = self.devices.scan().await.map_err(|e| match e {
+            crate::adapters::AdapterError::Scan(msg) => ControlError::BadRequest(format!("Scan BLE impossible : {msg}")),
+            crate::adapters::AdapterError::Unknown(msg) => ControlError::SensorNotFound(msg),
+            crate::adapters::AdapterError::Refused(msg) => ControlError::BadRequest(format!("Scan BLE refusé : {msg}")),
+        })?;
         let connected: Vec<String> = self
             .devices
             .list_connections()
@@ -475,7 +479,7 @@ impl AgentCore {
             .filter(|c| c.connected)
             .map(|c| c.identifier.clone())
             .collect();
-        descriptors
+        Ok(descriptors
             .into_iter()
             .map(|d| {
                 serde_json::json!({
@@ -485,7 +489,7 @@ impl AgentCore {
                     "connected": connected.contains(&d.identifier),
                 })
             })
-            .collect()
+            .collect())
     }
 
     /// Liste les capteurs connectés (avec leur état de synchro backend).
@@ -558,15 +562,23 @@ impl AgentCore {
                 "backend_sync_error": registration["registration_error"],
             }));
         }
-        let descriptor = self.devices.scan().await.into_iter().find(|d| d.identifier == identifier);
-        if descriptor.is_none() {
-            return Err(ControlError::SensorNotFound(identifier.to_string()));
-        }
+        // Le périphérique doit avoir été découvert à la dernière analyse
+        // (cache de l'adaptateur) — sinon l'identifiant n'est pas valide.
         let state = self
             .devices
             .connect(identifier)
             .await
-            .map_err(|_| ControlError::SensorNotFound(identifier.to_string()))?;
+            .map_err(|e| match e {
+                crate::adapters::AdapterError::Unknown(_) => {
+                    ControlError::SensorNotFound(identifier.to_string())
+                }
+                crate::adapters::AdapterError::Scan(msg) => {
+                    ControlError::BadRequest(format!("Scan BLE impossible : {msg}"))
+                }
+                crate::adapters::AdapterError::Refused(msg) => {
+                    ControlError::BadRequest(format!("Connexion BLE refusée : {msg}"))
+                }
+            })?;
         let conn = ConnectionInfo {
             identifier: state.descriptor.identifier.clone(),
             name: state.descriptor.name.clone(),

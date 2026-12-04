@@ -89,9 +89,10 @@ pour le capteur maison.
 - UUID documentés par la lib Arduino officielle : service
   `EC3AF789-2154-49F4-A9FC-BC6C88E9E930`, caractéristique
   `F3A56EDF-8F1E-4533-93BF-5601B2E91308` (à confirmer sur le shield réel).
-- **Débit réel (Hz) : inconnu** — le firmware `MyoWareBLEPeripheral` boucle à la
-  fréquence du `loop()` ; 50 Hz = hypothèse de départ du profil (à mesurer avec
-  `sensors dump`).
+- **Débit réel (Hz) : mesuré ~331 Hz** (2026-12-04, capteur branché, capture relay) —
+  ~331 trames/s, fenêtre 45 s (320–345 Hz observés selon la durée). 1 trame = 1 mesure
+  (ligne ASCII). **Remplace** l'hypothèse de départ 50 Hz du profil ; le firmware boucle
+  au rate du `loop()`, pas à 1 kHz.
 - **Nature du signal : inconnu** (ENV envelope / RAW / rectifié selon firmware) —
   le signal envoyé est conservé tel quel (un seul canal, mV, scale 1.0).
 - Le relay capture via le profil TEMPORAIRE `myoware_2_0`

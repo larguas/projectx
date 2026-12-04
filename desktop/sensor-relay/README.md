@@ -17,7 +17,7 @@ Version développeur — prérequis : `cargo` (Rust ≥ 1.94 pour la coque) et N
 
 ```bash
 make build        # cargo build --locked
-make run          # daemon (adaptateur synthetic)
+make run          # daemon (adaptateur myoware BLE)
 make doctor       # vérifie l'installation (chemins, config)
 ```
 

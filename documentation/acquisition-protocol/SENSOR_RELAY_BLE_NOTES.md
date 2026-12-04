@@ -1,8 +1,8 @@
 # Notes BLE — relay d'acquisition (P10)
 
-- **Date** : 2026-11-12
-- **Statut** : ⚠️ Architecture livrée ; **mesures physiques en attente du capteur**
-  (même raison que `SENSOR_FINDINGS.md` : aucun périphérique connecté au démarrage).
+- **Date** : 2026-12-04 (mise à jour : capture relay réelle)
+- **Statut** : mesures partielles — **débit réel mesuré** (~331 Hz, voir en bas de page) ;
+  pertes / reconnexion / veille-réveil restant à mesurer sur la checklist hardware.
 
 ## Ce qui est prêt (sans matériel)
 
@@ -18,7 +18,7 @@
 
 | # | Mesure | Outil | Résultat |
 |---|---|---|---|
-| 1 | Débit réel (trames/s, échantillons/s) vs taux nominal du profil | `sensors dump --seconds 60` + analyse du .npz | — |
+| 1 | Débit réel (trames/s, échantillons/s) vs taux nominal du profil | capture relay (2026-12-04) : ~331 trames/s sur 45 s | **331 Hz** (profil mis à jour de 50 → 331) |
 | 2 | Pertes sur 10 min continues (compteur d'échantillons : trous, doublons) | `sensors dump --seconds 600`, vérifier `dropped_samples`/stats | — |
 | 3 | Reconnexion : éloignement jusqu'à déconnexion puis retour ; reprise sans doublon | test hardware + observation des événements | — |
 | 4 | Bluetooth coupé/réactivé, veille/réveil du Mac | checklist manuelle (docs/P10) | — |

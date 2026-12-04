@@ -98,7 +98,7 @@ la coque (`tauri` CLI, Xcode, WebKit).
 ```bash
 cd desktop/sensor-relay
 make build        # cargo build --locked (debug)
-make run          # daemon (adaptateur synthetic, API locale sur 127.0.0.1:8420)
+make run          # daemon (adaptateur myoware BLE, API locale sur 127.0.0.1:8420)
 make doctor       # diagnostic de l'installation
 make version      # version du module
 ```

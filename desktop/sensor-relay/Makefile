@@ -40,7 +40,7 @@ build-ui: ## build de l'UI embarquée (React+Vite) + copie dans static/ (servie 
 	cp -r $(UI_DIR)/dist/. static/
 	@echo "UI copiée dans static/ (servie sous /ui/ par le daemon en mode dev uniquement)."
 
-run: ## daemon (debug, adaptateur synthetic ; SENSOR_RELAY_* pour la config)
+run: ## daemon (debug, adaptateur myoware BLE ; SENSOR_RELAY_* pour la config)
 	cargo run --locked -- daemon
 
 doctor: ## diagnostic de l'installation (code 0 si OK)

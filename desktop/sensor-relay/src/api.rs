@@ -318,8 +318,11 @@ async fn auth_whoami(State(state): State<Arc<AppState>>) -> Json<serde_json::Val
 
 // -- capteurs ─────────────────────────────────────────────────────────────────
 
-async fn sensors_scan(State(state): State<Arc<AppState>>) -> Json<serde_json::Value> {
-    Json(serde_json::json!({"sensors": state.core.scan_sensors().await}))
+async fn sensors_scan(State(state): State<Arc<AppState>>) -> Response {
+    match state.core.scan_sensors().await {
+        Ok(v) => Json(serde_json::json!({"sensors": v})).into_response(),
+        Err(e) => control_error_response(e),
+    }
 }
 
 async fn sensors_list(State(state): State<Arc<AppState>>) -> Json<serde_json::Value> {

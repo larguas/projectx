@@ -4,6 +4,7 @@
 //! plateforme (outbox SQLite → `POST /sessions/{id}/data/`) et capteurs.
 
 pub mod adapters;
+pub mod ble;
 pub mod api;
 pub mod auth;
 pub mod backend;
