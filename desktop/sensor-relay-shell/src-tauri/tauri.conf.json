@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "productName": "EMG Agent",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "identifier": "com.emgagent.desktop",
   "build": {
     "beforeDevCommand": "npm run dev",
