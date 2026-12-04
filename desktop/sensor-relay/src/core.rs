@@ -28,6 +28,7 @@ struct BackendSyncRecord {
     device_id: Option<String>,
     synced: bool,
     error: Option<String>,
+    temporary: bool,
 }
 
 /// Cœur du module : possède toutes les dépendances.
@@ -523,6 +524,7 @@ impl AgentCore {
                     "backend_synced": sync_record.map(|r| r.synced).unwrap_or(false),
                     "device_id": sync_record.and_then(|r| r.device_id.clone()),
                     "backend_sync_error": sync_record.and_then(|r| r.error.clone()),
+                    "temporary_sensor": sync_record.map(|r| r.temporary).unwrap_or(false),
                 })
             })
             .collect()
@@ -536,6 +538,7 @@ impl AgentCore {
                 device_id: result["device_id"].as_str().map(|s| s.to_string()),
                 synced: result["device_registered"].as_bool().unwrap_or(false),
                 error: result["registration_error"].as_str().map(|s| s.to_string()),
+                temporary: result["temporary_sensor"].as_bool().unwrap_or(false),
             },
         );
     }
@@ -558,6 +561,7 @@ impl AgentCore {
                 "device_id": registration["device_id"],
                 "device_registered": registration["device_registered"],
                 "registration_error": registration["registration_error"],
+                "temporary_sensor": registration["temporary_sensor"],
                 "backend_synced": registration["device_registered"],
                 "backend_sync_error": registration["registration_error"],
             }));
@@ -595,6 +599,7 @@ impl AgentCore {
             "device_id": registration["device_id"],
             "device_registered": registration["device_registered"],
             "registration_error": registration["registration_error"],
+            "temporary_sensor": registration["temporary_sensor"],
             "backend_synced": registration["device_registered"],
             "backend_sync_error": registration["registration_error"],
         }))
@@ -603,12 +608,24 @@ impl AgentCore {
     /// Enregistrement best-effort du capteur côté backend (P08).
     async fn register_sensor_device(&self, conn: &ConnectionInfo) -> serde_json::Value {
         match self.link_backend_device(conn).await {
-            Ok(device_id) => {
+            Ok(Some(device_id)) => {
                 tracing::info!(identifier = %conn.identifier, device_id = %device_id, "core.sensor_enregistre");
                 serde_json::json!({
                     "device_id": device_id,
                     "device_registered": true,
                     "registration_error": null,
+                    "temporary_sensor": false,
+                })
+            }
+            Ok(None) => {
+                // Modèle temporaire (P08 — exception explicite) : aucun Device
+                // enregistré, aucune série inventée. Rapport honest à l'utilisateur.
+                tracing::info!(identifier = %conn.identifier, "core.sensor_temporaire_non_enregistre");
+                serde_json::json!({
+                    "device_id": null,
+                    "device_registered": false,
+                    "registration_error": "Capteur temporaire (modèle marqué) — aucun Device backend lié.",
+                    "temporary_sensor": true,
                 })
             }
             Err(e) => {
@@ -619,24 +636,24 @@ impl AgentCore {
                     "device_id": null,
                     "device_registered": false,
                     "registration_error": msg,
+                    "temporary_sensor": false,
                 })
             }
         }
     }
 
     /// Rattache un capteur à son `Device` du backend (P08 — par numéro de série).
-    async fn link_backend_device(&self, conn: &ConnectionInfo) -> Result<String, LinkedError> {
+    ///
+    /// Retourne `Ok(Some(id))` si un Device est lié, `Ok(None)` pour un modèle
+    /// temporaire explicitement marqué (P08 — capteur de test : aucune série
+    /// n'est inventée et aucun Device n'est créé ; l'absence de Device est
+    /// rapportée honnêtement), `Err(…)` sinon.
+    async fn link_backend_device(&self, conn: &ConnectionInfo) -> Result<Option<String>, LinkedError> {
         let info = conn
             .info
             .as_ref()
             .ok_or_else(|| LinkedError::Preparation("Capteur sans informations de modèle.".to_string()))?;
         let sensor_name = conn.name.clone();
-        let serial = info
-            .serial_number
-            .clone()
-            .ok_or_else(|| LinkedError::Preparation(format!(
-                "Le capteur « {sensor_name} » n'expose pas de numéro de série : le Device backend n'est pas enregistré."
-            )))?;
         // P08 — modèle obligatoire (rien n'est inventé).
         let model = prep::resolve_device_model(&self.client, &info.model_code)
             .await
@@ -661,6 +678,18 @@ impl AgentCore {
             message.push('.');
             return Err(LinkedError::Preparation(message));
         };
+        // Exception P08 pour les modèles temporaires (ex. capteur de test) :
+        // aucune série n'est inventée, aucun Device n'est créé — la séance
+        // peut démarrer sans enregistrement Device.
+        if model.temporary {
+            return Ok(None);
+        }
+        let serial = info
+            .serial_number
+            .clone()
+            .ok_or_else(|| LinkedError::Preparation(format!(
+                "Le capteur « {sensor_name} » n'expose pas de numéro de série : le Device backend n'est pas enregistré."
+            )))?;
         let link = prep::link_device_by_serial(
             &self.client,
             &sensor_name,
@@ -669,7 +698,7 @@ impl AgentCore {
         )
         .await
         .map_err(|e| LinkedError::Preparation(e.0))?;
-        Ok(link.device_id)
+        Ok(Some(link.device_id))
     }
 
     /// Déconnecte un capteur (ou no-op si absent).
@@ -806,8 +835,37 @@ impl AgentCore {
             .clone()
             .ok_or_else(|| ControlError::SensorNotFound(sensor_identifier.unwrap_or("(aucun capteur connecté)").to_string()))?;
         // Lien backend (P08) — préalable à la séance.
-        let device_id = match self.link_backend_device(&conn).await {
-            Ok(id) => id,
+        // Ok(Some(id)) → Device enregistré. Ok(None) → modèle temporaire
+        // (capteur de test) : séance autorisée sans Device, aucune série
+        // inventée, absence rapportée honnêtement. Err(…) → refus.
+        let linked = self.link_backend_device(&conn).await;
+        let (device_ids, temporary_sensor) = match linked {
+            Ok(Some(id)) => {
+                self.record_backend_sync(
+                    &conn.identifier,
+                    &serde_json::json!({
+                        "device_id": id,
+                        "device_registered": true,
+                        "registration_error": null,
+                        "temporary_sensor": false,
+                    }),
+                );
+                (vec![id], false)
+            }
+            Ok(None) => {
+                tracing::info!(identifier = %conn.identifier, "core.session_temporaire_sans_device");
+                let msg = "Capteur temporaire (modèle marqué) — aucun Device backend enregistré.";
+                self.record_backend_sync(
+                    &conn.identifier,
+                    &serde_json::json!({
+                        "device_id": null,
+                        "device_registered": false,
+                        "registration_error": msg,
+                        "temporary_sensor": true,
+                    }),
+                );
+                (Vec::new(), true)
+            }
             Err(e) => {
                 let msg = e.to_string();
                 self.record_backend_sync(
@@ -816,6 +874,7 @@ impl AgentCore {
                         "device_id": null,
                         "device_registered": false,
                         "registration_error": msg,
+                        "temporary_sensor": false,
                     }),
                 );
                 return Err(match e {
@@ -824,14 +883,6 @@ impl AgentCore {
                 });
             }
         };
-        self.record_backend_sync(
-            &conn.identifier,
-            &serde_json::json!({
-                "device_id": device_id,
-                "device_registered": true,
-                "registration_error": null,
-            }),
-        );
 
         // Flux capteur : réception des frames + live queue.
         let Some(frames_rx) = self.devices.take_frames(&conn.identifier) else {
@@ -841,12 +892,14 @@ impl AgentCore {
         let (live_tx, _) = tokio::sync::broadcast::channel::<Option<crate::types::SampleFrame>>(256);
         *self.live_tx.lock().unwrap() = Some(live_tx.clone());
 
+        let device_id_attached = !device_ids.is_empty();
         let options = StartOptions {
             athlete_id: athlete_id.to_string(),
             session_type: if calibration_type.is_some() { "calibration".to_string() } else { "training".to_string() },
             setup_id,
             calibration_type: calibration_type.map(|s| s.to_string()),
-            device_ids: vec![device_id.clone()],
+            device_ids,
+            temporary_sensor,
         };
         let mut orch = SessionOrchestrator::new(
             uuid::Uuid::new_v4().to_string(),
@@ -877,6 +930,9 @@ impl AgentCore {
         Ok(serde_json::json!({
             "local_id": local_id,
             "state": state.to_string(),
+            // Modèle temporaire (P08) : aucun Device n'est enregistré.
+            "temporary_sensor": temporary_sensor,
+            "backend_synced": device_id_attached && !temporary_sensor,
         }))
     }
 

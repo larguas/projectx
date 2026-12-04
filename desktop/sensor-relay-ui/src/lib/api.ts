@@ -84,6 +84,8 @@ export interface SensorInfo {
   device_id?: string | null;
   /** P08 — raison du dernier échec d'enregistrement (si synchro impossible). */
   backend_sync_error?: string | null;
+  /** P08 — modèle temporaire (capteur de test) : aucun Device enregistré. */
+  temporary_sensor?: boolean;
   [key: string]: unknown;
 }
 

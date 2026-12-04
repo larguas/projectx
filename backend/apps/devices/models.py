@@ -42,6 +42,16 @@ class DeviceModel(TimestampedModel, UUIDModel):
 
     manufacturer = models.CharField("fabriquant", max_length=100)
     name = models.CharField("nom du modèle", max_length=100)
+    temporary = models.BooleanField(
+        "modèle temporaire",
+        default=False,
+        help_text=(
+            "Vrai pour un modèle temporaire (ex. capteur de test) : son relay "
+            "peut démarrer une séance sans Device enregistré (P08). Le capteur "
+            "reste NON enregistré ; l'absence de Device est affichée, jamais "
+            "masquée, et aucune série n'est inventée."
+        ),
+    )
     protocol_version = models.PositiveIntegerField(
         "version de protocole",
         default=1,

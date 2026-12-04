@@ -89,3 +89,40 @@ avec l'URL du serveur distant (`config.toml` : `api_base_url`). Ce n'est
 - flux de trames : ~331 trames/s (filtre noms `MyoWare`, caractéristique
   documentée sélectée `documented: true`)
 - disconnect → flux arrêté, événements propres
+
+---
+
+## Statut 2026-12-04 (après prise en main)
+
+- **Catalogue (correctif appliqué)** : migration de suivi
+  `devices.0005_myoware_2_0_rate_331` ajoutée — `sample_rates` 50 → **331** pour
+  « MyoWare 2.0 » (fiche vérifiée via `manage.py shell` ; migration appliquée
+  et annulée/réappliquée sans erreur sur la base locale). La migration `0004`
+  n'a pas été éditée. Tests devices backend : 65 verts.
+- **Correspondance `myoware_2_0` → « MyoWare 2.0 »** : la logique de
+  correspondance a été extraite (`model_matches`, `prep.rs`) et couverte par 5
+  tests unitaires (actifs depuis l'extraction). Le cas signalé
+  (`myoware_2_0` → `MyoWare 2.0`) est **exercé** par test, mais la résolution
+  complète via HTTP contre le serveur distant reste **non vérifiée** — la
+  connexion réelle au serveur distant n'est pas disponible depuis l'environnement
+  où le correctif a été appliqué. À refaire côté serveur distant.
+- **Contract P08 (enregistrement sans série)** : **Option (a) implémentée**
+  (décision utilisateur 2026-12-04, après choix explicite a/b/c). Le backend
+  expose un flag explicite `DeviceModel.temporary` (migration `0006`,
+  modèle « MyoWare 2.0 » marqué temporaire, exposé en lecture serializer + admin).
+  Le relay autorise une séance **sans Device enregistré** pour un modèle marqué
+  temporaire : aucune série inventée, aucun Device créé, absence rapportée
+  honnêtement (`temporary_sensor` + `backend_synced: false` +
+  `backend_sync_error` + badge UI + alerte `temporary_sensor_not_uploaded`).
+  Les blocs restent conservés dans le spool local — **jamais envoyés** au backend
+  (le contrat d'ingestion exige un `device_id` UUID rattaché à la séance).
+  Refus P08 inchangé pour tout autre modèle.
+- **Catalogue** : migration `0006_device_model_temporary` ajoutée (ajout du
+  champ + flag sur MyoWare), **0004/0005 inchangées** ; tests devices backend :
+  68 verts (65 + 3 nouveaux) ; suite sessions backend : 235 verts.
+- **Relay/frontend** : types + affichage des capteurs temporaires (badge
+  « Capteur temporaire (test) » + hint « aucun Device backend enregistré — les
+  blocs restent locaux »). Tests relay (cargo) : 16 verts.
+- **URL cible du backend** : inchangée — la config pointe sur
+  `http://localhost:8000` ; l'usage réel doit passer par le serveur distant.
+  À confirmer avec le propriétaire.

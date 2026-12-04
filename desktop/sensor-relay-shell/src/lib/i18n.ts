@@ -89,6 +89,8 @@ const fr: Dict = {
   "sensors.backend.synced": "Synchronisé avec le backend",
   "sensors.backend.not_synced": "Non synchronisé avec le backend",
   "sensors.device_id": "Device backend",
+  "sensors.temporary": "Capteur temporaire (test)",
+  "sensors.temporary_hint": "Aucun Device backend enregistré — les blocs restent locaux et ne sont pas envoyés.",
 
   "new.title": "Nouvelle séance",
   "new.athlete": "Athlète",
@@ -256,6 +258,8 @@ const en: Dict = {
   "sensors.backend.synced": "Synced with the backend",
   "sensors.backend.not_synced": "Not synced with the backend",
   "sensors.device_id": "Backend device",
+  "sensors.temporary": "Temporary sensor (test)",
+  "sensors.temporary_hint": "No backend device registered — blocks stay local and are not uploaded.",
 
   "new.title": "New session",
   "new.athlete": "Athlete",

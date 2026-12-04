@@ -19,6 +19,7 @@ class DeviceModelAdmin(admin.ModelAdmin):
         "id",
         "manufacturer",
         "name",
+        "temporary",
         "protocol_version",
         "connection_types",
         "created_at",

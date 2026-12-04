@@ -45,6 +45,9 @@ import pytest
 _SEED_MIGRATIONS: tuple[tuple[str, str], ...] = (
     ("devices", "0002_seed_prototype_v1"),
     ("devices", "0003_seed_imu_model"),
+    ("devices", "0004_seed_myoware_2_0"),
+    ("devices", "0005_myoware_2_0_rate_331"),
+    ("devices", "0006_device_model_temporary"),
     ("exercises", "0003_seed_library_v1"),
     ("exercises", "0004_seed_cycling_exercises"),
     ("exercises", "0006_seed_exercise_image_library"),
@@ -57,7 +60,7 @@ _SEED_MIGRATIONS: tuple[tuple[str, str], ...] = (
 #: Lignes seedées attendues au minimum par table (le ré-apply est idempotent :
 #: un faux positif se contente de ré-appliquer et de rafraîchir le snapshot).
 _SEED_TABLES: tuple[tuple[str, int], ...] = (
-    ("devices_devicemodel", 2),  # prototype_v1 + imu_v1
+    ("devices_devicemodel", 3),  # prototype_v1 + imu_v1 + MyoWare 2.0
     ("exercises_musclegroup", 10),
     ("setups_placementguide", 15),
     ("exercises_exercise", 18),  # 15 (migration 0003) + 3 cyclisme (migration 0004)

@@ -88,6 +88,21 @@ fn normalize_key(text: &str) -> String {
     out
 }
 
+/// Vrai si `code` (le `code` du profil capteur) désigne `model` :
+/// identité exacte (id ou nom), sinon comparaison normalisée
+/// (casse et séparateurs ignorés). Extrait pour être testable sans réseau.
+fn model_matches(code: &str, model: &DeviceModel) -> bool {
+    let normalized = normalize_key(code);
+    for candidate in [Some(model.id.as_str()), model.name.as_deref()] {
+        if let Some(c) = candidate {
+            if c == code || normalize_key(c) == normalized {
+                return true;
+            }
+        }
+    }
+    false
+}
+
 /// Résout le modèle du catalogue correspondant au capteur.
 /// Retourne `None` si aucun modèle ne correspond (P08 — pas d'invention).
 pub async fn resolve_device_model(client: &BackendClient, model_code: &str) -> Result<Option<DeviceModel>, BackendError> {
@@ -95,17 +110,12 @@ pub async fn resolve_device_model(client: &BackendClient, model_code: &str) -> R
     if code.is_empty() {
         return Ok(None);
     }
-    let normalized = normalize_key(code);
     let mut page = 1u32;
     loop {
         let batch = client.list_device_models(page, 100).await?;
         for model in &batch.results {
-            for candidate in [Some(model.id.as_str()), model.name.as_deref()] {
-                if let Some(c) = candidate {
-                    if c == code || normalize_key(c) == normalized {
-                        return Ok(Some(model.clone()));
-                    }
-                }
+            if model_matches(code, model) {
+                return Ok(Some(model.clone()));
             }
         }
         if batch.next.is_none() {
@@ -305,5 +315,83 @@ fn push_disk(results: &mut Vec<Precheck>, data_dir: &Path, _spool_max_mb: u64) {
             results.push(Precheck { name: "disk".to_string(), ok: true, detail: String::new() });
         }
         Err(_) => results.push(Precheck { name: "disk".to_string(), ok: false, detail: "Dossier de données introuvable.".to_string() }),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn model(id: &str, name: Option<&str>) -> DeviceModel {
+        DeviceModel {
+            id: id.to_string(),
+            manufacturer: Some("SparkFun".to_string()),
+            name: name.map(|n| n.to_string()),
+            temporary: false,
+        }
+    }
+
+    fn temp_model(id: &str, name: Option<&str>) -> DeviceModel {
+        DeviceModel {
+            id: id.to_string(),
+            manufacturer: Some("SparkFun".to_string()),
+            name: name.map(|n| n.to_string()),
+            temporary: true,
+        }
+    }
+
+    #[test]
+    fn normalize_key_keeps_alnum_only_lowercased() {
+        assert_eq!(normalize_key("myoware_2_0"), "myoware20");
+        assert_eq!(normalize_key("MyoWare 2.0"), "myoware20");
+        assert_eq!(normalize_key("  Prototype_V1 "), "prototypev1");
+        assert_eq!(normalize_key("!!!"), "");
+        assert_eq!(normalize_key(""), "");
+    }
+
+    #[test]
+    fn myoware_profile_code_resolves_catalogue_name() {
+        // Le cas exact signalé dans le handoff backend (jamais exercé) :
+        // le code du profil `myoware_2_0` doit résoudre « MyoWare 2.0 ».
+        let catalogue = model("uuid-myo-ware-1", Some("MyoWare 2.0"));
+        assert!(model_matches("myoware_2_0", &catalogue));
+        assert!(model_matches("MyoWare 2.0", &catalogue));
+        // Même logique pour le sérialiseur réel (identifiant UUID).
+        assert!(model_matches("uuid-myo-ware-1", &catalogue));
+    }
+
+    #[test]
+    fn exact_match_wins_but_normalization_still_catches_case() {
+        let catalogue = model("uuid-1", Some("MyoWare 2.0"));
+        assert!(model_matches("MyoWare 2.0", &catalogue));
+        assert!(model_matches("myoWare 2.0", &catalogue)); // normalisé
+        assert!(!model_matches("myoWare 2.1", &catalogue));
+    }
+
+    #[test]
+    fn no_match_when_names_differ() {
+        let catalogue = model("uuid-myo-ware-1", Some("MyoWare 2.0"));
+        assert!(!model_matches("prototype_v1", &catalogue));
+        assert!(!model_matches("myoware_3_0", &catalogue));
+        assert!(!model_matches("", &catalogue));
+    }
+
+    #[test]
+    fn temporary_flag_does_not_change_matching() {
+        // Même correspondance que pour un modèle normal — le flag `temporary`
+        // pilote le comportement de séance (P08), jamais la résolution.
+        let temp = temp_model("uuid-temp-1", Some("MyoWare 2.0"));
+        assert!(model_matches("myoware_2_0", &temp));
+        assert!(model_matches("MyoWare 2.0", &temp));
+        assert!(model_matches("uuid-temp-1", &temp));
+        assert!(!model_matches("prototype_v1", &temp));
+    }
+
+    #[test]
+    fn name_absent_model_matches_by_id_only() {
+        let catalogue = model("uuid-sensor-42", None);
+        assert!(model_matches("uuid-sensor-42", &catalogue));
+        assert!(!model_matches("uuid-sensor-43", &catalogue));
+        assert!(!model_matches("myoware_2_0", &catalogue));
     }
 }

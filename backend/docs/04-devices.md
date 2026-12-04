@@ -10,7 +10,7 @@ CRUD des appareils, association à un propriétaire, catalogue de modèles et ca
 Communication avec les capteurs (module PC / mobile), réception des données (feature 07).
 
 ## Modèles
-- `devices.DeviceModel` : `manufacturer`, `name`, `protocol_version`, `connection_types` (liste : `ble`, `usb`, `serial`), `capabilities` (JSON : canaux EMG max, IMU oui/non, `sample_rates` supportés, résolution), catalogue géré en admin.
+- `devices.DeviceModel` : `manufacturer`, `name`, `temporary` (booléen — un modèle temporaire, ex. capteur de test, autorise au relay une séance sans Device enregistré ; la série n'est jamais inventée et l'absence de Device est affichée), `protocol_version`, `connection_types` (liste : `ble`, `usb`, `serial`), `capabilities` (JSON : canaux EMG max, IMU oui/non, `sample_rates` supportés, résolution), catalogue géré en admin.
 - `devices.Device` : `owner` (user), `device_model` (FK), `serial_number`, `name`, `firmware_version`, `status` (`active`/`retired`), `last_seen_at`, `calibration_defaults` (JSON), unique `(device_model, serial_number)`.
 
 ## Endpoints

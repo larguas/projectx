@@ -38,14 +38,21 @@ profil + parser + adaptateur testé — sans changer le code backend ni
 
 ## Enregistrement côté backend
 Le modèle `MyoWare 2.0` est présent dans le catalogue backend (migration
-`0004_seed_myoware_2_0`), résolu par le relay via `resolve_device_model()`. Au
-moment de la connexion du capteur, le relay tente l'enregistrement du Device
-(par numéro de série) — best-effort : la connexion reste valide même si
-l'enregistrement échoue (message actionnable dans la réponse/l'UI/les logs,
-jamais forcé). Le MyoWare de test ne devrait **pas** exposer de numéro de
-série (pas de Device Information) : tant que ce n'est pas le cas, l'enregistrement
-est refusé avec un message clair et le capteur n'apparaît pas côté frontend.
-Aucune série n'est inventée.
+`0004_seed_myoware_2_0`, taux corrigés `0005`, flag `temporary` ajouté
+`0006`), résolu par le relay via `resolve_device_model()`. Au moment de la
+connexion du capteur, le relay tente l'enregistrement du Device (par numéro de
+série) — best-effort : la connexion reste valide même si l'enregistrement
+échoue (message actionnable dans la réponse/l'UI/les logs, jamais forcé).
+
+Le MyoWare de test n'expose pas Device Information (modèle/série/firmware =
+None) et est **explicitement marqué temporaire** (`DeviceModel.temporary =
+True`, migration `0006`). Aucune série n'est inventée : pour ce modèle, le relay
+n'enregistre aucun Device et **autorise la séance** (P08 — exception explicite
+pour les modèles temporaires marqués). L'absence de Device est affichée
+honnêtement (`temporary_sensor`, badge « Capteur temporaire (test) », alerte
+`temporary_sensor_not_uploaded`) et les blocs restent conservés dans le spool
+local — jamais envoyés au backend (ingestion exige un `device_id` UUID rattaché
+à la séance). Refus P08 inchangé pour tout autre modèle.
 
 ## Périmètre
 - `adapters/profiles/myoware_2_0.toml` : profil capteur (UUID BLE, préfixe d'annonce, un canal).

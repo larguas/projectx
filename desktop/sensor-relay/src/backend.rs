@@ -61,6 +61,12 @@ pub struct DeviceModel {
     pub manufacturer: Option<String>,
     #[serde(default)]
     pub name: Option<String>,
+    /// Vrai pour un modèle temporaire (ex. capteur de test) : le relay peut
+    /// démarrer une séance pour lui sans Device enregistré (P08 — modèle
+    /// temporaire explicitement marqué). Aucun Device n'est créé, aucune série
+    /// n'est inventée, l'absence de Device est affichée.
+    #[serde(default)]
+    pub temporary: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]

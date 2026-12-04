@@ -254,6 +254,23 @@ impl OutboxStore {
         Ok(())
     }
 
+    /// Vrai si la séance contient au moins un bloc à envoyer au backend
+    /// (device_id non vide). Une séance de modèle temporaire (P08) produit des
+    /// blocs avec ``device_id`` vide : ils restent dans le spool local et ne
+    /// sont jamais envoyés — le backend exige un ``device_id`` UUID rattaché
+    /// à la séance.
+    pub fn has_uploadable_blocks(&self, session_id: &str) -> Result<bool, String> {
+        let conn = self.connect()?;
+        let n: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM outbox WHERE session_id=? AND device_id != '' AND status IN ('pending','inflight')",
+                params![session_id],
+                |r| r.get(0),
+            )
+            .unwrap_or(0);
+        Ok(n > 0)
+    }
+
     /// Persiste un bloc (gzip JSON). Idempotent : un bloc déjà présent n'est pas recréé.
     pub fn enqueue(
         &self,

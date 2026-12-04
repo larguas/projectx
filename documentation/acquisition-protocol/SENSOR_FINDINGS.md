@@ -98,6 +98,13 @@ pour le capteur maison.
 - Le relay capture via le profil TEMPORAIRE `myoware_2_0`
   (`desktop/sensor-relay/src/emg_agent/adapters/profiles/myoware_2_0.toml`,
   parser `adapters/myoware/parser.py`) — voir `docs/P16-capture-myo-ware.md`.
+- Le capteur n'expose **pas** Device Information (modèle/série/firmware = None) :
+  le relay n'enregistre aucun Device pour lui (aucune série inventée). Le modèle
+  `MyoWare 2.0` est marqué explicitement **temporaire** au catalogue backend
+  (`DeviceModel.temporary`, migration `0006`) — exception P08 documentée : la
+  séance peut démarrer sans Device enregistré, l'absence est affichée honnêtement,
+  et les blocs restent conservés dans le spool local (jamais envoyés — ingestion
+  exige un `device_id` rattaché à la séance).
 - Ce capteur est **temporaire** : il sera remplacé par le profil du capteur maison
   dès qu'il existe ; le BLE du shield garde un repli dynamique (première
   caractéristique non standard « notify ») si les UUIDs documentés ne correspondent

@@ -49,3 +49,31 @@ class TestDeviceModelCatalog:
             **auth_headers(user),
         )
         assert response.status_code == 405
+
+
+class TestDeviceModelTemporary:
+    """P08 — modèle temporaire (capteur de test) : flag explicite, exposé en lecture."""
+
+    def test_temporary_flag_exposed_readonly(self, client):
+        user = UserFactory()
+        model = DeviceModelFactory(temporary=True)
+        response = client.get("/api/v1/device-models/", **auth_headers(user))
+        assert response.status_code == 200
+        entry = next(d for d in response.json()["results"] if d["id"] == str(model.pk))
+        assert entry["temporary"] is True
+
+    def test_non_temporary_default_false(self, client):
+        user = UserFactory()
+        model = DeviceModelFactory(temporary=False)
+        response = client.get("/api/v1/device-models/", **auth_headers(user))
+        assert response.status_code == 200
+        entry = next(d for d in response.json()["results"] if d["id"] == str(model.pk))
+        assert entry["temporary"] is False
+
+    def test_myo_ware_seeded_model_is_temporary_with_331hz(self):
+        """Le modèle MyoWare 2.0 seedé (capteur de test) est marqué temporaire."""
+        from apps.devices.models import DeviceModel
+
+        model = DeviceModel.objects.get(manufacturer="SparkFun", name="MyoWare 2.0")
+        assert model.temporary is True
+        assert model.capabilities["sample_rates"] == [331]

@@ -25,6 +25,7 @@ class DeviceModelSerializer(serializers.ModelSerializer):
             "id",
             "manufacturer",
             "name",
+            "temporary",
             "protocol_version",
             "connection_types",
             "capabilities",

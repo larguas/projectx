@@ -63,7 +63,11 @@ export function HomeScreen() {
                         : "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200"
                     }`}
                   >
-                    {sensor.backend_synced ? t("sensors.backend.synced") : t("sensors.backend.not_synced")}
+                    {sensor.temporary_sensor && !sensor.device_id
+                      ? t("sensors.temporary")
+                      : sensor.backend_synced
+                        ? t("sensors.backend.synced")
+                        : t("sensors.backend.not_synced")}
                   </span>
                 </span>
               </>
