@@ -80,11 +80,23 @@ pub struct Device {
     pub device_model: Option<DeviceModel>,
 }
 
+/// Référence compacte d'un profil sportif dans la réponse d'une séance
+/// (`athlete` — cf. spec 06 / `SessionsAthleteReferenceSerializer` côté backend :
+/// `{ "id", "sport", "display_name" }`, jamais un simple UUID).
+#[derive(Debug, Clone, Deserialize)]
+pub struct SessionAthleteRef {
+    pub id: String,
+    #[serde(default)]
+    pub sport: Option<String>,
+    #[serde(default)]
+    pub display_name: Option<String>,
+}
+
 #[derive(Debug, Clone, Deserialize)]
 pub struct Session {
     pub id: String,
     #[serde(default)]
-    pub athlete: Option<String>,
+    pub athlete: Option<SessionAthleteRef>,
     #[serde(default)]
     pub status: Option<String>,
     #[serde(default)]
