@@ -258,7 +258,7 @@ export function SessionDetailPanel({ sessionId }: { sessionId: string }) {
                   <Button
                     variant="secondary"
                     disabled={acquisitionMutation.isPending}
-                    onClick={() => void acquisitionMutation.mutateAsync('resume')}
+                    onClick={() => acquisitionMutation.mutate('resume')}
                   >
                     <RotateCcw className="size-4" aria-hidden />
                     {t('sessions.detail.actions.resume')}
@@ -267,7 +267,7 @@ export function SessionDetailPanel({ sessionId }: { sessionId: string }) {
                   <Button
                     variant="secondary"
                     disabled={acquisitionMutation.isPending}
-                    onClick={() => void acquisitionMutation.mutateAsync('pause')}
+                    onClick={() => acquisitionMutation.mutate('pause')}
                   >
                     <Pause className="size-4" aria-hidden />
                     {t('sessions.detail.actions.pause')}
