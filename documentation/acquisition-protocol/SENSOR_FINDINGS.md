@@ -1,5 +1,28 @@
 # Constats capteur réel — Spike 06b
 
+> **Mise à jour 2026-12-05 (P19)** : le spike reste la source des mesures
+> physiques au repos/contraction/mouvement. Les points suivants sont
+> **constatés le 2026-12-04 sur le capteur MyoWare 2.0 réel** (relay BLE,
+> `btleplug`/CoreBluetooth) et invalident partiellement les attentes du spike :
+>
+> - Scan : filtre par préfixe `MyoWare` des noms d'annonce, fenêtre ~5 s.
+> - Connexion : caractéristique documentée `F3A56EDF-8F1E-4533-93BF-5601B2E91308`
+>   (vérifiée le 2026-12-04, `documented: true`), repli POC sinon.
+> - Débit mesuré : **~331 trames/s** (~10 600 trames/10 s), 1 trame = 1 ligne
+>   ASCII ; `sample_rate` du profil corrigé 50 → **331**.
+> - **Pas de Device Information** : modèle/série/firmware non exposés
+>   → Device enregistré sans série (modèle temporaire), jamais inventé.
+> - **Pas de service batterie en BLE** → `battery_level: null` rapporté,
+>   jamais inventé.
+> - Plusieurs capteurs peuvent être enregistrés ; le relay rapporte la qualité
+>   (`{frames, samples, rate_hz}`) uniquement pour le capteur qui détient
+>   l'acquisition.
+>
+> Les questions Q1–Q11 ci-dessous représentent **encore** l'état du spike (2026-11-09).
+> Les mesures réelles (~331 trames/s, caractéristique documentée, absence de Device
+> Information) **remplacent** partiellement Q1/Q10/Q11 — Q8 (dérive d'horloge
+> capteur), Q9 (pertes pendant mouvement) et le reste restent non mesurés.
+
 - **Date de session** : 2026-11-09
 - **Statut** : ⚠️ **Phase 1 livrée (scripts + squelette) — mesures physiques à faire avec le capteur branché.**
 - **Raison du statut** : au démarrage de la session, aucun capteur n'était connecté ni

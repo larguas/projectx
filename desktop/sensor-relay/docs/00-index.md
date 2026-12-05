@@ -22,6 +22,7 @@ Chaque feature = une session opencode. Ordre à respecter (dépendances indiqué
 | P16 | `P16-capture-myo-ware.md` | Capture MyoWare 2.0 Wireless Shield (capteur TEMPORAIRE) — profil/parser/ADAPTATEUR + configuration au premier démarrage | P10, P14 | M |
 | P17 | `P17-tauri-shell.md` | Coque Tauri : fenêtre native, barre système, sidecar inchangé, packaging Tauri | P09, P12 | L |
 | P18 | `P18-first-launch-setup.md` | Premier lancement dans la fenêtre native (wizard) | P17 | M |
+| P19 | `P19-material-only-relay.md` | Relay comme **machine matérielle** (scan/connexion/qualité/acquisition/spool/upload) — l'acquisition est pilotée par le frontend web via le backend (WS `/ws/agent/`) | P17 | L |
 
 ## Lien avec le spike backend (06b)
 
@@ -33,6 +34,16 @@ Prérequis avant P02 : `shared/protocol/PROTOCOL.md` et `block.schema.json` exis
 
 P01 → P02 → (P03 ∥ P05) → P04 → P06 → P07 → P08 → P09 → P10.
 **MVP module PC = P01 à P10** : un utilisateur lance `emg-agent record ...` dans un terminal et la séance arrive dans le backend. P12 à P14 rendent le module installable par un coach non technique — **superseded par P17/P18** (coque Tauri native, première configuration dans la fenêtre, packaging Tauri).
+
+## ⚠️ Architecture P19 (livrée le 2026-12-05) — la séance n'est plus pilotée par le relay
+
+**P08/P09/P12 décrivent l'architecture historique** (orchestration de séance côté relay,
+CLI `record`, marqueurs, UI navigateur servie en localhost) : **tous supprimés**. Le relay
+est une machine matérielle — il n'orchestre plus de séance, n'a plus de routes
+`/v1/session/*` ni de marqueurs, et le frontend web pilote tout le cycle de vie (création,
+démarrage, pause, reprise, arrêt, annulation, choix sportif/placement/capteurs) via le
+backend. Le backend est la source de vérité ; le relay ↔ backend passent par le WS
+`/ws/agent/` (le relay initie). Voir `P19-material-only-relay.md`.
 
 ## Prérequis backend par feature
 

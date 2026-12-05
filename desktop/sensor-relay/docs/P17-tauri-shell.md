@@ -1,5 +1,13 @@
 # P17 — Coque Tauri : fenêtre native, barre système et sidecar inchangé
 
+> ⚠️ **PARTIELLEMENT SUPERSEDED PAR P19** (livrée le 2026-12-05). Le relay
+> n'orchestre plus de séance (le frontend web pilote tout le cycle de vie) ;
+> le shell n'a plus d'écrans de séance, la tray n'a plus de bascule de séance,
+> et le journal est un écran de debug. Voir
+> `P19-material-only-relay.md`. Le reste du document (coque Tauri, fenêtre,
+> wizard, sidecar) reste valide.
+
+
 ## Objectif
 Remplacer l'« UI locale servie en localhost » de P12 (`emg-agent app` : barre de menus Python + navigateur ouvert sur `http://127.0.0.1:<port>/ui`) par une **coque Tauri native** : fenêtre native (pas de navigateur), barre de menus native, notifications natives, **aucun localhost pour l'utilisateur final**. Le **daemon Python reste inchangé** et tourne comme **sidecar**.
 
@@ -16,7 +24,7 @@ Le point de contrôle reste le même : l'utilisateur ne voit jamais de port, d'U
 3. **localhost = IPC interne, jamais un écran** : le sidecar écoute sur `127.0.0.1:<port>` et le frontend de la fenêtre parle à cette API via HTTP/WebSocket. L'utilisateur n'ouvre jamais cette URL ; la barrière Host/Origin/jeton (P09) n'évolue pas.
 4. **SPA embarquée en ressources Tauri, pas servie** : le React SPA (`desktop/sensor-relay-ui/`) est construit par Vite et **embarqué dans la coque** comme assets statiques. Le daemon ne sert plus son UI en production ; `/ui/` reste servi en dev uniquement.
 5. **Sidecar = binaire PyInstaller embarqué** : le daemon est construit en un binaire (macOS arm64/x86_64, Windows x64) et embarqué comme *sidecar* Tauri (`externalBin`). Le shell le spawn (et le tue à la sortie). Discovery inchangé : le sidecar écrit `daemon.json` (port/pid) ; le shell le lit via IPC.
-6. **Logique de statut/tray portée en TS** (pas de duplication Rust) — `tray_state_for`, `label_for`, `session_active`, `ACTIVE_SESSION_STATES`. Le daemon répond `/v1/status` ; le shell poll ~1 s (le contrat du tray P12, conservé).
+6. **Logique de statut/tray portée en TS** (pas de duplication Rust) — `trayStateFor`, `labelFor`, `acquisitionActive`, `ACTIVE_ACQUISITION_STATES`. Le daemon répond `/v1/status` ; le shell poll ~1 s. P19 : le tray suit l'**acquisition** (`recording`/`paused`/`stopping`), jamais la séance — la coque n'a plus de « Démarrer/Arrêter la séance », la séance est pilotée par le frontend web.
 7. **Premier lancement : écran de wizard natif** (voir P18) — jamais de terminal, jamais de navigateur (le flux device code ouvre le navigateur sur l'**app web**, jamais sur localhost).
 8. **CLI reste** : `emg-agent daemon|login|setup|status|sensors|record` inchangée pour le dev et le headless. L'app finale n'y touche jamais.
 
@@ -25,13 +33,13 @@ Le point de contrôle reste le même : l'utilisateur ne voit jamais de port, d'U
 - [x] Échafaudage Tauri (Rust + frontend React), `tauri.conf.json`, capabilities (CSP, requêtes loopback, notifications).
 - [x] Frontend = SPA portée depuis `desktop/sensor-relay-ui/` (mêmes écrans, mêmes tests) : bootstrap du jeton via commande IPC `get_sidecar_config()` (retournant `{ base_url, token }` lus depuis le sidecar) au lieu de `/ui/config` (fetch) ; aucune URL localhost révélée à la page.
 - [x] Fenêtre native : décorations système (macOS), thème clair/sombre hérité des thèmes existants, hide-to-tray au close (comportement barre de menus macOS), `LSUIElement` (pas d'icône Dock sous macOS).
-- [x] Barre système native (Tauri tray) : icône à états (gris/vert/orange/rouge), menu (étiquette d'état, « Ouvrir l'interface », « Démarrer/Arrêter la séance », « Quitter »), notifications natives (capteur perdu, envoi bloqué, séance terminée/annulée/échec, réauthentification requise). *Statut de mise à jour : non exposé par la coque (pas de repli P14 dédié en P17) — la notification d'update reste hors périmètre.*
+- [x] Barre système native (Tauri tray) : icône à états (gris/vert/orange/rouge), menu (étiquette d'état — acquisition, « Ouvrir l'interface », « Quitter »), notifications natives (capteur perdu, envoi bloqué, **transition d'acquisition** — recording/pause/stopping — réauthentification requise). P19 : la bascule de séance est retirée ; la notification d'update reste hors périmètre.
 - [x] Sidecar : spawné au lancement de la fenêtre (stderr/stdout redirigés vers les logs du sidecar), tué proprement à la sortie (tray quit / Cmd+Q / quit_app / ExitRequested) ; Discovery du port via `daemon.json` (même fichier, même schéma `{port,pid,started_at}`) ; repli si le sidecar meurt (bannière « démarrage… » via événements `sidecar:down`/`sidecar:up`, redémarrage avec backoff 1 s → 30 s cap). *Limite connue : un SIGTERM externe au shell ne tue pas le daemon (comme toute app native) ; les chemins de sortie gracieux tuent le sidecar.*
 - [x] IPC (nouveaux — shell ↔ frontend) :
   - `get_sidecar_config() → { base_url, token }` — lu du fichier `daemon.json` + `control-token` (pid_alive vérifié) ; bloqué tant que le sidecar est absent (réponse d'erreur exploitable).
   - `show_window()` — focus/affiche la fenêtre (raccourci barre système).
   - `quit_app()` — arrête le sidecar proprement, sort.
-  - `set_tray_state(state, label, sessionActive)` (extension : SPA → coque pour la barre système).
+  - `set_tray_state(state, label)` (extension : SPA → coque pour la barre système). P19 : plus de `sessionActive` — le tray suit l'acquisition.
 - [~] Packaging : `.app` + `.dmg` (macOS, **non signé / non notarisé** — hors périmètre : pas de compte Apple Developer dans cette session) ; installateur Windows (NSIS/MSI) — non fait (hors périmètre Windows) ; scripts `packaging/` adaptés ; CI/release — non fait cette session.
 - [ ] Codesign/notarisation : identiques aux P14/P15 — **hors périmètre** (pas de compte Apple Developer).
 - [~] Icône de bundle persistante (`com.emgagent.desktop`), nom de produit (`productName` = « EMG Agent »), version issue de `pyproject.toml` via `build_tauri_macos.sh` (**mais** réduite à une copie statique dans `tauri.conf.json` : `version`/`productName` sont codés en dur — écart acceptable, `version`/`productName` ne sont pas injectés dynamiquement par pyproject).
@@ -66,7 +74,7 @@ desktop/sensor-relay-shell/           # NOUVEAU — coque Tauri
 desktop/sensor-relay/                 # DAEMON — INCHANGÉ (P17)
 ├── src/emg_agent/                    # (cli, config, platform, adapters, devices,
 │   │                                 #  collector, buffer, storage, auth, transport,
-│   │                                 #  sessions, control, monitoring — inchangés)
+│   │                                 #  acquisition (P19), control, monitoring — inchangés)
 │   └── ui/                           # (P12) static.py conservé pour la DEV navigateur ;
 │                                     #  non servi en production (découplage P12)
 └── packaging/
@@ -84,7 +92,7 @@ desktop/sensor-relay/                 # DAEMON — INCHANGÉ (P17)
 ### Contrats inchangés (non négociables)
 - `daemon.json` : `{ port, pid, started_at }` — 0600, écrit par le sidecar, lu par CLI et coque.
 - Token `control-token` (0600, `load_or_create_token`) — même fichier, même valeur.
-- `/v1/status` (état agrégé), `/v1/session/*`, `/v1/sensors/*`, `/v1/settings`, `/v1/markers/*`, `/v1/auth/*`, `/v1/outbox`, `/v1/live` (WS), `/v1/events/ws` (WS).
+- `/v1/status` (état agrégé), `/v1/sensors/*`, `/v1/settings`, `/v1/auth/*`, `/v1/outbox`, `/v1/live` (WS), `/v1/events/ws` (WS). P19 : `/v1/session/*` et `/v1/markers/*` supprimés.
 - Barrières : Host loopback, jeton Bearer temps constant, pas de CORS.
   - Origin : absent (non navigateur), http loopback (UI embarquée P12) ou
     `tauri://localhost` (origine du webview de la coque, ajoutée par le
@@ -94,8 +102,8 @@ desktop/sensor-relay/                 # DAEMON — INCHANGÉ (P17)
 ## Décisions à figer au démarrage de la feature
 - **Tauri v2** (pas v1) : plugin ecosystem (tray, notification, shell, window-state), `capabilities/`, `beforeDevCommand`. macOS d'abord (macOS 13+), Windows x64 ensuite.
 - **Frontend identique à P12** (React 18 + Vite + Tailwind + TypeScript + i18n FR/EN) : aucune réécriture fonctionnelle de l'UI ; bootstrap et configuration de l'API adaptés.
-- **Python reste l'unique interprète d'état** : la coque ne maintient pas de copie d'état du sidecar (status/session/outbox) — elle poll via `/v1/status` et affiche.
-- **Notifications** : plugin `notification` de Tauri (notifications natives). Triggers : mêmes transitions que P12 (capteur perdu, envoi bloqué, séance terminée/annulée/échec, reauth, mise à jour). Pas de pilotage dans la coque.
+- **Rust reste l'unique interprète d'état** : la coque ne maintient pas de copie d'état du sidecar (status/acquisition/outbox) — elle poll via `/v1/status` et affiche.
+- **Notifications** : plugin `notification` de Tauri (notifications natives). Triggers : transitions d'acquisition (recording/pause/stopping), capteur perdu, envoi bloqué, réauthentification requise. Pas de pilotage de séance dans la coque.
 - **Sidecar = PyInstaller embarqué** (`externalBin`) : binaire unique par plateforme (arm64/x86_64 macOS, x64 Windows) ; mêmes dépendances natives (bleak/pyobjc/pyserial) ; signature identique. Aucune réévaluation du `.spec` Python.
 - **Dev** : `make dev` = `tauri dev` (hot reload) + sidecar lancé par le shell (mode dev : le sidecar vient du venv local, pas du binaire) ; le chemin navigateur (`emg-agent daemon` + page web) reste disponible en dev uniquement.
 - **Fenêtre au démarrage** : ouverte (jamais cachée) — wizard P18 au premier lancement, sinon l'espace Capteurs (`/sensors`). Jamais de scan au démarrage : seul le backend et la connexion (sonde `/v1/status`) sont vérifiés pendant le lancement ; le couplage du capteur (scan + connexion) est volontaire et se fait dans l'espace Capteurs.
@@ -105,7 +113,7 @@ desktop/sensor-relay/                 # DAEMON — INCHANGÉ (P17)
 - [ ] Créer `desktop/sensor-relay-shell/` (Tauri v2, frontend React, TypeScript strict).
 - [ ] Porter la SPA de `desktop/sensor-relay-ui/` (écrans, tests, i18n, thème) avec : fetch de l'API à partir de `lib/api.ts` (base_url + token injectés par IPC) — réécrire seulement `bootstrap()`, pas la logique métier.
 - [ ] `lib/ipc.ts` : commandes `get_sidecar_config`, `show_window`, `quit_app`.
-- [ ] `lib/tray-logic.ts` : port des fonctions pures `tray_state_for`, `label_for`, `session_active`, `ACTIVE_SESSION_STATES` + `MenuController` (notifications) — tests portés et alignés (mêmes cas que `ui/app.py`).
+- [x] `lib/tray-logic.ts` : port des fonctions pures `trayStateFor`, `labelFor`, `acquisitionActive`, `ACTIVE_ACQUISITION_STATES` + `MenuController` (notifications) — tests portés et alignés.
 
 ### Coque Rust (`src-tauri/`)
 - [x] `main.rs` : fenêtre, tray, notifications, spawn sidecar, IPC commands.
@@ -131,7 +139,7 @@ desktop/sensor-relay/                 # DAEMON — INCHANGÉ (P17)
 - **Rust/Tauri** :
   - tests unitaires de la coque (`main.rs`, `sidecar.rs` — génération de la commande, backoff, tuer au quit, refus si sidecar absent) ;
   - test du mirror de l'état du tray (`tray-logic.ts`) aligné sur les tests de `ui/app.py` — **fait** (15 cas, même vocabulaire que `tests/test_menu_controller_p12.py`).
-- **E2E** : Playwright SPA (connexion → séance → arrêt → fin) — **non joué cette session** ; E2E de la fenêtre Tauri (tauri-driver, exige une session macOS GUI) — **non joué** (environnement headless).
+- **E2E** : Playwright SPA (connexion → acquisition) — **non joué cette session** ; E2E de la fenêtre Tauri (tauri-driver, exige une session macOS GUI) — **non joué** (environnement headless).
 - **Packaging** : test de l'artefact buildé (`make bundle`) — l'app s'ouvre (`open`), `status` répond (200 avec jeton, 401 sans), fenêtre affichée après spawn — **vérifié**. Fenêtre réellement visible : **non vérifiable en headless** (pas d'écran). Sidecar tué à la sortie : chemin de sortie gracieux (tray quit / Cmd+Q / quit_app) **non testé en GUI** (code vérifié + fuite connue SIGTERM externe documentée).
 - **Checklist manuelle macOS** (Mac neuf) : **non jouée** (headless).
 

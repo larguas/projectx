@@ -14,8 +14,9 @@ Notifications push mobiles.
 
 ## Client WebSocket
 - Connexion via le proxy `/ws`, authentification selon la méthode documentée par le backend ; reconnexion avec attente exponentielle et gigue ; ré-authentification quand le jeton est renouvelé ; battements de cœur ; fermeture propre à la déconnexion.
-- Événements typés : `session.status_changed`, `ingestion.progress`, `analysis.started|progress|succeeded|failed`, `grant.requested|accepted|revoked`.
+- Événements typés (P19) : `session.status_changed`, `session.acquisition_paused|resumed|stopped`, `ingestion.progress`, `analysis.started|progress|succeeded|failed`, `grant.requested|accepted|revoked`, `device.connection_changed`.
 - Les événements **invalident** ou **mettent à jour** les caches TanStack Query concernés (pas d'état parallèle).
+- Contrat d'invalidation (P19) : `session.status_changed` → détail + liste des séances · `session.acquisition_paused`/`resumed` → détail + liste des capteurs · `session.acquisition_stopped` → détail + liste des séances + liste des capteurs · `device.connection_changed` → liste des capteurs.
 - Mise à jour de l'interface limitée (≤ 4 par seconde) ; **repli sur interrogation périodique** si la connexion WebSocket est impossible.
 
 ## Interface

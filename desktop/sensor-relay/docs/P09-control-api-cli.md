@@ -1,5 +1,14 @@
 # P09 — API de contrôle locale, daemon et CLI
 
+> ⚠️ **PARTIELLEMENT SUPERSEDED PAR P19** (livrée le 2026-12-05). Le
+> daemon et l'API de contrôle locale (`/v1/status`, `/v1/sensors`,
+> `/v1/settings`, `/v1/outbox`, `/v1/auth/*`, `/v1/diagnostics/export`,
+> `/v1/events`, `/v1/live`) **restent** — mais la CLI est réduite à
+> `daemon`, `version`, `doctor` (plus de `record` ni `markers`), et les
+> endpoints de séance (`/v1/session/*`), de sportifs, de setups et de marqueurs
+> sont **supprimés**. Voir `P19-material-only-relay.md`.
+
+
 ## Objectif
 Exposer le cœur du module par une API locale **sécurisée**, un daemon et une CLI complète. L'UI (P12) et la barre de menus utiliseront la même API.
 

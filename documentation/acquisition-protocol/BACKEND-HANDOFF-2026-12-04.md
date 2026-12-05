@@ -132,3 +132,63 @@ avec l'URL du serveur distant (`config.toml` : `api_base_url`). Ce n'est
 - **URL cible du backend** : inchangée — la config pointe sur
   `http://localhost:8000` ; l'usage réel doit passer par le serveur distant.
   À confirmer avec le propriétaire.
+
+---
+
+## Statut 2026-12-05 (P19 — relay machine matérielle, acquisition pilotée par le frontend)
+
+L'architecture a été ré-architecturée : le relay n'orchestre plus la séance. Ce
+document décrit la situation à 2026-12-04 ; les points ci-dessous sont superseded
+par P19.
+
+### Ce qui a changé (2026-12-05)
+
+- Le relay est **matérielle-seulement** : scan/pair/connexion/batterie/qualité/
+  acquisition/spool/upload. Plus de state machine « séance », plus de routes
+  `/v1/session/*`, plus de marqueurs (`/v1/markers`, `add_marker`, `MarkerAdded`
+  supprimés), plus de CLI `record`.
+- **Frontend web = console opérateur** : création/démarrage/pause/reprise/
+  arrêt/annulation de séance, choix sportif/placement/exercices/workouts,
+  affichage capteurs en ligne/hors ligne + qualité + acquisition.
+- **Backend = source de vérité** :registre léger en mémoire (jamais déduit de
+  `last_seen_at`), staleness à 10 s sans battement, `device.connection_changed`
+  émis uniquement sur transition (propriétaire + grants `devices:read`).
+- **WS relay→backend** (`/ws/agent/`, relay dial) : `agent.register` (reconnect),
+  `agent.status` (battement 2 s, configurable `SENSOR_RELAY_AGENT_HEARTBEAT_MS`),
+  `session.start|pause|resume|stop` en enveloppée
+  `{type: "session.command", payload: {...}}` vers le groupe `agent-{relay_id}`.
+- **Sécurité des transitions** : le backend s'assure qu'un Device est enregistré
+  et **en ligne** avant de démarrer/mettre en pause/reprendre une séance ;
+  `complete`/`cancel` sont relay-gated (best-effort, 30 s / 8 s, séance complète
+  même si le relay est hors ligne avec avertissement + event avec flush info).
+- **Pause** = commande d'acquisition (relay la ack) ; le statut de séance reste
+  `recording` ; l'UI affiche l'état d'acquisition (en cours/en pause).
+- **Capteur temporaire** (sans série) : Device honnête sans série, affiché « — »
+  avec badge « Capteur temporaire (test) », blocs envoyés et ingérés comme tout
+  autre capteur. Aucune série n'est inventée.
+- **Qualité** : rapportée par le relay uniquement pour le capteur qui détient
+  l'acquisition ; qualité = `{frames, samples, rate_hz}`.
+- **Batterie** : BLE n'expose pas de service batterie → `battery_level: null`
+  rapporté, jamais inventé.
+- **Blocs** : toujours HTTP `POST /sessions/{id}/data/` (gzip) — le WS est réservé
+  au contrôle et à l'état, jamais aux données brutes.
+
+### État des points ouverts (2026-12-04) — résolu/relayé
+
+- **Enregistrement Device sans série** : déjà résolu (migration 0006/0007) et
+  toujours valide — le relay enregistre un Device minimal sans série pour les
+  modèles temporaires. Aucun blocage P08 subsistant.
+- **Catalogue `myoware_2_0` → « MyoWare 2.0 »** : toujours à vérifier contre le
+  serveur distant (non vérifié — le backend local reste injoignable depuis
+  l'environnement).
+- **Contrat P08 (strict) vs temporaire** : levé par l'exception temporaire 0006/0007.
+- **URL cible du backend** : toujours non confirmée — la config pointe sur
+  `http://localhost:8000` (injoignable). À confirmer avec le propriétaire.
+
+### Refus/captures locales
+
+- 6 séances `created` orphelines dans la base locale (avant P19) — non supprimées
+  (décision utilisateur en attente).
+- `make schema-check` + `pnpm api-client` : la route `Device.connected` /
+  `battery_level` / `acquisition` est typée via `@extend_schema_field` ; openapi.yaml
+  régénéré en conséquence.

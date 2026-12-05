@@ -1,5 +1,13 @@
 # P18 — Premier lancement dans la fenêtre native
 
+> ⚠️ **PARTIELLEMENT SUPERSEDED PAR P19** (livrée le 2026-12-05). Le relay
+> n'orchestre plus de séance (le frontend web pilote tout le cycle de vie) ;
+> le shell n'a plus d'écrans de séance, la tray n'a plus de bascule de séance,
+> et le journal est un écran de debug. Voir
+> `P19-material-only-relay.md`. Le reste du document (coque Tauri, fenêtre,
+> wizard, sidecar) reste valide.
+
+
 ## Objectif
 L'installation et la configuration du relay s'effectuent **dans la fenêtre native** au premier démarrage (jamais par terminal, jamais par navigateur), accessibles par un coach non technique. Remplace le « premier lancement » P14/P16 (`emg-agent setup` CLI + écran Settings de la UI navigateur) par un **wizard dans la fenêtre native**.
 
@@ -36,7 +44,7 @@ Le marqueur « premier lancement terminé » n'est **pas** une écriture directe
 - Image hero / icône + titre (« Bienvenue dans EMG Agent »).
 - Explication des autorisations demandées, une par une, avec lien/aide :
   - **Bluetooth** (macOS) : lecture du capteur (NSBluetoothAlwaysUsageDescription) — l'invite apparaît au premier scan ;
-  - **Notifications** (macOS/Windows) : capteur perdu, envoi bloqué, séance terminée — l'invite apparaît au premier envoi ;
+  - **Notifications** (macOS/Windows) : capteur perdu, envoi bloqué, transition d'acquisition — l'invite apparaît au premier envoi ;
   - **Trousseau / Keychain** (macOS) : stockage des jetons de connexion — l'invite apparaît au premier login.
 - « Continuer » → étape 1. Bouton « Passer » (pour dev/CI) : avance à l'étape suivante sans rien configurer.
 

@@ -1,5 +1,13 @@
 # P08 — Orchestration d'une séance
 
+> ⚠️ **SUPERSEDED PAR P19** (livrée le 2026-12-05). Ce document décrit
+> l'architecture historique — le relay orchestrait la séance (state machine,
+> CLI `record`, marqueurs, `/v1/session/*`). **Tout cela est supprimé** : le
+> relay est une machine matérielle (voir
+> `P19-material-only-relay.md`). Les blocs ci-dessous restent une
+> **trace historique** — ne pas s'y référer pour une évolution.
+
+
 ## Objectif
 Dérouler le scénario du spec §12.2 : choisir le sportif, le placement et le capteur, démarrer, enregistrer, terminer proprement, y compris après un crash ou une coupure.
 
