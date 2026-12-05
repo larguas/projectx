@@ -162,7 +162,11 @@ par P19.
   `complete`/`cancel` sont relay-gated (best-effort, 30 s / 8 s, séance complète
   même si le relay est hors ligne avec avertissement + event avec flush info).
 - **Pause** = commande d'acquisition (relay la ack) ; le statut de séance reste
-  `recording` ; l'UI affiche l'état d'acquisition (en cours/en pause).
+  `recording` ; l'UI affiche l'état d'acquisition (en cours/en pause). Le tampon
+  partiel est vidé à la pause (dernier bloc émis avec l'horodatage de sa première
+  trame — aucun bloc ne chevauche la suspension).
+- **Horodatage** : `acquisition_timestamp` d'un bloc = instant de la première
+  trame incluse (horodaté à la prise), jamais l'instant de construction du bloc.
 - **Capteur temporaire** (sans série) : Device honnête sans série, affiché « — »
   avec badge « Capteur temporaire (test) », blocs envoyés et ingérés comme tout
   autre capteur. Aucune série n'est inventée.

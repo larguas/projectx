@@ -73,7 +73,7 @@ Le relay traite chaque commande dans sa propre tâche (le battement continue).
 | Commande | Effet côté relay | Ack |
 |---|---|---|
 | `session.start` | pipeline démarré avec `session_id` + `device_id` (source de vérité pour les blocs) | `{ok: true}` |
-| `session.pause` | frames jetées, tampons conservés | `{ok: true, state: "paused"}` |
+| `session.pause` | frames jetées, tampon partiel **vidé** (dernier bloc émis avec l'horodatage de son premier échantillon — aucun bloc ne chevauche la suspension) | `{ok: true, state: "paused"}` |
 | `session.resume` | reprise de la production | `{ok: true, state: "recording"}` |
 | `session.stop` | drop du sender → flush des blocs bufferisés → drain du writer → outbox → ack avec `pending_blocks` (top-level) | `{ok: true, pending_blocks, state: "idle"}` |
 
@@ -87,6 +87,12 @@ Le backend complete la séance lui-même (après l'ack `session.stop`).
   `notifications-{user_id}` (propriétaire + grants avec `devices:read`).
 - Hors ligne → jamais sélectionnable (liste picker filtrée), visible-mais-
   désactivée dans la page Capteurs.
+- Limitation connue (honnête) : l'état en mémoire ne survit pas à un redémarrage
+  du backend. Le relay détecte la coupure (WS) et se reconnecte+réenregistre
+  automatiquement (backoff 1 s → 30 s, puis `register` au reconnect) — les
+  capteurs réapparaissent en ligne quelques secondes après le redémarrage. Pas
+  de persistance du registre : il n'y en a pas — seuls les battements et le
+  register du relay en font la vérité.
 
 ### État d'acquisition (relay)
 
@@ -94,6 +100,11 @@ Le backend complete la séance lui-même (après l'ack `session.stop`).
 que pour le capteur qui détient l'acquisition ; les autres capteurs reportent
 `quality: null`. `battery_level` est rapporté `null` (pas de service batterie
 en BLE — jamais inventé).
+
+`acquisition_timestamp` d'un bloc est l'instant de la **première trame incluse**
+dans le bloc (horodaté à la prise), jamais l'instant de construction du bloc —
+évidement utile à travers une pause ou un ralentissement du processeur.
+`client_sent_at` reste l'instant d'émission du bloc côté relay.
 
 ### Pause
 
