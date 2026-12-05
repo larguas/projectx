@@ -745,7 +745,7 @@ impl AgentCore {
         if acq.session_id != session_id {
             return Err(format!("acquisition de la séance « {} », pas « {} »", acq.session_id, session_id));
         }
-        acq.pause()?;
+        acq.pause().await?;
         self.acquisition_view.lock().unwrap().state = Some("paused".to_string());
         Ok(())
     }

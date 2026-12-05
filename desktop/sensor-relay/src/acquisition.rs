@@ -79,6 +79,8 @@ pub struct Acquisition {
     /// S'appuie sur son existence pour maintenir la pompe du pipeline vivante
     /// pendant la pause (le pipe ne se ferme qu'à l'arrêt).
     pipe_tx: Option<mpsc::Sender<SampleFrame>>,
+    /// Transmetteur vers l'outbox — cloné ici pour pouvoir vider le tampon à la pause.
+    sink: Option<crate::pipeline::SinkHandle>,
     /// Durée d'un bloc en ms (retenue pour les reprises).
     block_duration_ms: u64,
 }
@@ -112,6 +114,7 @@ impl Acquisition {
             outbox,
             live_tx: None,
             pipe_tx: None,
+            sink: None,
             block_duration_ms,
         }
     }
@@ -148,6 +151,7 @@ impl Acquisition {
             }
         }
         let (sink_handle, mut sink_rx) = pipeline.sink();
+        self.sink = Some(sink_handle.clone());
         let outbox = self.outbox.clone();
         let writer_task = tokio::spawn(async move {
             while let Some(block) = sink_rx.recv().await {
@@ -255,14 +259,20 @@ impl Acquisition {
         }
     }
 
-    /// Met l'acquisition en pause. Les frames suivantes sont jetées ; les
-    /// tampons du pipeline persistent.
-    pub fn pause(&mut self) -> Result<(), String> {
+    /// Met l'acquisition en pause. Les frames suivantes sont jetées. Le
+    /// tampon partiel est **vidé** (dernier bloc émis avec l'horodatage de son
+    /// premier échantillon) : aucun bloc ne chevauche la suspension, et aucun
+    /// échantillon n'est silencieusement perdu. Le vidage est synchrone pour
+    /// garantir : pause → aucun bloc mélangeant l'avant et l'après de la pause.
+    pub async fn pause(&mut self) -> Result<(), String> {
         if self.state != AcquisitionState::Recording {
             return Err(format!("acquisition non « recording » (état « {} »)", self.state));
         }
         self._abort_pump();
         self.state = AcquisitionState::Paused;
+        if let (Some(pipeline), Some(sink)) = (self.pipeline.clone(), self.sink.clone()) {
+            pipeline.flush_partial(&sink).await;
+        }
         self.bus.publish(
             SessionEventKind::StateChanged,
             Some(&self.session_id),

@@ -105,8 +105,11 @@ pub struct RecordingPipeline {
     pub config: PipelineConfig,
     pub quality: Arc<Mutex<QualityReport>>,
     sequence: Arc<Mutex<i64>>,
-    /// Tampon par canal : échantillons en attente de bloc.
-    buffer: Arc<Mutex<HashMap<String, Vec<f64>>>>,
+    /// Tampon par canal : échantillons horodatés (valeur, instant de prise)
+    /// en attente de bloc. L'horodatage permet d'écrire `acquisition_timestamp`
+    /// sur l'instant de la PREMIÈRE trame incluse dans le bloc — jamais sur
+    /// l'instant de construction du bloc (qui peut être bien après la pause).
+    buffer: Arc<Mutex<HashMap<String, Vec<(f64, chrono::DateTime<chrono::Utc>)>>>>,
     primary_clock: PrimaryClock,
     target_samples: usize,
 }
@@ -161,9 +164,10 @@ impl RecordingPipeline {
                 q.samples_received += frame.values.values().map(|v| v.len() as u64).sum::<u64>();
             }
             {
+                let now = chrono::Utc::now();
                 let mut buf = self.buffer.lock().unwrap();
                 for (ch_id, values) in frame.values.iter() {
-                    buf.entry(ch_id.clone()).or_default().extend(values.iter().copied());
+                    buf.entry(ch_id.clone()).or_default().extend(values.iter().map(|v| (*v, now)));
                 }
             }
             self.maybe_flush(&sink).await;
@@ -197,6 +201,9 @@ impl RecordingPipeline {
             if !final_ && min_len < self.target_samples {
                 return; // pas assez d'échantillons pour un bloc complet
             }
+            // Horodatage du premier échantillon du bloc (instant de prise),
+            // jamais celui de la construction du bloc.
+            let first_sample_at = buf.values().find_map(|v| v.first().map(|(_, ts)| *ts));
             let mut out_channels: Vec<BlockChannel> = Vec::new();
             for (ch_id, values) in buf.iter() {
                 let spec = self.config.sensor_info.channels.iter().find(|c| &c.id == ch_id);
@@ -204,7 +211,7 @@ impl RecordingPipeline {
                 out_channels.push(BlockChannel {
                     channel_id: ch_id.clone(),
                     units: spec.units.clone(),
-                    samples: values[..target].to_vec(),
+                    samples: values[..target].iter().map(|(v, _)| *v).collect(),
                 });
             }
             if out_channels.is_empty() {
@@ -234,12 +241,13 @@ impl RecordingPipeline {
             let sample_rate = self.config.sensor_info.channels.first().map(|c| c.sample_rate).unwrap_or(100.0);
             let data_type = self.config.sensor_info.channels.first().map(|c| c.data_type.to_string()).unwrap_or_else(|| "emg_raw".to_string());
             let now = chrono::Utc::now();
+            let acquisition_at = first_sample_at.unwrap_or(now);
             BlockWire {
                 protocol_version: "1.0".to_string(),
                 session_id: self.config.session_id.clone(),
                 device_id: self.config.device_id.clone(),
                 sequence_number: seq,
-                acquisition_timestamp: now.to_rfc3339_opts(chrono::SecondsFormat::Millis, true),
+                acquisition_timestamp: acquisition_at.to_rfc3339_opts(chrono::SecondsFormat::Millis, true),
                 client_sent_at: now.to_rfc3339_opts(chrono::SecondsFormat::Millis, true),
                 sample_rate,
                 data_type,
@@ -257,6 +265,13 @@ impl RecordingPipeline {
     }
 
     async fn flush_remaining(self: &std::sync::Arc<Self>, sink: &SinkHandle) {
+        self.flush(sink, true).await;
+    }
+
+    /// Émet le reste du tampon (même s'il ne remplit pas un bloc complet).
+    /// Appelé à la **pause** : un bloc ne doit pas chevaucher la suspension —
+    /// le dernier bloc part avec l'horodatage de son premier échantillon.
+    pub async fn flush_partial(self: &std::sync::Arc<Self>, sink: &SinkHandle) {
         self.flush(sink, true).await;
     }
 }
