@@ -157,6 +157,9 @@ export function makeDevice(overrides: Partial<Schemas['Device']> = {}): Schemas[
     calibration_defaults: null,
     created_at: '2026-11-16T08:00:00Z',
     updated_at: '2026-11-16T08:00:00Z',
+    connected: true,
+    battery_level: null,
+    acquisition: null,
     ...overrides,
   }
 }

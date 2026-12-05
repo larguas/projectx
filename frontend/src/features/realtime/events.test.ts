@@ -47,6 +47,36 @@ describe('Mappage événement → invalidations (F18)', () => {
     expect(keys).toContainEqual(queryKeys.dashboard.all)
   })
 
+  it('session.acquisition_paused / resumed / stopped invalident détail + capteurs', () => {
+    for (const type of [
+      'session.acquisition_paused',
+      'session.acquisition_resumed',
+      'session.acquisition_stopped',
+    ] as const) {
+      const keys = sessionInvalidationKeys({
+        type,
+        timestamp: 't',
+        session_id: SESSION_ID,
+        state: 'paused',
+      })
+      expect(keys).toContainEqual(queryKeys.sessions.detail(SESSION_ID))
+      expect(keys).toContainEqual(queryKeys.devices.all)
+    }
+  })
+
+  it('device.connection_changed invalide la liste des capteurs', () => {
+    const keys = userInvalidationKeys({
+      type: 'device.connection_changed',
+      timestamp: 't',
+      device_id: 'dev-1',
+      connected: false,
+      battery_level: null,
+      acquisition_state: null,
+      session_id: null,
+    })
+    expect(keys).toEqual([queryKeys.devices.all])
+  })
+
   it('notification.created invalide la file de notifications', () => {
     const keys = userInvalidationKeys({
       type: 'notification.created',

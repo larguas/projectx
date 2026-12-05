@@ -192,11 +192,13 @@ export function SessionCreateDialog({ open, onOpenChange }: SessionCreateDialogP
     enabled: open,
     queryFn: () => aggregatePages(listWorkouts),
   })
-  // Les canaux manuels n'existent que sans placement : capteurs seulement dans ce cas.
+  // Les canaux manuels n'existent que sans placement : capteurs uniquement dans ce cas.
+  // Seuls les capteurs EN LIGNE sont proposés — un capteur hors ligne disparaît du choix
+  // (jamais proposé pour une acquisition vivante).
   const devicesQuery = useQuery({
     queryKey: queryKeys.devices.catalog(),
     enabled: open && !setupId,
-    queryFn: () => aggregatePages(listDevices),
+    queryFn: async () => (await aggregatePages(listDevices)).filter((d) => d.connected === true),
   })
   const musclesQuery = useMuscleCatalog()
 

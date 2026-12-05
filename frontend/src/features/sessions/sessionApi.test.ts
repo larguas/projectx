@@ -39,7 +39,7 @@ const SESSION_LIST_ROW = {
   exercise: null,
   workout: null,
   status: 'created',
-  source: 'mobile',
+  source: 'pc',
   protocol_version: 1,
   started_at: null,
   ended_at: null,
@@ -179,7 +179,7 @@ describe('sessionApi (F10)', () => {
           athlete: ATHLETE_ID,
           session_type: 'training',
           setup: SETUP_ID,
-          source: 'mobile',
+          source: 'pc',
           protocol_version: 1,
           notes: '',
         })

@@ -68,7 +68,8 @@ export interface SessionChannelInput {
 /**
  * Corps de création de séance, sous sa forme ergonomique pour le formulaire web :
  * `source`, `protocol_version` et `notes` sont omis par le dialogue — `createSession`
- * y renseigne les valeurs par défaut du backend (`mobile`, `1`, chaîne vide).
+ * y renseigne les valeurs par défaut du backend (`pc`, `1`, chaîne vide) : l'application
+ * web pilote l'acquisition relayée sur PC (source `pc`), jamais `mobile`.
  */
 export interface CreateSessionInput {
   athlete: string
@@ -179,7 +180,7 @@ export function createSession(input: CreateSessionInput): Promise<SessionListRow
     calibration_type: input.calibration_type,
     exercise: input.exercise,
     workout: input.workout,
-    source: input.source ?? 'mobile',
+    source: input.source ?? 'pc',
     protocol_version: input.protocol_version ?? 1,
     notes: input.notes ?? '',
     acquisition_config: input.acquisition_config,
@@ -199,6 +200,16 @@ export function updateSession(id: string, input: UpdateSessionInput): Promise<Se
 /** Démarre une séance (`created` → `recording`). Erreur stable : `conflict` (409). */
 export function startSession(id: string): Promise<SessionDetailData> {
   return call(() => api.POST('/api/v1/sessions/{id}/start/', { params: { path: { id } } }))
+}
+
+/** Pause de l'acquisition (`recording` inchangé) — commande relay attendue. Erreur stable : `conflict` (409). */
+export function pauseSession(id: string): Promise<SessionDetailData> {
+  return call(() => api.POST('/api/v1/sessions/{id}/pause/', { params: { path: { id } } }))
+}
+
+/** Reprise de l'acquisition en pause (`recording` inchangé). Erreur stable : `conflict` (409). */
+export function resumeSession(id: string): Promise<SessionDetailData> {
+  return call(() => api.POST('/api/v1/sessions/{id}/resume/', { params: { path: { id } } }))
 }
 
 /** Termine une séance (`recording` → `completed`). Erreur stable : `conflict` (409). */

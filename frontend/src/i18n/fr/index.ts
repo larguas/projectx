@@ -1793,6 +1793,14 @@ export const fr = {
         actions: 'Actions',
       },
       neverSeen: 'Jamais connecté',
+      online: 'En ligne',
+      offline: 'Hors ligne',
+      battery: 'Batterie',
+      acquisition: 'Acquisition',
+      acquisitionIdle: 'Inactif',
+      acquisitionRecording: 'Enregistrement',
+      acquisitionPaused: 'En pause',
+      acquisitionUnknown: 'État inconnu',
       temporaryBadge: 'Capteur temporaire (test)',
       temporaryHint:
         'Modèle marqué temporaire : ce capteur est enregistré sans numéro de série — aucun numéro n’est inventé.',
@@ -2115,7 +2123,7 @@ export const fr = {
         channelId: 'N° de canal',
         chooseOption: 'Choisir…',
         noDevices:
-          'Aucun capteur enregistré : enregistrez-en un via le relay de capture avant de déclarer des canaux.',
+          'Aucun capteur en ligne : le choix ne propose que les capteurs connectés au relay. Démarrez le relay et connectez le capteur.',
         notesLabel: 'Notes (optionnel)',
         submit: 'Créer la séance',
         success: 'Séance créée.',
@@ -2149,7 +2157,13 @@ export const fr = {
           start: 'Démarrer',
           complete: 'Terminer',
           cancel: 'Annuler la séance',
+          pause: 'Pause',
+          resume: 'Reprendre',
         },
+        acquisitionRecording: 'Enregistrement en cours',
+        acquisitionPaused: 'Acquisition en pause',
+        pausedToast: 'Acquisition mise en pause.',
+        resumedToast: 'Acquisition reprise.',
         confirm: {
           startTitle: 'Démarrer la séance ?',
           startMessage:
@@ -2165,6 +2179,10 @@ export const fr = {
         errors: {
           conflict: 'Cette action n’est pas possible dans l’état actuel de la séance.',
           forbidden: 'Vous n’avez pas les droits nécessaires sur cette séance.',
+          sensorOffline:
+            'Le relay ou le capteur est hors ligne : la commande n’a pas pu être envoyée. Vérifiez le module et réessayez.',
+          noDevice:
+            'Aucun capteur n’est rattaché à cette séance : rien à mettre en pause ou à reprendre.',
         },
       },
       summary: {

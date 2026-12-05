@@ -25,6 +25,17 @@ export function sessionInvalidationKeys(event: RealtimeEvent): readonly (readonl
     case 'session.status_changed':
       // Le détail de la séance + toute la liste (statut visible dans les lignes).
       return [queryKeys.sessions.detail(event.session_id), queryKeys.sessions.all]
+    case 'session.acquisition_paused':
+    case 'session.acquisition_resumed':
+      // L'acquisition n'a pas changé de statut : la liste n'en bouge pas, mais le
+      // détail (panneau d'acquisition) et le capteur (état d'acquisition) se rafraîchissent.
+      return [queryKeys.sessions.detail(event.session_id), queryKeys.devices.all]
+    case 'session.acquisition_stopped':
+      return [
+        queryKeys.sessions.detail(event.session_id),
+        queryKeys.sessions.all,
+        queryKeys.devices.all,
+      ]
     case 'ingestion.progress':
       // Le bandeau lit aussi `ingestion.progress` (et les stats par flux) —
       // on invalidate le détail (pour le statut) et les statistiques d'ingestion.
@@ -64,6 +75,10 @@ export function userInvalidationKeys(event: RealtimeEvent): readonly (readonly u
     case 'grant.revoked':
       // Changer un partage modifie aussi les consultations liées (partages/listes).
       return [queryKeys.notifications.all, queryKeys.grants.all]
+    case 'device.connection_changed':
+      // La connexion d'un capteur change : la liste des capteurs (et son détail)
+      // reflète l'état en ligne/hors ligne.
+      return [queryKeys.devices.all]
     default:
       return []
   }

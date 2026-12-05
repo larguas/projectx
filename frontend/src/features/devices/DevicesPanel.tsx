@@ -59,6 +59,48 @@ function SerialCell({ serial }: { serial: string | null | undefined }) {
   return <>{serial ?? '—'}</>
 }
 
+/** Badge de connexion : en ligne / hors ligne (jamais calculé à partir de ``last_seen_at``). */
+function ConnectionBadge({ device }: { device: Device }) {
+  const { t } = useTranslation()
+  if (device.connected) {
+    return (
+      <Badge variant="success" data-testid="device-online">
+        <span aria-hidden className="mr-1 inline-block size-1.5 rounded-full bg-success" />
+        {t('devices.online')}
+      </Badge>
+    )
+  }
+  return (
+    <Badge variant="secondary" data-testid="device-offline">
+      <span aria-hidden className="mr-1 inline-block size-1.5 rounded-full bg-muted-foreground/50" />
+      {t('devices.offline')}
+    </Badge>
+  )
+}
+
+/** Niveau de batterie rapporté par le relay (null → « — », honnête). */
+function BatteryLevel({ level }: { level: number | null | undefined }) {
+  if (level === null || level === undefined) return <>—</>
+  return <>{level} %</>
+}
+
+/** État d'acquisition rapporté par le relay, dans une forme stable d'affichage. */
+function AcquisitionLabel({ device }: { device: Device }) {
+  const { t } = useTranslation()
+  const acq = device.acquisition
+  if (!acq) return <>{t('devices.acquisitionIdle')}</>
+  switch (acq.state) {
+    case 'recording':
+      return <>{t('devices.acquisitionRecording')}</>
+    case 'paused':
+      return <>{t('devices.acquisitionPaused')}</>
+    case 'idle':
+      return <>{t('devices.acquisitionIdle')}</>
+    default:
+      return <>{t('devices.acquisitionUnknown')}</>
+  }
+}
+
 /**
  * Capteurs (F08) : liste des capteurs visibles (propres + partages `devices:read`),
  * filtre de statut synchronisé avec l'URL, pagination backend. Le panneau est en
@@ -135,6 +177,8 @@ export function DevicesPanel() {
   const devices = data?.results ?? []
   const deviceName = (device: Device) => device.name || device.serial_number || '—'
   const isTemporary = (device: Device) => device.device_model?.temporary === true
+  /** Capteur hors ligne : rendu visible mais actionnable — jamais sélectionnable. */
+  const isDisabled = (device: Device) => device.connected !== true
 
   return (
     <div className="space-y-6">
@@ -228,11 +272,22 @@ export function DevicesPanel() {
                       {devices.map((device) => (
                         <tr key={device.id} className="border-b border-border/60 last:border-0">
                           <td className="py-3 pr-4">
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
                               <span className="font-medium">{deviceName(device)}</span>
                               <StatusBadge status={device.status} />
+                              <ConnectionBadge device={device} />
                               {isTemporary(device) ? <TemporaryBadge /> : null}
                             </div>
+                            <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+                              <dt className="text-muted-foreground/80">{t('devices.battery')}</dt>
+                              <dd>
+                                <BatteryLevel level={device.battery_level} />
+                              </dd>
+                              <dt className="text-muted-foreground/80">{t('devices.acquisition')}</dt>
+                              <dd>
+                                <AcquisitionLabel device={device} />
+                              </dd>
+                            </dl>
                           </td>
                           <td className="py-3 pr-4 text-muted-foreground">
                             {device.device_model.manufacturer} — {device.device_model.name}
@@ -248,13 +303,19 @@ export function DevicesPanel() {
                           </td>
                           <td className="py-3 text-right">
                             <div className="flex justify-end gap-1">
-                              <Button variant="ghost" size="sm" onClick={() => setDetail(device)}>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                disabled={isDisabled(device)}
+                                onClick={() => setDetail(device)}
+                              >
                                 {t('devices.detail')}
                               </Button>
                               {device.status === 'active' ? (
                                 <Button
                                   variant="ghost"
                                   size="sm"
+                                  disabled={isDisabled(device)}
                                   className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                                   onClick={() => {
                                     setRetireTarget(device)
@@ -280,6 +341,7 @@ export function DevicesPanel() {
                           <p className="truncate text-sm font-medium">{deviceName(device)}</p>
                           <div className="flex flex-wrap items-center gap-2">
                             <StatusBadge status={device.status} />
+                            <ConnectionBadge device={device} />
                             {isTemporary(device) ? <TemporaryBadge /> : null}
                           </div>
                         </div>
@@ -287,6 +349,7 @@ export function DevicesPanel() {
                           <Button
                             variant="ghost"
                             size="sm"
+                            disabled={isDisabled(device)}
                             className="shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
                             onClick={() => {
                               setRetireTarget(device)
@@ -314,12 +377,25 @@ export function DevicesPanel() {
                             <dd>{device.firmware_version}</dd>
                           </>
                         ) : null}
+                        <dt className="text-muted-foreground">{t('devices.battery')}</dt>
+                        <dd>
+                          <BatteryLevel level={device.battery_level} />
+                        </dd>
+                        <dt className="text-muted-foreground">{t('devices.acquisition')}</dt>
+                        <dd>
+                          <AcquisitionLabel device={device} />
+                        </dd>
                         <dt className="text-muted-foreground">
                           {t('devices.column.lastActivity')}
                         </dt>
                         <dd>{formatActivity(device.last_seen_at)}</dd>
                       </dl>
-                      <Button variant="secondary" size="sm" onClick={() => setDetail(device)}>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        disabled={isDisabled(device)}
+                        onClick={() => setDetail(device)}
+                      >
                         {t('devices.detail')}
                       </Button>
                     </li>
@@ -440,8 +516,17 @@ function DeviceDetailDialog({
             <dt className="text-muted-foreground">{t('devices.column.firmware')}</dt>
             <dd>{device.firmware_version || '—'}</dd>
             <dt className="text-muted-foreground">{t('devices.column.status')}</dt>
-            <dd>
+            <dd className="flex flex-wrap items-center gap-2">
               <StatusBadge status={device.status} />
+              <ConnectionBadge device={device} />
+            </dd>
+            <dt className="text-muted-foreground">{t('devices.battery')}</dt>
+            <dd>
+              <BatteryLevel level={device.battery_level} />
+            </dd>
+            <dt className="text-muted-foreground">{t('devices.acquisition')}</dt>
+            <dd>
+              <AcquisitionLabel device={device} />
             </dd>
             <dt className="text-muted-foreground">{t('devices.column.lastActivity')}</dt>
             <dd>{lastSeenLabel}</dd>

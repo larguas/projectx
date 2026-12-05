@@ -1913,6 +1913,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sessions/{id}/pause/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Pause de l'acquisition (``POST .../pause/``) — session reste en ``recording``. */
+        post: operations["sessions_pause"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sessions/{id}/raw-files/": {
         parameters: {
             query?: never;
@@ -1955,6 +1972,23 @@ export interface paths {
          *     ``imports.generate_session_report`` → 201 ``{id, status}``.
          */
         post: operations["reports_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sessions/{id}/resume/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Reprise de l'acquisition (``POST .../resume/``) — session reste en ``recording``. */
+        post: operations["sessions_resume"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3378,6 +3412,15 @@ export interface components {
             readonly created_at: string;
             /** Format: date-time */
             readonly updated_at: string;
+            readonly connected: boolean;
+            readonly battery_level: number | null;
+            readonly acquisition: components["schemas"]["DeviceAcquisition"] | null;
+        };
+        /** @description État d'acquisition du capteur (null si aucune acquisition en cours). */
+        DeviceAcquisition: {
+            state: string;
+            session_id: string | null;
+            quality: components["schemas"]["DeviceQuality"] | null;
         };
         /** @description Approbation / refus d'une autorisation par l'utilisateur connecté. */
         DeviceApproveRequest: {
@@ -3489,6 +3532,18 @@ export interface components {
             readonly manufacturer: string;
             /** Nom du modèle */
             readonly name: string;
+        };
+        /**
+         * @description Qualité d'acquisition transmise par le relay (null si aucun).
+         *
+         *     La forme est celle envoyée par le relay sur le battement ``agent.status``
+         *     (P19) : ``{frames, samples, rate_hz}``.
+         */
+        DeviceQuality: {
+            frames: number | null;
+            samples: number | null;
+            /** Format: double */
+            rate_hz: number | null;
         };
         /** @description Référence compacte d'un capteur (``id``, nom, modèle). */
         DeviceReference: {
@@ -4976,7 +5031,7 @@ export interface components {
             exercise?: string | null;
             /** Format: uuid */
             workout?: string | null;
-            /** @default mobile */
+            /** @default pc */
             source: components["schemas"]["SourceEnum"];
             /** @default 1 */
             protocol_version: number;
@@ -14275,6 +14330,81 @@ export interface operations {
             };
         };
     };
+    sessions_pause: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionDetail"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     sessions_raw_files_list: {
         parameters: {
             query?: {
@@ -14378,6 +14508,81 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SessionReportAccepted"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    sessions_resume: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionDetail"];
                 };
             };
             /** @description Erreur de validation. */

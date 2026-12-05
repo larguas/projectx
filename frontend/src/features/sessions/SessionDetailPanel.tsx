@@ -1,5 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Play, Square, XCircle } from 'lucide-react'
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ArrowLeft, Pause, Play, RotateCcw, Square, XCircle } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
@@ -10,6 +10,7 @@ import { queryKeys } from '@/api/queryKeys'
 import { AnalyticsTab } from '@/features/analytics/AnalyticsTab'
 import { authErrorMessage } from '@/features/authentication/authErrors'
 import { athleteDisplayName } from '@/features/athletes/athleteDisplay'
+import { getDevice } from '@/features/devices/deviceApi'
 import { useSessionEvents } from '@/features/realtime/hooks'
 import { SessionProgressBanner } from '@/features/sessions/SessionProgressBanner'
 import { SessionReportActions } from '@/features/reports/SessionReportActions'
@@ -17,6 +18,7 @@ import { SignalsTab } from '@/features/signals/SignalsTab'
 import { EmptyState } from '@/components/EmptyState'
 import { ErrorState } from '@/components/ErrorState'
 import { StatusBadge } from '@/components/StatusBadge'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import {
@@ -35,7 +37,14 @@ import { AnnotationsTab } from './detail/AnnotationsTab'
 import { InsightsTab } from './detail/InsightsTab'
 import { IntegrityTab } from './detail/IntegrityTab'
 import { SummaryTab } from './detail/SummaryTab'
-import { cancelSession, completeSession, getSession, startSession } from './sessionApi'
+import {
+  cancelSession,
+  completeSession,
+  getSession,
+  pauseSession,
+  resumeSession,
+  startSession,
+} from './sessionApi'
 
 /** Onglets du détail (F10) : Signaux (F12), Analyse (F11), Insights (F15). */
 const TABS = ['summary', 'analysis', 'insights', 'signals', 'annotations', 'integrity'] as const
@@ -51,6 +60,14 @@ function actionsForStatus(status: string): Array<'start' | 'complete' | 'cancel'
     default:
       return []
   }
+}
+
+/** Appareils de la séance, primaire d'abord (ordre des rôles — jamais de hasard). */
+function sortedSessionDevices(session: { devices: ReadonlyArray<{ device?: { id?: string }; role?: string }> }) {
+  const roleOrder = { primary: 0, secondary: 1 } as Record<string, number>
+  return [...session.devices].sort(
+    (a, b) => (roleOrder[a.role ?? ''] ?? 9) - (roleOrder[b.role ?? ''] ?? 9),
+  )
 }
 
 /**
@@ -87,6 +104,21 @@ export function SessionDetailPanel({ sessionId }: { sessionId: string }) {
   // bandeau) pour rester ouverte pendant l'enregistrement comme pendant l'analyse.
   const realtime = useSessionEvents(sessionId)
 
+  // État d'acquisition rapporté par le relay pour les capteurs de la séance
+  // (source de vérité ; le détail de la séance ne transport pas cet état).
+  const orderedDevices = sortedSessionDevices(sessionQuery.data ?? { devices: [] })
+  const deviceQueries = useQueries({
+    queries: orderedDevices
+      .filter((sd) => sd.device?.id)
+      .map((sd) => ({
+        queryKey: queryKeys.devices.detail(sd.device!.id!),
+        queryFn: () => getDevice(sd.device!.id!),
+      })),
+  })
+  const acquisitionReport = deviceQueries
+    .map((q) => q.data?.acquisition ?? null)
+    .find((acq) => acq && acq.session_id === sessionId) ?? null
+
   const actionMutation = useMutation({
     mutationFn: (action: 'start' | 'complete' | 'cancel') => {
       switch (action) {
@@ -109,6 +141,32 @@ export function SessionDetailPanel({ sessionId }: { sessionId: string }) {
         toast.error(t('sessions.detail.errors.conflict'))
       } else if (error instanceof ApiError && error.status === 403) {
         toast.error(t('sessions.detail.errors.forbidden'))
+      } else {
+        toast.error(
+          authErrorMessage(error, {
+            network: t('auth.errors.network'),
+            fallback: t('auth.errors.server'),
+          }),
+        )
+      }
+    },
+  })
+
+  const acquisitionMutation = useMutation({
+    mutationFn: (action: 'pause' | 'resume') =>
+      action === 'pause' ? pauseSession(sessionId) : resumeSession(sessionId),
+    onSuccess: (_data, action) => {
+      toast(t(action === 'pause' ? 'sessions.detail.pausedToast' : 'sessions.detail.resumedToast'))
+      void queryClient.invalidateQueries({ queryKey: queryKeys.sessions.detail(sessionId) })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.devices.all })
+    },
+    onError: (error) => {
+      if (error instanceof ApiError && error.code === 'sensor_offline') {
+        toast.error(t('sessions.detail.errors.sensorOffline'))
+      } else if (error instanceof ApiError && error.code === 'device_not_in_session') {
+        toast.error(t('sessions.detail.errors.noDevice'))
+      } else if (error instanceof ApiError && error.status === 409) {
+        toast.error(t('sessions.detail.errors.conflict'))
       } else {
         toast.error(
           authErrorMessage(error, {
@@ -159,6 +217,7 @@ export function SessionDetailPanel({ sessionId }: { sessionId: string }) {
     session.workout?.name ??
     t('sessions.detail.titleFallback', { date: formatDateTime(session.created_at, locale) })
   const actions = session.editable ? actionsForStatus(session.status) : []
+  const acquisitionPaused = acquisitionReport?.state === 'paused'
 
   return (
     <div className="space-y-6">
@@ -169,6 +228,16 @@ export function SessionDetailPanel({ sessionId }: { sessionId: string }) {
           <h1 className="truncate text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h1>
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
             <StatusBadge kind="session" status={session.status} />
+            {session.status === 'recording' && acquisitionReport ? (
+              <Badge
+                variant={acquisitionPaused ? 'warning' : 'success'}
+                data-testid="acquisition-state"
+              >
+                {acquisitionPaused
+                  ? t('sessions.detail.acquisitionPaused')
+                  : t('sessions.detail.acquisitionRecording')}
+              </Badge>
+            ) : null}
             <span>{athleteDisplayName(session.athlete)}</span>
             <span aria-hidden>·</span>
             <span>{t(`sessions.types.${session.session_type}`)}</span>
@@ -184,10 +253,31 @@ export function SessionDetailPanel({ sessionId }: { sessionId: string }) {
               </Button>
             ) : null}
             {actions.includes('complete') ? (
-              <Button onClick={() => setPendingAction('complete')}>
-                <Square className="size-4" aria-hidden />
-                {t('sessions.detail.actions.complete')}
-              </Button>
+              <>
+                {acquisitionPaused ? (
+                  <Button
+                    variant="secondary"
+                    disabled={acquisitionMutation.isPending}
+                    onClick={() => void acquisitionMutation.mutateAsync('resume')}
+                  >
+                    <RotateCcw className="size-4" aria-hidden />
+                    {t('sessions.detail.actions.resume')}
+                  </Button>
+                ) : (
+                  <Button
+                    variant="secondary"
+                    disabled={acquisitionMutation.isPending}
+                    onClick={() => void acquisitionMutation.mutateAsync('pause')}
+                  >
+                    <Pause className="size-4" aria-hidden />
+                    {t('sessions.detail.actions.pause')}
+                  </Button>
+                )}
+                <Button onClick={() => setPendingAction('complete')}>
+                  <Square className="size-4" aria-hidden />
+                  {t('sessions.detail.actions.complete')}
+                </Button>
+              </>
             ) : null}
             {actions.includes('cancel') ? (
               <Button variant="destructive" onClick={() => setPendingAction('cancel')}>

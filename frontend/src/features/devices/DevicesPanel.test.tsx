@@ -44,6 +44,9 @@ const DEVICE = {
   calibration_defaults: null,
   created_at: '2026-11-16T08:00:00Z',
   updated_at: '2026-11-16T08:00:00Z',
+  connected: true,
+  battery_level: null,
+  acquisition: null,
 }
 
 function paginated(results: object[], next: string | null = null, previous: string | null = null) {
@@ -53,6 +56,42 @@ function paginated(results: object[], next: string | null = null, previous: stri
 function renderPanel() {
   return renderWithProviders([{ path: '*', element: <DevicesPanel /> }])
 }
+
+describe('DevicesPanel — connexion / état d’acquisition (P19)', () => {
+  it('capteur en ligne : badge « En ligne » + batterie/acquisition affichés', async () => {
+    const online = {
+      ...DEVICE,
+      battery_level: 87,
+      acquisition: { state: 'recording', session_id: 's-1', quality: { frames: 10, samples: 2, rate_hz: 250 } },
+    }
+    server.use(http.get(`${O}/api/v1/devices/`, () => HttpResponse.json(paginated([online]))))
+    renderPanel()
+
+    expect(await screen.findByTestId('device-online')).toBeInTheDocument()
+    expect(screen.getAllByText('87 %').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Enregistrement').length).toBeGreaterThan(0)
+  })
+
+  it('capteur hors ligne : badge « Hors ligne » + actions désactivées', async () => {
+    const offline = { ...DEVICE, connected: false, battery_level: null, acquisition: null }
+    server.use(http.get(`${O}/api/v1/devices/`, () => HttpResponse.json(paginated([offline]))))
+    renderPanel()
+
+    expect(await screen.findByTestId('device-offline')).toBeInTheDocument()
+    // Le détail et la désactivation sont désactivés — capteur jamais actionnable hors ligne.
+    expect(screen.getByRole('button', { name: 'Détail' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Désactiver' })).toBeDisabled()
+  })
+
+  it('capteur hors ligne : le badge reste honnête même sans jamais être vu', async () => {
+    const never = { ...DEVICE, last_seen_at: null, connected: false }
+    server.use(http.get(`${O}/api/v1/devices/`, () => HttpResponse.json(paginated([never]))))
+    renderPanel()
+
+    expect(await screen.findByText('Jamais connecté')).toBeInTheDocument()
+    expect(screen.getByTestId('device-offline')).toBeInTheDocument()
+  })
+})
 
 describe('DevicesPanel (F08)', () => {
   it('affiche la liste des capteurs : nom, modèle, série, statut et compteur', async () => {

@@ -71,15 +71,40 @@ function paginatedAnnotations(results: unknown[] = []) {
   return { count: results.length, next: null, previous: null, results }
 }
 
+const DEVICE_DETAIL_URL = `${O}/api/v1/devices/dev-1/`
+
+/** Capteur rapporté par le relay : en ligne, sans acquisition propre à la séance. */
+function deviceDetailFixture(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 'dev-1',
+    owner_email: null,
+    device_model: { id: 'model-1', manufacturer: 'Demo', name: 'EMG-X' },
+    serial_number: 'SN-001',
+    name: 'Capteur démo',
+    firmware_version: '1.0.0',
+    status: 'active',
+    last_seen_at: '2026-11-17T08:01:00Z',
+    calibration_defaults: null,
+    created_at: '2026-11-16T08:00:00Z',
+    updated_at: '2026-11-16T08:00:00Z',
+    connected: true,
+    battery_level: null,
+    acquisition: null,
+    ...overrides,
+  }
+}
+
 /** Rendu du panneau + Toaster ; `initialEntry` permet de tester l'onglet via l'URL. */
 function renderPanel(
   session: Record<string, unknown>,
   initialEntry = `/app/sessions/${SESSION_ID}`,
+  deviceOverrides: Record<string, unknown> = {},
 ) {
   server.use(
     http.get(DETAIL_URL, () => HttpResponse.json(session)),
     http.get(ANNOTATIONS_URL, () => HttpResponse.json(paginatedAnnotations())),
     http.get(RUNS_URL, () => HttpResponse.json([])),
+    http.get(DEVICE_DETAIL_URL, () => HttpResponse.json(deviceDetailFixture(deviceOverrides))),
   )
   return renderWithProviders(
     [
@@ -207,6 +232,104 @@ describe('SessionDetailPanel — actions d’état', () => {
     renderPanel(makeSession({ status: 'created', editable: false }))
     await screen.findByText('Curl biceps')
     expect(screen.queryByRole('button', { name: /Démarrer/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('SessionDetailPanel — acquisition (P19)', () => {
+  it('séance enregistrement : « Mettre en pause » → POST /pause/ + toast', async () => {
+    const user = userEvent.setup()
+    let pauseCalls = 0
+    server.use(
+      http.post(`${O}/api/v1/sessions/${SESSION_ID}/pause/`, () => {
+        pauseCalls += 1
+        return HttpResponse.json(makeSession({ status: 'recording' }))
+      }),
+    )
+    renderPanel(makeSession({ status: 'recording' }))
+
+    const pauseButton = await screen.findByRole('button', { name: 'Pause' })
+    await user.click(pauseButton)
+
+    await waitFor(() => expect(pauseCalls).toBe(1), { timeout: 5000 })
+    expect(
+      await screen.findByText('Acquisition mise en pause.', undefined, { timeout: 5000 }),
+    ).toBeInTheDocument()
+  })
+
+  it('acquisition paused côté relay : badge + « Reprendre » → POST /resume/', async () => {
+    const user = userEvent.setup()
+    let resumeCalls = 0
+    server.use(
+      http.post(`${O}/api/v1/sessions/${SESSION_ID}/resume/`, () => {
+        resumeCalls += 1
+        return HttpResponse.json(makeSession({ status: 'recording' }))
+      }),
+    )
+    renderPanel(
+      makeSession({ status: 'recording' }),
+      `/app/sessions/${SESSION_ID}`,
+      {
+        acquisition: {
+          state: 'paused',
+          session_id: SESSION_ID,
+          quality: { frames: 12, samples: 3, rate_hz: 256 },
+        },
+      },
+    )
+
+    // Badge « Acquisition en pause » + bouton Reprendre.
+    expect(await screen.findByText('Acquisition en pause')).toBeInTheDocument()
+    const resumeButton = await screen.findByRole('button', { name: 'Reprendre' })
+    await user.click(resumeButton)
+
+    await waitFor(() => expect(resumeCalls).toBe(1), { timeout: 5000 })
+    expect(
+      await screen.findByText('Acquisition reprise.', undefined, { timeout: 5000 }),
+    ).toBeInTheDocument()
+  })
+
+  it('acquisition enregistrée sur une AUTRE séance : pas de badge ni de champ (jamais usurpé)', async () => {
+    renderPanel(
+      makeSession({ status: 'recording' }),
+      `/app/sessions/${SESSION_ID}`,
+      {
+        acquisition: {
+          state: 'recording',
+          session_id: 'autre-session-1',
+          quality: null,
+        },
+      },
+    )
+
+    // Pas de badge d’acquisition pour cette séance (le relay ne rapporte pas l’acquisition ici).
+    await screen.findByText('Curl biceps')
+    expect(screen.queryByTestId('acquisition-state')).not.toBeInTheDocument()
+  })
+
+  it('relay hors ligne : le bouton Pause reste, l’erreur est expliquée', async () => {
+    const user = userEvent.setup()
+    server.use(
+      http.post(`${O}/api/v1/sessions/${SESSION_ID}/pause/`, () =>
+        HttpResponse.json(
+          {
+            error: {
+              code: 'sensor_offline',
+              message: 'Le capteur de cette séance n’est pas en ligne.',
+            },
+          },
+          { status: 409 },
+        ),
+      ),
+    )
+    renderPanel(makeSession({ status: 'recording' }))
+
+    await user.click(await screen.findByRole('button', { name: 'Pause' }))
+
+    expect(
+      await screen.findByText(/Le relay ou le capteur est hors ligne/i, undefined, {
+        timeout: 5000,
+      }),
+    ).toBeInTheDocument()
   })
 })
 

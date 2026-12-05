@@ -7481,6 +7481,65 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/sessions/{id}/pause/:
+    post:
+      operationId: sessions_pause
+      description: Pause de l'acquisition (``POST .../pause/``) — session reste en
+        ``recording``.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - sessions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionDetail'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v1/sessions/{id}/raw-files/:
     get:
       operationId: sessions_raw_files_list
@@ -7596,6 +7655,65 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SessionReportAccepted'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/sessions/{id}/resume/:
+    post:
+      operationId: sessions_resume
+      description: Reprise de l'acquisition (``POST .../resume/``) — session reste
+        en ``recording``.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - sessions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionDetail'
           description: ''
         '400':
           description: Erreur de validation.
@@ -11708,7 +11826,22 @@ components:
           type: string
           format: date-time
           readOnly: true
+        connected:
+          type: boolean
+          readOnly: true
+        battery_level:
+          type: integer
+          nullable: true
+          readOnly: true
+        acquisition:
+          allOf:
+          - $ref: '#/components/schemas/DeviceAcquisition'
+          nullable: true
+          readOnly: true
       required:
+      - acquisition
+      - battery_level
+      - connected
       - created_at
       - device_model
       - id
@@ -11717,6 +11850,23 @@ components:
       - serial_number
       - status
       - updated_at
+    DeviceAcquisition:
+      type: object
+      description: État d'acquisition du capteur (null si aucune acquisition en cours).
+      properties:
+        state:
+          type: string
+        session_id:
+          type: string
+          nullable: true
+        quality:
+          allOf:
+          - $ref: '#/components/schemas/DeviceQuality'
+          nullable: true
+      required:
+      - quality
+      - session_id
+      - state
     DeviceApproveRequest:
       type: object
       description: Approbation / refus d'une autorisation par l'utilisateur connecté.
@@ -11933,6 +12083,28 @@ components:
       - id
       - manufacturer
       - name
+    DeviceQuality:
+      type: object
+      description: |-
+        Qualité d'acquisition transmise par le relay (null si aucun).
+
+        La forme est celle envoyée par le relay sur le battement ``agent.status``
+        (P19) : ``{frames, samples, rate_hz}``.
+      properties:
+        frames:
+          type: integer
+          nullable: true
+        samples:
+          type: integer
+          nullable: true
+        rate_hz:
+          type: number
+          format: double
+          nullable: true
+      required:
+      - frames
+      - rate_hz
+      - samples
     DeviceReference:
       type: object
       description: Référence compacte d'un capteur (``id``, nom, modèle).
@@ -14640,7 +14812,7 @@ components:
         source:
           allOf:
           - $ref: '#/components/schemas/SourceEnum'
-          default: mobile
+          default: pc
         protocol_version:
           type: integer
           minimum: 1

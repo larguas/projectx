@@ -1767,6 +1767,14 @@ export const en: { translation: Translation } = {
         actions: 'Actions',
       },
       neverSeen: 'Never connected',
+      online: 'Online',
+      offline: 'Offline',
+      battery: 'Battery',
+      acquisition: 'Acquisition',
+      acquisitionIdle: 'Idle',
+      acquisitionRecording: 'Recording',
+      acquisitionPaused: 'Paused',
+      acquisitionUnknown: 'Unknown state',
       temporaryBadge: 'Temporary sensor (test)',
       temporaryHint:
         'Marked as temporary model: this sensor is registered without a serial number — no serial is ever invented.',
@@ -2060,7 +2068,8 @@ export const en: { translation: Translation } = {
       create: {
         button: 'New session',
         title: 'New session',
-        description: 'Plan a session: recording happens from the PC module or the mobile app.',
+        description:
+        'Plan a session: it is recorded from this app and relayed by the PC module.',
         athleteLabel: 'Athlete',
         athletePlaceholder: 'Choose an athlete',
         typeLabel: 'Session type',
@@ -2082,7 +2091,7 @@ export const en: { translation: Translation } = {
         channelId: 'Channel no.',
         chooseOption: 'Choose…',
         noDevices:
-          'No registered sensor: register one via the capture relay before declaring channels.',
+          'No sensor is online: the picker only lists sensors connected to the relay. Start the relay and connect the sensor.',
         notesLabel: 'Notes (optional)',
         submit: 'Create session',
         success: 'Session created.',
@@ -2116,7 +2125,13 @@ export const en: { translation: Translation } = {
           start: 'Start',
           complete: 'Complete',
           cancel: 'Cancel session',
+          pause: 'Pause',
+          resume: 'Resume',
         },
+        acquisitionRecording: 'Recording',
+        acquisitionPaused: 'Acquisition paused',
+        pausedToast: 'Acquisition paused.',
+        resumedToast: 'Acquisition resumed.',
         confirm: {
           startTitle: 'Start the session?',
           startMessage:
@@ -2132,6 +2147,10 @@ export const en: { translation: Translation } = {
         errors: {
           conflict: 'This action is not possible in the current state of the session.',
           forbidden: 'You do not have the required rights on this session.',
+          sensorOffline:
+            'The relay or the sensor is offline: the command could not be sent. Check the module and retry.',
+          noDevice:
+            'No sensor is linked to this session: nothing to pause or resume.',
         },
       },
       summary: {

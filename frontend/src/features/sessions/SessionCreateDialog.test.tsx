@@ -63,6 +63,9 @@ const DEVICE = {
   last_seen_at: null,
   created_at: '2026-01-01T00:00:00Z',
   updated_at: '2026-01-01T00:00:00Z',
+  connected: true,
+  battery_level: null,
+  acquisition: null,
 }
 
 const MUSCLE = {
@@ -105,6 +108,8 @@ interface RenderOptions {
   onOpenChange?: () => void
   suggestedSetup?: Record<string, unknown> | null
   postHandler?: (body: Record<string, unknown>) => Response
+  /** Capteur renvoyé par /devices/ (défaut : DEVICE en ligne). */
+  device?: Record<string, unknown>
 }
 
 /**
@@ -121,7 +126,9 @@ function renderDialog(options: RenderOptions = {}) {
     ),
     http.get(`${O}/api/v1/exercises/`, () => HttpResponse.json(paginated([]))),
     http.get(`${O}/api/v1/workouts/`, () => HttpResponse.json(paginated([]))),
-    http.get(`${O}/api/v1/devices/`, () => HttpResponse.json(paginated([DEVICE]))),
+    http.get(`${O}/api/v1/devices/`, () =>
+      HttpResponse.json(paginated([{ ...DEVICE, ...(options.device ?? {}) }])),
+    ),
     http.get(`${O}/api/v1/muscles/`, () => HttpResponse.json(paginated([MUSCLE]))),
     http.get(`${O}/api/v1/muscle-groups/`, () => HttpResponse.json(paginated([]))),
     http.get(`${O}/api/v1/athletes/:pk/sessions/suggested-setup/`, () =>
@@ -202,6 +209,20 @@ describe('SessionCreateDialog — création', () => {
       expect(onOpenChange).toHaveBeenCalledWith(false)
     },
   )
+
+  it('sans placement : un capteur hors ligne n’apparaît pas dans le choix', { timeout: 15000 }, async () => {
+    const user = userEvent.setup()
+    renderDialog({ device: { connected: false } })
+
+    await pickAthlete(user)
+
+    // L’éditeur est visible (pas de placement) mais le capteur hors ligne disparaît.
+    await user.click(await screen.findByRole('button', { name: 'Ajouter un canal' }))
+    await user.click(screen.getByRole('combobox', { name: 'Appareil' }))
+
+    // Aucun capteur en ligne : aucune option, message honnête.
+    expect(await screen.findByText(/Aucun capteur en ligne/)).toBeInTheDocument()
+  })
 
   it('calibration sans placement : erreur de champ, pas d’appel', { timeout: 15000 }, async () => {
     const user = userEvent.setup()

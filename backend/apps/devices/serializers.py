@@ -11,6 +11,7 @@ Sur un capteur, seuls ``name``, ``firmware_version`` et
   via l'API (réactivation éventuelle en admin).
 """
 
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.agent.registry import get_registry
@@ -32,6 +33,26 @@ class DeviceModelSerializer(serializers.ModelSerializer):
             "capabilities",
         )
         read_only_fields = fields
+
+
+class DeviceQualitySerializer(serializers.Serializer):
+    """Qualité d'acquisition transmise par le relay (null si aucun).
+
+    La forme est celle envoyée par le relay sur le battement ``agent.status``
+    (P19) : ``{frames, samples, rate_hz}``.
+    """
+
+    frames = serializers.IntegerField(allow_null=True)
+    samples = serializers.IntegerField(allow_null=True)
+    rate_hz = serializers.FloatField(allow_null=True)
+
+
+class DeviceAcquisitionSerializer(serializers.Serializer):
+    """État d'acquisition du capteur (null si aucune acquisition en cours)."""
+
+    state = serializers.CharField()
+    session_id = serializers.CharField(allow_null=True)
+    quality = DeviceQualitySerializer(allow_null=True)
 
 
 class DeviceSerializer(serializers.ModelSerializer):
@@ -92,13 +113,16 @@ class DeviceSerializer(serializers.ModelSerializer):
             return None
         return st
 
+    @extend_schema_field(serializers.BooleanField)
     def get_connected(self, obj) -> bool:
         return self._state(obj) is not None
 
+    @extend_schema_field(serializers.IntegerField(allow_null=True))
     def get_battery_level(self, obj):
         st = self._state(obj)
         return st.battery_level if st else None
 
+    @extend_schema_field(DeviceAcquisitionSerializer(allow_null=True))
     def get_acquisition(self, obj):
         """État d'acquisition du capteur (null si rien)."""
         st = self._state(obj)
