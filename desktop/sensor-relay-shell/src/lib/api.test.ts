@@ -1,16 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { ApiError, athleteLabel, bootstrap, getBase, resetBootstrap } from "./api";
-
-describe("athleteLabel", () => {
-  it("affiche prénom + nom", () => {
-    expect(athleteLabel({ id: "1", first_name: "Ada", last_name: "Lovelace" })).toBe("Ada Lovelace");
-  });
-
-  it("repli sur l'email puis l'id", () => {
-    expect(athleteLabel({ id: "42", email: "a@b.c" })).toBe("a@b.c");
-    expect(athleteLabel({ id: "42" })).toBe("42");
-  });
-});
+import { ApiError, bootstrap, getBase, resetBootstrap } from "./api";
 
 describe("bootstrap (configuration IPC)", () => {
   afterEach(() => {

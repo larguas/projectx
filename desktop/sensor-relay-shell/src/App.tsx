@@ -6,9 +6,6 @@ import { NavBridge } from "./components/NavBridge";
 import { ConnectionScreen } from "./screens/ConnectionScreen";
 import { HomeScreen } from "./screens/HomeScreen";
 import { SensorsScreen } from "./screens/SensorsScreen";
-import { NewSessionScreen } from "./screens/NewSessionScreen";
-import { RecordingScreen } from "./screens/RecordingScreen";
-import { EndScreen } from "./screens/EndScreen";
 import { SettingsScreen } from "./screens/SettingsScreen";
 import { DiagnosticsScreen } from "./screens/DiagnosticsScreen";
 import { SetupScreen } from "./screens/SetupScreen";
@@ -103,9 +100,6 @@ export function App() {
             <Route path="/connection" element={<ConnectionScreen />} />
             <Route path="/home" element={<HomeScreen />} />
             <Route path="/sensors" element={<SensorsScreen />} />
-            <Route path="/new-session" element={<NewSessionScreen />} />
-            <Route path="/recording" element={<RecordingScreen />} />
-            <Route path="/end" element={<EndScreen />} />
             <Route path="/settings" element={<SettingsScreen />} />
             <Route path="/diagnostics" element={<DiagnosticsScreen />} />
             <Route path="*" element={<Navigate to="/sensors" replace />} />

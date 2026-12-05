@@ -53,8 +53,8 @@ export function ConnectionScreen() {
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
               <dt>{t("conn.backend")}</dt>
               <dd className="font-mono">{status.connection}</dd>
-              <dt>{t("home.session")}</dt>
-              <dd>{status.session ? status.session.state : t("common.none")}</dd>
+              <dt>{t("home.acquisition")}</dt>
+              <dd>{status.acquisition ? status.acquisition.state : t("common.none")}</dd>
             </dl>
           </Card>
           {status.auth.logged_in ? (

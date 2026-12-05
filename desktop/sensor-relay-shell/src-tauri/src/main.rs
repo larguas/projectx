@@ -15,7 +15,7 @@
 
 mod sidecar;
 
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use tauri::menu::{Menu, MenuBuilder, MenuItem, SubmenuBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
@@ -45,8 +45,6 @@ fn load_tray_icon(state: &str) -> tauri::image::Image<'static> {
 struct TrayShared {
     icon: TrayIcon,
     status_item: MenuItem<tauri::Wry>,
-    toggle_item: MenuItem<tauri::Wry>,
-    session_active: Mutex<bool>,
 }
 
 // ── IPC ─────────────────────────────────────────────────────────────────────
@@ -78,12 +76,11 @@ fn quit_app(app: tauri::AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-/// Met à jour l'icône, le libellé de la ligne d'état et le bouton « séance ».
+/// Met à jour l'icône et le libellé de la ligne d'état.
 #[tauri::command]
 fn set_tray_state(
     state: String,
     label: String,
-    session_active: bool,
     shared: tauri::State<'_, Arc<TrayShared>>,
 ) -> Result<(), String> {
     let icon = load_tray_icon(&state);
@@ -92,27 +89,20 @@ fn set_tray_state(
     let label = label.trim();
     let label = if label.is_empty() { "EMG Agent" } else { label };
     shared.status_item.set_text(label).map_err(|e| e.to_string())?;
-
-    let text = if session_active { "Arrêter la séance" } else { "Démarrer une séance" };
-    shared.toggle_item.set_text(text).map_err(|e| e.to_string())?;
-
-    *shared.session_active.lock().unwrap() = session_active;
     Ok(())
 }
 
 // ── Tray ────────────────────────────────────────────────────────────────────
 
-fn build_tray(app: &tauri::App) -> Result<(TrayIcon, MenuItem<tauri::Wry>, MenuItem<tauri::Wry>), Box<dyn std::error::Error>> {
+fn build_tray(app: &tauri::App) -> Result<(TrayIcon, MenuItem<tauri::Wry>), Box<dyn std::error::Error>> {
     let status_item = MenuItem::with_id(app, "tray:status", "EMG Agent", false, None::<&str>)?;
     let open_item = MenuItem::with_id(app, "tray:open", "Ouvrir l'interface", true, None::<&str>)?;
-    let toggle_item = MenuItem::with_id(app, "tray:toggle-session", "Démarrer une séance", true, None::<&str>)?;
     let quit_item = MenuItem::with_id(app, "tray:quit", "Quitter EMG Agent", true, None::<&str>)?;
 
     let menu = MenuBuilder::new(app)
         .item(&status_item)
         .separator()
         .item(&open_item)
-        .item(&toggle_item)
         .separator()
         .item(&quit_item)
         .build()?;
@@ -143,7 +133,7 @@ fn build_tray(app: &tauri::App) -> Result<(TrayIcon, MenuItem<tauri::Wry>, MenuI
         })
         .build(app)?;
 
-    Ok((tray, status_item, toggle_item))
+    Ok((tray, status_item))
 }
 
 /// Système de menu de l'application (menubar macOS) avec Quitter (CmdOrCtrl+Q).
@@ -192,15 +182,13 @@ fn main() {
             sidecar::spawn(&handle);
 
             // 2) Tray.
-            let (icon, status_item, toggle_item) = build_tray(app).map_err(|e| {
+            let (icon, status_item) = build_tray(app).map_err(|e| {
                 eprintln!("[tray] build échoué: {e}");
                 e
             })?;
             app.manage(Arc::new(TrayShared {
                 icon,
                 status_item,
-                toggle_item,
-                session_active: Mutex::new(false),
             }));
 
             // 3) Menubar macOS (Quitter / Cmd+Q).
@@ -226,10 +214,6 @@ fn main() {
                             let _ = window.set_focus();
                         }
                         let _ = app.emit("tray:open-window", ());
-                    }
-                    "tray:toggle-session" => {
-                        let active = *app.state::<Arc<TrayShared>>().session_active.lock().unwrap();
-                        let _ = app.emit("tray:toggle-session", serde_json::json!({ "active": active }));
                     }
                     "tray:quit" | "app:quit" => {
                         sidecar::kill(app);

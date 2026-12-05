@@ -9,9 +9,6 @@ const NAV = [
   { to: "/connection", key: "nav.connection" },
   { to: "/home", key: "nav.home" },
   { to: "/sensors", key: "nav.sensors" },
-  { to: "/new-session", key: "nav.new_session" },
-  { to: "/recording", key: "nav.recording" },
-  { to: "/end", key: "nav.end" },
   { to: "/settings", key: "nav.settings" },
   { to: "/diagnostics", key: "nav.diagnostics" },
 ];

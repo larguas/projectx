@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 import { api, ApiError, type Status, getBase } from "../lib/api";
 import { useT } from "../lib/i18n-context";
 import { Card, ErrorBox, Spinner } from "../components/ui";
@@ -28,7 +27,8 @@ export function HomeScreen() {
   if (error) return <ErrorBox message={error} onRetry={() => void refresh()} />;
   if (!status) return <Spinner />;
 
-  const q = status.quality;
+  const acquisition = status.acquisition;
+  const q = acquisition?.quality ?? null;
   const sensor = status.sensors.find((s) => s.connected);
 
   return (
@@ -78,21 +78,19 @@ export function HomeScreen() {
           </dd>
         </dl>
       </Card>
-      <Card title={t("home.session")}>
-        {status.session ? (
+      <Card title={t("home.acquisition")}>
+        {acquisition ? (
           <div className="flex flex-col gap-2">
-            <p className="text-sm font-mono">{status.session.local_id}</p>
-            <p className="text-sm uppercase">{status.session.state}</p>
-            <Link to="/recording" className="text-sm text-blue-600 underline">
-              {t("nav.recording")}
-            </Link>
+            <p className="text-sm font-mono">{acquisition.session_id}</p>
+            <p className="text-sm uppercase">{acquisition.state}</p>
+            {acquisition.device_id ? (
+              <p className="text-xs opacity-70">{t("sensors.device_id")}: {acquisition.device_id}</p>
+            ) : null}
           </div>
         ) : (
           <div className="flex flex-col gap-2">
-            <p className="text-sm">{t("home.no_session")}</p>
-            <Link to="/new-session" className="text-sm text-blue-600 underline">
-              {t("home.new_session")}
-            </Link>
+            <p className="text-sm">{t("home.no_acquisition")}</p>
+            <p className="text-xs text-zinc-600 dark:text-zinc-400">{t("home.no_acquisition_hint")}</p>
           </div>
         )}
       </Card>

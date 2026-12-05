@@ -54,11 +54,13 @@ silencieusement et aucune bannière ne s'affiche — l'application fonctionne no
 - `get_sidecar_config() → { base_url, token }` — lu par IPC depuis `daemon.json` + `control-token`
 - `show_window()` — focus/affiche la fenêtre
 - `quit_app()` — arrête le sidecar proprement, sort
-- `set_tray_state(state, label, sessionActive)` — draine l'icône du tray
+- `set_tray_state(state, label)` — draine l'icône du tray
 
 Déjà en place dans la SPA : polling `/v1/status` (~1 s) qui pilote la barre
-système ; les notifications natives (capteur perdu, envoi bloqué, séance
-terminée…) passent par le même `MenuController`.
+système ; les notifications natives (capteur perdu, envoi bloqué, acquisition
+terminée…) passent par le même `MenuController`. Les séances sont pilotées
+depuis l'application web du backend (P19) — la barre n'a pas de bascule de
+séance.
 
 ## Désinstallation
 

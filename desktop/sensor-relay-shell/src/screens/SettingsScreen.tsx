@@ -9,7 +9,7 @@ export function SettingsScreen() {
   const navigate = useNavigate();
   const { t } = useT();
   const [settings, setSettings] = useState<Settings | null>(null);
-  const [form, setForm] = useState({ api_base_url: "", block_duration_ms: "", spool_max_mb: "" });
+  const [form, setForm] = useState({ api_base_url: "", block_duration_ms: "", spool_max_mb: "", agent_heartbeat_ms: "" });
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [restartFor, setRestartFor] = useState<string[]>([]);
@@ -22,6 +22,7 @@ export function SettingsScreen() {
         api_base_url: s.api_base_url,
         block_duration_ms: String(s.block_duration_ms),
         spool_max_mb: String(s.spool_max_mb),
+        agent_heartbeat_ms: String(s.agent_heartbeat_ms),
       });
       setError(null);
     } catch (err) {
@@ -37,7 +38,8 @@ export function SettingsScreen() {
     try {
       const blockDuration = Number(form.block_duration_ms);
       const spoolMax = Number(form.spool_max_mb);
-      if (!Number.isInteger(blockDuration) || blockDuration < 1 || !Number.isInteger(spoolMax) || spoolMax < 1) {
+      const heartbeat = Number(form.agent_heartbeat_ms);
+      if (!Number.isInteger(blockDuration) || blockDuration < 1 || !Number.isInteger(spoolMax) || spoolMax < 1 || !Number.isInteger(heartbeat) || heartbeat < 250) {
         setError(t("set.invalid"));
         return;
       }
@@ -45,6 +47,7 @@ export function SettingsScreen() {
         api_base_url: form.api_base_url,
         block_duration_ms: blockDuration,
         spool_max_mb: spoolMax,
+        agent_heartbeat_ms: heartbeat,
       });
       setSettings(res.settings);
       setRestartFor(res.restart_required_for);
@@ -92,6 +95,16 @@ export function SettingsScreen() {
               min={1}
               value={form.spool_max_mb}
               onChange={(e) => setForm((f) => ({ ...f, spool_max_mb: e.target.value }))}
+              className={input}
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            {t("set.agent_heartbeat_ms")}
+            <input
+              type="number"
+              min={250}
+              value={form.agent_heartbeat_ms}
+              onChange={(e) => setForm((f) => ({ ...f, agent_heartbeat_ms: e.target.value }))}
               className={input}
             />
           </label>

@@ -6,8 +6,7 @@ import { listen } from "@tauri-apps/api/event";
 import { isPermissionGranted, requestPermission, sendNotification } from "@tauri-apps/plugin-notification";
 import { api, getBase } from "./api";
 import { set_tray_state, show_window } from "./ipc";
-import { navigateTo } from "./nav";
-import { MenuController, sessionActive, trayStateFor, labelFor, type TrayStatus } from "./tray-logic";
+import { MenuController, trayStateFor, labelFor, type TrayStatus } from "./tray-logic";
 
 const POLL_INTERVAL_MS = 1000;
 
@@ -28,10 +27,6 @@ export class NativeTray {
       this.unlisten.push(
         await listen("tray:open-window", () => {
           void show_window().catch(() => undefined);
-        }),
-        await listen("tray:toggle-session", (event) => {
-          const active = Boolean((event.payload as { active?: unknown } | undefined)?.active);
-          void this.toggleSession(active);
         }),
       );
     } catch {
@@ -86,23 +81,10 @@ export class NativeTray {
     }
     // Met à jour l'icône/libellé dans la coque.
     try {
-      await set_tray_state(trayStateFor(status), labelFor(status), sessionActive(status));
+      await set_tray_state(trayStateFor(status), labelFor(status));
     } catch {
       /* la coque peut être indisponible (tests) — le reste continue */
     }
     this.controller.onStatus(status);
-  }
-
-  /** Bascule de séance depuis la barre système : actif → stop ; inactif → assistant. */
-  private async toggleSession(active: boolean): Promise<void> {
-    if (active) {
-      try {
-        await api(getBase()).sessionStop();
-      } catch {
-        /* le prochain poll resynchronise l'état */
-      }
-      return;
-    }
-    navigateTo("/new-session");
   }
 }

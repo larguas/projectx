@@ -18,9 +18,9 @@ export async function get_sidecar_config(): Promise<SidecarConfig> {
   return cfg;
 }
 
-/** Met à jour l'icône/libellé/bouton du menu système (P17). */
-export async function set_tray_state(state: string, label: string, sessionActive: boolean): Promise<void> {
-  await invoke("set_tray_state", { state, label, sessionActive });
+/** Met à jour l'icône/libellé du menu système (P17). */
+export async function set_tray_state(state: string, label: string): Promise<void> {
+  await invoke("set_tray_state", { state, label });
 }
 
 /** Affiche et focce la fenêtre principale. */

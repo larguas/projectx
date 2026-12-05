@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   MenuController,
   labelFor,
-  sessionActive,
+  acquisitionActive,
   trayStateFor,
   type TrayStatus,
 } from "./tray-logic";
@@ -13,7 +13,7 @@ function status(over: TrayStatus = {}): TrayStatus {
   return {
     connection: "online",
     sensors: [{ identifier: "sens-1", connected: true }],
-    session: null,
+    acquisition: null,
     outbox: { pending_blocks: 0 },
     ...over,
   };
@@ -32,30 +32,26 @@ describe("trayStateFor", () => {
     expect(trayStateFor(status({ connection: "reauth_required" }))).toBe("error");
   });
 
-  it("ERROR si séance en échec", () => {
-    expect(trayStateFor(status({ session: { state: "failed" } }))).toBe("error");
-  });
-
   it("WARNING si la file d'envoi grossit (> 100)", () => {
     expect(trayStateFor(status({ outbox: { pending_blocks: 101 } }))).toBe("warning");
     expect(trayStateFor(status({ outbox: { pending_blocks: 100 } }))).toBe("ok");
   });
 });
 
-describe("labelFor / sessionActive", () => {
+describe("labelFor / acquisitionActive", () => {
   it("libellés", () => {
     expect(labelFor(status())).toBe("En ligne — prêt");
     expect(labelFor(status({ connection: "offline" }))).toBe("Hors ligne");
-    expect(labelFor(status({ session: { state: "recording" } }))).toBe("Séance : recording");
+    expect(labelFor(status({ acquisition: { state: "recording" } }))).toBe("Acquisition : recording");
     expect(labelFor(status({ connection: "reauth_required" }))).toBe("Réauthentification requise");
   });
 
-  it("sessionActive", () => {
-    expect(sessionActive(status({ session: { state: "recording" } }))).toBe(true);
-    expect(sessionActive(status({ session: { state: "done" } }))).toBe(false);
-    expect(sessionActive(status())).toBe(false);
-    expect(sessionActive(status({ session: { state: "preparing" } }))).toBe(true);
-    expect(sessionActive(status({ session: { state: "stopping" } }))).toBe(true);
+  it("acquisitionActive", () => {
+    expect(acquisitionActive(status({ acquisition: { state: "recording" } }))).toBe(true);
+    expect(acquisitionActive(status({ acquisition: { state: "paused" } }))).toBe(true);
+    expect(acquisitionActive(status({ acquisition: { state: "stopping" } }))).toBe(true);
+    expect(acquisitionActive(status({ acquisition: { state: "idle" } }))).toBe(false);
+    expect(acquisitionActive(status())).toBe(false);
   });
 });
 
@@ -91,11 +87,11 @@ describe("MenuController (transitions, une notification par transition)", () => 
     expect(calls).toHaveLength(n);
   });
 
-  it("séance terminée (recording → done)", () => {
+  it("acquisition terminée (recording → idle)", () => {
     const { ctrl, calls } = controller();
     ctrl.onStatus(status());
-    ctrl.onStatus(status({ session: { state: "recording" } }));
-    ctrl.onStatus(status({ session: { state: "done" } }));
-    expect(calls[calls.length - 1][0]).toBe("Séance terminée");
+    ctrl.onStatus(status({ acquisition: { state: "recording" } }));
+    ctrl.onStatus(status());
+    expect(calls[calls.length - 1][0]).toBe("Acquisition terminée");
   });
 });

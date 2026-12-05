@@ -78,7 +78,29 @@ async function req<T>(base: string, path: string, init?: RequestInit): Promise<T
   return (await resp.json()) as T;
 }
 
-// -- types (miroirs des réponses du daemon) -----------------------------------
+// -- types (miroirs des réponses du daemon) ────────────────-------------------
+
+export interface AcquisitionQuality {
+  frames_received: number;
+  samples_received: number;
+  samples_emitted: number;
+  dropped_samples: Record<string, number>;
+  measured_frequency_hz: number | null;
+}
+
+/** Acquisition en cours (pilotée par le backend). */
+export interface Acquisition {
+  state: string;
+  session_id: string;
+  device_id: string;
+  quality: AcquisitionQuality | null;
+}
+
+export interface OutboxStats {
+  pending_blocks: number;
+  inflight_blocks: number;
+  size_bytes: number;
+}
 
 export interface Status {
   connection: string;
@@ -87,20 +109,9 @@ export interface Status {
   auth: { logged_in: boolean; reauth_required: boolean };
   update: { state: "unknown" | "available" | "required"; upgrade_url: string | null };
   sensors: SensorInfo[];
-  session: {
-    local_id: string;
-    backend_session_id: string | null;
-    state: string;
-    session_type: string | null;
-    athlete_id: string | null;
-  } | null;
-  quality: {
-    frames_received: number;
-    samples_received: number;
-    samples_emitted: number;
-    dropped_samples: Record<string, number>;
-    measured_frequency_hz: number | null;
-  } | null;
+  acquisition: Acquisition | null;
+  outbox: OutboxStats;
+  metrics: Record<string, number>;
 }
 
 export interface SensorInfo {
@@ -144,6 +155,7 @@ export interface Settings {
   block_duration_ms: number;
   spool_max_mb: number;
   autostart_enabled: boolean;
+  agent_heartbeat_ms: number;
 }
 
 export interface LiveFrame {
@@ -151,50 +163,11 @@ export interface LiveFrame {
   values: Record<string, number[]>;
 }
 
-export interface SessionBody {
-  athlete_id: string;
-  /** Absent/vide : le placement est repris automatiquement (dernier placement du sportif). */
-  setup_id?: string | null;
-  calibration_type?: string;
-  sensor?: string;
-}
-
-export interface PreflightCheck {
-  name: string;
-  ok: boolean;
-  detail?: string;
-}
-
-export interface Athlete {
-  id: string;
-  email?: string | null;
-  first_name?: string | null;
-  last_name?: string | null;
-}
-
-/** Athlète : prénom + nom, sinon email, sinon id. */
-export function athleteLabel(a: Athlete): string {
-  const full = [a.first_name, a.last_name].filter(Boolean).join(" ");
-  return full || a.email || a.id;
-}
-
-export interface SessionOutcome {
-  state: string;
-  completed?: boolean;
-  offline?: boolean;
-  deadline_reached?: boolean;
-  unsent_blocks?: number;
-}
-
-// -- appels --------------------------------------------------------------------
+// -- appels ────────────────────────────────────────────────--------------------
 
 const get = <T>(base: string, path: string) => req<T>(base, path);
 const post = <T>(base: string, path: string, init?: RequestInit) =>
   req<T>(base, path, { method: "POST", ...init });
-
-function j(body: unknown): RequestInit {
-  return { method: "POST", body: JSON.stringify(body) };
-}
 
 function wsBase(base: string): string {
   const url = new URL(base);
@@ -216,15 +189,6 @@ export const api = (base: string) => ({
     base,
     `/v1/sensors/${id}/disconnect`,
   ),
-  athletes: () => get<{ athletes: Athlete[] }>(base, "/v1/athletes"),
-  sessionPreflight: () => post<{ checks: PreflightCheck[] }>(base, "/v1/session/preflight"),
-  sessionStart: (body: SessionBody) => post<unknown>(base, "/v1/session/start", j(body)),
-  sessionStop: () => post<SessionOutcome>(base, "/v1/session/stop"),
-  sessionResume: () => post<SessionOutcome>(base, "/v1/session/resume"),
-  sessionForceFinish: () => post<SessionOutcome>(base, "/v1/session/force-finish"),
-  sessionCancel: () => post<SessionOutcome>(base, "/v1/session/cancel"),
-  addMarker: (kind: string, text?: string) => post<unknown>(base, "/v1/markers", j({ kind, text })),
-  markerKinds: () => get<{ kinds: string[] }>(base, "/v1/markers/kinds"),
   settingsGet: () => get<Settings>(base, "/v1/settings"),
   settingsPut: (body: Partial<Settings>) =>
     req<{ settings: Settings; restart_required_for: string[] }>(base, "/v1/settings", {
