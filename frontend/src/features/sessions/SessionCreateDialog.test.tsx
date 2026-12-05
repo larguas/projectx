@@ -110,6 +110,8 @@ interface RenderOptions {
   postHandler?: (body: Record<string, unknown>) => Response
   /** Capteur renvoyé par /devices/ (défaut : DEVICE en ligne). */
   device?: Record<string, unknown>
+  /** Placement renvoyé par le catalogue courant (défaut : SETUP). */
+  setup?: Record<string, unknown>
 }
 
 /**
@@ -119,10 +121,11 @@ interface RenderOptions {
 function renderDialog(options: RenderOptions = {}) {
   const onOpenChange = options.onOpenChange ?? vi.fn()
   let postedBody: Record<string, unknown> | undefined
+  const setup = { ...SETUP, ...(options.setup ?? {}) }
   server.use(
     http.get(`${O}/api/v1/athletes/`, () => HttpResponse.json(paginated([ATHLETE]))),
     http.get(`${O}/api/v1/athletes/:pk/setups/current/`, () =>
-      HttpResponse.json(paginated([SETUP])),
+      HttpResponse.json(paginated([setup])),
     ),
     http.get(`${O}/api/v1/exercises/`, () => HttpResponse.json(paginated([]))),
     http.get(`${O}/api/v1/workouts/`, () => HttpResponse.json(paginated([]))),
@@ -281,6 +284,63 @@ describe('SessionCreateDialog — création', () => {
         units: '',
       },
     ])
+  })
+
+  it('placement référençant un capteur hors ligne : alerte affichée', { timeout: 15000 }, async () => {
+    const user = userEvent.setup()
+    renderDialog({
+      device: { connected: false },
+      setup: {
+        channels: [
+          {
+            id: 'ch-1',
+            device: { id: DEVICE_ID, name: 'Capteur démo' },
+            channel_id: 1,
+            muscle: { id: MUSCLE_ID, name: 'Biceps brachial' },
+            side: 'na',
+            position_note: '',
+            inter_electrode_distance_mm: null,
+            skin_prep_done: null,
+            photo: null,
+          },
+        ],
+      },
+    })
+
+    await pickAthlete(user)
+    await user.click(await screen.findByRole('combobox', { name: 'Placement' }))
+    await user.click(await screen.findByRole('option', { name: /Placement biceps/ }))
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Capteur démo')
+    expect(alert).toHaveTextContent(/hors ligne/)
+  })
+
+  it('placement référençant un capteur en ligne : pas d’alerte', { timeout: 15000 }, async () => {
+    const user = userEvent.setup()
+    renderDialog({
+      setup: {
+        channels: [
+          {
+            id: 'ch-1',
+            device: { id: DEVICE_ID, name: 'Capteur démo' },
+            channel_id: 1,
+            muscle: { id: MUSCLE_ID, name: 'Biceps brachial' },
+            side: 'na',
+            position_note: '',
+            inter_electrode_distance_mm: null,
+            skin_prep_done: null,
+            photo: null,
+          },
+        ],
+      },
+    })
+
+    await pickAthlete(user)
+    await user.click(await screen.findByRole('combobox', { name: 'Placement' }))
+    await user.click(await screen.findByRole('option', { name: /Placement biceps/ }))
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('lignes de canaux incomplètes : message dédié, pas d’appel', { timeout: 15000 }, async () => {

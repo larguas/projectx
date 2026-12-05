@@ -2109,6 +2109,8 @@ export const fr = {
         setupNone: 'Sans placement',
         setupHint:
           'Avec un placement, les canaux sont copiés depuis lui. Sans placement, déclarez-les manuellement ci-dessous.',
+        setupOfflineWarning:
+          'Ce placement référence des capteurs hors ligne : {{names}}. La séance ne pourra pas démarrer tant qu’ils ne sont pas en ligne.',
         suggestedTitle: 'Même placement que la dernière fois ?',
         suggestedAction: 'Utiliser ce placement',
         calibrationTypeLabel: 'Type de calibration',

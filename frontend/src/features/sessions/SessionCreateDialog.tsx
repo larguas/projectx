@@ -192,14 +192,15 @@ export function SessionCreateDialog({ open, onOpenChange }: SessionCreateDialogP
     enabled: open,
     queryFn: () => aggregatePages(listWorkouts),
   })
-  // Les canaux manuels n'existent que sans placement : capteurs uniquement dans ce cas.
-  // Seuls les capteurs EN LIGNE sont proposés — un capteur hors ligne disparaît du choix
-  // (jamais proposé pour une acquisition vivante).
+  // Capteurs chargés en permanence : filtrables pour la déclaration manuelle
+  // et comparés aux canaux d'un placement sélectionné (alerte capteurs hors ligne).
   const devicesQuery = useQuery({
     queryKey: queryKeys.devices.catalog(),
-    enabled: open && !setupId,
-    queryFn: async () => (await aggregatePages(listDevices)).filter((d) => d.connected === true),
+    enabled: open,
+    queryFn: async () => aggregatePages(listDevices),
   })
+  // Capteurs en ligne (déclaration manuelle de canaux) : hors ligne = jamais proposés.
+  const onlineDevices = (devicesQuery.data ?? []).filter((d) => d.connected === true)
   const musclesQuery = useMuscleCatalog()
 
   const suggestedQuery = useQuery({
@@ -304,9 +305,22 @@ export function SessionCreateDialog({ open, onOpenChange }: SessionCreateDialogP
 
   const athletes = athletesQuery.data ?? []
   const setups = setupsQuery.data ?? []
+
+  // Canaux du placement choisi dont le capteur est hors ligne ou introuvable.
+  const selectedSetup = setups.find((setup) => setup.id === setupId) ?? null
+  const offlineSetupDevices =
+    devicesQuery.isSuccess && selectedSetup
+      ? (selectedSetup.channels ?? []).flatMap((channel) => {
+          const deviceId = channel.device?.id
+          if (!deviceId) return []
+          const device = (devicesQuery.data ?? []).find((d) => d.id === deviceId)
+          // Disparu du catalogue ou non connecté : alerte avec le nom du placement.
+          return device && device.connected === true ? [] : [channel.device?.name ?? deviceId]
+        })
+      : []
   const exercises = exercisesQuery.data ?? []
   const workouts = workoutsQuery.data ?? []
-  const devices = devicesQuery.data ?? []
+  const devices = onlineDevices
   const muscles = musclesQuery.data?.muscles ?? []
 
   return (
@@ -383,6 +397,13 @@ export function SessionCreateDialog({ open, onOpenChange }: SessionCreateDialogP
             </Select>
             <FieldError message={form.formState.errors.setup?.message} />
             <p className="text-xs text-muted-foreground">{t('sessions.create.setupHint')}</p>
+            {offlineSetupDevices.length > 0 ? (
+              <p className="rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 text-xs text-amber-700 dark:text-amber-400" role="alert">
+                {t('sessions.create.setupOfflineWarning', {
+                  names: offlineSetupDevices.join(', '),
+                })}
+              </p>
+            ) : null}
           </div>
 
           {showSuggestion && suggestion ? (

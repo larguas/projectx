@@ -2077,6 +2077,8 @@ export const en: { translation: Translation } = {
         setupNone: 'No setup',
         setupHint:
           'With a setup, channels are copied from it. Without one, declare them manually below.',
+        setupOfflineWarning:
+          'This setup references offline sensors: {{names}}. The session cannot start until they are back online.',
         suggestedTitle: 'Same setup as last time?',
         suggestedAction: 'Use this setup',
         calibrationTypeLabel: 'Calibration type',
