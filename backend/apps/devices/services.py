@@ -41,17 +41,30 @@ def create_device(user, data: dict) -> Device:
     """Crée un capteur pour ``user`` ; ``conflict`` si le serial est déjà pris.
 
     ``data`` contient les champs validés par le sérialiseur de création
-    (``device_model``, ``serial_number``, …).
+    (``device_model``, ``serial_number``, …). Pour un modèle temporaire,
+    ``serial_number`` peut valoir ``None`` (jamais inventé) : le filtre de
+    doublon ne s'applique alors pas (les séries vides ne sont pas
+    comparables) — le relay est chargé de la déduplication par nom.
     """
     from apps.devices.models import Device
 
     model = data["device_model"]
-    if Device.objects.filter(device_model=model, serial_number=data["serial_number"]).exists():
-        raise DevicesServiceError(
-            "conflict",
-            f"Un capteur du modèle « {model} » porte déjà le numéro de série "
-            f"« {data['serial_number']} ».",
-        )
+    serial = data.get("serial_number") or None
+    if serial is not None:
+        if Device.objects.filter(device_model=model, serial_number=serial).exists():
+            raise DevicesServiceError(
+                "conflict",
+                f"Un capteur du modèle « {model} » porte déjà le numéro de série « {serial} ».",
+            )
+    else:
+        if not model.temporary:
+            # Validation en amont (sérialiseur) — filet de sécurité pour un
+            # appel direct du service.
+            raise DevicesServiceError(
+                "validation",
+                "Ce modèle exige un numéro de série.",
+            )
+    data["serial_number"] = serial
     return Device.objects.create(owner=user, **data)
 
 

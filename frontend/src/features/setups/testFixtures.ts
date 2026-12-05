@@ -144,6 +144,7 @@ export function makeDevice(overrides: Partial<Schemas['Device']> = {}): Schemas[
     owner_email: 'athlete@demo.local',
     device_model: {
       ...DEVICE_MODEL_REF,
+      temporary: false,
       protocol_version: 1,
       connection_types: ['ble'],
       capabilities: {},

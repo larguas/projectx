@@ -1767,6 +1767,9 @@ export const en: { translation: Translation } = {
         actions: 'Actions',
       },
       neverSeen: 'Never connected',
+      temporaryBadge: 'Temporary sensor (test)',
+      temporaryHint:
+        'Marked as temporary model: this sensor is registered without a serial number — no serial is ever invented.',
       detail: 'Details',
       retire: 'Retire',
       retireTitle: 'Retire this sensor?',

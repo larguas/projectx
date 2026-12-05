@@ -24,6 +24,7 @@ const MODEL = {
   id: MODEL_ID,
   manufacturer: 'Démo EMG',
   name: 'Prototype v1',
+  temporary: false,
   protocol_version: 1,
   connection_types: ['ble'],
   capabilities: {

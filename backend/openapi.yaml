@@ -11512,7 +11512,9 @@ components:
           format: uuid
         serial_number:
           type: string
-          minLength: 1
+          default: ''
+          description: Requis pour un modèle non temporaire ; optionnel (jamais inventé)
+            pour un modèle temporaire marqué ``temporary``.
           maxLength: 100
         name:
           type: string
@@ -11525,7 +11527,6 @@ components:
         calibration_defaults: {}
       required:
       - device_model
-      - serial_number
     CreateExerciseRequest:
       type: object
       description: |-
@@ -11676,6 +11677,7 @@ components:
         serial_number:
           type: string
           readOnly: true
+          nullable: true
           title: Numéro de série
         name:
           type: string
@@ -11883,6 +11885,13 @@ components:
           type: string
           readOnly: true
           title: Nom du modèle
+        temporary:
+          type: boolean
+          readOnly: true
+          title: Modèle temporaire
+          description: 'Vrai pour un modèle temporaire (ex. capteur de test) : son
+            relay enregistre une Device sans série (la série n''est jamais inventée)
+            et l''expose comme temporaire (P08).'
         protocol_version:
           type: integer
           readOnly: true
@@ -11902,6 +11911,7 @@ components:
       - manufacturer
       - name
       - protocol_version
+      - temporary
     DeviceModelReference:
       type: object
       description: Référence compacte d'un modèle de capteur (``id``, fabriquant,

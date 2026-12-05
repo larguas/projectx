@@ -42,7 +42,7 @@ function SensorBadges({ sensor }: { sensor: SensorInfo }) {
       {!sensor.backend_synced && sensor.backend_sync_error && (
         <span className="text-xs text-red-700 dark:text-red-300">{sensor.backend_sync_error}</span>
       )}
-      {sensor.temporary_sensor && !sensor.device_id && (
+      {sensor.temporary_sensor && (
         <span className="text-xs opacity-70">{t("sensors.temporary_hint")}</span>
       )}
       {sensor.backend_synced && sensor.device_id && (

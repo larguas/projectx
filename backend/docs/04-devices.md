@@ -10,8 +10,8 @@ CRUD des appareils, association à un propriétaire, catalogue de modèles et ca
 Communication avec les capteurs (module PC / mobile), réception des données (feature 07).
 
 ## Modèles
-- `devices.DeviceModel` : `manufacturer`, `name`, `temporary` (booléen — un modèle temporaire, ex. capteur de test, autorise au relay une séance sans Device enregistré ; la série n'est jamais inventée et l'absence de Device est affichée), `protocol_version`, `connection_types` (liste : `ble`, `usb`, `serial`), `capabilities` (JSON : canaux EMG max, IMU oui/non, `sample_rates` supportés, résolution), catalogue géré en admin.
-- `devices.Device` : `owner` (user), `device_model` (FK), `serial_number`, `name`, `firmware_version`, `status` (`active`/`retired`), `last_seen_at`, `calibration_defaults` (JSON), unique `(device_model, serial_number)`.
+- `devices.DeviceModel` : `manufacturer`, `name`, `temporary` (booléen — un modèle temporaire, ex. capteur de test, autorise au relay un enregistrement Device sans série ; la série n'est jamais inventée et est affichée « — »), `protocol_version`, `connection_types` (liste : `ble`, `usb`, `serial`), `capabilities` (JSON : canaux EMG max, IMU oui/non, `sample_rates` supportés, résolution), catalogue géré en admin.
+- `devices.Device` : `owner` (user), `device_model` (FK), `serial_number` (nullable pour un modèle `temporary`, obligatoire sinon), `name`, `firmware_version`, `status` (`active`/`retired`), `last_seen_at`, `calibration_defaults` (JSON), unique `(device_model, serial_number)` (s'applique quand la série existe).
 
 ## Endpoints
 - `GET/POST /api/v1/devices/` — **POST réservé au relay de capture** (le module desktop) : l'application web n'enregistre aucun capteur, elle n'affiche que les devices enregistrés par le relay. Un utilisateur ne crée pas de capteur depuis l'application.

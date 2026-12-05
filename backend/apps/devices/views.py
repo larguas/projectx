@@ -29,6 +29,7 @@ from core.exceptions import error_response
 _ERROR_STATUS = {
     "forbidden": status.HTTP_403_FORBIDDEN,
     "conflict": status.HTTP_409_CONFLICT,
+    "validation": status.HTTP_400_BAD_REQUEST,
 }
 
 

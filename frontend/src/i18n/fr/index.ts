@@ -1793,6 +1793,9 @@ export const fr = {
         actions: 'Actions',
       },
       neverSeen: 'Jamais connecté',
+      temporaryBadge: 'Capteur temporaire (test)',
+      temporaryHint:
+        'Modèle marqué temporaire : ce capteur est enregistré sans numéro de série — aucun numéro n’est inventé.',
       detail: 'Détail',
       retire: 'Désactiver',
       retireTitle: 'Désactiver ce capteur ?',

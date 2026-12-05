@@ -70,9 +70,8 @@ impl Uploader {
     /// Un passage complet sur la séance : réclame et envoie tous les lots.
     pub async fn pump_session(&self, session_id: &str) -> UploadResult {
         let mut result = UploadResult::default();
-        // Modèle temporaire (P08) : séance sans Device — les blocs (device_id
-        // vide) ne peuvent pas être envoyés (le backend exige un UUID rattaché
-        // à la séance). Ils restent intacts dans le spool local.
+        // Séance sans Device exploitable (aucun bloc avec Device rattaché) :
+        // rien n'est envoyé — les blocs restent intacts dans le spool local.
         let uploadable = tokio::task::spawn_blocking({
             let outbox = self.outbox.clone();
             let sid = session_id.to_string();
@@ -81,7 +80,7 @@ impl Uploader {
         .await;
         match uploadable {
             Ok(Ok(false)) => {
-                tracing::debug!(session_id = %session_id, "uploader.skip_temporary_session");
+                tracing::debug!(session_id = %session_id, "uploader.skip_empty_session");
                 return result;
             }
             Ok(Err(e)) => {

@@ -106,23 +106,29 @@ avec l'URL du serveur distant (`config.toml` : `api_base_url`). Ce n'est
   complète via HTTP contre le serveur distant reste **non vérifiée** — la
   connexion réelle au serveur distant n'est pas disponible depuis l'environnement
   où le correctif a été appliqué. À refaire côté serveur distant.
-- **Contract P08 (enregistrement sans série)** : **Option (a) implémentée**
-  (décision utilisateur 2026-12-04, après choix explicite a/b/c). Le backend
-  expose un flag explicite `DeviceModel.temporary` (migration `0006`,
-  modèle « MyoWare 2.0 » marqué temporaire, exposé en lecture serializer + admin).
-  Le relay autorise une séance **sans Device enregistré** pour un modèle marqué
-  temporaire : aucune série inventée, aucun Device créé, absence rapportée
-  honnêtement (`temporary_sensor` + `backend_synced: false` +
-  `backend_sync_error` + badge UI + alerte `temporary_sensor_not_uploaded`).
-  Les blocs restent conservés dans le spool local — **jamais envoyés** au backend
-  (le contrat d'ingestion exige un `device_id` UUID rattaché à la séance).
-  Refus P08 inchangé pour tout autre modèle.
+- **Contract P08 (enregistrement sans série)** : **Option (b) implémentée**
+  (décision utilisateur 2026-12-04 — Device honnête, élargit le contrat initial).
+  Le backend expose un flag explicite `DeviceModel.temporary` (migration `0006`,
+  modèle « MyoWare 2.0 » marqué temporaire, exposé en lecture serializer + admin)
+  et `Device.serial_number` est désormais nullable (migration `0007`). Le relay
+  enregistre un `Device` minimal (`{ name, device_model }`, `serial_number = null`)
+  pour un modèle temporaire — **aucune série n'est inventée** — et la séance
+  démarre normalement : blocs envoyés et ingérés comme pour tout autre capteur,
+  `last_seen_at` mis à jour par l'ingestion. L'affichage reste honnête :
+  `temporary_sensor: true` + `backend_synced: true` + Device visible côté
+  frontend (série affichée « — », badge « Capteur temporaire (test) ») + alerte
+  d'information au démarrage (`temporary_sensor_registered`). Refus P08 inchangé
+  pour tout autre modèle (série encore obligatoire côté sérialiseur/service).
 - **Catalogue** : migration `0006_device_model_temporary` ajoutée (ajout du
-  champ + flag sur MyoWare), **0004/0005 inchangées** ; tests devices backend :
-  68 verts (65 + 3 nouveaux) ; suite sessions backend : 235 verts.
-- **Relay/frontend** : types + affichage des capteurs temporaires (badge
-  « Capteur temporaire (test) » + hint « aucun Device backend enregistré — les
-  blocs restent locaux »). Tests relay (cargo) : 16 verts.
+  champ + flag sur MyoWare) et migration `0007_device_serial_nullable` (série
+  nullable pour modèles temporaires, conflit sur série encore détecté) ;
+  **0004/0005 inchangées** ; tests devices backend : 77 verts (68 + 9 nouveaux) ;
+  suite sessions backend : 235 verts.
+- **Relay/frontend** : enregistrement du Device sans série pour les modèles
+  temporaires (`link_temporary_device`, réutilise le Device existant par
+  modèle+nom+série nulle sinon crée sans série), affichage honest (badge
+  « Capteur temporaire (test) » + série « — », Device visible côté frontend).
+  Tests relay (cargo) : 17 verts.
 - **URL cible du backend** : inchangée — la config pointe sur
   `http://localhost:8000` ; l'usage réel doit passer par le serveur distant.
   À confirmer avec le propriétaire.

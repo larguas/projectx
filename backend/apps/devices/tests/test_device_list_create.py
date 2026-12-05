@@ -222,6 +222,56 @@ class TestDeviceCreate:
         )
         assert response.status_code == 400
 
+    def test_temporary_model_accepts_missing_serial(self, client):
+        owner = UserFactory()
+        model = DeviceModelFactory(temporary=True)
+        response = post_json(
+            client,
+            "/api/v1/devices/",
+            {"device_model": str(model.pk), "name": "Capteur test"},
+            **auth_headers(owner),
+        )
+        assert response.status_code == 201, response.data
+        body = response.json()
+        assert body["serial_number"] is None
+        assert body["status"] == "active"
+        assert Device.objects.filter(owner=owner, device_model=model).exists()
+
+    def test_temporary_model_rejects_blank_serial_as_missing(self, client):
+        """Une chaîne de séries vide est traitée comme absente (jamais inventée)."""
+        owner = UserFactory()
+        model = DeviceModelFactory(temporary=True)
+        response = post_json(
+            client,
+            "/api/v1/devices/",
+            {"device_model": str(model.pk), "serial_number": "   "},
+            **auth_headers(owner),
+        )
+        assert response.status_code == 201, response.data
+        assert response.json()["serial_number"] is None
+
+    def test_temporary_model_keeps_serial_when_present(self, client):
+        owner = UserFactory()
+        model = DeviceModelFactory(temporary=True)
+        payload = {"device_model": str(model.pk), "serial_number": "SN-TEMP-KEEP"}
+        response = post_json(client, "/api/v1/devices/", payload, **auth_headers(owner))
+        assert response.status_code == 201, response.data
+        assert response.json()["serial_number"] == "SN-TEMP-KEEP"
+
+    def test_non_temporary_missing_serial_refused_with_stable_code(self, client):
+        owner = UserFactory()
+        model = DeviceModelFactory()
+        response = post_json(
+            client,
+            "/api/v1/devices/",
+            {"device_model": str(model.pk), "serial_number": "  "},
+            **auth_headers(owner),
+        )
+        assert response.status_code == 400
+        error = response.json()["error"]
+        assert error["code"] == "validation_error"
+        assert "numéro de série" in str(error["details"]) or "numéro de série" in error["message"]
+
     def test_anonymous_cannot_create(self, client):
         model = _prototype_v1()
         response = post_json(

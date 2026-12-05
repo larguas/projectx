@@ -24,10 +24,8 @@ pub struct StartOptions {
     pub setup_id: Option<String>,
     pub calibration_type: Option<String>,
     pub device_ids: Vec<String>,
-    /// Modèle temporaire (P08 — capteur de test) : séance sans Device
-    /// enregistré — aucune liaison Device, aucun bloc envoyé au backend.
-    /// Les blocs restent dans le spool local et l'absence de Device est
-    /// rapportée honnêtement à l'utilisateur.
+    /// Modèle temporaire (P08 — capteur de test) : Device enregistré sans
+    /// série (jamais inventée). Les blocs sont envoyés et ingérés normalement.
     pub temporary_sensor: bool,
 }
 
@@ -47,7 +45,8 @@ pub struct SessionOrchestrator {
     pub outbox: Arc<crate::outbox::OutboxStore>,
     pub client: Arc<crate::backend::BackendClient>,
     pub uploader: Arc<crate::uploader::Uploader>,
-    /// Modèle temporaire (P08) : aucun bloc n'est envoyé au backend.
+    /// Modèle temporaire (P08 — capteur de test) : Device enregistré sans
+    /// série ; la séance s'envoie normalement. Conservé pour l'affichage UI.
     pub temporary_sensor: bool,
 }
 
@@ -119,8 +118,8 @@ impl SessionOrchestrator {
                 SessionEventKind::Alert,
                 Some(&self.local_id),
                 serde_json::json!({
-                    "message": "Capteur temporaire — aucun Device backend enregistré. Les blocs restent dans le spool local et ne sont pas envoyés au backend.",
-                    "code": "temporary_sensor_not_uploaded",
+                    "message": "Capteur temporaire (modèle marqué) — Device enregistré sans série ; la séance s'envoie au backend.",
+                    "code": "temporary_sensor_registered",
                 }),
             );
         }
@@ -328,11 +327,6 @@ impl SessionOrchestrator {
         self.request_stop();
         self.await_pipeline().await;
         if let Some(sid) = &self.backend_session_id {
-            if self.temporary_sensor {
-                // Modèle temporaire (P08) : les blocs restent dans le spool local,
-                // aucun rejet n'est déclaré (aucune perte).
-                return self.flush_and_complete().await;
-            }
             let uploadable = tokio::task::spawn_blocking({
                 let outbox = self.outbox.clone();
                 let sid = sid.clone();
@@ -427,16 +421,13 @@ impl SessionOrchestrator {
             };
         };
         let sid = sid.clone();
-        // Modèle temporaire (P08) : aucun bloc n'est envoyé au backend —
-        // pas de boucle d'attente. Les blocs restent dans le spool local et
-        // leur nombre est rapporté honnêtement dans ``unsent_blocks``.
         let uploadable = tokio::task::spawn_blocking({
             let outbox = self.outbox.clone();
             let sid = sid.clone();
             move || outbox.has_uploadable_blocks(&sid)
         })
         .await;
-        let temporary = self.temporary_sensor || matches!(uploadable, Ok(Ok(false)));
+        let temporary = matches!(uploadable, Ok(Ok(false)));
         if temporary {
             let pending = tokio::task::spawn_blocking({
                 let outbox = self.outbox.clone();

@@ -48,6 +48,48 @@ class TestCreateDevice:
         assert device_a.pk != device_b.pk
 
 
+class TestCreateDeviceTemporary:
+    """Modèles temporaires (P08) : la série peut être absente — jamais inventée."""
+
+    def test_temporary_model_accepts_missing_serial(self):
+        owner = UserFactory()
+        model = DeviceModelFactory(temporary=True)
+        device = create_device(owner, {"device_model": model, "serial_number": None})
+        assert device.serial_number is None
+
+    def test_temporary_model_keeps_present_serial(self):
+        owner = UserFactory()
+        model = DeviceModelFactory(temporary=True)
+        device = create_device(owner, {"device_model": model, "serial_number": "SN-TEMP-1"})
+        assert device.serial_number == "SN-TEMP-1"
+
+    def test_temporary_model_serial_conflict_still_detected(self):
+        owner = UserFactory()
+        model = DeviceModelFactory(temporary=True)
+        data = {"device_model": model, "serial_number": "SN-TEMP-DUP"}
+        create_device(owner, data)
+        with pytest.raises(DevicesServiceError) as excinfo:
+            create_device(owner, data)
+        assert excinfo.value.code == "conflict"
+
+    def test_non_temporary_model_requires_serial(self):
+        owner = UserFactory()
+        model = DeviceModelFactory()
+        with pytest.raises(DevicesServiceError) as excinfo:
+            create_device(owner, {"device_model": model, "serial_number": None})
+        assert excinfo.value.code == "validation"
+        assert "numéro de série" in excinfo.value.message
+
+    def test_non_temporary_serial_check_is_case_sensitive_exact_match(self):
+        owner = UserFactory()
+        model = DeviceModelFactory()
+        data = {"device_model": model, "serial_number": "SN-AAA"}
+        create_device(owner, data)
+        with pytest.raises(DevicesServiceError) as excinfo:
+            create_device(owner, {"device_model": model, "serial_number": "SN-AAA"})
+        assert excinfo.value.code == "conflict"
+
+
 class TestUpdateDevice:
     def test_owner_updates(self):
         owner = UserFactory()

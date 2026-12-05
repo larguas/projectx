@@ -608,24 +608,13 @@ impl AgentCore {
     /// Enregistrement best-effort du capteur côté backend (P08).
     async fn register_sensor_device(&self, conn: &ConnectionInfo) -> serde_json::Value {
         match self.link_backend_device(conn).await {
-            Ok(Some(device_id)) => {
-                tracing::info!(identifier = %conn.identifier, device_id = %device_id, "core.sensor_enregistre");
+            Ok(link) => {
+                tracing::info!(identifier = %conn.identifier, device_id = %link.device_id, "core.sensor_enregistre");
                 serde_json::json!({
-                    "device_id": device_id,
+                    "device_id": link.device_id,
                     "device_registered": true,
                     "registration_error": null,
-                    "temporary_sensor": false,
-                })
-            }
-            Ok(None) => {
-                // Modèle temporaire (P08 — exception explicite) : aucun Device
-                // enregistré, aucune série inventée. Rapport honest à l'utilisateur.
-                tracing::info!(identifier = %conn.identifier, "core.sensor_temporaire_non_enregistre");
-                serde_json::json!({
-                    "device_id": null,
-                    "device_registered": false,
-                    "registration_error": "Capteur temporaire (modèle marqué) — aucun Device backend lié.",
-                    "temporary_sensor": true,
+                    "temporary_sensor": link.temporary,
                 })
             }
             Err(e) => {
@@ -642,13 +631,17 @@ impl AgentCore {
         }
     }
 
-    /// Rattache un capteur à son `Device` du backend (P08 — par numéro de série).
+    /// Rattache un capteur à son `Device` du backend (P08).
     ///
-    /// Retourne `Ok(Some(id))` si un Device est lié, `Ok(None)` pour un modèle
-    /// temporaire explicitement marqué (P08 — capteur de test : aucune série
-    /// n'est inventée et aucun Device n'est créé ; l'absence de Device est
-    /// rapportée honnêtement), `Err(…)` sinon.
-    async fn link_backend_device(&self, conn: &ConnectionInfo) -> Result<Option<String>, LinkedError> {
+    /// - Modèle temporaire sans série : enregistre un Device sans série
+    ///   (`link_temporary_device`), jamais inventée — le Device apparaît
+    ///   côté frontend et la séance démarre normalement.
+    /// - Autre modèle : par numéro de série (`link_device_by_serial`).
+    /// - Modèle temporaire avec série exposée : chemin série (Device réel).
+    ///
+    /// Retourne `Ok(BackendLink { device_id, temporary })` si un Device est
+    /// lié, `Err(…)` sinon.
+    async fn link_backend_device(&self, conn: &ConnectionInfo) -> Result<BackendLink, LinkedError> {
         let info = conn
             .info
             .as_ref()
@@ -678,18 +671,30 @@ impl AgentCore {
             message.push('.');
             return Err(LinkedError::Preparation(message));
         };
-        // Exception P08 pour les modèles temporaires (ex. capteur de test) :
-        // aucune série n'est inventée, aucun Device n'est créé — la séance
-        // peut démarrer sans enregistrement Device.
-        if model.temporary {
-            return Ok(None);
-        }
         let serial = info
             .serial_number
             .clone()
-            .ok_or_else(|| LinkedError::Preparation(format!(
+            .map(|s| s.trim().to_string())
+            .unwrap_or_default();
+        // Modèle temporaire sans série (P08 — capteur de test) : Device
+        // enregistré sans série, jamais inventée.
+        if serial.is_empty() && model.temporary {
+            let link = prep::link_temporary_device(
+                &self.client,
+                &sensor_name,
+                Some(&model.id),
+            )
+            .await
+            .map_err(|e| LinkedError::Preparation(e.0))?;
+            return Ok(BackendLink { device_id: link.device_id, temporary: true });
+        }
+        let serial = if serial.is_empty() {
+            return Err(LinkedError::Preparation(format!(
                 "Le capteur « {sensor_name} » n'expose pas de numéro de série : le Device backend n'est pas enregistré."
-            )))?;
+            )));
+        } else {
+            serial
+        };
         let link = prep::link_device_by_serial(
             &self.client,
             &sensor_name,
@@ -698,7 +703,7 @@ impl AgentCore {
         )
         .await
         .map_err(|e| LinkedError::Preparation(e.0))?;
-        Ok(Some(link.device_id))
+        Ok(BackendLink { device_id: link.device_id, temporary: model.temporary })
     }
 
     /// Déconnecte un capteur (ou no-op si absent).
@@ -835,36 +840,21 @@ impl AgentCore {
             .clone()
             .ok_or_else(|| ControlError::SensorNotFound(sensor_identifier.unwrap_or("(aucun capteur connecté)").to_string()))?;
         // Lien backend (P08) — préalable à la séance.
-        // Ok(Some(id)) → Device enregistré. Ok(None) → modèle temporaire
-        // (capteur de test) : séance autorisée sans Device, aucune série
-        // inventée, absence rapportée honnêtement. Err(…) → refus.
-        let linked = self.link_backend_device(&conn).await;
-        let (device_ids, temporary_sensor) = match linked {
-            Ok(Some(id)) => {
+        // Ok(link) → Device enregistré (modèle temporaire : Device sans série,
+        // jamais inventée). Err(…) → refus.
+        let (device_ids, temporary_sensor) = match self.link_backend_device(&conn).await {
+            Ok(link) => {
+                tracing::info!(identifier = %conn.identifier, device_id = %link.device_id, temporary = link.temporary, "core.session_device_enregistre");
                 self.record_backend_sync(
                     &conn.identifier,
                     &serde_json::json!({
-                        "device_id": id,
+                        "device_id": link.device_id,
                         "device_registered": true,
                         "registration_error": null,
-                        "temporary_sensor": false,
+                        "temporary_sensor": link.temporary,
                     }),
                 );
-                (vec![id], false)
-            }
-            Ok(None) => {
-                tracing::info!(identifier = %conn.identifier, "core.session_temporaire_sans_device");
-                let msg = "Capteur temporaire (modèle marqué) — aucun Device backend enregistré.";
-                self.record_backend_sync(
-                    &conn.identifier,
-                    &serde_json::json!({
-                        "device_id": null,
-                        "device_registered": false,
-                        "registration_error": msg,
-                        "temporary_sensor": true,
-                    }),
-                );
-                (Vec::new(), true)
+                (vec![link.device_id], link.temporary)
             }
             Err(e) => {
                 let msg = e.to_string();
@@ -930,9 +920,9 @@ impl AgentCore {
         Ok(serde_json::json!({
             "local_id": local_id,
             "state": state.to_string(),
-            // Modèle temporaire (P08) : aucun Device n'est enregistré.
+            // Modèle temporaire (P08) : Device enregistré sans série.
             "temporary_sensor": temporary_sensor,
-            "backend_synced": device_id_attached && !temporary_sensor,
+            "backend_synced": device_id_attached,
         }))
     }
 
@@ -1344,6 +1334,14 @@ impl AgentCore {
 }
 
 // -- types internes ────────────────────────────────────────────────────────────
+
+/// Résultat de l'enregistrement d'un capteur côté backend (P08).
+#[derive(Debug, Clone)]
+struct BackendLink {
+    device_id: String,
+    /// Vrai si le modèle du capteur est explicitement marqué temporaire.
+    temporary: bool,
+}
 
 /// Erreur de liaison d'un capteur (P08) — message affichable.
 #[derive(Debug, thiserror::Error)]

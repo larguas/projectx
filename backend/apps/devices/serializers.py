@@ -76,9 +76,31 @@ class CreateDeviceSerializer(serializers.Serializer):
     """Création d'un capteur pour l'utilisateur connecté."""
 
     device_model = serializers.PrimaryKeyRelatedField(queryset=DeviceModel.objects.all())
-    serial_number = serializers.CharField(max_length=100)
+    serial_number = serializers.CharField(
+        max_length=100,
+        required=False,
+        allow_blank=True,
+        default="",
+        help_text=(
+            "Requis pour un modèle non temporaire ; optionnel (jamais inventé) "
+            "pour un modèle temporaire marqué ``temporary``."
+        ),
+    )
     name = serializers.CharField(max_length=200, required=False, allow_blank=True, default="")
     firmware_version = serializers.CharField(
         max_length=50, required=False, allow_blank=True, default=""
     )
     calibration_defaults = serializers.JSONField(required=False, default=dict)
+
+    def validate(self, attrs):
+        """Séries exigées pour les modèles non temporaires ; modèles temporaires sans série."""
+        model = attrs.get("device_model")
+        serial = (attrs.get("serial_number") or "").strip()
+        if serial:
+            attrs["serial_number"] = serial
+            return attrs
+        if model is not None and model.temporary:
+            # Modèle temporaire (P08) : aucune série n'est inventée.
+            attrs["serial_number"] = None
+            return attrs
+        raise serializers.ValidationError({"serial_number": "Ce modèle exige un numéro de série."})

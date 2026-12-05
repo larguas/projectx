@@ -48,6 +48,17 @@ function StatusBadge({ status }: { status: DeviceStatus }) {
   return <Badge variant="secondary">{t('devices.status.retired')}</Badge>
 }
 
+/** Pastille pour un capteur dont le modèle est marqué temporaire (test — P08). */
+function TemporaryBadge() {
+  const { t } = useTranslation()
+  return <Badge variant="warning">{t('devices.temporaryBadge')}</Badge>
+}
+
+/** Affiche la série (ou « — » pour un modèle temporaire sans série — jamais inventée). */
+function SerialCell({ serial }: { serial: string | null | undefined }) {
+  return <>{serial ?? '—'}</>
+}
+
 /**
  * Capteurs (F08) : liste des capteurs visibles (propres + partages `devices:read`),
  * filtre de statut synchronisé avec l'URL, pagination backend. Le panneau est en
@@ -122,7 +133,8 @@ export function DevicesPanel() {
   }
 
   const devices = data?.results ?? []
-  const deviceName = (device: Device) => device.name || device.serial_number
+  const deviceName = (device: Device) => device.name || device.serial_number || '—'
+  const isTemporary = (device: Device) => device.device_model?.temporary === true
 
   return (
     <div className="space-y-6">
@@ -219,13 +231,14 @@ export function DevicesPanel() {
                             <div className="flex items-center gap-2">
                               <span className="font-medium">{deviceName(device)}</span>
                               <StatusBadge status={device.status} />
+                              {isTemporary(device) ? <TemporaryBadge /> : null}
                             </div>
                           </td>
                           <td className="py-3 pr-4 text-muted-foreground">
                             {device.device_model.manufacturer} — {device.device_model.name}
                           </td>
                           <td className="py-3 pr-4 font-mono text-xs text-muted-foreground">
-                            {device.serial_number}
+                            <SerialCell serial={device.serial_number} />
                           </td>
                           <td className="py-3 pr-4 text-muted-foreground">
                             {device.firmware_version || '—'}
@@ -267,6 +280,7 @@ export function DevicesPanel() {
                           <p className="truncate text-sm font-medium">{deviceName(device)}</p>
                           <div className="flex flex-wrap items-center gap-2">
                             <StatusBadge status={device.status} />
+                            {isTemporary(device) ? <TemporaryBadge /> : null}
                           </div>
                         </div>
                         {device.status === 'active' ? (
@@ -289,7 +303,9 @@ export function DevicesPanel() {
                           {device.device_model.manufacturer} — {device.device_model.name}
                         </dd>
                         <dt className="text-muted-foreground">{t('devices.column.serial')}</dt>
-                        <dd className="font-mono text-xs">{device.serial_number}</dd>
+                        <dd className="font-mono text-xs">
+                          <SerialCell serial={device.serial_number} />
+                        </dd>
                         {device.firmware_version ? (
                           <>
                             <dt className="text-muted-foreground">
@@ -356,7 +372,7 @@ export function DevicesPanel() {
             <DialogDescription>
               {retireTarget
                 ? t('devices.retireDescription', {
-                    name: retireTarget.name || retireTarget.serial_number,
+                    name: retireTarget.name || retireTarget.serial_number || '—',
                   })
                 : ''}
             </DialogDescription>
@@ -400,12 +416,16 @@ function DeviceDetailDialog({
   if (!device) return null
   const capabilities = modelCapabilities(device.device_model)
   const connectionTypes = modelConnectionTypes(device.device_model)
+  const temporary = device.device_model?.temporary === true
 
   return (
     <Dialog open={device !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{device.name || device.serial_number}</DialogTitle>
+          <DialogTitle className="flex flex-wrap items-center gap-2">
+            {device.name || device.serial_number || '—'}
+            {temporary ? <TemporaryBadge /> : null}
+          </DialogTitle>
           <DialogDescription>
             {device.device_model.manufacturer} — {device.device_model.name}
           </DialogDescription>
@@ -414,7 +434,9 @@ function DeviceDetailDialog({
         <div className="space-y-4">
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
             <dt className="text-muted-foreground">{t('devices.column.serial')}</dt>
-            <dd className="font-mono text-xs">{device.serial_number}</dd>
+            <dd className="font-mono text-xs">
+              <SerialCell serial={device.serial_number} />
+            </dd>
             <dt className="text-muted-foreground">{t('devices.column.firmware')}</dt>
             <dd>{device.firmware_version || '—'}</dd>
             <dt className="text-muted-foreground">{t('devices.column.status')}</dt>
@@ -424,6 +446,12 @@ function DeviceDetailDialog({
             <dt className="text-muted-foreground">{t('devices.column.lastActivity')}</dt>
             <dd>{lastSeenLabel}</dd>
           </dl>
+
+          {temporary ? (
+            <p className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning">
+              {t('devices.temporaryHint')}
+            </p>
+          ) : null}
 
           <div className="space-y-2">
             <h3 className="text-sm font-medium">{t('devices.detailDialog.capabilities')}</h3>

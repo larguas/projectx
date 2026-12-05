@@ -3260,6 +3260,10 @@ export interface components {
         CreateDeviceRequest: {
             /** Format: uuid */
             device_model: string;
+            /**
+             * @description Requis pour un modèle non temporaire ; optionnel (jamais inventé) pour un modèle temporaire marqué ``temporary``.
+             * @default
+             */
             serial_number: string;
             /** @default  */
             name: string;
@@ -3356,7 +3360,7 @@ export interface components {
             readonly owner_email: string | null;
             readonly device_model: components["schemas"]["DeviceModel"];
             /** Numéro de série */
-            readonly serial_number: string;
+            readonly serial_number: string | null;
             /** Nom */
             name?: string;
             /** Version du firmware */
@@ -3459,6 +3463,11 @@ export interface components {
             readonly manufacturer: string;
             /** Nom du modèle */
             readonly name: string;
+            /**
+             * Modèle temporaire
+             * @description Vrai pour un modèle temporaire (ex. capteur de test) : son relay enregistre une Device sans série (la série n'est jamais inventée) et l'expose comme temporaire (P08).
+             */
+            readonly temporary: boolean;
             /**
              * Version de protocole
              * @description Version du format de blocs supporté par ce modèle.

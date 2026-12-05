@@ -33,10 +33,21 @@ class DeviceModelAdmin(admin.ModelAdmin):
 class DeviceAdmin(admin.ModelAdmin):
     """Capteurs : la désactivation logique passe par ``status``."""
 
-    list_display = ("id", "serial_number", "device_model", "owner_email", "status", "last_seen_at")
+    list_display = (
+        "id",
+        "serial_number_display",
+        "device_model",
+        "owner_email",
+        "status",
+        "last_seen_at",
+    )
     list_filter = ("status", "device_model")
     search_fields = ("serial_number", "name", "owner__email")
     readonly_fields = ("id", "created_at", "updated_at")
+
+    @admin.display(description="N° de série")
+    def serial_number_display(self, obj) -> str:
+        return obj.serial_number or "—"
 
     @admin.display(description="Email du propriétaire")
     def owner_email(self, obj) -> str:

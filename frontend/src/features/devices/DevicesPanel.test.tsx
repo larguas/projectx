@@ -21,6 +21,7 @@ const MODEL = {
   id: MODEL_ID,
   manufacturer: 'Démo EMG',
   name: 'Prototype v1',
+  temporary: false,
   protocol_version: 1,
   connection_types: ['ble'],
   capabilities: {
@@ -136,5 +137,49 @@ describe('DevicesPanel (F08)', () => {
     expect(deletedPaths).toEqual([`/api/v1/devices/${DEVICE_ID}/`])
     // L’invalidation recharge la liste : le badge passe « Retiré ».
     expect(await screen.findByText('Retiré')).toBeInTheDocument()
+  })
+
+  it('capteur temporaire (P08) : badge + série « — » — jamais inventée', async () => {
+    const temporaryDevice = {
+      ...DEVICE,
+      name: 'Capteur de test',
+      serial_number: null,
+      device_model: { ...MODEL, temporary: true },
+    }
+    server.use(
+      http.get(`${O}/api/v1/devices/`, () => HttpResponse.json(paginated([temporaryDevice]))),
+    )
+    renderPanel()
+
+    // La série absente s’affiche « — » : aucun numéro de série n’est inventé.
+    expect(await screen.findByText('Capteur de test')).toBeInTheDocument()
+    expect(await screen.findAllByText('—')).not.toHaveLength(0)
+    expect(screen.queryByText('EMG-DEMO-0001')).not.toBeInTheDocument()
+    // Badge « capteur temporaire » présent (modèle marqué temporary).
+    expect(screen.getAllByText('Capteur temporaire (test)').length).toBeGreaterThan(0)
+  })
+
+  it('capteur temporaire : le détail indique honnêtement l’absence de série', async () => {
+    const temporaryDevice = {
+      ...DEVICE,
+      name: 'Capteur de test',
+      serial_number: null,
+      device_model: { ...MODEL, temporary: true },
+    }
+    server.use(
+      http.get(`${O}/api/v1/devices/`, () => HttpResponse.json(paginated([temporaryDevice]))),
+    )
+    const user = userEvent.setup()
+    renderPanel()
+
+    await screen.findByText('Capteur de test')
+    await user.click(screen.getByRole('button', { name: 'Détail' }))
+
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent('Capteur temporaire (test)')
+    expect(dialog).toHaveTextContent(/sans numéro de série/)
+    // La série reste affichée « — » et jamais inventée.
+    expect(dialog).toHaveTextContent('—')
+    expect(dialog).not.toHaveTextContent('EMG-DEMO-0001')
   })
 })

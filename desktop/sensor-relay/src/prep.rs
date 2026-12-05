@@ -191,6 +191,65 @@ pub async fn link_device_by_serial(
     Ok(DeviceLink { device_id: device.id, created: true })
 }
 
+/// Rattache un capteur **temporaire** à son `Device` du backend.
+///
+/// Comme `link_device_by_serial` mais sans série :
+///
+/// - recherche un `Device` existant (même modèle + même nom + **sans** série)
+///   — réutilisé tel quel ;
+/// - sinon crée un `Device` avec `{name, device_model}` (**aucun** champ
+///   `serial_number` — jamais inventé).
+///
+/// Distincts capteurs de test porteurs du même nom partageraient le même
+/// Device — c'est le compromis attendu pour un capteur de test unique.
+pub async fn link_temporary_device(
+    client: &BackendClient,
+    name: &str,
+    device_model_id: Option<&str>,
+) -> Result<DeviceLink, PreparationError> {
+    let Some(mid) = device_model_id else {
+        return Err(PreparationError(
+            "Le catalogue backend ne contient pas le modèle de ce capteur : impossible de l'enregistrer (P08).".to_string(),
+        ));
+    };
+
+    // Recherche par (modèle, nom, sans série) parmi les devices existants.
+    let mut page = 1u32;
+    loop {
+        let batch = client.list_devices(page, 100).await.map_err(|e| {
+            PreparationError(format!("Impossible de lister les capteurs du backend : {e}"))
+        })?;
+        for device in &batch.results {
+            let same_name = device.name.as_deref() == Some(name);
+            let no_serial = device.serial_number.is_none();
+            let same_model = match &device.device_model {
+                Some(dm) => dm.id == mid,
+                None => false,
+            };
+            if same_name && no_serial && same_model {
+                return Ok(DeviceLink { device_id: device.id.clone(), created: false });
+            }
+        }
+        if batch.next.is_none() {
+            break;
+        }
+        page += 1;
+        if page > 10 {
+            break;
+        }
+    }
+
+    // Création du Device — aucun identifiant de série n'est inventé (P08).
+    let payload = serde_json::json!({
+        "name": name,
+        "device_model": mid,
+    });
+    let device = client.create_device(payload).await.map_err(|e| {
+        PreparationError(format!("Impossible d'enregistrer le capteur au backend : {e}"))
+    })?;
+    Ok(DeviceLink { device_id: device.id, created: true })
+}
+
 /// Contrôle préalable (P08) — léger : réseau, token, protocole, horloge, capteur, disque.
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct Precheck {

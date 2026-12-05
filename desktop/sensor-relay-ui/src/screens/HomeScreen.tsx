@@ -64,12 +64,13 @@ export function HomeScreen() {
                         : "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200"
                     }`}
                   >
-                    {sensor.temporary_sensor && !sensor.device_id
-                      ? t("sensors.temporary")
-                      : sensor.backend_synced
-                        ? t("sensors.backend.synced")
-                        : t("sensors.backend.not_synced")}
-                  </span>
+                    {sensor.backend_synced ? t("sensors.backend.synced") : t("sensors.backend.not_synced")}
+                  </span>{" "}
+                  {sensor.temporary_sensor ? (
+                    <span className="rounded bg-sky-100 px-1.5 py-0.5 text-sky-800 dark:bg-sky-900 dark:text-sky-200">
+                      {t("sensors.temporary")}
+                    </span>
+                  ) : null}
                 </span>
               </>
             ) : (
