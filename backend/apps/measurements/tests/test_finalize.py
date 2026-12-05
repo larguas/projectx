@@ -23,7 +23,7 @@ from apps.accounts.tests.helpers import auth_headers, post_json
 from apps.measurements.models import RawFile, RawSegment
 from apps.measurements.services import finalize_session
 from apps.measurements.tasks import finalize_session_data
-from apps.measurements.tests.helpers import imu_device, make_block, setup_session
+from apps.measurements.tests.helpers import BASE_TIME, imu_device, make_block, setup_session
 from apps.sessions.models import SessionDevice
 from core.storage import get_raw_store
 
@@ -209,12 +209,19 @@ class TestFinalizeClock:
     """Recalcul final de l'offset d'horloge (tous blocs confondus)."""
 
     def test_clock_offset_recomputed(self, client, owner):
+        from django.utils import timezone
+
         user, session = owner
         device = session.devices.first().device
+        # Blocs horodatés « maintenant » (comme en production) : écart brut borné.
+        now_offset_ms = int((timezone.now() - BASE_TIME).total_seconds() * 1000)
         _post(
             client,
             session,
-            [make_block(session, device, sequence_number=seq) for seq in range(3)],
+            [
+                make_block(session, device, sequence_number=seq, sent_offset_ms=now_offset_ms)
+                for seq in range(3)
+            ],
         )
 
         result = finalize_session(session)

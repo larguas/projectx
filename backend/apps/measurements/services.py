@@ -90,6 +90,14 @@ class _BlockResult:
     version: tuple[int, int] | None
 
 
+# Écart brut au-delà duquel l'estimation est refusée : bien au-delà de la latence
+# LAN + décalage d'horloge d'une installation réelle (10-100 ms), un écart aussi
+# grand ne peut être qu'une horloge de client mal réglée ou un horodatage faux.
+# Refuser l'estimation (et ne rien écrire) vaut mieux qu'écrire une valeur
+# fantaisiste — ou écrasser l'ingestion avec un dépassement de type entier.
+_MAX_PLAUSIBLE_RAW_MS = 60_000.0
+
+
 def estimate_clock_offset_ms(session, device_id: str) -> int | None:
     """Estimation robuste du décalage d'horloge d'un appareil (ms).
 
@@ -105,8 +113,10 @@ def estimate_clock_offset_ms(session, device_id: str) -> int | None:
     mesure aller-retour côté client — le recalage précis via les annotations
     ``sync_pulse`` (feature 09) affine ensuite.
 
-    Retourne ``None`` avec moins de deux blocs (la correction de latence n'a pas
-    de sens sur un seul échantillon). Convention : ``t_serveur ≈ t_appareil +
+    Retourne ``None`` (jamais une valeur inventée) avec moins de deux blocs, ou
+    quand l'écart brut minimum dépasse ``_MAX_PLAUSIBLE_RAW_MS`` : ce n'est
+    qu'un horodatage de client absurde — l'estimation serait fantaisiste et
+    dépasserait la plage de l'entier. Convention : ``t_serveur ≈ t_appareil +
     clock_offset_ms``.
     """
     pairs = DataBlock.objects.filter(session=session, device_id=device_id).values_list(
@@ -114,6 +124,14 @@ def estimate_clock_offset_ms(session, device_id: str) -> int | None:
     )
     raws = [(received - sent).total_seconds() * 1000.0 for received, sent in pairs]
     if len(raws) < 2:
+        return None
+    if abs(min(raws)) > _MAX_PLAUSIBLE_RAW_MS:
+        logger.warning(
+            "clock_offset.refused",
+            device_id=device_id,
+            min_raw_ms=round(min(raws), 1),
+            n_blocks=len(raws),
+        )
         return None
     latency_estimate = statistics.median(raws) - min(raws)
     return round(statistics.median(raws) - latency_estimate)

@@ -97,18 +97,37 @@ class TestClockOffsetDuringIngestion:
     """Écriture de ``SessionDevice.clock_offset_ms`` pendant la séance."""
 
     def test_set_after_two_blocks(self, client, owner, device):
+        from django.utils import timezone
+
+        user, session = owner
+        # Blocs horodatés « maintenant » (comme en production) : l'écart brut
+        # reste borné par la latence réelle.
+        now_offset_ms = int((timezone.now() - BASE_TIME).total_seconds() * 1000)
+        for seq in range(2):
+            response = _post(
+                client,
+                session,
+                make_block(session, device, sequence_number=seq, sent_offset_ms=now_offset_ms),
+            )
+            assert response.status_code == 200, response.data
+
+        offset = SessionDevice.objects.get(session=session, device=device).clock_offset_ms
+        assert offset is not None
+        # Borné par la latence LAN réelle — jamais une valeur fantaisiste.
+        assert abs(offset) < 60_000
+
+    def test_refused_for_implausible_timestamps(self, client, owner, device):
+        """Horodatages absurdes (``client_sent_at`` loin dans le passé) : l'estimation est refusée.
+
+        Ni une valeur inventée, ni un dépassement de type entier : l'écart est
+        au-delà de tout ce qui est plausible en LAN → ``None`` et aucune écriture.
+        """
         user, session = owner
         for seq in range(2):
             response = _post(client, session, make_block(session, device, sequence_number=seq))
             assert response.status_code == 200, response.data
 
-        offset = SessionDevice.objects.get(session=session, device=device).clock_offset_ms
-        assert offset is not None
-        # L'horodatage ``client_sent_at`` des blocs de test est dans le passé
-        # (instant de référence) : l'offset absolu est donc grand et POSITIF —
-        # seul son sens est vérifiable ici ; la valeur exacte est couverte par
-        # les tests à horodatages contrôlés ci-dessus.
-        assert offset > 0
+        assert SessionDevice.objects.get(session=session, device=device).clock_offset_ms is None
 
     def test_none_with_single_block(self, client, owner, device):
         user, session = owner
@@ -136,9 +155,22 @@ class TestClockOffsetDuringIngestion:
                 skewed: [(1, "imu_accel"), (2, "imu_accel"), (3, "imu_accel")],
             }
         )
+        from django.utils import timezone
+
+        # Les deux dispositifs sont horodatés « maintenant » ; le décalage
+        # relatif 4,2 s est simulé par ``sent_offset_ms``.
+        now_offset_ms = int((timezone.now() - BASE_TIME).total_seconds() * 1000)
         payload = []
         for seq in range(5):
-            payload.append(make_block(session, device, sequence_number=seq, channel_ids=[1]))
+            payload.append(
+                make_block(
+                    session,
+                    device,
+                    sequence_number=seq,
+                    channel_ids=[1],
+                    sent_offset_ms=now_offset_ms,
+                )
+            )
             payload.append(
                 make_block(
                     session,
@@ -148,7 +180,7 @@ class TestClockOffsetDuringIngestion:
                     channel_ids=[1, 2, 3],
                     sample_rate=100.0,
                     units="m/s^2",
-                    sent_offset_ms=4200,
+                    sent_offset_ms=now_offset_ms + 4200,
                 )
             )
 
