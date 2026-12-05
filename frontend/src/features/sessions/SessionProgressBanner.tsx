@@ -19,7 +19,9 @@ import { getSessionIngestion } from './sessionApi'
  * - Enregistrement : compteurs cumulés fournis par `GET /sessions/{id}/ingestion/`
  *   (jamais devinés) + luminosité « en direct » / « repli » selon la connexion WS.
  * - Séance terminée : état de l'analyse (run courant + événements `analysis.*`)
- *   jusqu'au succès, puis lien vers les résultats.
+ *   jusqu'au succès, puis lien vers les résultats. Le badge n'affiche jamais
+ *   « en direct » quand le run est figé (succès/échec) — il reflète l'état
+ *   terminal honnêtement.
  *
  * Aucune donnée de signal n'apparaît ici — les événements et la API ne
  * transportent que du méta-état (compteurs, statuts).
@@ -115,7 +117,19 @@ export function SessionProgressBanner({
   if (sessionStatus === 'completed') {
     if (isPending || isSucceeded || isFailed) {
       return (
-        <BannerFrame wsStatus={wsStatus} fallbackActive={fallbackActive} kind="analysis">
+        <BannerFrame
+          wsStatus={wsStatus}
+          fallbackActive={fallbackActive}
+          kind="analysis"
+          terminalBadge={
+            isPending
+              ? undefined
+              : {
+                  label: t('realtime.banner.completed'),
+                  tone: isSucceeded ? 'success' : 'danger',
+                }
+          }
+        >
           {isPending ? (
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               <span className="text-sm font-medium">
@@ -177,19 +191,30 @@ function BannerFrame({
   fallbackActive,
   kind,
   children,
+  terminalBadge,
 }: {
   wsStatus: 'connected' | 'connecting' | 'unavailable' | 'closed'
   fallbackActive: boolean
   kind: 'recording' | 'analysis'
   children: ReactNode
+  /**
+   * Badge honnête interdit le repli « en direct » quand l'analyse est terminée
+   * (succès/échec) — sinon le bandeau prétendrait « en direct » alors que la
+   * séance et le run sont figés. Absent pendant l'enregistrement et l'analyse
+   * en cours (les événements circulent encore : streaming/repli honnêtes).
+   */
+  terminalBadge?: { label: string; tone: 'success' | 'danger' }
 }) {
   const { t } = useTranslation()
   const live = wsStatus === 'connected' && !fallbackActive
-  const label = fallbackActive
-    ? t('realtime.banner.fallback')
-    : live
-      ? t('realtime.banner.streaming')
-      : t('realtime.banner.fallback')
+  const label = terminalBadge
+    ? terminalBadge.label
+    : fallbackActive
+      ? t('realtime.banner.fallback')
+      : live
+        ? t('realtime.banner.streaming')
+        : t('realtime.banner.fallback')
+  const tone = terminalBadge ? terminalBadge.tone : live ? 'live' : 'fallback'
 
   return (
     <div
@@ -205,14 +230,23 @@ function BannerFrame({
       <span
         className={cn(
           'inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs',
-          live
+          tone === 'live' || tone === 'success'
             ? 'border-success/30 bg-success/10 text-success'
-            : 'border-warning/30 bg-warning/10 text-warning',
+            : tone === 'danger'
+              ? 'border-destructive/30 bg-destructive/10 text-destructive'
+              : 'border-warning/30 bg-warning/10 text-warning',
         )}
       >
         <span
           aria-hidden
-          className={cn('size-1.5 rounded-full', live ? 'bg-success' : 'bg-warning')}
+          className={cn(
+            'size-1.5 rounded-full',
+            tone === 'live' || tone === 'success'
+              ? 'bg-success'
+              : tone === 'danger'
+                ? 'bg-destructive'
+                : 'bg-warning',
+          )}
         />
         {label}
       </span>

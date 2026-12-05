@@ -1,5 +1,5 @@
 import { http, HttpResponse } from 'msw'
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { renderWithProviders } from '@/test/render'
@@ -105,6 +105,56 @@ describe('SessionProgressBanner (F18)', () => {
     renderBanner('completed')
 
     expect(await screen.findByText(/Analyse en cours/)).toBeInTheDocument()
+  })
+
+  it('séance terminée : badge honnête « Analyse terminée » (jamais « en direct »)', async () => {
+    server.use(
+      http.get(`${O}/api/v1/sessions/${SESSION_ID}/analytics/runs/`, () =>
+        HttpResponse.json([
+          {
+            id: 'run-1',
+            session_id: SESSION_ID,
+            status: 'succeeded',
+            algorithm_version: 'v1.0.0',
+            created_at: '2026-11-25T10:00:00Z',
+            results: [],
+          },
+        ]),
+      ),
+    )
+
+    renderBanner('completed')
+
+    const banner = await screen.findByTestId('session-progress-banner')
+    expect(await screen.findByText('Analyse terminée')).toBeInTheDocument()
+    // Le badge n'annonce pas « en direct » : le run est figé.
+    expect(within(banner).queryByText('En direct')).not.toBeInTheDocument()
+    // Le badge porte l'état terminal honnête de la séance.
+    expect(within(banner).getByText('Séance terminée')).toBeInTheDocument()
+  })
+
+  it('séance terminée : badge honnête « Échec de l’analyse » (jamais « en direct »)', async () => {
+    server.use(
+      http.get(`${O}/api/v1/sessions/${SESSION_ID}/analytics/runs/`, () =>
+        HttpResponse.json([
+          {
+            id: 'run-1',
+            session_id: SESSION_ID,
+            status: 'failed',
+            algorithm_version: 'v1.0.0',
+            created_at: '2026-11-25T10:00:00Z',
+            results: [],
+          },
+        ]),
+      ),
+    )
+
+    renderBanner('completed')
+
+    const banner = await screen.findByTestId('session-progress-banner')
+    expect(await screen.findByText(/Échec de l.analyse/)).toBeInTheDocument()
+    expect(within(banner).queryByText('En direct')).not.toBeInTheDocument()
+    expect(within(banner).getByText('Séance terminée')).toBeInTheDocument()
   })
 
   it('séance terminée : affiche « Analyse terminée » avec un lien vers les résultats', async () => {
