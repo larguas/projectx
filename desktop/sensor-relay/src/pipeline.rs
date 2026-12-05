@@ -267,11 +267,102 @@ impl RecordingPipeline {
     async fn flush_remaining(self: &std::sync::Arc<Self>, sink: &SinkHandle) {
         self.flush(sink, true).await;
     }
+}
 
-    /// Émet le reste du tampon (même s'il ne remplit pas un bloc complet).
-    /// Appelé à la **pause** : un bloc ne doit pas chevaucher la suspension —
-    /// le dernier bloc part avec l'horodatage de son premier échantillon.
-    pub async fn flush_partial(self: &std::sync::Arc<Self>, sink: &SinkHandle) {
-        self.flush(sink, true).await;
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::types::{ChannelSpec, DataType, SensorInfo};
+    use std::collections::HashMap;
+    use std::time::Duration;
+
+    fn config() -> PipelineConfig {
+        PipelineConfig {
+            session_id: "sess-test".to_string(),
+            device_id: "dev-test".to_string(),
+            sensor_info: SensorInfo {
+                model_code: "test".to_string(),
+                serial_number: None,
+                firmware: None,
+                channels: vec![ChannelSpec {
+                    id: "ch_01".to_string(),
+                    data_type: DataType::EmgRaw,
+                    units: "uV".to_string(),
+                    sample_rate: 100.0,
+                }],
+            },
+            connection_type: None,
+            block_duration_ms: 100,
+        }
+    }
+
+    fn frame(samples: usize) -> SampleFrame {
+        let mut values = HashMap::new();
+        values.insert("ch_01".to_string(), vec![0.5; samples]);
+        SampleFrame { values, host_monotonic_ns: 0, device_counter: None }
+    }
+
+    #[tokio::test]
+    async fn acquisition_timestamp_is_first_sample_time_not_build_time() {
+        let pipeline = std::sync::Arc::new(RecordingPipeline::new(
+            config(),
+            std::sync::Arc::new(std::sync::Mutex::new(0i64)),
+        ));
+        let (sink, mut rx) = pipeline.sink();
+        let (tx, rx_frames) = tokio::sync::mpsc::channel::<SampleFrame>(16);
+        let _task = pipeline.clone().start(rx_frames, sink.clone());
+
+        // Frame A (6 échantillons), pause artificielle, frame B (6).
+        // Le bloc se construit à la réception de B (12 échantillons ≥ cible 10).
+        // Le ts HONNÊTE (première trame = frame A) est nettement plus ancien
+        // que l'instant de construction.
+        let before_a = chrono::Utc::now();
+        tx.send(frame(6)).await.unwrap();
+        tokio::time::sleep(Duration::from_millis(400)).await;
+        let before_b = chrono::Utc::now();
+        tx.send(frame(6)).await.unwrap();
+
+        let block = tokio::time::timeout(Duration::from_secs(2), rx.recv())
+            .await
+            .expect("bloc attendu")
+            .expect("bloc présent");
+
+        let ts = chrono::DateTime::parse_from_rfc3339(&block.acquisition_timestamp)
+            .expect("timestamp ISO-8601")
+            .with_timezone(&chrono::Utc);
+        assert!(
+            ts <= before_b - chrono::Duration::milliseconds(100),
+            "acquisition_timestamp ({ts}) devrait être celui de la première trame (frame A), pas celui de la construction du bloc ({before_b})"
+        );
+        assert!(
+            ts >= before_a - chrono::Duration::milliseconds(5),
+            "acquisition_timestamp ({ts}) devrait être proche de l'émission de la frame A ({before_a})"
+        );
+        assert_eq!(block.sequence_number, 0);
+        assert_eq!(block.channels[0].samples.len(), 10);
+        drop(tx);
+    }
+
+    #[tokio::test]
+    async fn partial_buffer_flushed_on_channel_close() {
+        let pipeline = std::sync::Arc::new(RecordingPipeline::new(
+            config(),
+            std::sync::Arc::new(std::sync::Mutex::new(0i64)),
+        ));
+        let (sink, mut rx) = pipeline.sink();
+        let (tx, rx_frames) = tokio::sync::mpsc::channel::<SampleFrame>(16);
+        let task = pipeline.clone().start(rx_frames, sink.clone());
+
+        // Moins d'échantillons qu'un bloc complet — flush à la fermeture.
+        tx.send(frame(4)).await.unwrap();
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        drop(tx);
+
+        let block = tokio::time::timeout(Duration::from_secs(2), rx.recv())
+            .await
+            .expect("bloc attendu")
+            .expect("bloc présent");
+        assert_eq!(block.channels[0].samples.len(), 4);
+        task.await.unwrap();
     }
 }

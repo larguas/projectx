@@ -111,6 +111,15 @@ dans le bloc (horodaté à la prise), jamais l'instant de construction du bloc �
 La pause est une commande **acquisition** (relay l'ack) ; le statut de séance
 reste `recording`. L'UI affiche l'état d'acquisition (en cours/en pause).
 
+Mécanique (relay) : l'arrêt de la pompe et la fermeture du pipe font flush le
+tampon partiel par le block task (dernier bloc émis avec l'horodatage de sa
+première trame) puis le block task se termine — aucune trame de l'avant-pause
+ne survit à la reprise. À la reprise : pipe et block task frais (le pipeline
+partagé, avec tampon/qualité/séquence, est conservé) — aucune frame jetée
+apparaît dans un bloc post-reprise, aucun bloc ne chevauche la suspension.
+L'ack de pause attend ce flush (borné à 5 s ; au-delà, le task se termine en
+arrière-plan — comportement borné, comme à l'arrêt).
+
 ## Configuration
 
 | Variable | Défaut | Rôle |

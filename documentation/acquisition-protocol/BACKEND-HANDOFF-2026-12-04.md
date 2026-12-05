@@ -162,9 +162,12 @@ par P19.
   `complete`/`cancel` sont relay-gated (best-effort, 30 s / 8 s, séance complète
   même si le relay est hors ligne avec avertissement + event avec flush info).
 - **Pause** = commande d'acquisition (relay la ack) ; le statut de séance reste
-  `recording` ; l'UI affiche l'état d'acquisition (en cours/en pause). Le tampon
-  partiel est vidé à la pause (dernier bloc émis avec l'horodatage de sa première
-  trame — aucun bloc ne chevauche la suspension).
+  `recording` ; l'UI affiche l'état d'acquisition (en cours/en pause). À la pause :
+  la pompe s'arrête, le pipe se ferme — le block task flush le tampon partiel
+  (dernier bloc émis avec l'horodatage de sa première trame) puis se termine ;
+  aucune trame de l'avant-pause n'atteint un bloc post-reprise. À la reprise :
+  pipe et block task frais, pipeline partagé conservé. Le tampon partiel est
+  donc vidé à la pause — aucun bloc ne chevauche la suspension.
 - **Horodatage** : `acquisition_timestamp` d'un bloc = instant de la première
   trame incluse (horodaté à la prise), jamais l'instant de construction du bloc.
 - **Capteur temporaire** (sans série) : Device honnête sans série, affiché « — »

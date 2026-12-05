@@ -76,10 +76,11 @@ pub struct Acquisition {
     pub outbox: Arc<OutboxStore>,
     /// Casque live (optionnel) — utilisé par /v1/live.
     pub live_tx: Option<broadcast::Sender<Option<SampleFrame>>>,
-    /// S'appuie sur son existence pour maintenir la pompe du pipeline vivante
-    /// pendant la pause (le pipe ne se ferme qu'à l'arrêt).
+    /// Sender vers le block task — abandonné à la pause (fermeture du pipe →
+    /// flush du tampon partiel + fin du block task), recréé à la reprise.
     pipe_tx: Option<mpsc::Sender<SampleFrame>>,
-    /// Transmetteur vers l'outbox — cloné ici pour pouvoir vider le tampon à la pause.
+    /// Transmetteur vers l'outbox — conservé pour la reprise : un block task
+    /// frais s'en abonne (le writer outbox relit les blocs continu).
     sink: Option<crate::pipeline::SinkHandle>,
     /// Durée d'un bloc en ms (retenue pour les reprises).
     block_duration_ms: u64,
@@ -259,20 +260,26 @@ impl Acquisition {
         }
     }
 
-    /// Met l'acquisition en pause. Les frames suivantes sont jetées. Le
-    /// tampon partiel est **vidé** (dernier bloc émis avec l'horodatage de son
-    /// premier échantillon) : aucun bloc ne chevauche la suspension, et aucun
-    /// échantillon n'est silencieusement perdu. Le vidage est synchrone pour
-    /// garantir : pause → aucun bloc mélangeant l'avant et l'après de la pause.
+    /// Met l'acquisition en pause. Les frames suivantes sont jetées, et le
+    /// tampon partiel est vidé par le block task (dernier bloc émis avec
+    /// l'horodatage de sa première trame) — aucun bloc ne chevauche la
+    /// suspension, et aucun échantillon n'est silencieusement perdu.
+    ///
+    /// Mécanique : le pipe est abandonné (fermeture → le block task flush son
+    /// tampon puis se termine) et l'attente est bornée — à l'expiration, le
+    /// task est laissé se finir en arrière-plan (comme à l'arrêt).
     pub async fn pause(&mut self) -> Result<(), String> {
         if self.state != AcquisitionState::Recording {
             return Err(format!("acquisition non « recording » (état « {} »)", self.state));
         }
         self._abort_pump();
-        self.state = AcquisitionState::Paused;
-        if let (Some(pipeline), Some(sink)) = (self.pipeline.clone(), self.sink.clone()) {
-            pipeline.flush_partial(&sink).await;
+        // Abandonne le pipe : le block task reçoit la fermeture, flush le
+        // tampon partiel et se termine ; les frames en attente sont jetées.
+        self.pipe_tx = None;
+        if let Some(task) = self.block_task.take() {
+            let _ = tokio::time::timeout(std::time::Duration::from_secs(5), task).await;
         }
+        self.state = AcquisitionState::Paused;
         self.bus.publish(
             SessionEventKind::StateChanged,
             Some(&self.session_id),
@@ -281,7 +288,9 @@ impl Acquisition {
         Ok(())
     }
 
-    /// Reprend la capture (re-s'abonne au flux du capteur).
+    /// Reprend la capture (re-s'abonne au flux du capteur). Un pipe et un
+    /// block task frais sont créés : aucun frame de l'avant-pause ne traîne
+    /// dans la chaîne, aucun bloc ne chevauche la suspension.
     pub fn resume(
         &mut self,
         frames_rx: broadcast::Receiver<SampleFrame>,
@@ -289,11 +298,18 @@ impl Acquisition {
         if self.state != AcquisitionState::Paused {
             return Err(format!("acquisition non « paused » (état « {} »)", self.state));
         }
-        let Some(pipe_tx) = self.pipe_tx.clone() else {
-            return Err("pipe d'acquisition manquant".to_string());
+        let Some(pipeline) = self.pipeline.clone() else {
+            return Err("pipeline d'acquisition manquant".to_string());
         };
+        let Some(sink) = self.sink.clone() else {
+            return Err("sink d'acquisition manquant".to_string());
+        };
+        let (pipe_tx, pipe_rx) = mpsc::channel::<SampleFrame>(128);
+        self.pipe_tx = Some(pipe_tx.clone());
         let live_tx = self.live_tx.clone();
         self._spawn_pump(frames_rx, pipe_tx, live_tx);
+        let block_task = pipeline.start(pipe_rx, sink);
+        self.block_task = Some(block_task);
         self.state = AcquisitionState::Recording;
         self.bus.publish(
             SessionEventKind::StateChanged,
@@ -303,8 +319,9 @@ impl Acquisition {
         Ok(())
     }
 
-    /// Vrai si la production de blocs est terminée (flux fermé) — même
-    /// si l'acquisition se croit encore « recording ».
+    /// Vrai si le block task est terminé — au pause (pipe fermé) ET à l'arrêt.
+    /// N'indique donc pas la mort de l'acquisition en soi (état visible via
+    /// `state`), seulement la fin du traitement de frames en cours.
     pub fn is_dead(&self) -> bool {
         self.block_task.as_ref().map(|t| t.is_finished()).unwrap_or(true)
     }
@@ -319,6 +336,10 @@ impl Acquisition {
         self._abort_pump();
         // Abandonne le clonage du pipe : le block task reçoit la fin.
         self.pipe_tx = None;
+        // Abandonne aussi le sender vers l'outbox : le writer reçoit la
+        // fermeture du canal et se termine après avoir drainé les blocs
+        // restants (au lieu d'attendre tout le délai).
+        self.sink = None;
         if let Some(task) = self.block_task.take() {
             let _ = tokio::time::timeout(std::time::Duration::from_secs(30), task).await;
         }
@@ -350,5 +371,86 @@ impl Acquisition {
             serde_json::json!({"state": "idle"}),
         );
         StopOutcome { state: AcquisitionState::Idle, pending_blocks }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::HashMap;
+    use std::time::Duration;
+
+    fn sensor_info() -> SensorInfo {
+        SensorInfo {
+            model_code: "test".to_string(),
+            serial_number: None,
+            firmware: None,
+            channels: vec![crate::types::ChannelSpec {
+                id: "ch_01".to_string(),
+                data_type: crate::types::DataType::EmgRaw,
+                units: "uV".to_string(),
+                sample_rate: 100.0,
+            }],
+        }
+    }
+
+    fn frame(n: usize) -> SampleFrame {
+        let mut values = HashMap::new();
+        values.insert("ch_01".to_string(), vec![0.5; n]);
+        SampleFrame { values, host_monotonic_ns: 0, device_counter: None }
+    }
+
+    fn temp_outbox(tag: &str) -> (ShareOutbox, std::path::PathBuf) {
+        let dir = std::env::temp_dir().join(format!(
+            "sensor-relay-acq-test-{}-{}-{}",
+            std::process::id(),
+            tag,
+            chrono::Utc::now().timestamp_nanos_opt().unwrap_or(0)
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        let store = Arc::new(OutboxStore::new(dir.join("outbox.sqlite"), 64));
+        (store, dir)
+    }
+
+    type ShareOutbox = Arc<OutboxStore>;
+
+    #[tokio::test]
+    async fn start_pause_resume_stop_lifecycle() {
+        let (outbox, dir) = temp_outbox("lifecycle");
+        let bus = Arc::new(EventBus::new(16));
+        let (tx, rx) = broadcast::channel::<SampleFrame>(32);
+        let mut acq = Acquisition::new(
+            "sess-lifecycle".to_string(),
+            "dev-lifecycle".to_string(),
+            "id-lifecycle".to_string(),
+            bus,
+            outbox.clone(),
+            100,
+        );
+
+        acq.start(rx, None, sensor_info(), None, None).await.unwrap();
+        for _ in 0..7 {
+            let _ = tx.send(frame(2));
+        }
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        assert_eq!(acq.state, AcquisitionState::Recording);
+
+        // Pause : le block task flush le tampon partiel et se termine.
+        acq.pause().await.unwrap();
+        assert_eq!(acq.state, AcquisitionState::Paused);
+        assert!(acq.is_dead(), "le block task doit être terminé à la pause");
+
+        // Reprise : pipe et block task frais (le pipeline partagé persiste).
+        let (_tx2, rx2) = broadcast::channel::<SampleFrame>(4);
+        acq.resume(rx2).unwrap();
+        assert_eq!(acq.state, AcquisitionState::Recording);
+        assert!(!acq.is_dead(), "le block task doit être vivant à la reprise");
+
+        // Arrêt : tampon drainé, outbox drainée.
+        let outcome = acq.stop().await;
+        assert_eq!(acq.state, AcquisitionState::Idle);
+        assert!(outcome.pending_blocks >= 1, "au moins un bloc doit rester en outbox");
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
