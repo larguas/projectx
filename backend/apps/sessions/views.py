@@ -57,6 +57,7 @@ _ERROR_STATUS = {
     "locked": status.HTTP_409_CONFLICT,
     "device_not_in_session": status.HTTP_409_CONFLICT,
     "channels_reference_device": status.HTTP_409_CONFLICT,
+    "sensor_offline": status.HTTP_409_CONFLICT,
     "has_analysis_runs": status.HTTP_409_CONFLICT,
     "simulation_failed": status.HTTP_500_INTERNAL_SERVER_ERROR,
 }
@@ -349,6 +350,56 @@ class SessionCancelView(generics.GenericAPIView):
         record_event(
             request.user, "session.cancelled", session, athlete=session.athlete, request=request
         )
+        output = serializers.SessionDetailSerializer(session, context={"request": request})
+        return Response(output.data)
+
+
+class SessionPauseView(generics.GenericAPIView):
+    """Pause de l'acquisition (``POST .../pause/``) — session reste en ``recording``."""
+
+    permission_classes = [permissions.IsAuthenticated]
+    queryset = Session.objects.none()
+    http_method_names = ["post"]
+
+    def get_object(self):
+        return _get_visible_session(self.request.user, self.kwargs["pk"])
+
+    @extend_schema(
+        operation_id="sessions_pause",
+        request=None,
+        responses={status.HTTP_200_OK: serializers.SessionDetailSerializer},
+    )
+    def post(self, request, *args, **kwargs):
+        instance = self.get_object()
+        try:
+            session = services.pause_session(request.user, instance.pk)
+        except services.SessionsServiceError as exc:
+            return _service_error(exc)
+        output = serializers.SessionDetailSerializer(session, context={"request": request})
+        return Response(output.data)
+
+
+class SessionResumeView(generics.GenericAPIView):
+    """Reprise de l'acquisition (``POST .../resume/``) — session reste en ``recording``."""
+
+    permission_classes = [permissions.IsAuthenticated]
+    queryset = Session.objects.none()
+    http_method_names = ["post"]
+
+    def get_object(self):
+        return _get_visible_session(self.request.user, self.kwargs["pk"])
+
+    @extend_schema(
+        operation_id="sessions_resume",
+        request=None,
+        responses={status.HTTP_200_OK: serializers.SessionDetailSerializer},
+    )
+    def post(self, request, *args, **kwargs):
+        instance = self.get_object()
+        try:
+            session = services.resume_session(request.user, instance.pk)
+        except services.SessionsServiceError as exc:
+            return _service_error(exc)
         output = serializers.SessionDetailSerializer(session, context={"request": request})
         return Response(output.data)
 

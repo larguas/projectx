@@ -57,6 +57,48 @@ if TYPE_CHECKING:  # pragma: no cover — annotations uniquement (imports locaux
 
 logger = structlog.get_logger(__name__)
 
+# --- Commandes WebSocket du relay (P19) -----------------------------------
+# Les commandes de cycle d'acquisition passent par /ws/agent/ : le backend
+# valide (machine à états + capteur en ligne) puis attend l'accusé du relay
+# avant de valider la transition. Toute commande non acquittée est refusée.
+from apps.agent import services as agent_services
+
+
+def _agent_device_id(session):
+    from apps.agent.registry import get_registry
+
+    return get_registry().device_for_session(session)
+
+
+def _agent_command(session, event_type: str, timeout: float, extra: dict | None = None):
+    """Envoie une commande au relay et attend l'accusé ; lève sinon.
+
+    Aucun changement de statut ici — c'est l'appelant qui valide la transition
+    après le succès (idempotent sur le relay).
+    """
+    device_id = _agent_device_id(session)
+    if not device_id:
+        raise SessionsServiceError(
+            "device_not_in_session",
+            "Aucun capteur n'est relié à cette séance.",
+        )
+    relay_id = agent_services.device_relay_id(device_id)
+    if not relay_id:
+        raise SessionsServiceError(
+            "sensor_offline",
+            "Le capteur de cette séance n'est pas en ligne — démarrez d'abord le relay "
+            "et connectez le capteur.",
+        )
+    result = agent_services.send_session_command(
+        device_id, event_type, str(session.pk), relay_id, timeout, extra
+    )
+    if not result.ok:
+        raise SessionsServiceError(
+            "sensor_offline",
+            "Le relay n'a pas répondu. Vérifiez la connexion du relay et réessayez.",
+        )
+    return result
+
 
 class SessionsServiceError(Exception):
     """Erreur métier des services sessions ; ``code`` est le code stable de l'API."""
@@ -192,7 +234,8 @@ def create_session(user, data: dict) -> tuple[Session, list[str]]:
     ``athlete``, ``session_type``, ``setup`` (nullable), ``calibration_type``
     (nullable), ``exercise`` / ``workout`` (nullable), ``source``,
     ``protocol_version``, ``notes``, ``acquisition_config`` et ``channels``
-    (déclaration manuelle — refusée en validation si un setup est fourni).
+    (déclaration manuelle — acceptée avec un setup : chaque canal explicite
+    remplace le capteur du placement ; le setup reste la référence de placement).
 
     Avec un setup : les ``SetupChannel`` sont copiés en ``SessionChannel``
     (muscle/côté figés, ``setup_channel`` garde la référence d'origine) et les
@@ -219,27 +262,52 @@ def create_session(user, data: dict) -> tuple[Session, list[str]]:
     # --- Canaux : copiés depuis le setup, ou déclarés à la main (sans setup).
     if setup is not None:
         frozen_by_channel = _frozen_calibrations_by_channel(setup)
-        channel_entries = []
-        for setup_channel in setup.channels.all():
-            if setup_channel.device_id is None:
-                raise SessionsServiceError(
-                    "setup_incomplete",
-                    "Ce setup contient des canaux sans capteur ; ils ne peuvent "
-                    "pas être copiés dans une séance. Complétez le placement "
-                    "(nouvelle version du setup) avant de créer la séance.",
+        setup_channels = list(setup.channels.all())
+        explicit = data.get("channels") or []
+        if explicit:
+            # Setup = placement (muscle/side/channel_id/calibrations figées) ;
+            # canaux explicites = le matériel (``device``). Le setup est la
+            # référence de placement, les canaux sont la référence de capteur.
+            explicit_by_id = {ch["channel_id"]: ch for ch in explicit}
+            channel_entries = []
+            for sc in setup_channels:
+                exp = explicit_by_id.get(sc.channel_id)
+                if exp is None:
+                    continue  # le client a choisi une sous-liste de canaux
+                channel_entries.append(
+                    {
+                        "device": exp["device"],
+                        "channel_id": sc.channel_id,
+                        "muscle": sc.muscle,
+                        "side": sc.side,
+                        "data_type": SessionChannel.DataType.EMG_RAW,
+                        "units": "",
+                        "setup_channel": sc,
+                        "calibration": frozen_by_channel.get(sc.pk),
+                    }
                 )
-            channel_entries.append(
-                {
-                    "device": setup_channel.device,
-                    "channel_id": setup_channel.channel_id,
-                    "muscle": setup_channel.muscle,
-                    "side": setup_channel.side,
-                    "data_type": SessionChannel.DataType.EMG_RAW,
-                    "units": "",
-                    "setup_channel": setup_channel,
-                    "calibration": frozen_by_channel.get(setup_channel.pk),
-                }
-            )
+        else:
+            channel_entries = []
+            for setup_channel in setup_channels:
+                if setup_channel.device_id is None:
+                    raise SessionsServiceError(
+                        "setup_incomplete",
+                        "Ce setup contient des canaux sans capteur ; fournissez un "
+                        "capteur explicite pour créer la séance, ou complétez le "
+                        "placement (nouvelle version du setup) avant de créer la séance.",
+                    )
+                channel_entries.append(
+                    {
+                        "device": setup_channel.device,
+                        "channel_id": setup_channel.channel_id,
+                        "muscle": setup_channel.muscle,
+                        "side": setup_channel.side,
+                        "data_type": SessionChannel.DataType.EMG_RAW,
+                        "units": "",
+                        "setup_channel": setup_channel,
+                        "calibration": frozen_by_channel.get(setup_channel.pk),
+                    }
+                )
     else:
         channel_entries = [
             {**entry, "setup_channel": None, "calibration": None}
@@ -264,7 +332,7 @@ def create_session(user, data: dict) -> tuple[Session, list[str]]:
             setup_declared=setup is not None,
             exercise=data.get("exercise"),
             workout=data.get("workout"),
-            source=data.get("source", Session.Source.MOBILE),
+            source=data.get("source", Session.Source.PC),
             protocol_version=data.get("protocol_version", 1),
             notes=data.get("notes", ""),
             acquisition_config=data.get("acquisition_config") or {},
@@ -487,21 +555,77 @@ def _request_transition_events(session, previous_status: str) -> None:
     transaction.on_commit(_emit)
 
 
-def start_session(user, session_pk: str) -> Session:
-    """``created → recording`` ; pose ``started_at``."""
+def start_session(user, session_pk: str, *, relay_required: bool = True) -> Session:
+    """``created → recording`` ; pose ``started_at``.
+
+    Commande WebSocket ``session.start`` envoyée au relay (P19) AVANT la transition :
+    le capteur doit être en ligne et acquiescer sinon l'opération est refusée
+    (``sensor_offline``, 409) — jamais de transition silencieusement fausse.
+
+    ``relay_required=False`` est réservé aux appelants internes qui ne
+    représentent aucune acquisition vivante (import historique de données) —
+    la transition passe sans commande relay.
+    """
     from apps.sessions.models import Session
 
+    session = Session.objects.filter(pk=session_pk).first()
+    if session is None:
+        raise SessionsServiceError("not_found", "Séance introuvable.")
+    _assert_write_access(user, session.athlete)
+    if session.status != Session.Status.CREATED:
+        raise SessionsServiceError(
+            "invalid_transition",
+            f"Transition refusée : « {session.status} » → « recording » n'est pas autorisée.",
+        )
+    if relay_required:
+        _agent_command(session, "session.start", agent_services.START_TIMEOUT)
     return _transition(user, session_pk, Session.Status.RECORDING, started_at=timezone.now())
 
 
 def complete_session(user, session_pk: str) -> Session:
     """``recording → completed`` ; pose ``ended_at`` puis appelle le hook.
 
-    Le hook ``on_session_completed`` est appelé APRÈS le commit de la
-    transition : un échec du hook ne doit jamais casser l'état de la séance
-    (décision documentée — loggé pour observabilité, jamais propagé).
+    Commande WebSocket ``session.stop`` envoyée au relay AVANT la transition
+    (P19) : le relay arrête la capture, vide son tampon et acquiert le flux.
+    Si le relay n'a pas répondu (coupure prolongée), la séance est quand même
+    complétée honnêtement — les blocs en attente restent dans le tampon du
+    relay et la vue d'ingestion affiche les lacunes (jamais de données inventées).
     """
     from apps.sessions.models import Session
+
+    session = Session.objects.filter(pk=session_pk).first()
+    if session is None:
+        raise SessionsServiceError("not_found", "Séance introuvable.")
+    _assert_write_access(user, session.athlete)
+    if session.status != Session.Status.RECORDING:
+        raise SessionsServiceError(
+            "invalid_transition",
+            f"Transition refusée : « {session.status} » → « completed » n'est pas autorisée.",
+        )
+    device_id = _agent_device_id(session)
+    pending_blocks = None
+    flush_ok = False
+    if device_id:
+        relay_id = agent_services.device_relay_id(device_id)
+        if relay_id:
+            result = agent_services.send_session_command(
+                device_id, "session.stop", str(session.pk), relay_id, agent_services.STOP_TIMEOUT
+            )
+            flush_ok = result.ok
+            if result.ok:
+                pending_blocks = result.pending_blocks
+        else:
+            logger.warning("session.complete_relay_offline", session_id=session.pk)
+    else:
+        logger.warning("session.complete_no_device", session_id=session.pk)
+
+    from apps.agent.services import emit_session_acquisition_event
+
+    emit_session_acquisition_event(
+        session.pk,
+        "session.acquisition_stopped",
+        {"flushed": flush_ok, "pending_blocks": pending_blocks},
+    )
 
     session = _transition(user, session_pk, Session.Status.COMPLETED, ended_at=timezone.now())
     try:
@@ -512,10 +636,75 @@ def complete_session(user, session_pk: str) -> Session:
 
 
 def cancel_session(user, session_pk: str) -> Session:
-    """``created | recording → cancelled`` ; pose ``ended_at``."""
+    """``created | recording → cancelled`` ; pose ``ended_at``.
+
+    Pendant ``recording``, le relay reçoit aussi ``session.stop`` (best-effort) :
+    la capture repart de zéro. Sans accusé, la transition passe quand même.
+    """
     from apps.sessions.models import Session
 
+    session = Session.objects.filter(pk=session_pk).first()
+    if session is None:
+        raise SessionsServiceError("not_found", "Séance introuvable.")
+    _assert_write_access(user, session.athlete)
+    if session.status == Session.Status.RECORDING:
+        device_id = _agent_device_id(session)
+        if device_id:
+            relay_id = agent_services.device_relay_id(device_id)
+            if relay_id:
+                agent_services.send_session_command(
+                    device_id,
+                    "session.stop",
+                    str(session.pk),
+                    relay_id,
+                    agent_services.CANCEL_TIMEOUT,
+                    {"reason": "cancel"},
+                )
     return _transition(user, session_pk, Session.Status.CANCELLED, ended_at=timezone.now())
+
+
+def pause_session(user, session_pk: str) -> Session:
+    """Met l'acquisition en pause (``recording`` inchangé).
+
+    Commande ``session.pause`` au relay ; émet ``session.acquisition_paused``.
+    """
+    from apps.sessions.models import Session
+    from apps.agent.services import emit_session_acquisition_event
+
+    session = Session.objects.filter(pk=session_pk).first()
+    if session is None:
+        raise SessionsServiceError("not_found", "Séance introuvable.")
+    _assert_write_access(user, session.athlete)
+    if session.status != Session.Status.RECORDING:
+        raise SessionsServiceError(
+            "invalid_transition",
+            f"Pause refusée : la séance est en état « {session.status} ».",
+        )
+    _agent_command(session, "session.pause", agent_services.PAUSE_TIMEOUT)
+    emit_session_acquisition_event(session.pk, "session.acquisition_paused", {"state": "paused"})
+    return session
+
+
+def resume_session(user, session_pk: str) -> Session:
+    """Reprend une acquisition en pause (``recording`` inchangé).
+
+    Commande ``session.resume`` au relay ; émet ``session.acquisition_resumed``.
+    """
+    from apps.sessions.models import Session
+    from apps.agent.services import emit_session_acquisition_event
+
+    session = Session.objects.filter(pk=session_pk).first()
+    if session is None:
+        raise SessionsServiceError("not_found", "Séance introuvable.")
+    _assert_write_access(user, session.athlete)
+    if session.status != Session.Status.RECORDING:
+        raise SessionsServiceError(
+            "invalid_transition",
+            f"Reprise refusée : la séance est en état « {session.status} ».",
+        )
+    _agent_command(session, "session.resume", agent_services.RESUME_TIMEOUT)
+    emit_session_acquisition_event(session.pk, "session.acquisition_resumed", {"state": "recording"})
+    return session
 
 
 def fail_session(user, session_pk: str) -> Session:

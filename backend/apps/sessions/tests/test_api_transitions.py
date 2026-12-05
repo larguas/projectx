@@ -13,8 +13,19 @@ from apps.accounts.tests.helpers import auth_headers
 from apps.athletes.tests.factories import AthleteProfileFactory
 from apps.audit.models import AuditEvent
 from apps.coaches.tests.factories import CoachProfileFactory
+from apps.devices.tests.factories import DeviceFactory
 from apps.sessions.tests.factories import make_session
 from apps.teams.tests.factories import AccessGrantFactory
+
+
+def _channeled_session(athlete, device=None, status=None, **kwargs):
+    """Séance avec un canal (un capteur) — prérequis du démarrage (P19)."""
+    device = device or DeviceFactory()
+    channels = [(device, 1)]
+    kwargs.update({"athlete": athlete, "channels": channels})
+    if status is not None:
+        kwargs["status"] = status
+    return make_session(**kwargs), device
 
 
 def _coach_with_grant(athlete, scopes):
@@ -25,10 +36,10 @@ def _coach_with_grant(athlete, scopes):
 
 
 class TestStartTransition:
-    def test_start_from_created(self, client):
+    def test_start_from_created(self, client, fake_relay, reset_registry):
         owner = UserFactory()
         profile = AthleteProfileFactory(user=owner)
-        session = make_session(athlete=profile)
+        session, _device = _channeled_session(profile)
         response = client.post(f"/api/v1/sessions/{session.pk}/start/", **auth_headers(owner))
         assert response.status_code == 200
         body = response.json()
@@ -37,13 +48,33 @@ class TestStartTransition:
         session.refresh_from_db()
         assert session.status == "recording"
 
-    def test_start_is_audited_for_owner_too(self, client):
+    def test_start_is_audited_for_owner_too(self, client, fake_relay, reset_registry):
         owner = UserFactory()
         profile = AthleteProfileFactory(user=owner)
-        session = make_session(athlete=profile)
+        session, _device = _channeled_session(profile)
         client.post(f"/api/v1/sessions/{session.pk}/start/", **auth_headers(owner))
         event = AuditEvent.objects.get(action="session.started")
         assert event.actor_id == owner.pk
+
+    def test_start_refused_without_device(self, client, reset_registry):
+        """Séance sans capteur : impossible de démarrer (aucun prérequis d'acquisition)."""
+        owner = UserFactory()
+        profile = AthleteProfileFactory(user=owner)
+        session = make_session(athlete=profile)
+        response = client.post(f"/api/v1/sessions/{session.pk}/start/", **auth_headers(owner))
+        assert response.status_code == 409
+        assert response.json()["error"]["code"] == "device_not_in_session"
+
+    def test_start_refused_when_relay_offline(self, client, fake_relay_offline, reset_registry):
+        """Capteur en ligne côté base mais relay qui ne répond pas : refus honnête."""
+        owner = UserFactory()
+        profile = AthleteProfileFactory(user=owner)
+        session, _device = _channeled_session(profile)
+        response = client.post(f"/api/v1/sessions/{session.pk}/start/", **auth_headers(owner))
+        assert response.status_code == 409
+        assert response.json()["error"]["code"] == "sensor_offline"
+        session.refresh_from_db()
+        assert session.status == "created"
 
     def test_start_twice_refused(self, client):
         owner = UserFactory()
@@ -80,10 +111,10 @@ class TestStartTransition:
 
 
 class TestCompleteTransition:
-    def test_complete_from_recording(self, client):
+    def test_complete_from_recording(self, client, fake_relay, reset_registry):
         owner = UserFactory()
         profile = AthleteProfileFactory(user=owner)
-        session = make_session(athlete=profile, status="recording")
+        session, _device = _channeled_session(profile, status="recording")
         response = client.post(f"/api/v1/sessions/{session.pk}/complete/", **auth_headers(owner))
         assert response.status_code == 200
         body = response.json()
@@ -119,10 +150,10 @@ class TestCancelTransition:
         assert body["ended_at"] is not None
         assert AuditEvent.objects.filter(action="session.cancelled").exists()
 
-    def test_cancel_from_recording(self, client):
+    def test_cancel_from_recording(self, client, fake_relay, reset_registry):
         owner = UserFactory()
         profile = AthleteProfileFactory(user=owner)
-        session = make_session(athlete=profile, status="recording")
+        session, _device = _channeled_session(profile, status="recording")
         response = client.post(f"/api/v1/sessions/{session.pk}/cancel/", **auth_headers(owner))
         assert response.status_code == 200
 

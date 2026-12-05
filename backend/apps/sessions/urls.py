@@ -28,6 +28,8 @@ urlpatterns = [
     path("<uuid:pk>/start/", views.SessionStartView.as_view(), name="sessions_start"),
     path("<uuid:pk>/complete/", views.SessionCompleteView.as_view(), name="sessions_complete"),
     path("<uuid:pk>/cancel/", views.SessionCancelView.as_view(), name="sessions_cancel"),
+    path("<uuid:pk>/pause/", views.SessionPauseView.as_view(), name="sessions_pause"),
+    path("<uuid:pk>/resume/", views.SessionResumeView.as_view(), name="sessions_resume"),
     path(
         "<uuid:pk>/channels/",
         views.SessionChannelListUpdateView.as_view(),

@@ -19,6 +19,7 @@ from apps.athletes.tests.factories import AthleteProfileFactory
 from apps.sessions import services
 from apps.sessions.models import Session
 from apps.sessions.tests.factories import make_session
+from apps.devices.tests.factories import DeviceFactory
 from apps.teams.tests.factories import AccessGrantFactory
 
 from .helpers import SCOPE_WRITE
@@ -31,9 +32,9 @@ def _error_code(fn, *args):
 
 
 class TestStartSession:
-    def test_created_to_recording_sets_started_at(self):
+    def test_created_to_recording_sets_started_at(self, fake_relay, reset_registry):
         profile = AthleteProfileFactory()
-        session = make_session(athlete=profile)
+        session = make_session(athlete=profile, channels=[(DeviceFactory(), 1)])
         assert session.started_at is None
 
         result = services.start_session(profile.user, str(session.pk))
@@ -147,9 +148,9 @@ class TestTransitionAccess:
 
         assert _error_code(services.start_session, stranger, str(session.pk)) == "forbidden"
 
-    def test_coach_with_write_grant_can_transition(self):
+    def test_coach_with_write_grant_can_transition(self, fake_relay, reset_registry):
         profile = AthleteProfileFactory()
-        session = make_session(athlete=profile)
+        session = make_session(athlete=profile, channels=[(DeviceFactory(), 1)])
         coach_user = UserFactory()
         from apps.coaches.tests.factories import CoachProfileFactory
 

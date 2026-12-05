@@ -19,6 +19,7 @@ from django.urls import path
 
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.development")
 
+from apps.agent.consumers import AgentConsumer  # noqa: E402
 from apps.notifications.consumers import NotificationsConsumer, SessionConsumer  # noqa: E402
 
 application = ProtocolTypeRouter(
@@ -26,6 +27,7 @@ application = ProtocolTypeRouter(
         "http": get_asgi_application(),
         "websocket": URLRouter(
             [
+                path("ws/agent/", AgentConsumer.as_asgi()),
                 path("ws/notifications/", NotificationsConsumer.as_asgi()),
                 path("ws/sessions/<uuid:pk>/", SessionConsumer.as_asgi()),
             ]

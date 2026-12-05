@@ -113,7 +113,9 @@ def process_import(self, job_pk: str) -> dict:
                 for column in config["columns"]
             ]
         session, _warnings = session_services.create_session(user, session_data)
-        session_services.start_session(user, str(session.pk))
+        # Le flux d'import rejoue des données historiques : aucune acquisition
+        # vivante — la transition passe sans commande relay (P19).
+        session_services.start_session(user, str(session.pk), relay_required=False)
 
         # Appareil des blocs : celui qui porte les canaux du mapping pour ce
         # type de flux — unique par conception (un import couvre UN flux).

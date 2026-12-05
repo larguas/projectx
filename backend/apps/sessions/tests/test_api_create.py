@@ -114,12 +114,44 @@ class TestCreateContract:
         setup.refresh_from_db()
         assert setup.used_at is not None  # premier usage : le setup est figé
 
-    def test_setup_with_manual_channels_refused(self, client):
+    def test_setup_with_explicit_channels_substitutes_device(self, client):
+        """Setup + canaux explicites : placement du setup, matériel des canaux.
+
+        Le canal explicite remplace le capteur du placement ; le muscle/côté
+        viennent du setup (les canaux explicites n'apportent que le matériel).
+        """
+        owner = UserFactory()
+        profile = AthleteProfileFactory(user=owner)
+        setup_device = DeviceFactory(owner=owner)
+        setup = SensorSetupFactory(athlete=profile)
+        SetupChannelFactory(setup=setup, device=setup_device, channel_id=1, muscle=MuscleFactory())
+        device = DeviceFactory(owner=owner)
+        muscle = MuscleFactory()
+        payload = _payload(
+            profile,
+            setup=str(setup.pk),
+            channels=[{"device": str(device.pk), "channel_id": 1, "muscle": str(muscle.pk), "data_type": "emg_raw"}],
+        )
+        response = post_json(client, CREATE_URL, payload, **auth_headers(owner))
+        assert response.status_code == 201
+        body = response.json()
+        assert body["setup_declared"] is True
+        channels = body["channels"]
+        assert [c["channel_id"] for c in channels] == [1]
+        assert channels[0]["device"]["id"] == str(device.pk)
+
+    def test_setup_explicit_channel_unknown_refused(self, client):
+        """Canal explicite absent du placement : refus honnête (400)."""
         owner = UserFactory()
         profile = AthleteProfileFactory(user=owner)
         device = DeviceFactory(owner=owner)
         setup = SensorSetupFactory(athlete=profile)
-        payload = _payload(profile, setup=str(setup.pk), channels=[_channel(device)])
+        SetupChannelFactory(setup=setup, device=device, channel_id=1)
+        payload = _payload(
+            profile,
+            setup=str(setup.pk),
+            channels=[{"device": str(device.pk), "channel_id": 99, "muscle": str(MuscleFactory().pk), "data_type": "emg_raw"}],
+        )
         response = post_json(client, CREATE_URL, payload, **auth_headers(owner))
         assert response.status_code == 400
         assert "channels" in response.json()["error"]["details"]

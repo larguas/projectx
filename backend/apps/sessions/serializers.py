@@ -317,7 +317,7 @@ class SessionCreateSerializer(serializers.Serializer):
     workout = serializers.PrimaryKeyRelatedField(
         queryset=Workout.objects.all(), required=False, allow_null=True, default=None
     )
-    source = serializers.ChoiceField(choices=Session.Source.choices, default=Session.Source.MOBILE)
+    source = serializers.ChoiceField(choices=Session.Source.choices, default=Session.Source.PC)
     protocol_version = serializers.IntegerField(min_value=1, default=1)
     notes = serializers.CharField(required=False, allow_blank=True, default="")
     acquisition_config = serializers.JSONField(required=False, default=dict)
@@ -341,15 +341,21 @@ class SessionCreateSerializer(serializers.Serializer):
                 ]
             if errors:
                 raise serializers.ValidationError(errors)
+        # With a setup, explicit channels are allowed (hardware substitution):
+        # the setup supplies the placement (muscle/side/channel_id), the
+        # channels supply the device. Every explicit channel must exist in the
+        # setup (subset) — an unknown channel_id is a shape error.
         if setup is not None and attrs.get("channels"):
-            raise serializers.ValidationError(
-                {
-                    "channels": [
-                        "Les canaux sont copiés depuis le setup fourni ; la déclaration "
-                        "manuelle n'est possible que sans setup."
-                    ]
-                }
-            )
+            setup_channel_ids = set(setup.channels.values_list("channel_id", flat=True))
+            for ch in attrs["channels"]:
+                if ch["channel_id"] not in setup_channel_ids:
+                    raise serializers.ValidationError(
+                        {
+                            "channels": [
+                                f"Le canal {ch['channel_id']} n'existe pas dans le placement (setup)."
+                            ]
+                        }
+                    )
         return attrs
 
 

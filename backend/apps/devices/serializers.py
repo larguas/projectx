@@ -13,6 +13,7 @@ Sur un capteur, seuls ``name``, ``firmware_version`` et
 
 from rest_framework import serializers
 
+from apps.agent.registry import get_registry
 from apps.devices.models import Device, DeviceModel
 
 
@@ -39,6 +40,10 @@ class DeviceSerializer(serializers.ModelSerializer):
     owner_email = serializers.SerializerMethodField()
     device_model = DeviceModelSerializer(read_only=True)
 
+    connected = serializers.SerializerMethodField()
+    battery_level = serializers.SerializerMethodField()
+    acquisition = serializers.SerializerMethodField()
+
     class Meta:
         model = Device
         fields = (
@@ -53,6 +58,9 @@ class DeviceSerializer(serializers.ModelSerializer):
             "calibration_defaults",
             "created_at",
             "updated_at",
+            "connected",
+            "battery_level",
+            "acquisition",
         )
         read_only_fields = (
             "id",
@@ -63,6 +71,9 @@ class DeviceSerializer(serializers.ModelSerializer):
             "last_seen_at",
             "created_at",
             "updated_at",
+            "connected",
+            "battery_level",
+            "acquisition",
         )
 
     def get_owner_email(self, obj) -> str | None:
@@ -70,6 +81,37 @@ class DeviceSerializer(serializers.ModelSerializer):
         if request is not None and getattr(request.user, "pk", None) == obj.owner_id:
             return obj.owner.email
         return None
+
+    def _state(self, obj):
+        from datetime import datetime
+
+        st = get_registry().get_device(str(obj.id))
+        if st is None:
+            return None
+        if not st.is_connected(datetime.now()):
+            return None
+        return st
+
+    def get_connected(self, obj) -> bool:
+        return self._state(obj) is not None
+
+    def get_battery_level(self, obj):
+        st = self._state(obj)
+        return st.battery_level if st else None
+
+    def get_acquisition(self, obj):
+        """État d'acquisition du capteur (null si rien)."""
+        st = self._state(obj)
+        if st is None:
+            return None
+        acquisition = st.acquisition_state
+        if acquisition is None:
+            return None
+        return {
+            "state": acquisition,
+            "session_id": str(st.session_id) if st.session_id else None,
+            "quality": st.quality,
+        }
 
 
 class CreateDeviceSerializer(serializers.Serializer):
