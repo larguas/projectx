@@ -1,5 +1,5 @@
 //! Outbox SQLite : persistance des blocs avant envoi (write-before-send),
-//! compteurs de séquence, annotations.
+//! compteurs de séquence (outbox).
 //!
 //! Toutes les opérations SQLite sont synchrones ; l'API `async_*` les délègue
 //! via `tokio::task::spawn_blocking` pour ne pas bloquer la boucle.
@@ -90,14 +90,6 @@ impl OutboxStore {
     fn migrate_v1(&self, conn: &Connection) -> Result<(), String> {
         conn.execute_batch(
             "BEGIN;
-             CREATE TABLE IF NOT EXISTS local_sessions (
-                 local_id TEXT PRIMARY KEY,
-                 server_id TEXT,
-                 athlete_id TEXT,
-                 state TEXT,
-                 created_at TEXT NOT NULL,
-                 updated_at TEXT NOT NULL
-             );
              CREATE TABLE IF NOT EXISTS sequence_counters (
                  session_id TEXT NOT NULL,
                  device_id TEXT NOT NULL,
@@ -124,16 +116,6 @@ impl OutboxStore {
                  ON outbox (status, session_id, sequence_number);
              CREATE INDEX IF NOT EXISTS idx_outbox_session_status
                  ON outbox (session_id, status);
-             CREATE TABLE IF NOT EXISTS annotations_outbox (
-                 id INTEGER PRIMARY KEY AUTOINCREMENT,
-                 session_id TEXT NOT NULL,
-                 payload BLOB NOT NULL,
-                 status TEXT NOT NULL DEFAULT 'pending',
-                 attempts INTEGER NOT NULL DEFAULT 0,
-                 last_error TEXT,
-                 created_at TEXT NOT NULL,
-                 updated_at TEXT NOT NULL
-             );
              CREATE TABLE IF NOT EXISTS kv (
                  key TEXT PRIMARY KEY,
                  value TEXT
@@ -493,17 +475,6 @@ impl OutboxStore {
     }
 
     /// Rejette tous les blocs pending/inflight d'une séance.
-    pub fn reject_session(&self, session_id: &str, reason: &str) -> Result<u32, String> {
-        let conn = self.connect()?;
-        let now = now_iso();
-        let n = conn.execute(
-            "UPDATE outbox SET status='rejected', last_error=?, updated_at=? WHERE session_id=? AND status IN ('inflight','pending')",
-            params![reason, now, session_id],
-        ).map_err(|e| e.to_string())?;
-        Ok(n as u32)
-    }
-
-    /// Remet les blocs inflight en pending (reprise après crash).
     pub fn release_inflight(&self, session_id: Option<&str>) -> Result<u32, String> {
         let conn = self.connect()?;
         let now = now_iso();
@@ -583,21 +554,6 @@ impl OutboxStore {
     }
 
     /// Supprime les blocs ackés d'une séance.
-    pub fn purge_acked(&self, session_id: &str) -> Result<u32, String> {
-        let conn = self.connect()?;
-        let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
-        let n = tx.execute(
-            "DELETE FROM outbox WHERE session_id=? AND status='acked'",
-            params![session_id],
-        ).map_err(|e| e.to_string())?;
-        if n > 0 {
-            self.bump_acked_counter(&tx, session_id, -(n as i64))?;
-        }
-        tx.commit().map_err(|e| e.to_string())?;
-        Ok(n as u32)
-    }
-
-    /// Taille occupée par les blocs non purgés.
     pub fn size_bytes(&self) -> Result<u64, String> {
         let conn = self.connect()?;
         self.size_bytes_unlocked(&conn)
@@ -615,47 +571,6 @@ impl OutboxStore {
             out.push(row.map_err(|e| e.to_string())?);
         }
         Ok(out)
-    }
-
-    // -- sessions locales ───────────────────────────────────────────────────────
-
-    pub fn upsert_local_session(
-        &self,
-        local_id: &str,
-        server_id: Option<&str>,
-        athlete_id: Option<&str>,
-        state: Option<&str>,
-    ) -> Result<(), String> {
-        let conn = self.connect()?;
-        let now = now_iso();
-        conn.execute(
-            "INSERT INTO local_sessions (local_id, server_id, athlete_id, state, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?)
-             ON CONFLICT(local_id) DO UPDATE SET
-                server_id=COALESCE(excluded.server_id, local_sessions.server_id),
-                athlete_id=COALESCE(excluded.athlete_id, local_sessions.athlete_id),
-                state=COALESCE(excluded.state, local_sessions.state),
-                updated_at=excluded.updated_at",
-            params![local_id, server_id, athlete_id, state, now, now],
-        ).map_err(|e| e.to_string())?;
-        Ok(())
-    }
-
-    pub fn get_local_session(&self, local_id: &str) -> Result<Option<serde_json::Value>, String> {
-        let conn = self.connect()?;
-        let row: Option<(String, Option<String>, Option<String>, Option<String>)> = conn.query_row(
-            "SELECT local_id, server_id, athlete_id, state FROM local_sessions WHERE local_id=?",
-            params![local_id],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
-        ).ok();
-        Ok(row.map(|(local_id, server_id, athlete_id, state)| {
-            serde_json::json!({
-                "local_id": local_id,
-                "server_id": server_id,
-                "athlete_id": athlete_id,
-                "state": state,
-            })
-        }))
     }
 
     // -- kv ─────────────────────────────────────────────────────────────────────
@@ -685,53 +600,6 @@ impl OutboxStore {
             out.push(r.map_err(|e| e.to_string())?);
         }
         Ok(out)
-    }
-
-    pub fn get_kv(&self, key: &str) -> Result<Option<String>, String> {
-        let conn = self.connect()?;
-        let val: Option<String> = conn.query_row(
-            "SELECT value FROM kv WHERE key=?", params![key], |r| r.get(0),
-        ).ok();
-        Ok(val)
-    }
-
-    pub fn set_kv(&self, key: &str, value: Option<&str>) -> Result<(), String> {
-        let conn = self.connect()?;
-        match value {
-            Some(v) => {
-                conn.execute(
-                    "INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
-                    params![key, v],
-                ).map_err(|e| e.to_string())?;
-            }
-            None => {
-                conn.execute("DELETE FROM kv WHERE key=?", params![key]).map_err(|e| e.to_string())?;
-            }
-        }
-        Ok(())
-    }
-
-    // -- annotations ─────────────────────────────────────────────────────────────
-
-    pub fn enqueue_annotation(&self, session_id: &str, payload_json: &str) -> Result<i64, String> {
-        let conn = self.connect()?;
-        let now = now_iso();
-        conn.execute(
-            "INSERT INTO annotations_outbox (session_id, payload, status, attempts, last_error, created_at, updated_at)
-             VALUES (?, ?, 'pending', 0, NULL, ?, ?)",
-            params![session_id, payload_json.as_bytes(), now, now],
-        ).map_err(|e| e.to_string())?;
-        Ok(conn.last_insert_rowid())
-    }
-
-    pub fn annotation_count(&self, session_id: &str) -> Result<i64, String> {
-        let conn = self.connect()?;
-        let n: i64 = conn.query_row(
-            "SELECT COUNT(*) FROM annotations_outbox WHERE session_id=?",
-            params![session_id],
-            |r| r.get(0),
-        ).map_err(|e| e.to_string())?;
-        Ok(n)
     }
 
     /// Reserve le fichier (0600).

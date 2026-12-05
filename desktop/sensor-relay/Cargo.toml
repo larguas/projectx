@@ -35,6 +35,8 @@ sha2 = "0.10"
 rand = "0.8"
 http-body-util = "0.1"
 bytes = "1"
+tokio-tungstenite = "0.26"
+base64 = "0.22"
 keyring = "3"
 
 [dev-dependencies]

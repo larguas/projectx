@@ -1,26 +1,42 @@
-//! Cœur headless du module (P09) : authentification, outbox, envoi, capteurs, séance.
+//! Cœur headless du module (P19) : authentification, outbox, envoi, capteurs,
+//! acquisition matérielle pilotée par le backend via WebSocket.
 //!
-//! Toutes les tâches d'arrière-plan (sondes, envoi outbox, flux d'événements)
-//! sont démarrées dans `start()` et arrêtées proprement dans `shutdown()`.
+//! Le relay est une machine matérielle : scan, connexion, batterie/qualité,
+//! acquisition (formes de blocs), spool, upload. Aucun cycle de vie de séance
+//! — la webapp (via le backend) démarre/met en pause/arrête les acquisitions
+//! en envoyant des commandes `session.*` sur le channel-layer
+//! (`/ws/agent/`) que ce cœur écoute.
+//!
+//! Toutes les tâches d'arrière-plan (sondes, envoi outbox, flux d'événements,
+//! client WebSocket) sont démarrées dans `start()` et arrêtées dans `shutdown()`.
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
+use tokio::sync::{broadcast, mpsc};
 use tokio::task::JoinHandle;
 
 use crate::adapters::{DeviceManager, SensorAdapter};
-use crate::types::ConnectionInfo;
+use crate::acquisition::Acquisition;
+use crate::agent_ws::{self, AgentWsSignal};
 use crate::auth::{self, AuthSession, TokenStore};
 use crate::backend::BackendClient;
 use crate::config::{normalize_base_url, Settings};
 use crate::error::{BackendError, ControlError};
 use crate::events::{EventBus, SessionEventKind};
 use crate::outbox::OutboxStore;
-use crate::orchestrator::{MarkerError, SessionOrchestrator, StartOptions};
-use crate::prep::{self};
 use crate::paths;
+use crate::prep;
 use crate::types::LoginState;
 use crate::uploader::Uploader;
+
+/// Vue légère de l'acquisition en cours (mise à jour en direct, lisible sans verrou).
+#[derive(Debug, Clone, Default)]
+struct AcquisitionView {
+    session_id: Option<String>,
+    device_id: Option<String>,
+    state: Option<String>,
+}
 
 /// Préfixe des chemins de l'état d'un capteur côté backend (dernier enregistrement).
 #[derive(Debug, Clone, serde::Serialize)]
@@ -45,12 +61,16 @@ pub struct AgentCore {
     /// Drapeau partagé qui demande l'arrêt du flux device-code.
     login_cancel: Arc<Mutex<bool>>,
     login_task: tokio::sync::Mutex<Option<JoinHandle<()>>>,
-    pub orchestrator: Arc<Mutex<Option<SessionOrchestrator>>>,
+    /// Acquisition en cours (un seul à la fois).
+    pub acquisition: tokio::sync::Mutex<Option<Acquisition>>,
+    /// Vue légère de l'acquisition (état/séance/capteur — sans verrou acquisition).
+    acquisition_view: Mutex<AcquisitionView>,
     backend_sync: Mutex<HashMap<String, BackendSyncRecord>>,
     update_info: Mutex<serde_json::Value>,
     stop_flag: Arc<AtomicBool>,
     tasks: Mutex<Vec<JoinHandle<()>>>,
-    pub live_tx: Arc<Mutex<Option<tokio::sync::broadcast::Sender<Option<crate::types::SampleFrame>>>>>,
+    pub live_tx: Arc<Mutex<Option<broadcast::Sender<Option<crate::types::SampleFrame>>>>>,
+    agent_ws_tx: Mutex<Option<mpsc::Sender<AgentWsSignal>>>,
     last_conn_state: Mutex<&'static str>,
     clock_skew_samples: Mutex<Vec<f64>>,
     clock_skew_warned: Mutex<bool>,
@@ -75,7 +95,6 @@ impl AgentCore {
         let auth = Arc::new(Mutex::new(AuthSession::new(token_store)));
         let client = Arc::new(BackendClient::new(&base, auth.clone()));
         let uploader = Arc::new(Uploader::new(client.clone(), outbox.clone()));
-
         Arc::new(Self {
             config: Mutex::new(config),
             bus,
@@ -88,12 +107,14 @@ impl AgentCore {
             login_state: Arc::new(Mutex::new(LoginState::default())),
             login_cancel: Arc::new(Mutex::new(false)),
             login_task: tokio::sync::Mutex::new(None),
-            orchestrator: Arc::new(Mutex::new(None)),
+            acquisition: tokio::sync::Mutex::new(None),
+            acquisition_view: Mutex::new(AcquisitionView::default()),
             backend_sync: Mutex::new(HashMap::new()),
             update_info: Mutex::new(serde_json::json!({"state": "unknown", "upgrade_url": null})),
             stop_flag: Arc::new(AtomicBool::new(false)),
             tasks: Mutex::new(Vec::new()),
             live_tx: Arc::new(Mutex::new(None)),
+            agent_ws_tx: Mutex::new(None),
             last_conn_state: Mutex::new("offline"),
             clock_skew_samples: Mutex::new(Vec::new()),
             clock_skew_warned: Mutex::new(false),
@@ -104,7 +125,8 @@ impl AgentCore {
 
     // -- cycle de vie ─────────────────────────────────────────────────────────
 
-    /// Restaure la session d'authentification et lance les boucles d'envoi.
+    /// Restaure la session d'authentification et lance les boucles d'envoi
+    /// (sonde, outbox, événements, client WebSocket).
     pub async fn start(self: &Arc<Self>) {
         tracing::info!("core.demarrage");
         self.probe_update_info().await;
@@ -131,14 +153,22 @@ impl AgentCore {
             events_listener(events_core, events_stop).await;
         });
         tasks.push(events_task);
+        // Client WebSocket → /ws/agent/ (le relay initie la connexion).
+        // Le canal reçoit « Register » lorsqu'un capteur vient/s'enregistre.
+        let (agent_tx, agent_rx) = mpsc::channel::<AgentWsSignal>(16);
+        *self.agent_ws_tx.lock().unwrap() = Some(agent_tx);
+        let agent_ws_core = self.clone();
+        let agent_ws_stop = stop.clone();
+        let agent_ws_task = tokio::spawn(async move {
+            agent_ws::run(agent_ws_core, agent_ws_stop, agent_rx).await;
+        });
+        tasks.push(agent_ws_task);
         std::mem::drop(tasks);
-
-        let _recovered = self.recover_session().await;
     }
 
     /// Arrêt propre (SIGTERM/SIGINT) : vider l'outbox, **jamais** terminer.
-    /// Une séance en cours reste `recording` persistée — reprise au prochain
-    /// démarrage. Les blocs déjà écrits sont intacts.
+    /// Une acquisition en cours est arrêtée (drain des blocs) mais la séance
+    /// backend reste gérée par le backend — les blocs restent dans l'outbox.
     pub async fn shutdown(&self) {
         tracing::info!("core.arret");
         self.stop_flag.store(true, Ordering::SeqCst);
@@ -150,29 +180,22 @@ impl AgentCore {
                 let _ = tokio::time::timeout(std::time::Duration::from_secs(5), task).await;
             }
         }
-        // 2) Tâches de fond.
+        // 2) Acquisition en cours : arrêt borné (drain).
+        {
+            let mut guard = self.acquisition.lock().await;
+            if let Some(mut acq) = guard.take() {
+                self.acquisition_view.lock().unwrap().state = Some("stopping".to_string());
+                let _ = tokio::time::timeout(std::time::Duration::from_secs(10), acq.stop()).await;
+                *self.acquisition_view.lock().unwrap() = AcquisitionView::default();
+            }
+        }
+        // 3) Tâches de fond.
         let tasks = self.tasks.lock().unwrap().drain(..).collect::<Vec<_>>();
         for task in &tasks {
             task.abort();
         }
         for task in tasks {
             let _ = task.await;
-        }
-        // 3) Séance en cours : suspension propre (le flux se ferme, pas de complétion).
-        let state = self.orchestrator.lock().unwrap().as_ref().map(|o| o.state);
-        if matches!(
-            state,
-            Some(crate::types::SessionState::Recording | crate::types::SessionState::NeedsAttention)
-        ) {
-            let orch = {
-                let mut guard = self.orchestrator.lock().unwrap();
-                guard.take()
-            };
-            if let Some(mut orch) = orch {
-                orch.suspend().await;
-                // La séance reste persistée « recording » — reprise au prochain démarrage.
-                *self.orchestrator.lock().unwrap() = Some(orch);
-            }
         }
         *self.live_tx.lock().unwrap() = None;
         // 4) Dernier passage d'envoi (borné).
@@ -190,6 +213,11 @@ impl AgentCore {
     }
 
     // -- helpers internes ──────────────────────────────────────────────────────
+
+    /// Vue légère de l'acquisition (lecture continue, jamais bloquante).
+    fn acquisition_view(&self) -> AcquisitionView {
+        self.acquisition_view.lock().unwrap().clone()
+    }
 
     pub fn metrics_inc(&self, key: &str, n: f64) {
         let mut m = self.metrics.lock().unwrap();
@@ -232,67 +260,17 @@ impl AgentCore {
         }
     }
 
-    /// Récupère les séances persistées (flushing/completing/recording) et les
-    /// remet en route (P08 — fin après crash ou reprise de la complétion).
-    async fn recover_session(&self) -> Option<()> {
-        let sessions = self.outbox.list_local_sessions().unwrap_or_default();
-        let mut recovered: Vec<(String, Option<String>)> = Vec::new();
-        for row in sessions {
-            let state = row.get("state").and_then(|v| v.as_str()).unwrap_or("");
-            if matches!(
-                state,
-                "recording" | "stopping" | "flushing" | "completing" | "needs_attention"
-            ) {
-                let local_id = row.get("local_id").and_then(|v| v.as_str()).unwrap_or("").to_string();
-                let server_id = row.get("server_id").and_then(|v| v.as_str()).map(|s| s.to_string());
-                if !local_id.is_empty() {
-                    recovered.push((local_id, server_id));
-                }
-            }
+    /// Renvoie un signal au client WebSocket (enregistrement après changement
+    /// de capteur — le canal peut être pleine : le signal est volontairement
+    /// ignoré plutôt que bloquant).
+    fn signal_agent_register(&self) {
+        let tx = self.agent_ws_tx.lock().unwrap().clone();
+        if let Some(tx) = tx {
+            let _ = tx.try_send(AgentWsSignal::Register);
         }
-        if recovered.is_empty() {
-            return None;
-        }
-        // La première séance récupérable passe au premier plan.
-        let (local_id, server_id) = recovered[0].clone();
-        let state = self
-            .outbox
-            .get_local_session(&local_id)
-            .unwrap_or(None)
-            .and_then(|r| r.get("state").and_then(|v| v.as_str()).map(|s| s.to_string()))
-            .unwrap_or_else(|| "flushing".to_string());
-        let mut orch = SessionOrchestrator::new(
-            local_id.clone(),
-            self.bus.clone(),
-            self.outbox.clone(),
-            self.client.clone(),
-            self.uploader.clone(),
-        );
-        orch.set_recovered(server_id.as_deref());
-        let orch_state: crate::types::SessionState = match state.as_str() {
-            "recording" => crate::types::SessionState::Recording,
-            "stopping" => crate::types::SessionState::Stopping,
-            "completing" => crate::types::SessionState::Completing,
-            "needs_attention" => crate::types::SessionState::NeedsAttention,
-            _ => crate::types::SessionState::Flushing,
-        };
-        orch.set_state_recovered(orch_state);
-        *self.orchestrator.lock().unwrap() = Some(orch);
-        tracing::info!(
-            local_id = %local_id,
-            state = %state,
-            "core.session_recuperee"
-        );
-        if recovered.len() > 1 {
-            self.emit_alert(
-                "multiple_sessions_recoverable",
-                &format!("{} séances récupérables ; la première est active.", recovered.len()),
-            );
-        }
-        Some(())
     }
 
-    // -- authentification ───────────────────────────────────────────────────────
+    // -- authentification ─────────────────────────────────────────────────────
 
     /// Démarre le flux « device code » (no-op si déjà connecté).
     pub async fn start_login(&self) -> LoginState {
@@ -314,8 +292,6 @@ impl AgentCore {
         *self.login_cancel.lock().unwrap() = false;
 
         // Pas de pool de connexions : chaque sondage repart sur une connexion fraîche.
-        // Le serveur ferme les connexions inactives ; réutiliser une connexion morte
-        // provoque un hyper::Error(IncompleteMessage) qui interrompt le flux device-code.
         let http_client = reqwest::Client::builder()
             .pool_max_idle_per_host(0)
             .build()
@@ -389,9 +365,7 @@ impl AgentCore {
         if let Some(task) = self.login_task.lock().await.take() {
             let _ = tokio::time::timeout(std::time::Duration::from_secs(5), task).await;
         }
-        // Garde le slot à None après annulation : un nouveau login peut repartir.
         *self.login_task.lock().await = None;
-        // Le flux a été annulé : forcer la phase si elle reste "awaiting_approval".
         let mut state = self.login_state.lock().unwrap();
         if state.phase == "awaiting_approval" {
             state.phase = "cancelled".to_string();
@@ -404,7 +378,6 @@ impl AgentCore {
         self.cancel_login().await;
         let pair = self.auth.lock().unwrap().pair().map(|p| p.clone());
         let Some(pair) = pair else {
-            // Déjà déconnecté : état local conservé.
             *self.login_state.lock().unwrap() = LoginState::default();
             return Ok(());
         };
@@ -554,6 +527,7 @@ impl AgentCore {
         if let Some(conn) = self.devices.list_connections().into_iter().find(|c| c.identifier == identifier) {
             let registration = self.register_sensor_device(&conn).await;
             self.record_backend_sync(identifier, &registration);
+            self.signal_agent_register();
             return Ok(serde_json::json!({
                 "identifier": identifier,
                 "name": conn.name,
@@ -566,8 +540,6 @@ impl AgentCore {
                 "backend_sync_error": registration["registration_error"],
             }));
         }
-        // Le périphérique doit avoir été découvert à la dernière analyse
-        // (cache de l'adaptateur) — sinon l'identifiant n'est pas valide.
         let state = self
             .devices
             .connect(identifier)
@@ -592,6 +564,7 @@ impl AgentCore {
         };
         let registration = self.register_sensor_device(&conn).await;
         self.record_backend_sync(identifier, &registration);
+        self.signal_agent_register();
         Ok(serde_json::json!({
             "identifier": identifier,
             "name": conn.name,
@@ -606,7 +579,7 @@ impl AgentCore {
     }
 
     /// Enregistrement best-effort du capteur côté backend (P08).
-    async fn register_sensor_device(&self, conn: &ConnectionInfo) -> serde_json::Value {
+    async fn register_sensor_device(&self, conn: &crate::types::ConnectionInfo) -> serde_json::Value {
         match self.link_backend_device(conn).await {
             Ok(link) => {
                 tracing::info!(identifier = %conn.identifier, device_id = %link.device_id, "core.sensor_enregistre");
@@ -632,16 +605,7 @@ impl AgentCore {
     }
 
     /// Rattache un capteur à son `Device` du backend (P08).
-    ///
-    /// - Modèle temporaire sans série : enregistre un Device sans série
-    ///   (`link_temporary_device`), jamais inventée — le Device apparaît
-    ///   côté frontend et la séance démarre normalement.
-    /// - Autre modèle : par numéro de série (`link_device_by_serial`).
-    /// - Modèle temporaire avec série exposée : chemin série (Device réel).
-    ///
-    /// Retourne `Ok(BackendLink { device_id, temporary })` si un Device est
-    /// lié, `Err(…)` sinon.
-    async fn link_backend_device(&self, conn: &ConnectionInfo) -> Result<BackendLink, LinkedError> {
+    async fn link_backend_device(&self, conn: &crate::types::ConnectionInfo) -> Result<BackendLink, LinkedError> {
         let info = conn
             .info
             .as_ref()
@@ -710,340 +674,149 @@ impl AgentCore {
     pub async fn disconnect_sensor(&self, identifier: &str) -> Result<(), ControlError> {
         self.devices.disconnect(identifier).await.map_err(|_| ControlError::SensorNotFound(identifier.to_string()))?;
         self.forget_backend_sync(identifier);
+        self.signal_agent_register();
         Ok(())
     }
 
-    // -- catalogue backend ────────────────────────────────────────────────────
+    // -- cataloguing backend ───────────────────────────────────────────────────
 
-    /// Liste des sportifs visibles par l'utilisateur.
-    pub async fn list_athletes(&self) -> Result<Vec<serde_json::Value>, BackendError> {
-        let page = self.client.list_athletes(1, 50).await?;
-        Ok(page
-            .results
-            .iter()
-            .map(|a| serde_json::json!({
-                "id": a.id,
-                "email": a.email,
-                "first_name": a.first_name,
-                "last_name": a.last_name,
-                "sport": a.sport,
-            }))
-            .collect())
-    }
+    // (Plus de list_athletes / list_setups : la webapp pilote les séances.)
 
-    /// Liste des placements (setups) au catalogue.
-    pub async fn list_setups(&self) -> Result<Vec<serde_json::Value>, BackendError> {
-        let page = self.client.list_setups(1, 50).await?;
-        Ok(page
-            .results
-            .iter()
-            .map(|s| serde_json::json!({"id": s.id, "name": s.name}))
-            .collect())
-    }
+    // -- acquisition ───────────────────────────────────────────────────────────
 
-    // -- séance ───────────────────────────────────────────────────────────────
-
-    /// État de la séance active (préparation ou en cours).
-    pub fn session_state(&self) -> Option<crate::types::SessionState> {
-        self.orchestrator.lock().unwrap().as_ref().map(|o| o.state)
-    }
-
-    /// Préparation (P08) : scope, placement, lien capteur — sans effet de bord.
-    pub async fn prepare_session(
-        &self,
-        athlete_id: &str,
-        setup_id: Option<&str>,
-        calibration_type: Option<&str>,
-        sensor_identifier: Option<&str>,
-    ) -> Result<serde_json::Value, ControlError> {
-        let athlete = self.client.get_athlete(athlete_id).await.map_err(|e| ControlError::Preparation(e.to_string()))?;
-        let verdict = prep::verify_write_scope(&self.client, &athlete).await.map_err(|e| ControlError::Preparation(e.to_string()))?;
-        let mut setup_ref: Option<serde_json::Value> = None;
-        if let Some(sid) = setup_id {
-            let setup = self.client.get_setup(sid).await.map_err(|e| ControlError::Preparation(e.to_string()))?;
-            setup_ref = Some(serde_json::json!({"id": setup.id, "name": setup.name}));
-        } else if calibration_type.is_none() {
-            if let Ok(Some(suggested)) = prep::resolve_setup(&self.client, athlete_id).await {
-                setup_ref = Some(suggested);
-            }
+    /// Démarre l'acquisition pour la séance backend `session_id`.
+    ///
+    /// Localisation : le capteur dont le Device enregistré porte `device_id`
+    /// (fourni par la commande) — jamais inventé.
+    pub async fn start_acquisition(&self, session_id: &str, device_id: Option<&str>) -> Result<(), String> {
+        let mut guard = self.acquisition.lock().await;
+        if guard.is_some() {
+            return Err("une acquisition est déjà en cours".to_string());
         }
-        Ok(serde_json::json!({
-            "athlete_id": athlete.id,
-            "scope_ok": verdict.ok,
-            "scope_detail": verdict.reason,
-            "setup": setup_ref,
-            "sensor_identifier": sensor_identifier,
-            "calibration_type": calibration_type,
-        }))
-    }
-
-    /// Contrôles préalables (P08) : tous rapportés, pas de court-circuit.
-    pub async fn session_preflight(&self) -> Vec<serde_json::Value> {
+        if session_id.trim().is_empty() {
+            return Err("session_id est requis".to_string());
+        }
+        let identifier = self.find_sensor_for_device(device_id).await?;
+        let frames_rx = self.devices.take_frames(&identifier)
+            .ok_or_else(|| format!("capteur « {identifier} » indisponible (non connecté)"))?;
+        let events_rx = self.devices.take_events(&identifier);
         let conns = self.devices.list_connections();
-        let skew = self.clock_skew_ms();
-        let spool_max_mb = self.config.lock().unwrap().spool_max_mb;
-        let checks = prep::run_preflight(
-            &self.client,
-            skew,
-            !conns.is_empty(),
-            &paths::data_dir(),
-            spool_max_mb,
-            5000.0,
-        )
-        .await;
-        checks
-            .into_iter()
-            .map(|c| serde_json::json!({"name": c.name, "ok": c.ok, "detail": c.detail}))
-            .collect()
-    }
-
-    /// Démarre l'enregistrement (P08) : capteur connecté requis.
-    pub async fn session_start(
-        &self,
-        athlete_id: &str,
-        setup_id: Option<&str>,
-        calibration_type: Option<&str>,
-        sensor_identifier: Option<&str>,
-    ) -> Result<serde_json::Value, ControlError> {
-        const ACTIVE: [crate::types::SessionState; 7] = [
-            crate::types::SessionState::Preparing,
-            crate::types::SessionState::Ready,
-            crate::types::SessionState::Recording,
-            crate::types::SessionState::NeedsAttention,
-            crate::types::SessionState::Stopping,
-            crate::types::SessionState::Flushing,
-            crate::types::SessionState::Completing,
-        ];
-        if let Some(state) = self.session_state() {
-            if ACTIVE.contains(&state) {
-                return Err(ControlError::SessionAlreadyActive);
-            }
-        }
-        // Placement transparent (auto-résolution, sauf calibration).
-        let setup_id: Option<String> = match setup_id {
-            Some(s) => Some(s.to_string()),
-            None => {
-                if calibration_type.is_none() {
-                    match prep::resolve_setup(&self.client, athlete_id).await {
-                        Ok(Some(suggested)) => suggested["id"].as_str().map(|s| s.to_string()),
-                        _ => None,
-                    }
-                } else {
-                    None
-                }
-            }
+        let conn = conns.into_iter().find(|c| c.identifier == identifier)
+            .ok_or_else(|| format!("capteur « {identifier} » introuvable"))?;
+        let info = conn.info.clone()
+            .ok_or_else(|| "capteur sans informations de modèle".to_string())?;
+        let effective_device_id = if let Some(did) = device_id.filter(|d| !d.trim().is_empty()) {
+            did.trim().to_string()
+        } else {
+            let sync = self.backend_sync.lock().unwrap();
+            sync.get(&identifier).and_then(|r| r.device_id.clone())
+                .ok_or_else(|| "capteur non enregistré côté backend".to_string())?
         };
-        // Capteur requis.
-        let conn = self.require_sensor(sensor_identifier).await?;
-        let sensor_info = conn
-            .info
-            .clone()
-            .ok_or_else(|| ControlError::SensorNotFound(sensor_identifier.unwrap_or("(aucun capteur connecté)").to_string()))?;
-        // Lien backend (P08) — préalable à la séance.
-        // Ok(link) → Device enregistré (modèle temporaire : Device sans série,
-        // jamais inventée). Err(…) → refus.
-        let (device_ids, temporary_sensor) = match self.link_backend_device(&conn).await {
-            Ok(link) => {
-                tracing::info!(identifier = %conn.identifier, device_id = %link.device_id, temporary = link.temporary, "core.session_device_enregistre");
-                self.record_backend_sync(
-                    &conn.identifier,
-                    &serde_json::json!({
-                        "device_id": link.device_id,
-                        "device_registered": true,
-                        "registration_error": null,
-                        "temporary_sensor": link.temporary,
-                    }),
-                );
-                (vec![link.device_id], link.temporary)
-            }
-            Err(e) => {
-                let msg = e.to_string();
-                self.record_backend_sync(
-                    &conn.identifier,
-                    &serde_json::json!({
-                        "device_id": null,
-                        "device_registered": false,
-                        "registration_error": msg,
-                        "temporary_sensor": false,
-                    }),
-                );
-                return Err(match e {
-                    LinkedError::Preparation(m) => ControlError::Preparation(m),
-                    LinkedError::Backend(m) => ControlError::Preparation(m),
-                });
-            }
-        };
-
-        // Flux capteur : réception des frames + live queue.
-        let Some(frames_rx) = self.devices.take_frames(&conn.identifier) else {
-            return Err(ControlError::SensorNotFound(conn.identifier.clone()));
-        };
-        let events_rx = self.devices.take_events(&conn.identifier);
-        let (live_tx, _) = tokio::sync::broadcast::channel::<Option<crate::types::SampleFrame>>(256);
+        let (live_tx, _rx) = broadcast::channel::<Option<crate::types::SampleFrame>>(256);
         *self.live_tx.lock().unwrap() = Some(live_tx.clone());
-
-        let device_id_attached = !device_ids.is_empty();
-        let options = StartOptions {
-            athlete_id: athlete_id.to_string(),
-            session_type: if calibration_type.is_some() { "calibration".to_string() } else { "training".to_string() },
-            setup_id,
-            calibration_type: calibration_type.map(|s| s.to_string()),
-            device_ids,
-            temporary_sensor,
-        };
-        let mut orch = SessionOrchestrator::new(
-            uuid::Uuid::new_v4().to_string(),
+        let mut acq = Acquisition::new(
+            session_id.to_string(),
+            effective_device_id.clone(),
+            identifier.clone(),
             self.bus.clone(),
             self.outbox.clone(),
-            self.client.clone(),
-            self.uploader.clone(),
+            self.config.lock().unwrap().block_duration_ms,
         );
-        let block_duration_ms = self.config.lock().unwrap().block_duration_ms;
-        orch.start(
-            options,
-            frames_rx,
-            events_rx,
-            sensor_info,
-            Some(conn.transport),
-            Some(live_tx),
-            block_duration_ms,
-        )
-        .await
-        .map_err(|e| {
-            *self.live_tx.lock().unwrap() = None;
-            ControlError::Preparation(e)
-        })?;
-
-        let local_id = orch.local_id.clone();
-        let state = orch.state;
-        *self.orchestrator.lock().unwrap() = Some(orch);
-        Ok(serde_json::json!({
-            "local_id": local_id,
-            "state": state.to_string(),
-            // Modèle temporaire (P08) : Device enregistré sans série.
-            "temporary_sensor": temporary_sensor,
-            "backend_synced": device_id_attached,
-        }))
+        acq.start(frames_rx, events_rx, info, Some(conn.transport), Some(live_tx.clone()))
+            .await
+            .map_err(|e| {
+                *self.live_tx.lock().unwrap() = None;
+                e
+            })?;
+        self.last_quality.lock().unwrap().replace((0, 0, 0));
+        *self.acquisition_view.lock().unwrap() = AcquisitionView {
+            session_id: Some(session_id.to_string()),
+            device_id: Some(effective_device_id.clone()),
+            state: Some("recording".to_string()),
+        };
+        *guard = Some(acq);
+        Ok(())
     }
 
-    /// Arrêt normal.
-    pub async fn session_stop(&self) -> Result<serde_json::Value, ControlError> {
-        self.outcome("stop").await
-    }
-
-    /// Reprise de la complétion ou fin après crash.
-    pub async fn session_resume(&self) -> Result<serde_json::Value, ControlError> {
-        let state = self.session_state().ok_or(ControlError::NoActiveSession)?;
-        if state == crate::types::SessionState::Recording || state == crate::types::SessionState::NeedsAttention {
-            self.outcome("finish_after_crash").await
-        } else {
-            self.outcome("resume_completion").await
+    /// Met l'acquisition en pause (frames jetées ; tampons conservés).
+    pub async fn pause_acquisition(&self, session_id: &str) -> Result<(), String> {
+        let mut guard = self.acquisition.lock().await;
+        let acq = guard.as_mut().ok_or_else(|| "aucune acquisition en cours".to_string())?;
+        if acq.session_id != session_id {
+            return Err(format!("acquisition de la séance « {} », pas « {} »", acq.session_id, session_id));
         }
+        acq.pause()?;
+        self.acquisition_view.lock().unwrap().state = Some("paused".to_string());
+        Ok(())
     }
 
-    /// Fin forcée (perte déclarée).
-    pub async fn session_force_finish(&self) -> Result<serde_json::Value, ControlError> {
-        self.outcome("force_finish").await
+    /// Reprend l'acquisition (re-s'abonne au flux du capteur).
+    pub async fn resume_acquisition(&self, session_id: &str) -> Result<(), String> {
+        let mut guard = self.acquisition.lock().await;
+        let acq = guard.as_mut().ok_or_else(|| "aucune acquisition en cours".to_string())?;
+        if acq.session_id != session_id {
+            return Err(format!("acquisition de la séance « {} », pas « {} »", acq.session_id, session_id));
+        }
+        let identifier = acq.identifier.clone();
+        let frames_rx = self.devices.take_frames(&identifier)
+            .ok_or_else(|| format!("capteur « {identifier} » indisponible (non connecté)"))?;
+        acq.resume(frames_rx)?;
+        self.acquisition_view.lock().unwrap().state = Some("recording".to_string());
+        Ok(())
     }
 
-    /// Annulation locale (+ cancel backend si joignable).
-    pub async fn session_cancel(&self) -> Result<serde_json::Value, ControlError> {
-        let orch = {
-            let mut guard = self.orchestrator.lock().unwrap();
-            guard.take()
-        };
-        let Some(mut orch) = orch else {
-            return Err(ControlError::NoActiveSession);
-        };
-        let state = orch.cancel().await;
+    /// Arrête l'acquisition (drain des blocs, outbox intacte). Le backend
+    /// complète la séance lui-même ensuite.
+    pub async fn stop_acquisition(&self, session_id: &str, reason: Option<&str>) -> Result<crate::acquisition::StopOutcome, String> {
+        let mut guard = self.acquisition.lock().await;
+        let acq = guard.as_mut().ok_or_else(|| "aucune acquisition en cours".to_string())?;
+        if acq.session_id != session_id {
+            return Err(format!("acquisition de la séance « {} », pas « {} »", acq.session_id, session_id));
+        }
+        if reason == Some("cancel") {
+            // Raison informative : idempotent — logout côté relay est
+            // toujours le même drain.
+            tracing::info!(session_id = %session_id, "acquisition.stop_cancel");
+        }
+        self.acquisition_view.lock().unwrap().state = Some("stopping".to_string());
+        let outcome = acq.stop().await;
+        *guard = None;
         *self.live_tx.lock().unwrap() = None;
-        self.bus.publish(
-            SessionEventKind::StateChanged,
-            None,
-            serde_json::json!({"state": state.to_string()}),
-        );
-        Ok(serde_json::json!({"state": state.to_string()}))
+        self.last_quality.lock().unwrap().replace((0, 0, 0));
+        *self.acquisition_view.lock().unwrap() = AcquisitionView::default();
+        Ok(outcome)
     }
 
-    async fn outcome(&self, method: &str) -> Result<serde_json::Value, ControlError> {
-        let orch = {
-            let mut guard = self.orchestrator.lock().unwrap();
-            guard.take()
-        };
-        let Some(mut orch) = orch else {
-            return Err(ControlError::NoActiveSession);
-        };
-        let result: crate::types::StopOutcome = match method {
-            "stop" => orch.stop().await,
-            "finish_after_crash" => orch.finish_after_crash().await,
-            "resume_completion" => orch.resume_completion().await,
-            "force_finish" => orch.force_finish().await,
-            _ => return Err(ControlError::BadRequest(format!("méthode inconnue : {method}"))),
-        };
-        let done = matches!(
-            result.state,
-            crate::types::SessionState::Done | crate::types::SessionState::Cancelled | crate::types::SessionState::Failed
-        );
-        if done {
-            *self.live_tx.lock().unwrap() = None;
-            self.bus.publish(
-                SessionEventKind::StateChanged,
-                None,
-                serde_json::json!({"state": result.state.to_string()}),
-            );
-        } else {
-            // Séance toujours en cours (flushing/completing) : on la conserve.
-            *self.orchestrator.lock().unwrap() = Some(orch);
-        }
-        Ok(serde_json::json!({
-            "state": result.state.to_string(),
-            "completed": result.completed,
-            "offline": result.offline,
-            "deadline_reached": result.deadline_reached,
-            "unsent_blocks": result.unsent_blocks,
-        }))
-    }
-
-    /// Ajouter un marqueur.
-    pub async fn add_marker(&self, kind: &str, text: Option<&str>) -> Result<serde_json::Value, ControlError> {
-        if !crate::types::MARKER_KINDS.contains(&kind) {
-            return Err(ControlError::BadRequest(format!(
-                "Type de marqueur inconnu : {kind} (valides : {})",
-                crate::types::MARKER_KINDS.join(", ")
-            )));
-        }
-        let orch = {
-            let mut guard = self.orchestrator.lock().unwrap();
-            guard.take()
-        };
-        let Some(orch) = orch else {
-            return Err(ControlError::NoActiveSession);
-        };
-        let result = orch.add_marker(kind, text).await;
-        *self.orchestrator.lock().unwrap() = Some(orch);
-        match result {
-            Ok(offset_ms) => Ok(serde_json::json!({"offset_ms": offset_ms})),
-            Err(MarkerError::NotRecording) => Err(ControlError::BadRequest("Marqueur possible uniquement pendant l'enregistrement".to_string())),
-            Err(MarkerError::NoBackendSession) => Err(ControlError::BadRequest("Séance backend inconnue".to_string())),
-            Err(MarkerError::UnknownKind(_)) => Err(ControlError::BadRequest("Type de marqueur inconnu".to_string())),
-        }
-    }
-
-    async fn require_sensor(&self, identifier: Option<&str>) -> Result<ConnectionInfo, ControlError> {
+    /// Identifiant du capteur associé au Device backend `device_id` (fourni
+    /// par la commande) — ou par la synchro locale si absent.
+    async fn find_sensor_for_device(&self, device_id: Option<&str>) -> Result<String, String> {
         let conns = self.devices.list_connections();
-        if conns.is_empty() {
-            return Err(ControlError::SensorNotFound(identifier.unwrap_or("(aucun capteur connecté)").to_string()));
-        }
-        if identifier.is_none() {
-            return Ok(conns.into_iter().next().unwrap());
-        }
-        let Some(id) = identifier else { return Err(ControlError::NoActiveSession) };
-        for conn in conns {
-            if conn.identifier == id {
-                return Ok(conn);
+        let sync = self.backend_sync.lock().unwrap();
+        if let Some(did) = device_id.filter(|d| !d.trim().is_empty()) {
+            for conn in &conns {
+                let record = sync.get(&conn.identifier);
+                if record.and_then(|r| r.device_id.as_deref()) == Some(did.trim()) {
+                    return Ok(conn.identifier.clone());
+                }
             }
+            return Err(format!("aucun capteur connecté ne possède le Device backend « {did} »"));
         }
-        Err(ControlError::SensorNotFound(id.to_string()))
+        // Sans device_id : la synchro locale sert de référence (1 seul capteur
+        // enregistré).
+        let synced: Vec<(&String, &BackendSyncRecord)> = conns.iter()
+            .filter_map(|c| sync.get(&c.identifier).map(|r| (&c.identifier, r)))
+            .collect();
+        if synced.is_empty() {
+            return Err("aucun capteur connecté".to_string());
+        }
+        if synced.len() > 1 {
+            return Err("plusieurs capteurs connectés : device_id requis".to_string());
+        }
+        let (identifier, record) = synced[0];
+        if !record.synced {
+            return Err(format!("capteur « {identifier} » non enregistré côté backend"));
+        }
+        Ok(identifier.clone())
     }
 
     // -- outbox ───────────────────────────────────────────────────────────────
@@ -1080,6 +853,7 @@ impl AgentCore {
             "block_duration_ms": config.block_duration_ms,
             "spool_max_mb": config.spool_max_mb,
             "autostart_enabled": config.autostart_enabled,
+            "agent_heartbeat_ms": config.agent_heartbeat_ms,
         })
     }
 
@@ -1091,6 +865,7 @@ impl AgentCore {
         block_duration_ms: Option<u64>,
         spool_max_mb: Option<u64>,
         autostart_enabled: Option<bool>,
+        agent_heartbeat_ms: Option<u64>,
     ) -> Result<serde_json::Value, ControlError> {
         let mut new_config = self.config.lock().unwrap().clone();
         if let Some(v) = api_base_url {
@@ -1113,6 +888,12 @@ impl AgentCore {
                 return Err(ControlError::BadRequest("spool_max_mb doit être > 0".to_string()));
             }
             new_config.spool_max_mb = v;
+        }
+        if let Some(v) = agent_heartbeat_ms {
+            if v < 250 {
+                return Err(ControlError::BadRequest("agent_heartbeat_ms doit être >= 250".to_string()));
+            }
+            new_config.agent_heartbeat_ms = v;
         }
         if let Some(v) = autostart_enabled {
             new_config.autostart_enabled = v;
@@ -1149,28 +930,24 @@ impl AgentCore {
 
     /// Statut agrégé (P13).
     pub async fn status(&self) -> serde_json::Value {
-        let orch_guard = self.orchestrator.lock().unwrap();
-        let mut session: Option<serde_json::Value> = None;
-        let mut quality: Option<serde_json::Value> = None;
-        if let Some(orch) = orch_guard.as_ref() {
-            session = Some(serde_json::json!({
-                "local_id": orch.local_id,
-                "backend_session_id": orch.backend_session_id,
-                "state": orch.state.to_string(),
-                "session_type": orch.session_type,
-                "athlete_id": orch.athlete_id,
-            }));
-            if let Some(pipeline) = &orch.pipeline {
-                let report = pipeline.quality.lock().unwrap().clone();
-                quality = Some(serde_json::json!({
+        let view = self.acquisition_view();
+        let acquisition = view.session_id.as_ref().map(|sid| {
+            let quality = self.acquisition.try_lock().ok().and_then(|g| g.as_ref().and_then(|a| a.pipeline.as_ref().map(|p| p.quality.lock().unwrap().clone()))).map(|report| {
+                serde_json::json!({
                     "frames_received": report.frames_received,
                     "samples_received": report.samples_received,
                     "samples_emitted": report.samples_emitted,
                     "dropped_samples": report.dropped_samples_by_cause,
                     "measured_frequency_hz": report.measured_frequency_hz,
-                }));
-            }
-        }
+                })
+            });
+            serde_json::json!({
+                "state": view.state.as_deref().unwrap_or("idle"),
+                "session_id": sid,
+                "device_id": view.device_id.as_deref().unwrap_or(""),
+                "quality": quality,
+            })
+        });
         let skew = self.clock_skew_ms();
         if let Some(s) = skew {
             self.metrics_gauge("clock_skew_ms", s);
@@ -1180,7 +957,10 @@ impl AgentCore {
             "outbox_depth",
             outbox_stats["pending_blocks"].as_f64().unwrap_or(0.0) + outbox_stats["inflight_blocks"].as_f64().unwrap_or(0.0),
         );
-        self.fold_session_quality(orch_guard.as_ref());
+        {
+            let guard = self.acquisition.try_lock().ok();
+            self.fold_session_quality(guard.as_ref().and_then(|g| g.as_ref()));
+        }
         let auth_guard = self.auth.lock().unwrap();
         let logged_in = auth_guard.logged_in();
         let reauth_required = auth_guard.reauth_required;
@@ -1193,17 +973,16 @@ impl AgentCore {
             "auth": {"logged_in": logged_in, "reauth_required": reauth_required},
             "update": self.update_info_json(),
             "sensors": self.sensors_list(),
-            "session": session,
+            "acquisition": acquisition,
             "outbox": outbox_stats,
-            "quality": quality,
             "metrics": self.metrics_snapshot(),
         })
     }
 
-    /// Ajoute la progression de la séance courante aux compteurs du daemon.
-    fn fold_session_quality(&self, orch: Option<&SessionOrchestrator>) {
-        let Some(orch) = orch else { return };
-        let Some(pipeline) = &orch.pipeline else { return };
+    /// Ajoute la progression de l'acquisition en cours aux compteurs du daemon.
+    fn fold_session_quality(&self, acq: Option<&Acquisition>) {
+        let Some(acq) = acq else { return };
+        let Some(pipeline) = &acq.pipeline else { return };
         let report = pipeline.quality.lock().unwrap();
         let cur = (
             report.frames_received,
@@ -1316,9 +1095,9 @@ impl AgentCore {
         );
     }
 
-    /// Liveness : flux live actif (une séance en cours d'enregistrement).
+    /// Liveness : flux live actif (acquisition en cours).
     pub fn live_active(&self) -> bool {
-        self.live_tx.lock().unwrap().is_some() && self.orchestrator.lock().unwrap().is_some()
+        self.live_tx.lock().unwrap().is_some()
     }
 
     /// Abonne un client au flux live (WebSocket).
@@ -1331,9 +1110,138 @@ impl AgentCore {
         self.emit_alert("upload", message);
     }
 
+    // -- client WebSocket (P19) ───────────────────────────────────────────────
+
+    /// Vrai si un access token valide est présent (auth connectée).
+    pub fn auth_logged_in(&self) -> bool {
+        self.auth.lock().unwrap().logged_in()
+    }
+
+    /// Jeton d'accès employé pour `agent.register`/`agent.status`.
+    pub fn ws_access_token(&self) -> Option<String> {
+        self.auth.lock().unwrap().pair().map(|p| p.access.clone())
+    }
+
+    /// URL WebSocket du endpoint (`wss://` si https, `ws://` sinon).
+    pub fn ws_url(&self) -> String {
+        let base = self.config.lock().unwrap().api_base_url.clone();
+        agent_ws::ws_url_for(&base)
+    }
+
+    /// Intervalle de battement configuré (ms).
+    pub fn heartbeat_interval(&self) -> std::time::Duration {
+        let ms = self.config.lock().unwrap().agent_heartbeat_ms;
+        std::time::Duration::from_millis(ms.max(250))
+    }
+
+    /// Rafraîchit proactivement le jeton d'accès si proche de l'expiration.
+    pub async fn refresh_access_token(&self) -> Result<(), String> {
+        let pair = {
+            let auth = self.auth.lock().unwrap();
+            auth.pair().map(|p| p.clone())
+        };
+        let Some(pair) = pair else {
+            return Err("non connecté".to_string());
+        };
+        if !jwt_is_expiring(&pair.access, 60) {
+            return Ok(());
+        }
+        let http = reqwest::Client::new();
+        let base = self.config.lock().unwrap().api_base_url.clone();
+        let new_pair = auth::refresh_tokens(&http, &base, &pair.refresh)
+            .await
+            .map_err(|e| e.to_string())?;
+        self.auth.lock().unwrap().set_pair(new_pair).map_err(|e| e)
+    }
+
+    /// Message `agent.register` (libellé + capteurs connectés).
+    pub fn build_register_message(&self) -> serde_json::Value {
+        self.agent_devices_json().map(|devices| {
+            serde_json::json!({
+                "type": "agent.register",
+                "relay_label": "sensor-relay",
+                "devices": devices,
+            })
+        }).unwrap_or_else(|_| serde_json::json!({
+            "type": "agent.register",
+            "relay_label": "sensor-relay",
+            "devices": [],
+        }))
+    }
+
+    /// Message `agent.status` (battement — état de chaque capteur connecté).
+    pub fn build_status_message(&self) -> serde_json::Value {
+        let view = self.acquisition_view();
+        let acquisition = view.session_id.clone();
+        serde_json::json!({
+            "type": "agent.status",
+            "devices": self.agent_devices_json().unwrap_or_default(),
+            "session": acquisition.map(|sid| serde_json::json!({"session_id": sid})),
+        })
+    }
+
+    /// Entrées `agent.status`/`agent.register` — capteurs connectés enregistrés.
+    fn agent_devices_json(&self) -> Result<Vec<serde_json::Value>, String> {
+        let conns = self.devices.list_connections();
+        let sync = self.backend_sync.lock().unwrap();
+        let view = self.acquisition_view();
+        let acquisition_state = view.state.clone();
+        let acquisition_device = view.device_id.clone();
+        let mut out = Vec::new();
+        for conn in conns {
+            let record = sync.get(&conn.identifier);
+            let device_id = match record.and_then(|r| r.device_id.clone()) {
+                Some(id) if !id.is_empty() => id,
+                _ => continue, // capteur non enregistré : rien à signaler (honnête)
+            };
+            let is_acquisition_device = acquisition_device.as_deref() == Some(device_id.as_str());
+            let quality = if is_acquisition_device {
+                self.acquisition.try_lock().ok()
+                    .and_then(|g| g.as_ref().and_then(|a| a.pipeline.as_ref().map(|p| p.quality.lock().unwrap().clone())))
+                    .map(|report| serde_json::json!({
+                        "frames": report.frames_received,
+                        "samples": report.samples_received,
+                        "rate_hz": report.measured_frequency_hz,
+                    }))
+            } else {
+                None
+            };
+            // Vue de qualité même si le verrou acquisition est tenu (pause/stop) : on la lit via le view seulement.
+            out.push(serde_json::json!({
+                "device_id": device_id,
+                "identifier": conn.identifier,
+                "connected": true,
+                "battery_level": null,
+                "quality": quality,
+                "acquisition_state": if is_acquisition_device { acquisition_state.clone() } else { Some("idle".to_string()) },
+                "session_id": if is_acquisition_device { view.session_id.clone() } else { None },
+            }));
+        }
+        Ok(out)
+    }
+}
+
+/// Decode l'exp d'un JWT (payload partie « base64url ») — SANS vérifier la
+/// signature (le backend vérifie à l'authentification).
+fn jwt_is_expiring(token: &str, within_seconds: i64) -> bool {
+    fn jwt_exp_seconds(token: &str) -> Option<i64> {
+        let parts: Vec<&str> = token.split('.').collect();
+        if parts.len() != 3 {
+            return None;
+        }
+        use base64::Engine;
+        let payload = base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(parts[1]).ok()?;
+        let json: serde_json::Value = serde_json::from_slice(&payload).ok()?;
+        json.get("exp").and_then(|v| v.as_i64()).or_else(|| json.get("exp").and_then(|v| v.as_str().and_then(|s| s.parse::<i64>().ok())))
+    }
+    let Some(exp) = jwt_exp_seconds(token) else { return false };
+    let now = chrono::Utc::now().timestamp();
+    exp - now <= within_seconds
 }
 
 // -- types internes ────────────────────────────────────────────────────────────
+
+use crate::types::ConnectionInfo;
 
 /// Résultat de l'enregistrement d'un capteur côté backend (P08).
 #[derive(Debug, Clone)]
@@ -1400,7 +1308,6 @@ async fn probe_loop(core: Arc<AgentCore>, stop: Arc<AtomicBool>) {
                 continue;
             }
         }
-        // Backoff borné : 10 s entre deux sondes.
         tokio::time::sleep(std::time::Duration::from_secs(10)).await;
     }
 }
@@ -1420,7 +1327,6 @@ async fn events_listener(core: Arc<AgentCore>, stop: Arc<AtomicBool>) {
                 }
             }
             Ok(Err(_)) => {
-                // Laggard : re-abonner.
                 queue = core.bus.subscribe();
             }
             Err(_) => continue, // heartbeat

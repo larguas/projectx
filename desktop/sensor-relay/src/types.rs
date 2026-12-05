@@ -103,44 +103,6 @@ pub struct ConnectionInfo {
     pub info: Option<SensorInfo>,
 }
 
-/// Statut côté backend (fr 08 — état de session persisté).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum SessionState {
-    Preparing,
-    Ready,
-    Recording,
-    NeedsAttention,
-    Stopping,
-    Flushing,
-    Completing,
-    Done,
-    Cancelled,
-    Failed,
-}
-
-impl std::fmt::Display for SessionState {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", serde_json::to_value(self).unwrap().as_str().unwrap_or("preparing"))
-    }
-}
-
-impl From<SessionState> for String {
-    fn from(s: SessionState) -> String {
-        s.to_string()
-    }
-}
-
-/// Résultat d'un arrêt / reprise de complétion.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct StopOutcome {
-    pub state: SessionState,
-    pub completed: bool,
-    pub offline: bool,
-    pub deadline_reached: bool,
-    pub unsent_blocks: u32,
-}
-
 /// Statistiques des blocs en attente d'envoi.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct PendingStats {
@@ -151,27 +113,6 @@ pub struct PendingStats {
     pub rejected_blocks: u32,
     pub acked_blocks: u32,
     pub sessions_with_unsent: Vec<String>,
-}
-
-/// Réponse de l'endpoint `/v1/session/start` (et `/v1/session/resume`...).
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct SessionStartResponse {
-    pub local_id: String,
-    pub state: String,
-}
-
-/// Marqueur valide.
-pub const MARKER_KINDS: [&str; 6] = ["start", "stop", "fault", "note", "event", "marker"];
-
-/// Résultat de la préparation (P08).
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct PrepareResponse {
-    pub athlete_id: String,
-    pub scope_ok: bool,
-    pub scope_detail: String,
-    pub setup: Option<serde_json::Value>,
-    pub sensor_identifier: Option<String>,
-    pub calibration_type: Option<String>,
 }
 
 /// État du flux device-code.

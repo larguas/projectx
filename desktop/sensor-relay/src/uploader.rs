@@ -12,13 +12,16 @@ use crate::error::BackendError;
 use crate::outbox::{OutboxBlock, OutboxStore};
 
 /// Raisons de rejet considérées comme permanentes (problème de contenu).
-const PERMANENT_REASONS: [&str; 6] = [
+const PERMANENT_REASONS: [&str; 7] = [
     "checksum_mismatch",
     "invalid_content",
     "corrupt_block",
     "schema_violation",
     "unknown_session",
     "unknown_device",
+    // Séance terminée (complétée ou annulée) : les blocs ne peuvent plus être
+    // acceptés — rejet permanent honnête (P19).
+    "not_recording",
 ];
 
 fn is_permanent_rejection(reason: &str, kind: Option<&str>) -> bool {
@@ -169,6 +172,22 @@ impl Uploader {
                 }
                 Err(BackendError::RateLimited(_)) => {
                     result.transient_retries += 1;
+                }
+                Err(BackendError::Conflict(message))
+                    if message.contains("not_recording")
+                        || message.contains("unknown_session") =>
+                {
+                    // Séance terminée côté backend : rejet permanent des blocs de ce groupe.
+                    let sid = session_id.to_string();
+                    let seqs: Vec<i64> = entries.iter().map(|e| e.sequence_number).collect();
+                    let outbox = self.outbox.clone();
+                    let _ = tokio::task::spawn_blocking(move || {
+                        for seq in seqs {
+                            let _ = outbox.mark_rejected(Some(&sid), seq, "not_recording");
+                        }
+                    })
+                    .await;
+                    result.rejected_permanent += entries.len() as u32;
                 }
                 Err(BackendError::Incompatible(_)) | Err(BackendError::Unreachable(_)) => {
                     result.transient_retries += 1;

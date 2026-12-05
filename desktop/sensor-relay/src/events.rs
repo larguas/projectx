@@ -13,7 +13,6 @@ pub enum SessionEventKind {
     SensorDisconnected,
     UploadProgress,
     Alert,
-    MarkerAdded,
     DecisionRequired,
 }
 

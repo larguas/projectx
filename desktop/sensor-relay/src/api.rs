@@ -19,9 +19,7 @@ use serde::Deserialize;
 use tokio::sync::broadcast;
 
 use crate::core::AgentCore;
-use crate::error::BackendError;
 use crate::paths;
-use crate::types::MARKER_KINDS;
 
 #[derive(Clone)]
 pub struct AppState {
@@ -44,17 +42,6 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/v1/sensors", get(sensors_list))
         .route("/v1/sensors/{id}/connect", post(sensors_connect))
         .route("/v1/sensors/{id}/disconnect", post(sensors_disconnect))
-        .route("/v1/athletes", get(athletes))
-        .route("/v1/setups", get(setups))
-        .route("/v1/session/prepare", post(session_prepare))
-        .route("/v1/session/preflight", post(session_preflight))
-        .route("/v1/session/start", post(session_start))
-        .route("/v1/session/stop", post(session_stop))
-        .route("/v1/session/cancel", post(session_cancel))
-        .route("/v1/session/resume", post(session_resume))
-        .route("/v1/session/force-finish", post(session_force_finish))
-        .route("/v1/markers", post(markers_add))
-        .route("/v1/markers/kinds", get(markers_kinds))
         .route("/v1/outbox", get(outbox_stats))
         .route("/v1/outbox/retry", post(outbox_retry))
         .route("/v1/settings", get(settings_get).put(settings_put))
@@ -200,25 +187,7 @@ fn control_error_response(err: crate::error::ControlError) -> Response {
     detail_response(StatusCode::from_u16(err.status()).unwrap_or(StatusCode::BAD_REQUEST), err.to_string())
 }
 
-fn backend_error_response(err: BackendError) -> Response {
-    detail_response(StatusCode::BAD_GATEWAY, err.user_message())
-}
-
 // -- payloads ─────────────────────────────────────────────────────────────────
-
-#[derive(Debug, Deserialize)]
-pub struct SessionRequest {
-    pub athlete_id: String,
-    pub setup_id: Option<String>,
-    pub calibration_type: Option<String>,
-    pub sensor: Option<String>,
-}
-
-#[derive(Debug, Deserialize)]
-pub struct MarkerRequest {
-    pub kind: String,
-    pub text: Option<String>,
-}
 
 #[derive(Debug, Deserialize)]
 pub struct RetryRequest {
@@ -232,6 +201,7 @@ pub struct SettingsRequest {
     pub block_duration_ms: Option<u64>,
     pub spool_max_mb: Option<u64>,
     pub autostart_enabled: Option<bool>,
+    pub agent_heartbeat_ms: Option<u64>,
 }
 
 // -- statut & diagnostics ─────────────────────────────────────────────────────
@@ -349,116 +319,6 @@ async fn sensors_disconnect(
     }
 }
 
-// -- catalogue backend ─────────────────────────────────────────────────────────
-
-async fn athletes(State(state): State<Arc<AppState>>) -> Response {
-    match state.core.list_athletes().await {
-        Ok(v) => Json(serde_json::json!({"athletes": v})).into_response(),
-        Err(e) => backend_error_response(e),
-    }
-}
-
-async fn setups(State(state): State<Arc<AppState>>) -> Response {
-    match state.core.list_setups().await {
-        Ok(v) => Json(serde_json::json!({"setups": v})).into_response(),
-        Err(e) => backend_error_response(e),
-    }
-}
-
-// -- séance ───────────────────────────────────────────────────────────────────
-
-async fn session_prepare(
-    State(state): State<Arc<AppState>>,
-    axum::extract::Json(body): axum::extract::Json<SessionRequest>,
-) -> Response {
-    match state
-        .core
-        .prepare_session(
-            &body.athlete_id,
-            body.setup_id.as_deref(),
-            body.calibration_type.as_deref(),
-            body.sensor.as_deref(),
-        )
-        .await
-    {
-        Ok(v) => Json(v).into_response(),
-        Err(e) => control_error_response(e),
-    }
-}
-
-async fn session_preflight(State(state): State<Arc<AppState>>) -> Json<serde_json::Value> {
-    Json(serde_json::json!({"checks": state.core.session_preflight().await}))
-}
-
-async fn session_start(
-    State(state): State<Arc<AppState>>,
-    axum::extract::Json(body): axum::extract::Json<SessionRequest>,
-) -> Response {
-    match state
-        .core
-        .session_start(
-            &body.athlete_id,
-            body.setup_id.as_deref(),
-            body.calibration_type.as_deref(),
-            body.sensor.as_deref(),
-        )
-        .await
-    {
-        Ok(v) => Json(v).into_response(),
-        Err(e) => control_error_response(e),
-    }
-}
-
-async fn session_stop(State(state): State<Arc<AppState>>) -> Response {
-    match state.core.session_stop().await {
-        Ok(v) => Json(v).into_response(),
-        Err(e) => control_error_response(e),
-    }
-}
-
-async fn session_cancel(State(state): State<Arc<AppState>>) -> Response {
-    match state.core.session_cancel().await {
-        Ok(v) => Json(v).into_response(),
-        Err(e) => control_error_response(e),
-    }
-}
-
-async fn session_resume(State(state): State<Arc<AppState>>) -> Response {
-    match state.core.session_resume().await {
-        Ok(v) => Json(v).into_response(),
-        Err(e) => control_error_response(e),
-    }
-}
-
-async fn session_force_finish(State(state): State<Arc<AppState>>) -> Response {
-    match state.core.session_force_finish().await {
-        Ok(v) => Json(v).into_response(),
-        Err(e) => control_error_response(e),
-    }
-}
-
-// -- marqueurs ─────────────────────────────────────────────────────────────────
-
-async fn markers_add(
-    State(state): State<Arc<AppState>>,
-    axum::extract::Json(body): axum::extract::Json<MarkerRequest>,
-) -> Response {
-    if !MARKER_KINDS.contains(&body.kind.as_str()) {
-        return detail_response(
-            StatusCode::BAD_REQUEST,
-            format!("Type de marqueur inconnu : {} (valides : {})", body.kind, MARKER_KINDS.join(", ")),
-        );
-    }
-    match state.core.add_marker(&body.kind, body.text.as_deref()).await {
-        Ok(v) => Json(v).into_response(),
-        Err(e) => control_error_response(e),
-    }
-}
-
-async fn markers_kinds() -> Json<serde_json::Value> {
-    Json(serde_json::json!({"kinds": MARKER_KINDS}))
-}
-
 // -- outbox ───────────────────────────────────────────────────────────────────
 
 async fn outbox_stats(State(state): State<Arc<AppState>>) -> Json<serde_json::Value> {
@@ -491,6 +351,7 @@ async fn settings_put(
         body.block_duration_ms,
         body.spool_max_mb,
         body.autostart_enabled,
+        body.agent_heartbeat_ms,
     ) {
         Ok(v) => Json(v).into_response(),
         Err(e) => control_error_response(e),
@@ -652,15 +513,15 @@ async fn live_ws(
             let _ = socket.send(Message::Close(Some(CloseFrame { code: 4401, reason: "jeton manquant ou invalide".into() }))).await;
         });
     }
-    // Séance active → fermeture 4404.
+    // Acquisition active → fermeture 4404.
     if !state.core.live_active() {
         return ws.on_upgrade(|mut socket| async move {
-            let _ = socket.send(Message::Close(Some(CloseFrame { code: 4404, reason: "aucune séance active".into() }))).await;
+            let _ = socket.send(Message::Close(Some(CloseFrame { code: 4404, reason: "aucune acquisition active".into() }))).await;
         });
     }
     let Some(mut live) = state.core.live_subscribe() else {
         return ws.on_upgrade(|mut socket| async move {
-            let _ = socket.send(Message::Close(Some(CloseFrame { code: 4404, reason: "aucune séance active".into() }))).await;
+            let _ = socket.send(Message::Close(Some(CloseFrame { code: 4404, reason: "aucune acquisition active".into() }))).await;
         });
     };
     ws.on_upgrade(move |mut socket| async move {

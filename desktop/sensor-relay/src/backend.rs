@@ -42,19 +42,6 @@ pub struct MeProfile {
 }
 
 #[derive(Debug, Clone, Deserialize)]
-pub struct Athlete {
-    pub id: String,
-    #[serde(default)]
-    pub email: Option<String>,
-    #[serde(default)]
-    pub first_name: Option<String>,
-    #[serde(default)]
-    pub last_name: Option<String>,
-    #[serde(default)]
-    pub sport: Option<String>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
 pub struct DeviceModel {
     pub id: String,
     #[serde(default)]
@@ -78,60 +65,6 @@ pub struct Device {
     pub serial_number: Option<String>,
     #[serde(default)]
     pub device_model: Option<DeviceModel>,
-}
-
-/// Référence compacte d'un profil sportif dans la réponse d'une séance
-/// (`athlete` — cf. spec 06 / `SessionsAthleteReferenceSerializer` côté backend :
-/// `{ "id", "sport", "display_name" }`, jamais un simple UUID).
-#[derive(Debug, Clone, Deserialize)]
-pub struct SessionAthleteRef {
-    pub id: String,
-    #[serde(default)]
-    pub sport: Option<String>,
-    #[serde(default)]
-    pub display_name: Option<String>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-pub struct Session {
-    pub id: String,
-    #[serde(default)]
-    pub athlete: Option<SessionAthleteRef>,
-    #[serde(default)]
-    pub status: Option<String>,
-    #[serde(default)]
-    pub session_type: Option<String>,
-    #[serde(default)]
-    pub setup: Option<serde_json::Value>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-pub struct SensorSetup {
-    pub id: String,
-    #[serde(default)]
-    pub name: Option<String>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-pub struct SuggestedSetup {
-    pub setup: Option<SuggestedSetupRef>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-pub struct SuggestedSetupRef {
-    pub id: String,
-    #[serde(default)]
-    pub name: Option<String>,
-}
-
-/// Grant d'access (`sessions:write`) — utilisé par le contrôle de scope.
-#[derive(Debug, Clone, Deserialize)]
-pub struct AccessGrant {
-    pub athlete_id: Option<String>,
-    #[serde(default)]
-    pub grantee_coach_id: Option<String>,
-    #[serde(default)]
-    pub scopes: Vec<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -288,17 +221,6 @@ impl BackendClient {
         }
     }
 
-    async fn put(&self, path: &str, body: serde_json::Value) -> Result<serde_json::Value, BackendError> {
-        match self.send_and_map(reqwest::Method::PUT, path, Some(body.clone())).await {
-            Ok(v) => Ok(v),
-            Err(BackendError::AuthRequired(_)) => {
-                self.refresh_once().await?;
-                self.send_and_map(reqwest::Method::PUT, path, Some(body)).await
-            }
-            Err(e) => Err(e),
-        }
-    }
-
     async fn send_and_map(
         &self,
         method: reqwest::Method,
@@ -363,42 +285,6 @@ impl BackendClient {
 
     // -- catalogue ─────────────────────────────────────────────────────────────
 
-    pub async fn get_athlete(&self, athlete_id: &str) -> Result<Athlete, BackendError> {
-        let v = self.get(&format!("/athletes/{athlete_id}/")).await?;
-        serde_json::from_value(v).map_err(|e| BackendError::Incompatible(format!("/athletes/{athlete_id}/: {e}")))
-    }
-
-    pub async fn list_athletes(&self, page: u32, page_size: u32) -> Result<Paginated<Athlete>, BackendError> {
-        let v = self.get(&format!("/athletes/?page={page}&page_size={page_size}")).await?;
-        serde_json::from_value(v).map_err(|e| BackendError::Incompatible(format!("/athletes/: {e}")))
-    }
-
-    pub async fn list_setups(&self, page: u32, page_size: u32) -> Result<Paginated<SensorSetup>, BackendError> {
-        let v = self.get(&format!("/setups/?page={page}&page_size={page_size}")).await?;
-        serde_json::from_value(v).map_err(|e| BackendError::Incompatible(format!("/setups/: {e}")))
-    }
-
-    pub async fn get_setup(&self, setup_id: &str) -> Result<SensorSetup, BackendError> {
-        let v = self.get(&format!("/setups/{setup_id}/")).await?;
-        serde_json::from_value(v).map_err(|e| BackendError::Incompatible(format!("/setups/{setup_id}/: {e}")))
-    }
-
-    pub async fn suggested_setup(&self, athlete_id: &str) -> Result<SuggestedSetup, BackendError> {
-        let v = self.get(&format!("/athletes/{athlete_id}/sessions/suggested-setup/")).await?;
-        serde_json::from_value(v).map_err(|e| BackendError::Incompatible(format!("suggested-setup: {e}")))
-    }
-
-    pub async fn list_access_grants(
-        &self,
-        _athlete_id: &str,
-        page: u32,
-    ) -> Result<Paginated<AccessGrant>, BackendError> {
-        let v = self
-            .get(&format!("/access-grants/?status=active&page={page}&page_size=100"))
-            .await?;
-        serde_json::from_value(v).map_err(|e| BackendError::Incompatible(format!("/access-grants/: {e}")))
-    }
-
     pub async fn list_device_models(&self, page: u32, page_size: u32) -> Result<Paginated<DeviceModel>, BackendError> {
         let v = self.get(&format!("/device-models/?page={page}&page_size={page_size}")).await?;
         serde_json::from_value(v).map_err(|e| BackendError::Incompatible(format!("/device-models/: {e}")))
@@ -412,37 +298,6 @@ impl BackendClient {
     pub async fn create_device(&self, body: serde_json::Value) -> Result<Device, BackendError> {
         let v = self.post("/devices/", body).await?;
         serde_json::from_value(v).map_err(|e| BackendError::Incompatible(format!("POST /devices/: {e}")))
-    }
-
-    // -- séances ──────────────────────────────────────────────────────────────
-
-    pub async fn create_session(&self, body: serde_json::Value) -> Result<Session, BackendError> {
-        let v = self.post("/sessions/", body).await?;
-        serde_json::from_value(v).map_err(|e| BackendError::Incompatible(format!("POST /sessions/: {e}")))
-    }
-
-    pub async fn start_session(&self, session_id: &str) -> Result<Session, BackendError> {
-        let v = self.post(&format!("/sessions/{session_id}/start/"), serde_json::json!({})).await?;
-        serde_json::from_value(v).map_err(|e| BackendError::Incompatible(format!("start: {e}")))
-    }
-
-    pub async fn complete_session(&self, session_id: &str) -> Result<Session, BackendError> {
-        let v = self.post(&format!("/sessions/{session_id}/complete/"), serde_json::json!({})).await?;
-        serde_json::from_value(v).map_err(|e| BackendError::Incompatible(format!("complete: {e}")))
-    }
-
-    pub async fn cancel_session(&self, session_id: &str) -> Result<Session, BackendError> {
-        let v = self.post(&format!("/sessions/{session_id}/cancel/"), serde_json::json!({})).await?;
-        serde_json::from_value(v).map_err(|e| BackendError::Incompatible(format!("cancel: {e}")))
-    }
-
-    /// PUT /sessions/{id}/devices/ — corps « [{device, role}] » (contrat strict).
-    pub async fn replace_session_devices(&self, session_id: &str, devices: &[serde_json::Value]) -> Result<(), BackendError> {
-        let v = self
-            .put(&format!("/sessions/{session_id}/devices/"), serde_json::json!({ "devices": devices }))
-            .await?;
-        let _ = v;
-        Ok(())
     }
 
     /// Ingestion : envoie les blocs (gzip + JSON).
@@ -476,13 +331,17 @@ impl BackendClient {
             let body: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
             let err = body.get("error").or(body.get("rejected"));
             let code = body.get("code").and_then(|c| c.as_str()).unwrap_or("").to_string();
-            let message = err.and_then(|e| e["message"].as_str()).map(|s| s.to_string()).unwrap_or_else(|| text.chars().take(200).collect::<String>());
+            let detail = body.get("detail").and_then(|d| d.as_str()).map(|s| s.to_string());
+            let message = detail
+                .or_else(|| err.and_then(|e| e["message"].as_str()).map(|s| s.to_string()))
+                .unwrap_or_else(|| text.chars().take(200).collect::<String>());
+            let message = if code.is_empty() { message } else { format!("{code}: {message}") };
             return Err(match status {
                 401 => BackendError::AuthRequired(message),
                 403 => BackendError::Forbidden(message),
                 404 => BackendError::NotFound(message),
                 409 => BackendError::Conflict(message),
-                400 => BackendError::ValidationFailed(if code.is_empty() { message } else { format!("{code}: {message}") }),
+                400 => BackendError::ValidationFailed(message),
                 429 => BackendError::RateLimited(message),
                 5_00..=5_99 => BackendError::Server { status, message },
                 _ => BackendError::Conflict(message),

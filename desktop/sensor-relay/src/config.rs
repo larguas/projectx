@@ -21,6 +21,9 @@ pub struct Settings {
     pub control_port: u16,
     /// Démarrage automatique (réservé ; non implémenté).
     pub autostart_enabled: bool,
+    /// Période du battement WebSocket `agent.status` (ms).
+    /// Le backend décrédibilise les capteurs après 10 s sans battement.
+    pub agent_heartbeat_ms: u64,
 }
 
 impl Default for Settings {
@@ -33,6 +36,7 @@ impl Default for Settings {
             log_level: "INFO".to_string(),
             control_port: 8420,
             autostart_enabled: false,
+            agent_heartbeat_ms: 2000,
         }
     }
 }
@@ -47,6 +51,7 @@ struct FileSettings {
     log_level: Option<String>,
     control_port: Option<u16>,
     autostart_enabled: Option<bool>,
+    agent_heartbeat_ms: Option<u64>,
 }
 
 fn read_config_file() -> Settings {
@@ -90,6 +95,9 @@ fn read_config_file() -> Settings {
     }
     if let Some(v) = file.autostart_enabled {
         s.autostart_enabled = v;
+    }
+    if let Some(v) = file.agent_heartbeat_ms {
+        s.agent_heartbeat_ms = v;
     }
     s
 }
@@ -137,6 +145,13 @@ impl Settings {
                 }
             }
         }
+        if let Some(v) = env_var(&["SENSOR_RELAY_AGENT_HEARTBEAT_MS", "EMGAGENT_AGENT_HEARTBEAT_MS"]) {
+            if let Ok(n) = v.parse::<u64>() {
+                if n >= 250 {
+                    s.agent_heartbeat_ms = n;
+                }
+            }
+        }
         s
     }
 
@@ -158,6 +173,9 @@ impl Settings {
         if self.control_port == 0 {
             return Err("control_port doit être entre 1 et 65535".to_string());
         }
+        if self.agent_heartbeat_ms < 250 {
+            return Err("agent_heartbeat_ms doit être >= 250".to_string());
+        }
         if !["TRACE", "DEBUG", "INFO", "WARN", "ERROR", "CRITICAL"].contains(&self.log_level.as_str()) {
             return Err(format!("log_level invalide ({:?})", self.log_level));
         }
@@ -177,6 +195,7 @@ impl Settings {
         body.push_str(&format!("log_level = {:?}\n", self.log_level));
         body.push_str(&format!("control_port = {}\n", self.control_port));
         body.push_str(&format!("autostart_enabled = {}\n", self.autostart_enabled));
+        body.push_str(&format!("agent_heartbeat_ms = {}\n", self.agent_heartbeat_ms));
         std::fs::create_dir_all(crate::paths::config_dir())?;
         std::fs::write(crate::paths::config_file_path(), body)
     }

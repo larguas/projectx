@@ -4,14 +4,8 @@ use thiserror::Error;
 /// Erreur de contrôle local (→ HTTP 4xx avec message affichable).
 #[derive(Debug, Error)]
 pub enum ControlError {
-    #[error("Session déjà active")]
-    SessionAlreadyActive,
-    #[error("Aucune séance active")]
-    NoActiveSession,
     #[error("Capteur introuvable : {0}")]
     SensorNotFound(String),
-    #[error("Préparation refusée : {0}")]
-    Preparation(String),
     /// Erreur de domaine ; le message monte jusqu'à l'utilisateur.
     #[error("{0}")]
     BadRequest(String),
@@ -20,10 +14,7 @@ pub enum ControlError {
 impl ControlError {
     pub fn status(&self) -> u16 {
         match self {
-            ControlError::SessionAlreadyActive => 409,
-            ControlError::NoActiveSession => 409,
             ControlError::SensorNotFound(_) => 404,
-            ControlError::Preparation(_) => 422,
             ControlError::BadRequest(_) => 400,
         }
     }
