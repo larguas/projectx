@@ -12,7 +12,7 @@ use crate::error::BackendError;
 use crate::outbox::{OutboxBlock, OutboxStore};
 
 /// Raisons de rejet considérées comme permanentes (problème de contenu).
-const PERMANENT_REASONS: [&str; 7] = [
+const PERMANENT_REASONS: [&str; 8] = [
     "checksum_mismatch",
     "invalid_content",
     "corrupt_block",
@@ -22,6 +22,9 @@ const PERMANENT_REASONS: [&str; 7] = [
     // Séance terminée (complétée ou annulée) : les blocs ne peuvent plus être
     // acceptés — rejet permanent honnête (P19).
     "not_recording",
+    // Même séquence, contenu différent : contrat « existing-first » du backend —
+    // la copie locale ne peut jamais être acceptée, réessayer est inutile.
+    "conflict",
 ];
 
 fn is_permanent_rejection(reason: &str, kind: Option<&str>) -> bool {
@@ -382,6 +385,19 @@ mod tests {
             .iter()
             .filter_map(|b| b["sequence_number"].as_i64())
             .collect();
+        // Conflit de contenu : le backend réel ingère les blocs valides puis
+        // renvoie 409 AVEC le rapport complet en corps (services.py).
+        if state.mode == "conflict_report" && received.len() >= 2 {
+            let conflicting = received[1];
+            let report = serde_json::json!({
+                "received": received.iter().copied().filter(|s| *s != conflicting).collect::<Vec<i64>>(),
+                "duplicates": [],
+                "rejected": [{ "seq": conflicting, "reason": "conflict", "kind": "permanent" }],
+                "next_expected": {},
+                "warnings": []
+            });
+            return (StatusCode::CONFLICT, Json(report)).into_response();
+        }
         (
             StatusCode::OK,
             Json(serde_json::json!({
@@ -458,6 +474,8 @@ mod tests {
         assert!(!is_permanent_rejection("too_many_blocks", None));
         assert!(!is_permanent_rejection("whatever", Some("transient")));
         assert!(is_permanent_rejection("whatever", Some("permanent")));
+        // Conflit de contenu (409 `conflict`) : permanent (existing-first).
+        assert!(is_permanent_rejection("conflict", None));
     }
 
     #[test]
@@ -529,6 +547,34 @@ mod tests {
         let stats = outbox.pending_stats(Some("sess-1")).unwrap();
         assert_eq!(stats.pending_blocks, 0); // la boucle s'arrête
         assert_eq!(stats.rejected_blocks, 3); // conservés pour diagnostic
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[tokio::test]
+    async fn pump_applies_conflict_report_body() {
+        let max_seen = Arc::new(AtomicUsize::new(0));
+        let base = spawn_fake_backend("conflict_report", max_seen.clone()).await;
+        let (outbox, dir) = test_outbox();
+        for seq in 0..3i64 {
+            outbox
+                .enqueue("sess-1", "dev-1", "emg_raw", seq, &gzip_wire_block(seq), 2)
+                .unwrap();
+        }
+        let up = Uploader::new(test_client(&base), outbox.clone());
+
+        let r = up.pump_session("sess-1").await;
+        // Le backend réel répond 409 `conflict` AVEC le rapport complet : les
+        // blocs valides du lot sont ingérés, seul le bloc en conflit est refusé
+        // (permanent — contrat « existing-first »). Avant correctif : le 409
+        // passait pour transitoire → tout le lot (y compris les blocs valides
+        // déjà ingérés) était réessayé → gel de tête de file.
+        assert_eq!(r.acked, 2, "{r:?}");
+        assert_eq!(r.rejected_permanent, 1, "{r:?}");
+        assert_eq!(r.transient_retries, 0, "{r:?}");
+        let stats = outbox.pending_stats(Some("sess-1")).unwrap();
+        assert_eq!(stats.pending_blocks, 0);
+        assert_eq!(stats.acked_blocks, 2);
+        assert_eq!(stats.rejected_blocks, 1);
         std::fs::remove_dir_all(dir).ok();
     }
 }

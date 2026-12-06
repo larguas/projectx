@@ -348,6 +348,22 @@ impl BackendClient {
         let status = resp.status().as_u16();
         let text = resp.text().await.unwrap_or_default();
         if status >= 400 {
+            // Conflit de contenu (409 `conflict`) : le backend a ingéré les blocs
+            // valides et renvoie le RAPPORT COMPLET en corps — l'acquittement et
+            // les rejets par bloc priment sur le code HTTP. Sans cela, tout le lot
+            // serait classé transitoire et la séquence en conflit engorgerait la
+            // file pendant plusieurs passages (gel de tête de file). Le 409
+            // `not_recording` (corps sans rapport) garde son chemin rejet permanent.
+            if status == 409 {
+                if let Ok(report) = serde_json::from_str::<IngestReport>(&text) {
+                    if !report.received.is_empty()
+                        || !report.duplicates.is_empty()
+                        || !report.rejected.is_empty()
+                    {
+                        return Ok(report);
+                    }
+                }
+            }
             // Le code backend (`error.code`) doit être préfixé au message :
             // l'uploader reconnaît `not_recording` / `unknown_session` grâce à
             // lui (avant : lu au mauvais endroit → jamais préfixé → tout era
