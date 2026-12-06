@@ -9,9 +9,12 @@
  * les phases d'activation et les répétitions proviennent du run d'analyse
  * courant (`useCurrentRun`), les annotations du détail de séance.
  *
- * États : séance non terminée (statut ou 409 `session_not_completed`) → état
- * vide honnête ; aucun stream renvoyé → « aucun signal » ; canal déclaré absent
- * de la réponse → état partiel par canal ; autre erreur → `ErrorState`.
+ * États : enregistrement EN COURS → affichage en direct (la fenêtre suit la
+ * croissance des données, badge « en direct »/« repli », zoom manuel fige le
+ * suivi — correction 23 + live) ; séance non consultable (statut ou 409
+ * `session_not_completed`) → état vide honnête ; aucun stream renvoyé →
+ * « aucun signal » ; canal déclaré absent de la réponse → état partiel par
+ * canal ; autre erreur → `ErrorState`.
  */
 import { Download } from 'lucide-react'
 import type { TFunction } from 'i18next'
@@ -29,6 +32,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
 
 import { useCurrentRun } from '@/features/analytics/hooks'
+import type { UseSessionEventsResult } from '@/features/realtime/hooks'
 import type { SessionChannel, SessionDetailData } from '@/features/sessions/sessionApi'
 
 import { Minimap, type MinimapChannel } from './Minimap'
@@ -50,6 +54,12 @@ import type {
 export interface SignalsTabProps {
   sessionId: string
   session: SessionDetailData
+  /**
+   * État temps réel de la séance (badge « en direct »/« repli » + polling de
+   * repli pendant l'enregistrement). Optionnel : sans lui, l'onglet reste en
+   * mode « figé » (chargement manuel + invalidations WS si montées ailleurs).
+   */
+  realtime?: UseSessionEventsResult
 }
 
 /** Durée minimale de la fenêtre (secondes) — fenêtre initiale et dérivée. */
@@ -58,6 +68,10 @@ const MIN_DURATION_S = 1
 const DEFAULT_MAX_POINTS = 1000
 /** Résolution basse de l'aperçu global (toute la séance, budget modeste). */
 const OVERVIEW_MAX_POINTS = 400
+/** Intervalle de revalidation (ms) du REPLI HTTP pendant l'enregistrement. */
+const LIVE_FALLBACK_INTERVAL_MS = 3000
+/** Fréquence (ms) du pas de l'étendue « live » : écoulé depuis le début. */
+const LIVE_TICK_MS = 1000
 /** Types de données connus, dans l'ordre d'affichage (EMG avant IMU). */
 const DATA_TYPE_ORDER: readonly string[] = [
   'emg_raw',
@@ -110,6 +124,18 @@ export function sessionDurationS(session: SessionDetailData): number | null {
   if (!Number.isFinite(start) || !Number.isFinite(end)) return null
   const duration = (end - start) / 1000
   return Number.isFinite(duration) && duration > 0 ? Math.max(MIN_DURATION_S, duration) : null
+}
+
+/**
+ * Secondes écoulées depuis le début de séance (0 si inconnu) — borne haute de
+ * l'étendue des données pendant l'enregistrement : les blocs ingérés ne
+ * peuvent pas dépasser l'écoulé murale. Le backend clampe à la donnée réelle.
+ */
+export function elapsedSinceStartS(session: SessionDetailData, nowMs: number): number {
+  if (!session.started_at) return 0
+  const start = Date.parse(session.started_at)
+  if (!Number.isFinite(start)) return 0
+  return Math.max(0, (nowMs - start) / 1000)
 }
 
 /** Format numérique `m:ss` (pas de chaîne i18n). */
@@ -355,24 +381,66 @@ function streamMap(data: SessionSignals | null): Map<string, SignalStream> {
   return map
 }
 
-export function SignalsTab({ sessionId, session }: SignalsTabProps) {
+export function SignalsTab({ sessionId, session, realtime }: SignalsTabProps) {
   const { t } = useTranslation()
   const theme = useChartTheme()
 
   // --- Fenêtre visible et résolution ----------------------------------------
+  const isRecording = session.status === 'recording'
   const durationS = React.useMemo(() => sessionDurationS(session), [session])
   const [window, setWindow] = React.useState<SignalWindow>(() => ({
     startS: 0,
     endS: durationS ?? MIN_DURATION_S,
   }))
   const [maxPoints, setMaxPoints] = React.useState(DEFAULT_MAX_POINTS)
+  /**
+   * Zoom/pan manuel : la fenêtre affichée ne suit plus la croissance des
+   * données (« inspection figée »). Le bouton « Réinitialiser » relance le suivi.
+   */
+  const [userAdjusted, setUserAdjusted] = React.useState(false)
 
   /** Largeur réelle du plot → max_points ≈ 2 × largeur (clampée 100–4000). */
   const handleResize = React.useCallback((widthPx: number) => {
     setMaxPoints(Math.max(100, Math.min(4000, Math.round(widthPx * 2))))
   }, [])
 
-  const signalsQuery = useSignalWindow(sessionId, window, maxPoints)
+  // --- Suivi en direct (pendant l'enregistrement) ----------------------------
+  // La requête fenêtre ne renvoie que les données dans la fenêtre demandée :
+  // pour découvrir les blocs ingérés, la requête doit couvrir une étendue
+  // AU-DELÀ de la connue. L'écoulé depuis le début de séance est cette borne
+  // haute (la donnée ne peut pas la dépasser), avancé par un pas d'1 s ; le
+  // backend clampe aux données réelles.
+  const [liveNowMs, setLiveNowMs] = React.useState(() => Date.now())
+  React.useEffect(() => {
+    if (!isRecording) return
+    // `setInterval` nu : l'identifiant global `window` est ombré par l'état
+    // `window` (fenêtre visible) de cet onglet.
+    const id = setInterval(() => setLiveNowMs(Date.now()), LIVE_TICK_MS)
+    return () => clearInterval(id)
+  }, [isRecording])
+
+  const fallbackActive = realtime?.fallbackActive ?? false
+  const liveConnected = realtime?.status === 'connected' && !fallbackActive
+  // Repli : interrogation périodique uniquement si le WebSocket de séance est
+  // indisponible ; en temps réel, `ingestion.progress` / `session.status_changed`
+  // invalident la requête (≤ 4/s via le throttle — mirror du bandeau).
+  const liveRefetchInterval = isRecording && fallbackActive ? LIVE_FALLBACK_INTERVAL_MS : false
+
+  const followLive = isRecording && !userAdjusted
+  const elapsedS = React.useMemo(() => elapsedSinceStartS(session, liveNowMs), [session, liveNowMs])
+  /**
+   * Fenêtre REQUÊTÉE : étendue bornée par l'écoulé en live, fenêtre utilisateur
+   * sinon. Mémoïsée : une identité neuve à chaque rendu relancerait en boucle
+   * l'anti-rebond de `useSignalWindow` (objets égaux mais non identiques).
+   */
+  const requestWindow = React.useMemo<SignalWindow>(
+    () => (followLive ? { startS: 0, endS: Math.max(elapsedS, MIN_DURATION_S) } : window),
+    [followLive, elapsedS, window],
+  )
+
+  const signalsQuery = useSignalWindow(sessionId, requestWindow, maxPoints, {
+    refetchInterval: liveRefetchInterval,
+  })
   const data = signalsQuery.data ?? null
 
   // Étendue totale (minimap + clamp du pan/zoom) : durée de séance ∪ données réelles.
@@ -391,13 +459,36 @@ export function SignalsTab({ sessionId, session }: SignalsTabProps) {
     return { startS, endS }
   }, [durationS, data])
 
-  // Durée inconnue (cas rare) : adopte l'étendue réelle des données au premier chargement.
+  // Fin d'enregistrement : le mode live cède la place — le suivi reprend sur
+  // l'étendue pleine séance (le détail peut encore se rafraîchir après).
+  const wasRecordingRef = React.useRef(isRecording)
   React.useEffect(() => {
-    if (durationS !== null) return
+    if (wasRecordingRef.current && !isRecording) setUserAdjusted(false)
+    wasRecordingRef.current = isRecording
+  }, [isRecording])
+
+  // Suivi : la fenêtre affichée couvre l'étendue réelle des données, qui croît
+  // avec l'ingestion (la requête va au-delà — voir `requestWindow`). Aucun
+  // écrasement d'un zoom manuel (`userAdjusted`) ; « Réinitialiser » repasse
+  // en suivi. La garde de couverture évite les boucles (même valeur → même état).
+  React.useEffect(() => {
+    if (userAdjusted) return
     setWindow((prev) =>
-      prev.startS >= fullRange.startS && prev.endS <= fullRange.endS ? prev : fullRange,
+      prev.startS <= fullRange.startS && prev.endS >= fullRange.endS ? prev : fullRange,
     )
-  }, [durationS, fullRange])
+  }, [userAdjusted, fullRange])
+
+  /** Pan/zoom manuel : fige le suivi live (« inspection »). */
+  const handleWindowChange = React.useCallback((next: SignalWindow) => {
+    setUserAdjusted(true)
+    setWindow(next)
+  }, [])
+
+  /** Réinitialiser : adopte l'étendue réelle des données et relit le suivi live. */
+  const handleReset = React.useCallback(() => {
+    setUserAdjusted(false)
+    setWindow(fullRange)
+  }, [fullRange])
 
   // --- Sélection des canaux / couches ---------------------------------------
   const [overlay, setOverlay] = React.useState(false)
@@ -547,6 +638,14 @@ export function SignalsTab({ sessionId, session }: SignalsTabProps) {
     return null
   }, [visibleChannels])
 
+  /** Au moins une série non vide — en live : premier bloc pas encore reçu. */
+  const hasAnySeries = React.useMemo(
+    () =>
+      data?.streams.some((stream) => stream.channels.some((channel) => channel.times.length > 0)) ??
+      false,
+    [data],
+  )
+
   // --- Export PNG ---------------------------------------------------------------
   const sessionTitle =
     session.exercise?.name ?? session.workout?.name ?? t('sessions.detail.tabs.signals')
@@ -621,6 +720,20 @@ export function SignalsTab({ sessionId, session }: SignalsTabProps) {
           ))}
           <Skeleton className="h-16 w-full" />
         </div>
+      </section>
+    )
+  }
+
+  if (isRecording && !hasAnySeries) {
+    // Enregistrement sans bloc reçu (ou fenêtré hors donnée) : état vide
+    // honnête — le signal s'affichera dès les premiers blocs ingérés.
+    return (
+      <section data-testid="signals-tab" className="space-y-6">
+        <EmptyState
+          data-testid="signals-waiting-first-data"
+          title={t('signals.states.waitingFirstDataTitle')}
+          message={t('signals.states.waitingFirstDataMessage')}
+        />
       </section>
     )
   }
@@ -723,8 +836,28 @@ export function SignalsTab({ sessionId, session }: SignalsTabProps) {
         </div>
       </div>
 
-      {/* Barre d'info : résolution, plage affichée, export PNG. */}
+      {/* Barre d'info : suivi live, résolution, plage affichée, export PNG. */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
+        {isRecording ? (
+          // Badge honnête (mirror du bandeau) : « en direct » uniquement si le
+          // WebSocket est connecté ; sinon repli par interrogation périodique.
+          <span
+            data-testid="signals-live-badge"
+            role="status"
+            className={cn(
+              'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs',
+              liveConnected
+                ? 'border-success/30 bg-success/10 text-success'
+                : 'border-warning/30 bg-warning/10 text-warning',
+            )}
+          >
+            <span
+              aria-hidden
+              className={cn('size-1.5 rounded-full', liveConnected ? 'bg-success' : 'bg-warning')}
+            />
+            {liveConnected ? t('realtime.banner.streaming') : t('realtime.banner.fallback')}
+          </span>
+        ) : null}
         {resolutionN !== null ? (
           <span data-testid="signals-resolution">
             {t('signals.resolution.indicator', { count: resolutionN })}
@@ -793,8 +926,8 @@ export function SignalsTab({ sessionId, session }: SignalsTabProps) {
               loading={signalsQuery.isFetching}
               cursorGroupId="signals"
               ariaLabel={t('signals.plot.ariaLabel', { label: t('sessions.detail.tabs.signals') })}
-              onWindowChange={setWindow}
-              onReset={() => setWindow(fullRange)}
+              onWindowChange={handleWindowChange}
+              onReset={handleReset}
               onResize={handleResize}
             />
             {/* Légende : libellé + couleur par série visible. */}
@@ -862,8 +995,8 @@ export function SignalsTab({ sessionId, session }: SignalsTabProps) {
                       loading={signalsQuery.isFetching}
                       cursorGroupId="signals"
                       ariaLabel={t('signals.plot.ariaLabel', { label: channel.label })}
-                      onWindowChange={setWindow}
-                      onReset={() => setWindow(fullRange)}
+                      onWindowChange={handleWindowChange}
+                      onReset={handleReset}
                       onResize={handleResize}
                     />
                   )}
@@ -880,7 +1013,7 @@ export function SignalsTab({ sessionId, session }: SignalsTabProps) {
           channels={minimapChannels}
           fullRange={fullRange}
           window={window}
-          onWindowChange={setWindow}
+          onWindowChange={handleWindowChange}
           ariaLabel={t('signals.minimap.ariaLabel')}
         />
       ) : null}

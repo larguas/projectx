@@ -7,7 +7,7 @@ import { invalidateForEvent, sessionInvalidationKeys, userInvalidationKeys } fro
 const SESSION_ID = '11111111-1111-4111-8111-111111111111'
 
 describe('Mappage événement → invalidations (F18)', () => {
-  it('session.status_changed invalide détail + liste des séances', () => {
+  it('session.status_changed invalide détail + liste + signaux de la séance', () => {
     const keys = sessionInvalidationKeys({
       type: 'session.status_changed',
       timestamp: 't',
@@ -15,10 +15,16 @@ describe('Mappage événement → invalidations (F18)', () => {
       status: 'recording',
       previous_status: 'created',
     })
-    expect(keys).toEqual([queryKeys.sessions.detail(SESSION_ID), queryKeys.sessions.all])
+    expect(keys).toEqual([
+      queryKeys.sessions.detail(SESSION_ID),
+      queryKeys.sessions.all,
+      // La fin d'enregistrement change la source des signaux (segments →
+      // fichiers consolidés) : toutes les fenêtres de la séance sont invalidées.
+      ['signals', SESSION_ID],
+    ])
   })
 
-  it('ingestion.progress invalide détail + stats d’ingestion', () => {
+  it('ingestion.progress invalide détail + stats d’ingestion + signaux', () => {
     const keys = sessionInvalidationKeys({
       type: 'ingestion.progress',
       timestamp: 't',
@@ -31,6 +37,8 @@ describe('Mappage événement → invalidations (F18)', () => {
     expect(keys).toEqual([
       queryKeys.sessions.detail(SESSION_ID),
       queryKeys.sessions.ingestion(SESSION_ID),
+      // L'onglet Signaux suit l'ingestion en direct (aperçu = données décimées).
+      ['signals', SESSION_ID],
     ])
   })
 
@@ -120,7 +128,7 @@ describe('Mappage événement → invalidations (F18)', () => {
       blocks_rejected: 0,
       missing_sequences: 0,
     })
-    expect(invalidate).toHaveBeenCalledTimes(2)
+    expect(invalidate).toHaveBeenCalledTimes(3)
 
     invalidate.mockClear()
     invalidateForEvent(queryClient, {

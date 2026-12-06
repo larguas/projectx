@@ -41,7 +41,9 @@ export interface SignalWindowParams {
 /**
  * Séries décimées d'une fenêtre (`GET /sessions/{id}/signals/`) : tous les canaux
  * de la séance en une fois (le paramètre `channel` n'est pas utilisé).
- * 409 code `session_not_completed` si la séance n'est pas `completed`.
+ * Consultable pendant l'enregistrement (`recording` — données déjà ingérées,
+ * correction 23) ; 409 code `session_not_completed` pour une séance sans
+ * enregistrement exploitable (`created`, `cancelled`, `failed`).
  *
  * Les valeurs `undefined` ne sont pas sérialisées dans la query (comportement
  * openapi-fetch) ; `signal` est transmis à `fetch` pour l'annulation par TanStack

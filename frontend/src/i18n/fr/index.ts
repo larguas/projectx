@@ -203,6 +203,8 @@ export const fr = {
         no_applicable_calibration:
           'Aucune calibration applicable : valeurs non exprimées en % MVC.',
         low_signal_quality: 'Qualité du signal dégradée sur une partie de la séance.',
+        bandpass_disabled:
+          'Passe-bande désactivé : fréquence d’échantillonnage trop basse pour le filtre par défaut — features spectrales non calculées.',
         unknown: 'Réserve signalée par le serveur ({{code}}).',
       },
     },
@@ -2317,10 +2319,13 @@ export const fr = {
         refreshing: 'Mise à jour des signaux…',
         notCompletedTitle: 'Signaux non disponibles',
         notCompletedMessage:
-          'Les signaux ne sont consultables que pour une séance terminée. Terminez la séance puis revenez ici.',
+          'Les signaux s’affichent pendant l’enregistrement et une fois la séance terminée. Cette séance n’a pas d’enregistrement exploitable (créée, annulée ou échouée).',
         noDataTitle: 'Aucun signal enregistré',
         noDataMessage: 'Cette séance ne contient aucun flux de données à afficher.',
         channelUnavailable: 'Données indisponibles pour ce canal.',
+        waitingFirstDataTitle: 'En attente des premiers blocs…',
+        waitingFirstDataMessage:
+          'Le signal s’affichera ici dès que des données seront reçues pendant l’enregistrement.',
       },
       plot: {
         ariaLabel:

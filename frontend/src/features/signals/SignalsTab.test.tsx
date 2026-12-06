@@ -8,7 +8,7 @@
  * (`fixtures.ts`, `SessionSignals`).
  */
 import { delay, http, HttpResponse } from 'msw'
-import { screen, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -16,6 +16,8 @@ import type { components } from '@/api/schema'
 import { TEST_API_ORIGIN } from '@/test/api-origin'
 import { renderWithProviders } from '@/test/render'
 import { server } from '@/test/server'
+
+import type { UseSessionEventsResult } from '../realtime/hooks'
 
 vi.stubEnv('VITE_API_BASE_URL', TEST_API_ORIGIN)
 
@@ -120,9 +122,12 @@ function makeSession(overrides: Partial<SessionDetail> = {}): SessionDetail {
 }
 
 /** Rendu de l'onglet ; les handlers MSW sont fournis par chaque test. */
-function renderTab(session: SessionDetail = makeSession()) {
+function renderTab(session: SessionDetail = makeSession(), realtime?: UseSessionEventsResult) {
   return renderWithProviders([
-    { path: '*', element: <SignalsTab sessionId={SESSION_ID} session={session} /> },
+    {
+      path: '*',
+      element: <SignalsTab sessionId={SESSION_ID} session={session} realtime={realtime} />,
+    },
   ])
 }
 
@@ -336,5 +341,132 @@ describe('SignalsTab — export PNG', () => {
       title: 'Développé couché',
       filename: 'developpe-couche.png',
     })
+  })
+})
+
+describe('SignalsTab — affichage en direct (enregistrement)', () => {
+  /** Séance `recording` démarrée il y a `agoMs` : l'écoulé murale ≈ borne haute. */
+  function makeRecordingSession(agoMs = 30_000): SessionDetail {
+    return makeSession({
+      status: 'recording',
+      started_at: new Date(Date.now() - agoMs).toISOString(),
+      ended_at: null,
+    })
+  }
+
+  /**
+   * Handler signaux capturant les fenêtres réellement requêtées. L'aperçu global
+   * (minimap) frappe la MÊME URL avec `max_points=400` : les assertions ne
+   * regardent que la requête de la fenêtre principale (`max_points=1000`,
+   * `DEFAULT_MAX_POINTS` — le plot mocké ne déclenche jamais `onResize`).
+   */
+  function recordingHandler(
+    payload: Record<string, unknown>,
+    requests: Array<{ start: number; end: number; maxPoints: number }>,
+  ) {
+    return http.get(SIGNALS_URL, ({ request }) => {
+      const url = new URL(request.url)
+      requests.push({
+        start: Number(url.searchParams.get('start')),
+        end: Number(url.searchParams.get('end')),
+        maxPoints: Number(url.searchParams.get('max_points')),
+      })
+      return HttpResponse.json(payload)
+    })
+  }
+
+  /** Fenêtres requêtées par la requête principale (aperçu global exclu). */
+  function mainWindows(requests: ReadonlyArray<{ start: number; end: number; maxPoints: number }>) {
+    return requests.filter((entry) => entry.maxPoints === 1000)
+  }
+
+  const connectedRealtime: UseSessionEventsResult = {
+    status: 'connected',
+    fallbackActive: false,
+    lastEvent: null,
+  }
+
+  it('badge « en direct » + requête couvrant l’écoulé (au-delà de la donnée connue)', async () => {
+    const requests: Array<{ start: number; end: number; maxPoints: number }> = []
+    server.use(recordingHandler(emgOnlyPayload, requests), runHandler)
+    renderTab(makeRecordingSession(30_000), connectedRealtime)
+
+    await screen.findAllByTestId('signal-plot')
+    expect(screen.getByTestId('signals-live-badge')).toHaveTextContent('En direct')
+
+    // La requête doit aller AU-DELÀ de la donnée (fixtures : 0–1,5 s) — sinon
+    // les blocs suivants ne seraient jamais découverts. L'écoulé (~30 s) est
+    // la borne haute ; le backend clampe à la donnée réelle.
+    const last = mainWindows(requests).at(-1)
+    expect(last?.start).toBe(0)
+    expect(last?.end).toBeGreaterThanOrEqual(25)
+    expect(last?.end).toBeLessThanOrEqual(60)
+
+    // La fenêtre AFFICHÉE suit l'étendue réelle des données (0–1,5 s → 0:02).
+    expect(screen.getByTestId('signals-range')).toHaveTextContent('0:00–0:02')
+  })
+
+  it('sans bloc reçu : état « en attente des premiers blocs » (rien d’inventé)', async () => {
+    server.use(signalsHandler({ session_id: SESSION_ID, streams: [] }), runHandler)
+    renderTab(makeRecordingSession(), connectedRealtime)
+
+    const waiting = await screen.findByTestId('signals-waiting-first-data')
+    expect(within(waiting).getByText('En attente des premiers blocs…')).toBeInTheDocument()
+    expect(screen.queryByTestId('signal-plot')).not.toBeInTheDocument()
+  })
+
+  it('zoom manuel fige le suivi ; « réinitialiser » le relance sur l’écoulé', async () => {
+    const requests: Array<{ start: number; end: number; maxPoints: number }> = []
+    server.use(recordingHandler(emgOnlyPayload, requests), runHandler)
+    renderTab(makeRecordingSession(30_000), connectedRealtime)
+    await screen.findAllByTestId('signal-plot')
+
+    // Pan/zoom du plot (mock : props enregistrées) → inspection figée.
+    const props = plotRegistry.get('signals-plot-1')
+    act(() => {
+      ;(props?.onWindowChange as (w: { startS: number; endS: number }) => void)({
+        startS: 0.2,
+        endS: 0.8,
+      })
+    })
+    await waitFor(() => {
+      const last = mainWindows(requests).at(-1)
+      expect(last?.start).toBe(0.2)
+      expect(last?.end).toBe(0.8)
+    })
+
+    // Réinitialiser → le suivi live reprend (requête = écoulé ≈ 30 s).
+    act(() => {
+      ;(props?.onReset as () => void)()
+    })
+    await waitFor(() => {
+      const last = mainWindows(requests).at(-1)
+      expect(last?.end).toBeGreaterThanOrEqual(25)
+    })
+  })
+
+  it('WebSocket indisponible : badge « interrogation (repli) »', async () => {
+    server.use(signalsHandler(emgOnlyPayload), runHandler)
+    renderTab(makeRecordingSession(), {
+      status: 'unavailable',
+      fallbackActive: true,
+      lastEvent: null,
+    })
+
+    await screen.findAllByTestId('signal-plot')
+    expect(screen.getByTestId('signals-live-badge')).toHaveTextContent('Interrogation (repli)')
+  })
+
+  it('séance terminée : pas de badge live, requête sur la durée de séance', async () => {
+    const requests: Array<{ start: number; end: number; maxPoints: number }> = []
+    server.use(recordingHandler(emgOnlyPayload, requests), runHandler)
+    renderTab(makeSession(), connectedRealtime)
+
+    await screen.findAllByTestId('signal-plot')
+    expect(screen.queryByTestId('signals-live-badge')).not.toBeInTheDocument()
+    // Séance terminée (42 min) : la fenêtre figée = durée de séance, pas d'écoulé.
+    const last = mainWindows(requests).at(-1)
+    expect(last?.start).toBe(0)
+    expect(last?.end).toBe(42 * 60)
   })
 })

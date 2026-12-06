@@ -39,6 +39,14 @@ export function roundWindow(window: SignalWindow): SignalWindow {
 export interface UseSignalWindowOptions {
   /** Délai d'anti-rebond en ms (défaut 150). */
   debounceMs?: number
+  /**
+   * Intervalle de revalidation (ms) ou `false`. Utilisé comme REPLI quand le
+   * WebSocket de séance est indisponible : en temps réel, les événements
+   * `ingestion.progress` / `session.status_changed` invalident la requête
+   * (≤ 4/s via le throttle) — pas de polling inutile (mirror de
+   * `SessionProgressBanner`).
+   */
+  refetchInterval?: number | false
 }
 
 /**
@@ -52,6 +60,7 @@ export function useSignalWindow(
   options: UseSignalWindowOptions = {},
 ): UseQueryResult<SessionSignals> {
   const debounceMs = options.debounceMs ?? DEFAULT_DEBOUNCE_MS
+  const refetchInterval = options.refetchInterval ?? false
   const debouncedWindow = useDebouncedValue(window, debounceMs)
   const rounded = debouncedWindow === null ? null : roundWindow(debouncedWindow)
 
@@ -72,5 +81,6 @@ export function useSignalWindow(
     // Chargement progressif : un zoom conserve les données précédentes (jamais de
     // retour à zéro) ; l'indicateur de rafraîchissement est `isFetching`.
     placeholderData: keepPreviousData,
+    refetchInterval,
   })
 }

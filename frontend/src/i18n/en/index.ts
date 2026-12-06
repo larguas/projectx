@@ -200,6 +200,8 @@ export const en: { translation: Translation } = {
         setup_not_declared: 'No declared setup: comparative analyses are limited.',
         no_applicable_calibration: 'No applicable calibration: values not expressed in % MVC.',
         low_signal_quality: 'Signal quality degraded over part of the session.',
+        bandpass_disabled:
+          'Bandpass disabled: sampling rate too low for the default filter — spectral features not computed.',
         unknown: 'Caveat reported by the server ({{code}}).',
       },
     },
@@ -2068,8 +2070,7 @@ export const en: { translation: Translation } = {
       create: {
         button: 'New session',
         title: 'New session',
-        description:
-        'Plan a session: it is recorded from this app and relayed by the PC module.',
+        description: 'Plan a session: it is recorded from this app and relayed by the PC module.',
         athleteLabel: 'Athlete',
         athletePlaceholder: 'Choose an athlete',
         typeLabel: 'Session type',
@@ -2151,8 +2152,7 @@ export const en: { translation: Translation } = {
           forbidden: 'You do not have the required rights on this session.',
           sensorOffline:
             'The relay or the sensor is offline: the command could not be sent. Check the module and retry.',
-          noDevice:
-            'No sensor is linked to this session: nothing to pause or resume.',
+          noDevice: 'No sensor is linked to this session: nothing to pause or resume.',
         },
       },
       summary: {
@@ -2285,10 +2285,13 @@ export const en: { translation: Translation } = {
         refreshing: 'Refreshing signals…',
         notCompletedTitle: 'Signals unavailable',
         notCompletedMessage:
-          'Signals can only be viewed for a completed session. Complete the session and come back.',
+          'Signals are shown during recording and once the session is complete. This session has no usable recording (created, cancelled, or failed).',
         noDataTitle: 'No recorded signals',
         noDataMessage: 'This session contains no data streams to display.',
         channelUnavailable: 'Data unavailable for this channel.',
+        waitingFirstDataTitle: 'Waiting for the first blocks…',
+        waitingFirstDataMessage:
+          'The signal will appear here as soon as data is received during recording.',
       },
       plot: {
         ariaLabel:

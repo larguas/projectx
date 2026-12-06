@@ -21,10 +21,16 @@ import { isSessionEvent } from './types'
  */
 export function sessionInvalidationKeys(event: RealtimeEvent): readonly (readonly unknown[])[] {
   if (!isSessionEvent(event)) return []
+  // Clé « toutes les fenêtres de signaux de la séance » : préfixe des clés
+  // `signals.window(...)` — invalide l'aperçu en cours sans toucher aux
+  // autres séances (l'onglet Signaux se rafraîchit alors seul).
+  const signalsOfSession = [...queryKeys.signals.all, event.session_id] as const
   switch (event.type) {
     case 'session.status_changed':
       // Le détail de la séance + toute la liste (statut visible dans les lignes).
-      return [queryKeys.sessions.detail(event.session_id), queryKeys.sessions.all]
+      // La fin d'enregistrement change aussi la SOURCE des signaux (segments →
+      // fichiers consolidés) : l'aperçu doit se rafraîchir une fois.
+      return [queryKeys.sessions.detail(event.session_id), queryKeys.sessions.all, signalsOfSession]
     case 'session.acquisition_paused':
     case 'session.acquisition_resumed':
       // L'acquisition n'a pas changé de statut : la liste n'en bouge pas, mais le
@@ -39,9 +45,11 @@ export function sessionInvalidationKeys(event: RealtimeEvent): readonly (readonl
     case 'ingestion.progress':
       // Le bandeau lit aussi `ingestion.progress` (et les stats par flux) —
       // on invalidate le détail (pour le statut) et les statistiques d'ingestion.
+      // L'aperçu des signaux suit l'ingestion en direct (≤ 4/s via le throttle).
       return [
         queryKeys.sessions.detail(event.session_id),
         queryKeys.sessions.ingestion(event.session_id),
+        signalsOfSession,
       ]
     case 'analysis.started':
     case 'analysis.progress':

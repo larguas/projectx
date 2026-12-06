@@ -63,7 +63,9 @@ function actionsForStatus(status: string): Array<'start' | 'complete' | 'cancel'
 }
 
 /** Appareils de la séance, primaire d'abord (ordre des rôles — jamais de hasard). */
-function sortedSessionDevices(session: { devices: ReadonlyArray<{ device?: { id?: string }; role?: string }> }) {
+function sortedSessionDevices(session: {
+  devices: ReadonlyArray<{ device?: { id?: string }; role?: string }>
+}) {
   const roleOrder = { primary: 0, secondary: 1 } as Record<string, number>
   return [...session.devices].sort(
     (a, b) => (roleOrder[a.role ?? ''] ?? 9) - (roleOrder[b.role ?? ''] ?? 9),
@@ -115,9 +117,10 @@ export function SessionDetailPanel({ sessionId }: { sessionId: string }) {
         queryFn: () => getDevice(sd.device!.id!),
       })),
   })
-  const acquisitionReport = deviceQueries
-    .map((q) => q.data?.acquisition ?? null)
-    .find((acq) => acq && acq.session_id === sessionId) ?? null
+  const acquisitionReport =
+    deviceQueries
+      .map((q) => q.data?.acquisition ?? null)
+      .find((acq) => acq && acq.session_id === sessionId) ?? null
 
   const actionMutation = useMutation({
     mutationFn: (action: 'start' | 'complete' | 'cancel') => {
@@ -335,7 +338,7 @@ export function SessionDetailPanel({ sessionId }: { sessionId: string }) {
         ) : null}
         {activeTab === 'signals' ? (
           <TabsContent value="signals">
-            <SignalsTab sessionId={sessionId} session={session} />
+            <SignalsTab sessionId={sessionId} session={session} realtime={realtime} />
           </TabsContent>
         ) : null}
         {activeTab === 'annotations' ? (

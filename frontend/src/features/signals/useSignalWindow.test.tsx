@@ -234,6 +234,37 @@ describe('useSignalWindow (F12)', () => {
     expect(latest?.fetchStatus).toBe('idle')
     second.unmount()
   })
+
+  it('refetchInterval : revalidation périodique (repli WebSocket indisponible)', async () => {
+    let requests = 0
+    server.use(
+      http.get(SIGNALS_URL, () => {
+        requests += 1
+        return HttpResponse.json(rawBackendResponse)
+      }),
+    )
+
+    const window: SignalWindow = { startS: 0, endS: 10 }
+
+    function MountProbe() {
+      latest = useSignalWindow(SESSION_ID, window, MAX_POINTS, {
+        debounceMs: 0,
+        refetchInterval: 50,
+      })
+      return null
+    }
+
+    const view = renderWithProviders([{ path: '/', element: <MountProbe /> }])
+    await waitFor(() => expect(latest?.data).toBeDefined())
+    const initial = requests
+    // ~3 intervalles sans changement de fenêtre : la requête se revalide
+    // périodiquement (staleTime 30 s outrepassé par `refetchInterval`).
+    await act(async () => {
+      await delay(180)
+    })
+    expect(requests).toBeGreaterThanOrEqual(initial + 2)
+    view.unmount()
+  })
 })
 
 describe('roundWindow (F12)', () => {
