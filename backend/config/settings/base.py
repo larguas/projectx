@@ -142,7 +142,17 @@ CHANNEL_LAYERS = {
         "BACKEND": "channels_redis.core.RedisChannelLayer",
         "CONFIG": {
             "hosts": [
-                (_channel_redis.hostname or "127.0.0.1", _channel_redis.port or 6379),
+                {
+                    "host": _channel_redis.hostname or "127.0.0.1",
+                    "port": _channel_redis.port or 6379,
+                    # redis-py >= 8 : ``socket_timeout`` vaut 5 s par défaut. Il entre
+                    # en concurrence avec le BZPOPMIN bloquant de channels_redis
+                    # (``brpop_timeout = 5``) : sans ce réglage, tout consumer WS meurt
+                    # au bout de ~5 s de silence (django/channels_redis#422). Une
+                    # lecture bloquante ne doit pas avoir de timeout côté client —
+                    # on restaure le comportement redis-py < 8.
+                    "socket_timeout": None,
+                },
             ],
             "capacity": 100,
             "expiry": 60,
