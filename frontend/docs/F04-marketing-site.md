@@ -34,7 +34,7 @@ Prérendu serveur (F21), tarifs dynamiques (F19), formulaire de contact avec col
 - [x] `MarketingLayout` (en-tête translucide, pied de page, thème, sélecteur de langue) et routes publiques.
 - [x] Sections ci-dessus, responsive mobile d'abord, animations d'apparition au défilement (désactivées avec `prefers-reduced-motion`).
 - [x] Courbe EMG animée (SVG) — mode « live » défilant dans le bento ; la section maquette « Aperçu de l'application » a été retirée (redondante avec le bento, décision produit).
-- [x] Liens d'ancre avec défilement fluide et focus géré ; boutons vers `/login` et `/register` (conservent `next` si présent).
+- [x] Liens d'ancre avec défilement fluide et focus géré ; boutons vers `/login` et `/register` qui conservent `?next=…` de l'URL entrante (validé) et retombent sur `/app` — un clic sur la vitrine mène directement à l'application après connexion, jamais au site d'accueil.
 - [x] i18n fr + en pour tous les textes.
 - [x] SEO de base : `title`, `description`, Open Graph/Twitter (composant `Seo` maison, équivalent de react-helmet-async), `lang`, `robots.txt`, `sitemap.xml`, favicon, image de partage générée.
 - [ ] Chargement différé du code de l'application (la vitrine ne charge pas les écrans de l'app). — Reporté : aucune route d'application n'existe encore (F05+) ; à traiter avec `React.lazy` dès l'arrivée des routes app.

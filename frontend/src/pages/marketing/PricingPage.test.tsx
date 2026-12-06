@@ -38,7 +38,7 @@ describe('PricingPage (F19)', () => {
     expect(await screen.findByText('Athlète')).toBeTruthy()
     expect(screen.getByText('Coach')).toBeTruthy()
     const registerCta = screen.getAllByRole('link', { name: /Créer un compte/i })[0]!
-    expect(registerCta.getAttribute('href')).toBe('/register?next=/pricing')
+    expect(registerCta.getAttribute('href')).toBe('/register?next=%2Fapp')
   })
 
   it('affiche une erreur honnête avec réessai quand les offres ne chargent pas', async () => {

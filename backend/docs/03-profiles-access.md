@@ -43,7 +43,7 @@ Facturation, notifications d'invitation (simple statut en base pour l'instant).
   - `can_access_athlete(user, athlete, scope) -> bool`
   - `visible_athletes(user, scope) -> QuerySet`
   - Tests exhaustifs : cette API sera utilisée par toutes les features suivantes.
-- [x] Permission DRF `HasAthleteScope(scope)` réutilisable.
+- [x] Permission DRF `HasAthleteScope(scope)` réutilisable — le refus lève `PermissionDenied` en nommant le scope manquant (`details.detail` = « Droit requis : « <scope> » sur les données de ce sportif. »), pour que l'interface (et l'API) indique exactement quoi manque.
 - [x] Services : `grant_access`, `accept_grant`, `revoke_grant`, `add_member`, `remove_member`.
 - [x] Un grant révoqué ou expiré n'ouvre plus aucun accès (vérifié dans les sélecteurs, pas seulement en vue).
 - [x] Création automatique du profil sportif à la demande (endpoint dédié ou service), pas à l'inscription.

@@ -29,7 +29,7 @@ Profil et paramètres (F06), contenu des pages de l'app.
 - [x] Bandeau « e-mail non vérifié » avec renvoi (limité) et explication des fonctions restreintes (partage, export).
 - [x] `RequireAuth` / `RedirectIfAuth` ; `next` validé (chemins internes uniquement, pas de redirection ouverte).
 - [x] `AppLayout` : sidebar translucide repliable (Tableau de bord, Séances, Sportifs, Appareils, Exercices, Placements, Comparaisons, Rapports, Paramètres ; chaque entrée n'apparaît que lorsque sa route existe), barre supérieure (emplacement du sélecteur d'athlète — F07, cloche — F18, menu utilisateur avec thème et langue), mobile : tiroir ou barre d'onglets.
-- [x] Gestion globale des erreurs : `ErrorBoundary` par route, 404, bandeau hors-ligne, toasts pour les erreurs réseau, `403` expliqué.
+- [x] Gestion globale des erreurs : `ErrorBoundary` par route, 404, bandeau hors-ligne, toasts pour les erreurs réseau, `403` expliqué — le motif serveur (ex. « Droit requis : « sessions:read » ») est repris du corps de la réponse ; les codes gérés par l'interface (`subscription_required`, `forbidden`) n'émettent pas de toast global (traitement dédié des composants).
 - [x] Chargement différé par route (`lazy`).
 - [x] Captures Playwright de toutes les pages d'authentification et de la coque (clair/sombre, desktop/mobile).
 

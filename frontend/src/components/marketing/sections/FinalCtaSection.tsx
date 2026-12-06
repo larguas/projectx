@@ -4,6 +4,7 @@ import { ArrowRight } from 'lucide-react'
 
 import { Reveal } from '@/components/motion/Reveal'
 import { Button } from '@/components/ui/button'
+import { marketingAuthHref, useMarketingNext } from '@/components/marketing/useMarketingNext'
 
 /**
  * Appel final (F04) : photo plein cadre en contre-jour, titre et deux boutons.
@@ -11,6 +12,7 @@ import { Button } from '@/components/ui/button'
  */
 export function FinalCtaSection() {
   const { t } = useTranslation()
+  const next = useMarketingNext()
 
   return (
     <section className="relative isolate w-full overflow-hidden bg-inverse-surface">
@@ -37,13 +39,15 @@ export function FinalCtaSection() {
             </p>
             <div className="mt-2 flex flex-wrap items-center justify-center gap-3">
               <Button asChild size="lg" variant="volt">
-                <Link to="/register?next=/">
+                <Link to={marketingAuthHref('/register', next)}>
                   {t('marketing.finalCta.ctaStart')}
                   <ArrowRight />
                 </Link>
               </Button>
               <Button asChild variant="secondary" size="lg">
-                <Link to="/login?next=/">{t('marketing.finalCta.ctaLogin')}</Link>
+                <Link to={marketingAuthHref('/login', next)}>
+                  {t('marketing.finalCta.ctaLogin')}
+                </Link>
               </Button>
             </div>
           </div>

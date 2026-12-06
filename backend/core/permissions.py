@@ -5,6 +5,7 @@ apps : elle délègue la décision au module central ``core.access`` (jamais de
 logique d'autorisation en double dans une vue).
 """
 
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import BasePermission
 
 from core import access
@@ -25,14 +26,13 @@ class HasAthleteScope(BasePermission):
       lui-même un ``AthleteProfile``, ou tout objet exposant un champ/attribut
       ``athlete`` (ex. une future ``Session``). C'est ce qui rend la classe
       réutilisable par toutes les features suivantes ;
-    - le refus lève ``PermissionDenied`` (403) via DRF.
+    - le refus lève ``PermissionDenied`` (403) en nommant le scope manquant : le
+      détail renvoyé dit exactement ce qu'il faut pour atteindre l'objet.
 
     Exemple::
 
         HasAthleteScope("analytics:read")  # sur un objet ayant ``.athlete``
     """
-
-    message = "Accès non autorisé aux données de ce sportif."
 
     def __init__(self, scope: str) -> None:
         self.scope = scope
@@ -42,4 +42,8 @@ class HasAthleteScope(BasePermission):
 
     def has_object_permission(self, request, view, obj) -> bool:  # noqa: ARG002 - signature DRF
         athlete = getattr(obj, "athlete", None) or obj
-        return access.can_access_athlete(request.user, athlete, self.scope)
+        if access.can_access_athlete(request.user, athlete, self.scope):
+            return True
+        raise PermissionDenied(
+            f"Droit requis : « {self.scope} » sur les données de ce sportif."
+        )

@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { env } from '@/lib/env'
+import { marketingAuthHref, useMarketingNext } from '@/components/marketing/useMarketingNext'
 
 /**
  * Plans du montage hero (F04) : photos traitées dans la même famille visuelle
@@ -35,6 +36,7 @@ const SLIDES = [
  */
 export function HeroSection() {
   const { t } = useTranslation()
+  const next = useMarketingNext()
   const [active, setActive] = useState(0)
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
 
@@ -107,13 +109,13 @@ export function HeroSection() {
           <Reveal delay={240}>
             <div className="flex flex-wrap items-center justify-center gap-3 lg:justify-start">
               <Button asChild size="lg" variant="volt">
-                <Link to="/register?next=/">
+                <Link to={marketingAuthHref('/register', next)}>
                   {t('marketing.hero.ctaStart')}
                   <ArrowRight />
                 </Link>
               </Button>
               <Button asChild variant="secondary" size="lg">
-                <Link to="/login?next=/">{t('marketing.hero.ctaLogin')}</Link>
+                <Link to={marketingAuthHref('/login', next)}>{t('marketing.hero.ctaLogin')}</Link>
               </Button>
             </div>
           </Reveal>

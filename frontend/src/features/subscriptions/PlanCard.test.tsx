@@ -27,7 +27,7 @@ describe('PlanCard (F19)', () => {
     expect(screen.getByText('Analyses et qualité')).toBeTruthy()
 
     const cta = screen.getByRole('link', { name: /Créer un compte/i })
-    expect(cta.getAttribute('href')).toBe('/register?next=/pricing')
+    expect(cta.getAttribute('href')).toBe('/register?next=%2Fapp')
   })
 
   it('propose à un utilisateur authentifié un bouton checkout, pas de faux paiement', () => {
@@ -76,7 +76,7 @@ describe('PlanCard (F19)', () => {
 
     // Repli statique : prix indicatifs, pas de checkout.
     const cta = screen.getByRole('link', { name: /Être averti au lancement/i })
-    expect(cta.getAttribute('href')).toBe('/register?next=/pricing')
+    expect(cta.getAttribute('href')).toBe('/register?next=%2Fapp')
     // Les données réelles du plan ne fuient pas dans le repli statique.
     expect(screen.queryByText('Athlète')).toBeNull()
   })

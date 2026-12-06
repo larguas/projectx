@@ -9,6 +9,7 @@ import { prefersReducedMotion } from '@/components/motion/Reveal'
 import { useTheme } from '@/components/theme/ThemeProvider'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/features/authentication/useAuth'
+import { marketingAuthHref, useMarketingNext } from '@/components/marketing/useMarketingNext'
 import { env } from '@/lib/env'
 
 /** Liens d'ancre de la page d'accueil (les cibles existent sur `/`). */
@@ -86,8 +87,9 @@ export function MarketingLayout() {
   // F05 : connecté → « Ouvrir l'application » ; sinon connexion / inscription.
   const { status } = useAuth()
   const authenticated = status === 'authenticated'
-  const loginHref = '/login?next=/'
-  const registerHref = '/register?next=/'
+  const next = useMarketingNext()
+  const loginHref = marketingAuthHref('/login', next)
+  const registerHref = marketingAuthHref('/register', next)
 
   return (
     <div className="flex min-h-screen flex-col">

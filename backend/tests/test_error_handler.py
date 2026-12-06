@@ -33,6 +33,19 @@ def test_permission_denied_format():
     assert response.data["error"]["code"] == "permission_denied"
 
 
+def test_permission_denied_keeps_custom_motif():
+    """Le motif précis (scope manquant) survit dans ``details.detail``.
+
+    C'est lui qui alimente le toast frontend : sans lui, le refus serait
+    générique.
+    """
+    motif = "Droit requis : « sessions:read » sur les données de ce sportif."
+    response = drf_exception_handler(PermissionDenied(motif), _context())
+    assert response.status_code == 403
+    assert response.data["error"]["code"] == "permission_denied"
+    assert response.data["error"]["details"] == {"detail": motif}
+
+
 def test_integrity_error_becomes_conflict():
     response = drf_exception_handler(IntegrityError("duplicate key value"), _context())
     assert response.status_code == 409

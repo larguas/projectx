@@ -1,5 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
+
+import { marketingAuthHref, useMarketingNext } from '@/components/marketing/useMarketingNext'
 import { ArrowRight, Check } from 'lucide-react'
 
 import { Badge } from '@/components/ui/badge'
@@ -81,6 +83,7 @@ export function PlanCard({
   headingLevel = 'h3',
 }: PlanCardProps) {
   const { t, i18n } = useTranslation()
+  const next = useMarketingNext()
   const lang = (i18n.resolvedLanguage ?? 'fr').startsWith('en') ? 'en' : 'fr'
   const isBackend = isBackendPlan(plan)
   const slug = isBackend ? plan.slug : plan.id
@@ -131,13 +134,21 @@ export function PlanCard({
     // Vitrine : aucun checkout POST — lien simple.
     cta = authenticated
       ? { label: t('pricing.ctaBilling'), href: '/app/account/billing', onClick: null }
-      : { label: t('marketing.pricing.cta'), href: '/register?next=/pricing', onClick: null }
+      : {
+          label: t('marketing.pricing.cta'),
+          href: marketingAuthHref('/register', next),
+          onClick: null,
+        }
   } else if (isCurrent && cancelPending) {
     cta = { label: t('pricing.ctaResume'), href: '/app/account/billing', onClick: null }
   } else if (isCurrent) {
     cta = { label: t('pricing.ctaCurrent'), href: '/app/account/billing', onClick: null }
   } else if (!authenticated) {
-    cta = { label: t('pricing.ctaRegister'), href: '/register?next=/pricing', onClick: null }
+    cta = {
+      label: t('pricing.ctaRegister'),
+      href: marketingAuthHref('/register', next),
+      onClick: null,
+    }
   } else if (hasCheckout) {
     cta = {
       label: currentPlanSlug
