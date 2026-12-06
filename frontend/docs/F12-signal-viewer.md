@@ -10,7 +10,7 @@ Feature 09 : `sessions/{id}/signals/?channel=&start=&end=&max_points=` (séries 
 Onglet « Signaux » du détail d'une séance.
 
 ## Hors périmètre
-Signal en direct (c'est le rôle du module PC), comparaison de séances (F14).
+Comparaison de séances (F14). Le stream brut temps réel reste dans le module PC ; le web suit le signal en direct par invalidation d'événements (voir « Suivi en direct »).
 
 ## Choix techniques
 - **uPlot** (canvas) pour les signaux : fluide avec plusieurs canaux et de nombreux points, zoom/survol rapides. Recharts n'est pas adapté à cette densité.
@@ -30,6 +30,12 @@ Signal en direct (c'est le rôle du module PC), comparaison de séances (F14).
 - Export de la vue en image (PNG).
 - Accessibilité : contrôle clavier du curseur et du zoom, résumé textuel (min/max/durée) pour lecteurs d'écran, palette distinguable sans couleur seule.
 
+## Suivi en direct (pendant l'enregistrement)
+- **Fenêtre requêtée ≠ fenêtre affichée** : la requête fenêtre ne renvoie que l'existant ; pendant l'enregistrement, la fenêtre REQUÊTÉE va donc jusqu'à l'écoulé depuis `started_at` (borne que la donnée ne peut pas dépasser), avancée d'un pas d'1 s — le backend clampe à la donnée réelle. La fenêtre AFFICHÉE suit l'étendue réelle des données (minimap + clamp cohérents).
+- **Inspection** : pan/zoom manuel fige le suivi ; « Réinitialiser » le relance. La fin d'enregistrement adopte l'étendue pleine séance.
+- **Rafraîchissement** : événements WS `ingestion.progress` / `session.status_changed` invalident `[signals.all, séance]` (≤ 4/s via le throttle) ; repli par interrogation 3 s UNIQUEMENT si le WS de séance est indisponible (mirror de `SessionProgressBanner`).
+- **Honnêteté visuelle** : badge « En direct » / « Interrogation (repli) » ; état vide « En attente des premiers blocs… » pendant qu'aucun bloc n'est reçu.
+
 ## Tâches
 - [x] Composant `SignalPlot` (wrapper React d'uPlot : cycle de vie, redimensionnement, thème clair/sombre lié aux tokens, plugin de curseur synchronisé).
 - [x] Hook de données `useSignalWindow` (décimation, cache, annulation, anti-rebond).
@@ -38,6 +44,7 @@ Signal en direct (c'est le rôle du module PC), comparaison de séances (F14).
 - [x] États : chargement progressif (squelette puis courbe), aucune donnée, erreur partielle par canal.
 - [x] Performance : 8 canaux × ~2 000 points à 60 images/s ; pas de rendu inutile ; mesure consignée (seuils manqués sur la machine de dev — voir « Mesure de performance », point d'optimisation ouvert).
 - [x] Captures Playwright (séance de démonstration, zoom, clair/sombre) : 4 captures dans `.dev/screenshots/`, zoom couvert par l'E2E.
+- [x] Suivi en direct pendant l'enregistrement (fenêtre requêtée sur l'écoulé, figeage au zoom manuel, badge live/repli, état vide « premiers blocs ») + invalidation `[signals.all, séance]` sur les événements WS + repli 3 s si WS absent ; captures `signals-live-*` et preuve de mise à jour sans rechargement dans `.dev/screenshots/`.
 
 ## Tests
 - Wrapper : montage/démontage sans fuite, redimensionnement, thème.
