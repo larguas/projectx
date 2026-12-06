@@ -160,9 +160,11 @@ class ProcessingParams:
     #: Borne basse du passe-bande (Hz). Défaut 20 Hz : élimine le drift DC et les
     #: artefacts de mouvement bas.
     bandpass_low_hz: float = 20.0
-    #: Borne haute du passe-bande (Hz). Défaut 200 Hz : doit rester < Nyquist ;
-    #: à 500 Hz d'échantillonnage (protocole v1.0), 200 Hz couvre le spectre EMG
-    #: utile tout en respectant la limite.
+    #: Borne haute du passe-bande (Hz). Défaut 200 Hz : doit rester < Nyquist.
+    #: Le défaut est calibré pour le protocole v1.0 (échantillonnage 500 Hz) —
+    #: les capteurs réels échantillonnent plus bas (ex. MyoWare 2.0 : ~331 Hz) ;
+    #: ``apps.analytics.services._derive_bandpass_defaults`` complète alors ce
+    #: défaut d'après le signal réel (marge sous Nyquist) avant validation.
     bandpass_high_hz: float = 200.0
     bandpass_order: int = 4
 

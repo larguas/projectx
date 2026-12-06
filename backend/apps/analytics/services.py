@@ -73,6 +73,55 @@ def _split_params(raw: dict) -> tuple[dict, dict]:
     return data, (cal_cfg or {})
 
 
+#: Marge (fraction de Nyquist) appliquée à la borne haute dérivée par défaut :
+#: on garde un peu de marge sous Nyquist plutôt que de coller à la limite.
+_BANDPASS_DERIVED_NYQUIST_MARGIN = 0.95
+
+
+def _derive_bandpass_defaults(params_data: dict, streams) -> tuple[dict, list[str]]:
+    """Complète les paramètres de traitement NON explicités par le signal réel.
+
+    Le défaut du moteur (``bandpass_high_hz = 200 Hz``) est calibré pour le
+    protocole v1.0 (échantillonnage 500 Hz, doc feature 09). Les capteurs réels
+    échantillonnent plus bas (ex. MyoWare 2.0 : ~331 Hz → Nyquist 165,5 Hz) :
+    sans ce complément, l'analyse automatique de leur signal échouerait sur la
+    validation Nyquist du moteur. Seule une borne haute EXPLICITE est laissée
+    telle quelle — la validation stricte du moteur reste inchangée pour un
+    paramètre fourni par l'utilisateur.
+
+    Retourne ``(params_complétés, caveats)`` — les valeurs dérivées sont
+    ensuite persistées sur ``run.params`` (provenance : le drawer affiche les
+    valeurs réellement appliquées, pas celles par défaut du moteur).
+    """
+    derived = dict(params_data)
+    caveats: list[str] = []
+    if "bandpass_high_hz" in derived or not derived.get("bandpass_enabled", True):
+        return derived, caveats
+
+    emg_rates = [
+        stream.signal.sample_rate for stream in streams if stream.data_type.startswith("emg_")
+    ]
+    if not emg_rates:
+        return derived, caveats
+
+    nyquist = min(emg_rates) / 2.0
+    default_high = ProcessingParams().bandpass_high_hz
+    low = derived.get("bandpass_low_hz", ProcessingParams().bandpass_low_hz)
+    candidate = min(default_high, _BANDPASS_DERIVED_NYQUIST_MARGIN * nyquist)
+    if candidate >= default_high:
+        # Le défaut respecte déjà Nyquist (ex. 500 Hz) : rien à dériver.
+        return derived, caveats
+    if candidate > low:
+        derived["bandpass_high_hz"] = round(candidate, 2)
+    else:
+        # Signal trop bas pour le passe-bande par défaut : filtrer serait
+        # non physique — on désactive le filtre et on le journalise (jamais
+        # deviné). Les features spectrales ne sont alors pas calculées.
+        derived["bandpass_enabled"] = False
+        caveats.append("bandpass_disabled")
+    return derived, caveats
+
+
 def _mark_running(run: AnalysisRun) -> None:
     run.status = AnalysisRun.Status.RUNNING
     run.started_at = timezone.now()
@@ -162,10 +211,20 @@ def execute_run(run: AnalysisRun) -> None:
                 "no_raw_files",
                 "Aucun fichier brut consolidé pour cette séance (finalisation inconnue ou vide).",
             )
-        params_data, cal_cfg = _split_params(run.params or {})
+        raw_params = dict(run.params or {})
+        params_data, cal_cfg = _split_params(raw_params)
+        # Paramètres NON explicités : complétés d'après le signal réel (Nyquist)
+        # AVANT validation — sinon le défaut moteur (200 Hz) échouerait sur les
+        # capteurs échantillonnant sous 400 Hz. Les valeurs dérivées sont
+        # persistées sur ``run.params`` (provenance honnête).
+        derived_params, band_caveats = _derive_bandpass_defaults(params_data, streams)
+        if derived_params != params_data:
+            run.params = {**derived_params, **({"calibration": cal_cfg} if cal_cfg else {})}
+            run.save(update_fields=("params", "updated_at"))
+            params_data = derived_params
         base_params = ProcessingParams.from_dict(params_data)
         offsets = effective_offsets(session)
-        caveats: list[str] = []
+        caveats: list[str] = list(band_caveats)
         if not session.setup_declared:
             caveats.append("setup_not_declared")
 
