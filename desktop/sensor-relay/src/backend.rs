@@ -89,6 +89,52 @@ pub struct IngestReport {
 }
 
 // ============================================================================
+// Erreurs backend
+// ============================================================================
+
+/// Mappe une erreur HTTP du backend vers un [`BackendError`] stable.
+///
+/// Format du contrat : `{"error": {code, message, details}}`. Le `code` est
+/// **préfixé au message** (ex. `"not_recording: La séance est au statut …"`) :
+/// l'uploader s'en sert pour classer les rejets permanents — sans ce préfixe,
+/// aucune raison backend n'est reconnaissable et tout redevient « transitoire »
+/// (boucle de réessai infinie).
+fn map_error(status: u16, text: &str) -> BackendError {
+    let body: serde_json::Value = serde_json::from_str(text).unwrap_or_default();
+    let err = body.get("error").or_else(|| body.get("rejected"));
+    let code = err
+        .and_then(|e| e["code"].as_str())
+        .unwrap_or("")
+        .to_string();
+    let message = err
+        .and_then(|e| e["message"].as_str())
+        .map(|s| s.to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| text.chars().take(200).collect::<String>());
+    let full = if code.is_empty() {
+        message
+    } else {
+        format!("{code}: {message}")
+    };
+    match status {
+        426 => {
+            let upgrade = body["error"]["details"]["upgrade_url"]
+                .as_str()
+                .map(|s| s.to_string());
+            BackendError::ProtocolTooOld { message: full, upgrade_url: upgrade }
+        }
+        401 => BackendError::AuthRequired(full),
+        403 => BackendError::Forbidden(full),
+        404 => BackendError::NotFound(full),
+        409 => BackendError::Conflict(full),
+        400 => BackendError::ValidationFailed(full),
+        429 => BackendError::RateLimited(full),
+        5_00..=5_99 => BackendError::Server { status, message: full },
+        _ => BackendError::ValidationFailed(full),
+    }
+}
+
+// ============================================================================
 // Client
 // ============================================================================
 
@@ -151,33 +197,7 @@ impl BackendClient {
             return Ok(serde_json::Value::Null);
         }
         if status >= 400 {
-            let body: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
-            let err = body.get("error");
-            let code = err
-                .and_then(|e| e["code"].as_str())
-                .unwrap_or("")
-                .to_string();
-            let message = err
-                .and_then(|e| e["message"].as_str())
-                .map(|s| s.to_string())
-                .filter(|s| !s.is_empty())
-                .unwrap_or_else(|| text.chars().take(200).collect::<String>());
-            return Err(match status {
-                426 => {
-                    let upgrade = body["error"]["details"]["upgrade_url"]
-                        .as_str()
-                        .map(|s| s.to_string());
-                    BackendError::ProtocolTooOld { message, upgrade_url: upgrade }
-                }
-                401 => BackendError::AuthRequired(message),
-                403 => BackendError::Forbidden(message),
-                404 => BackendError::NotFound(message),
-                409 => BackendError::Conflict(message),
-                400 => BackendError::ValidationFailed(message),
-                429 => BackendError::RateLimited(message),
-                5_00..=5_99 => BackendError::Server { status, message },
-                _ => BackendError::ValidationFailed(format!("{code}: {message}")),
-            });
+            return Err(map_error(status, &text));
         }
         let value: serde_json::Value = serde_json::from_str(&text)
             .map_err(|e| BackendError::Incompatible(format!("{what}: {e}")))?;
@@ -328,24 +348,11 @@ impl BackendClient {
         let status = resp.status().as_u16();
         let text = resp.text().await.unwrap_or_default();
         if status >= 400 {
-            let body: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
-            let err = body.get("error").or(body.get("rejected"));
-            let code = body.get("code").and_then(|c| c.as_str()).unwrap_or("").to_string();
-            let detail = body.get("detail").and_then(|d| d.as_str()).map(|s| s.to_string());
-            let message = detail
-                .or_else(|| err.and_then(|e| e["message"].as_str()).map(|s| s.to_string()))
-                .unwrap_or_else(|| text.chars().take(200).collect::<String>());
-            let message = if code.is_empty() { message } else { format!("{code}: {message}") };
-            return Err(match status {
-                401 => BackendError::AuthRequired(message),
-                403 => BackendError::Forbidden(message),
-                404 => BackendError::NotFound(message),
-                409 => BackendError::Conflict(message),
-                400 => BackendError::ValidationFailed(message),
-                429 => BackendError::RateLimited(message),
-                5_00..=5_99 => BackendError::Server { status, message },
-                _ => BackendError::Conflict(message),
-            });
+            // Le code backend (`error.code`) doit être préfixé au message :
+            // l'uploader reconnaît `not_recording` / `unknown_session` grâce à
+            // lui (avant : lu au mauvais endroit → jamais préfixé → tout era
+            // classé transitoire et réessayé indéfiniment).
+            return Err(map_error(status, &text));
         }
         let value: serde_json::Value = serde_json::from_str(&text)
             .map_err(|e| BackendError::Incompatible(format!("/data/: {e}")))?;
@@ -371,3 +378,68 @@ impl BackendClient {
 
 #[allow(dead_code)]
 fn noop() {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn map_error_prefixe_le_code_backend() {
+        // Corps réel du backend (feature 07) : `{"error": {code, message, …}}`.
+        let body = r#"{"error":{"code":"too_many_blocks","message":"Maximum 20 blocs par requête (reçu : 50).","details":{}}}"#;
+        match map_error(400, body) {
+            BackendError::ValidationFailed(m) => {
+                assert!(m.starts_with("too_many_blocks: "), "{m}");
+                assert!(m.contains("Maximum 20 blocs"), "{m}");
+            }
+            other => panic!("attendu ValidationFailed, reçu {other:?}"),
+        }
+
+        let body = r#"{"error":{"code":"not_recording","message":"La séance est au statut « completed » ; l'ingestion exige le statut « recording »."}}"#;
+        match map_error(409, body) {
+            BackendError::Conflict(m) => assert!(m.contains("not_recording"), "{m}"),
+            other => panic!("attendu Conflict, reçu {other:?}"),
+        }
+
+        match map_error(
+            401,
+            r#"{"error":{"code":"token_not_valid","message":"Jeton invalide."}}"#,
+        ) {
+            BackendError::AuthRequired(m) => assert!(m.starts_with("token_not_valid: "), "{m}"),
+            other => panic!("attendu AuthRequired, reçu {other:?}"),
+        }
+    }
+
+    #[test]
+    fn map_error_426_conserve_upgrade_url() {
+        let body = r#"{"error":{"code":"protocol_deprecated","message":"Protocole refusé","details":{"upgrade_url":"https://example.org/up"}}}"#;
+        match map_error(426, body) {
+            BackendError::ProtocolTooOld { message, upgrade_url } => {
+                assert_eq!(upgrade_url.as_deref(), Some("https://example.org/up"));
+                assert!(message.contains("protocol_deprecated"), "{message}");
+            }
+            other => panic!("attendu ProtocolTooOld, reçu {other:?}"),
+        }
+    }
+
+    #[test]
+    fn map_error_tolere_corps_cassecordes() {
+        // JSON invalide / `error` absent : jamais de panique, le texte brut sert
+        // de message de repli.
+        match map_error(500, "boom pas du JSON") {
+            BackendError::Server { status, message } => {
+                assert_eq!(status, 500);
+                assert!(message.contains("boom"), "{message}");
+            }
+            other => panic!("attendu Server, reçu {other:?}"),
+        }
+        assert!(matches!(
+            map_error(400, r#"{"detail"="x"}"#),
+            BackendError::ValidationFailed(_)
+        ));
+        assert!(matches!(
+            map_error(404, "{}"),
+            BackendError::NotFound(m) if m.is_empty() || !m.contains(':')
+        ));
+    }
+}

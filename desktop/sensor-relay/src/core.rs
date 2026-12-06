@@ -249,6 +249,15 @@ impl AgentCore {
     async fn probe_update_info(&self) {
         match tokio::time::timeout(std::time::Duration::from_secs(5), self.client.protocol()).await {
             Ok(Ok(info)) => {
+                // P07 : les bornes des lots viennent de `/protocol/`. Sans cette
+                // synchro, un lot au-delà de `INGEST_MAX_BLOCKS_PER_REQUEST` du
+                // backend est refusé (`400 too_many_blocks`) et l'envoi se fige.
+                // Le défaut (20) reste sûr si le backend est joignable plus tard.
+                self.uploader.set_max_blocks(info.max_blocks_per_request as usize);
+                tracing::info!(
+                    max_blocks = info.max_blocks_per_request,
+                    "protocol.borne_lots_synchronisee"
+                );
                 if let Some(url) = info.upgrade_url.clone() {
                     *self.update_info.lock().unwrap() = serde_json::json!({
                         "state": "available",
