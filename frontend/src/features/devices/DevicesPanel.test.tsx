@@ -62,7 +62,11 @@ describe('DevicesPanel — connexion / état d’acquisition (P19)', () => {
     const online = {
       ...DEVICE,
       battery_level: 87,
-      acquisition: { state: 'recording', session_id: 's-1', quality: { frames: 10, samples: 2, rate_hz: 250 } },
+      acquisition: {
+        state: 'recording',
+        session_id: 's-1',
+        quality: { frames: 10, samples: 2, rate_hz: 250 },
+      },
     }
     server.use(http.get(`${O}/api/v1/devices/`, () => HttpResponse.json(paginated([online]))))
     renderPanel()

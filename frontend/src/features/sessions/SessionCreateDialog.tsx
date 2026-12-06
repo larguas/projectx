@@ -398,7 +398,10 @@ export function SessionCreateDialog({ open, onOpenChange }: SessionCreateDialogP
             <FieldError message={form.formState.errors.setup?.message} />
             <p className="text-xs text-muted-foreground">{t('sessions.create.setupHint')}</p>
             {offlineSetupDevices.length > 0 ? (
-              <p className="rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 text-xs text-amber-700 dark:text-amber-400" role="alert">
+              <p
+                className="rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 text-xs text-amber-700 dark:text-amber-400"
+                role="alert"
+              >
                 {t('sessions.create.setupOfflineWarning', {
                   names: offlineSetupDevices.join(', '),
                 })}

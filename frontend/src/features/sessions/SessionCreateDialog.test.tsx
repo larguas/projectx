@@ -213,19 +213,23 @@ describe('SessionCreateDialog — création', () => {
     },
   )
 
-  it('sans placement : un capteur hors ligne n’apparaît pas dans le choix', { timeout: 15000 }, async () => {
-    const user = userEvent.setup()
-    renderDialog({ device: { connected: false } })
+  it(
+    'sans placement : un capteur hors ligne n’apparaît pas dans le choix',
+    { timeout: 15000 },
+    async () => {
+      const user = userEvent.setup()
+      renderDialog({ device: { connected: false } })
 
-    await pickAthlete(user)
+      await pickAthlete(user)
 
-    // L’éditeur est visible (pas de placement) mais le capteur hors ligne disparaît.
-    await user.click(await screen.findByRole('button', { name: 'Ajouter un canal' }))
-    await user.click(screen.getByRole('combobox', { name: 'Appareil' }))
+      // L’éditeur est visible (pas de placement) mais le capteur hors ligne disparaît.
+      await user.click(await screen.findByRole('button', { name: 'Ajouter un canal' }))
+      await user.click(screen.getByRole('combobox', { name: 'Appareil' }))
 
-    // Aucun capteur en ligne : aucune option, message honnête.
-    expect(await screen.findByText(/Aucun capteur en ligne/)).toBeInTheDocument()
-  })
+      // Aucun capteur en ligne : aucune option, message honnête.
+      expect(await screen.findByText(/Aucun capteur en ligne/)).toBeInTheDocument()
+    },
+  )
 
   it('calibration sans placement : erreur de champ, pas d’appel', { timeout: 15000 }, async () => {
     const user = userEvent.setup()
@@ -286,35 +290,39 @@ describe('SessionCreateDialog — création', () => {
     ])
   })
 
-  it('placement référençant un capteur hors ligne : alerte affichée', { timeout: 15000 }, async () => {
-    const user = userEvent.setup()
-    renderDialog({
-      device: { connected: false },
-      setup: {
-        channels: [
-          {
-            id: 'ch-1',
-            device: { id: DEVICE_ID, name: 'Capteur démo' },
-            channel_id: 1,
-            muscle: { id: MUSCLE_ID, name: 'Biceps brachial' },
-            side: 'na',
-            position_note: '',
-            inter_electrode_distance_mm: null,
-            skin_prep_done: null,
-            photo: null,
-          },
-        ],
-      },
-    })
+  it(
+    'placement référençant un capteur hors ligne : alerte affichée',
+    { timeout: 15000 },
+    async () => {
+      const user = userEvent.setup()
+      renderDialog({
+        device: { connected: false },
+        setup: {
+          channels: [
+            {
+              id: 'ch-1',
+              device: { id: DEVICE_ID, name: 'Capteur démo' },
+              channel_id: 1,
+              muscle: { id: MUSCLE_ID, name: 'Biceps brachial' },
+              side: 'na',
+              position_note: '',
+              inter_electrode_distance_mm: null,
+              skin_prep_done: null,
+              photo: null,
+            },
+          ],
+        },
+      })
 
-    await pickAthlete(user)
-    await user.click(await screen.findByRole('combobox', { name: 'Placement' }))
-    await user.click(await screen.findByRole('option', { name: /Placement biceps/ }))
+      await pickAthlete(user)
+      await user.click(await screen.findByRole('combobox', { name: 'Placement' }))
+      await user.click(await screen.findByRole('option', { name: /Placement biceps/ }))
 
-    const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent('Capteur démo')
-    expect(alert).toHaveTextContent(/hors ligne/)
-  })
+      const alert = await screen.findByRole('alert')
+      expect(alert).toHaveTextContent('Capteur démo')
+      expect(alert).toHaveTextContent(/hors ligne/)
+    },
+  )
 
   it('placement référençant un capteur en ligne : pas d’alerte', { timeout: 15000 }, async () => {
     const user = userEvent.setup()

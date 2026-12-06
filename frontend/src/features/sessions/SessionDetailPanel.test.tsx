@@ -265,17 +265,13 @@ describe('SessionDetailPanel — acquisition (P19)', () => {
         return HttpResponse.json(makeSession({ status: 'recording' }))
       }),
     )
-    renderPanel(
-      makeSession({ status: 'recording' }),
-      `/app/sessions/${SESSION_ID}`,
-      {
-        acquisition: {
-          state: 'paused',
-          session_id: SESSION_ID,
-          quality: { frames: 12, samples: 3, rate_hz: 256 },
-        },
+    renderPanel(makeSession({ status: 'recording' }), `/app/sessions/${SESSION_ID}`, {
+      acquisition: {
+        state: 'paused',
+        session_id: SESSION_ID,
+        quality: { frames: 12, samples: 3, rate_hz: 256 },
       },
-    )
+    })
 
     // Badge « Acquisition en pause » + bouton Reprendre.
     expect(await screen.findByText('Acquisition en pause')).toBeInTheDocument()
@@ -289,17 +285,13 @@ describe('SessionDetailPanel — acquisition (P19)', () => {
   })
 
   it('acquisition enregistrée sur une AUTRE séance : pas de badge ni de champ (jamais usurpé)', async () => {
-    renderPanel(
-      makeSession({ status: 'recording' }),
-      `/app/sessions/${SESSION_ID}`,
-      {
-        acquisition: {
-          state: 'recording',
-          session_id: 'autre-session-1',
-          quality: null,
-        },
+    renderPanel(makeSession({ status: 'recording' }), `/app/sessions/${SESSION_ID}`, {
+      acquisition: {
+        state: 'recording',
+        session_id: 'autre-session-1',
+        quality: null,
       },
-    )
+    })
 
     // Pas de badge d’acquisition pour cette séance (le relay ne rapporte pas l’acquisition ici).
     await screen.findByText('Curl biceps')

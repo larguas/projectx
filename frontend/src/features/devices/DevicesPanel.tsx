@@ -72,7 +72,10 @@ function ConnectionBadge({ device }: { device: Device }) {
   }
   return (
     <Badge variant="secondary" data-testid="device-offline">
-      <span aria-hidden className="mr-1 inline-block size-1.5 rounded-full bg-muted-foreground/50" />
+      <span
+        aria-hidden
+        className="mr-1 inline-block size-1.5 rounded-full bg-muted-foreground/50"
+      />
       {t('devices.offline')}
     </Badge>
   )
@@ -283,7 +286,9 @@ export function DevicesPanel() {
                               <dd>
                                 <BatteryLevel level={device.battery_level} />
                               </dd>
-                              <dt className="text-muted-foreground/80">{t('devices.acquisition')}</dt>
+                              <dt className="text-muted-foreground/80">
+                                {t('devices.acquisition')}
+                              </dt>
                               <dd>
                                 <AcquisitionLabel device={device} />
                               </dd>
