@@ -130,7 +130,14 @@ class TestCreateContract:
         payload = _payload(
             profile,
             setup=str(setup.pk),
-            channels=[{"device": str(device.pk), "channel_id": 1, "muscle": str(muscle.pk), "data_type": "emg_raw"}],
+            channels=[
+                {
+                    "device": str(device.pk),
+                    "channel_id": 1,
+                    "muscle": str(muscle.pk),
+                    "data_type": "emg_raw",
+                }
+            ],
         )
         response = post_json(client, CREATE_URL, payload, **auth_headers(owner))
         assert response.status_code == 201
@@ -150,7 +157,14 @@ class TestCreateContract:
         payload = _payload(
             profile,
             setup=str(setup.pk),
-            channels=[{"device": str(device.pk), "channel_id": 99, "muscle": str(MuscleFactory().pk), "data_type": "emg_raw"}],
+            channels=[
+                {
+                    "device": str(device.pk),
+                    "channel_id": 99,
+                    "muscle": str(MuscleFactory().pk),
+                    "data_type": "emg_raw",
+                }
+            ],
         )
         response = post_json(client, CREATE_URL, payload, **auth_headers(owner))
         assert response.status_code == 400

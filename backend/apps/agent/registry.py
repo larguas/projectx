@@ -16,7 +16,6 @@ import threading
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from typing import Any, Optional
 
 # Un capteur sans battement depuis ce délai est « hors ligne ». Le relay
 # émet un battement toutes les 2 s (configurable) ; 10 s est assez tolérant
@@ -35,13 +34,13 @@ class PendingAck:
     session_id: str
     event: str  # « session.started » | « session.paused » | ...
     event_obj: threading.Event = field(default_factory=threading.Event)
-    payload: Optional[dict] = None
+    payload: dict | None = None
 
-    def resolve(self, payload: Optional[dict] = None) -> None:
+    def resolve(self, payload: dict | None = None) -> None:
         self.payload = payload or {}
         self.event_obj.set()
 
-    def wait(self, timeout: float) -> tuple[bool, Optional[dict]]:
+    def wait(self, timeout: float) -> tuple[bool, dict | None]:
         ok = self.event_obj.wait(timeout)
         return ok, self.payload
 
@@ -54,11 +53,11 @@ class AgentDeviceState:
     relay_id: str
     identifier: str = ""
     connected: bool = False
-    battery_level: Optional[int] = None
-    quality: Optional[dict] = None  # {frames, samples, rate_hz}
-    acquisition_state: Optional[str] = None  # "idle" | "recording" | "paused" | ...
-    session_id: Optional[str] = None
-    last_status_at: Optional[datetime] = None
+    battery_level: int | None = None
+    quality: dict | None = None  # {frames, samples, rate_hz}
+    acquisition_state: str | None = None  # "idle" | "recording" | "paused" | ...
+    session_id: str | None = None
+    last_status_at: datetime | None = None
 
     def is_fresh(self, now: datetime) -> bool:
         if self.last_status_at is None:
@@ -78,7 +77,7 @@ class AgentRelayState:
     label: str = ""
     channel_name: str = ""
     connected: bool = True
-    last_heartbeat_at: Optional[datetime] = None
+    last_heartbeat_at: datetime | None = None
 
     def is_fresh(self, now: datetime) -> bool:
         if self.last_heartbeat_at is None:
@@ -146,9 +145,7 @@ class AgentRegistry:
 
     # -- capteurs -----------------------------------------------------------
 
-    def register_devices(
-        self, relay_id: str, devices: list[dict]
-    ) -> list[AgentDeviceState]:
+    def register_devices(self, relay_id: str, devices: list[dict]) -> list[AgentDeviceState]:
         """Enrôle les capteurs connus du relay.
 
         Chaque entrée attend ``device_id`` (UUID backend) ; ``identifier``
@@ -176,7 +173,7 @@ class AgentRegistry:
                 out.append(st)
             return out
 
-    def update_status(self, relay_id: str, messages: list[dict], session: Optional[dict]):
+    def update_status(self, relay_id: str, messages: list[dict], session: dict | None):
         """Applique un battement ``agent.status``.
 
         Retourne une liste de ``(state, before)`` où ``before`` capture les
@@ -227,26 +224,26 @@ class AgentRegistry:
         with self._lock:
             self._pending_acks.pop((relay_id, session_id, event), None)
 
-    def resolve_ack(self, relay_id: str, session_id: str, event: str, payload: Optional[dict]) -> None:
+    def resolve_ack(self, relay_id: str, session_id: str, event: str, payload: dict | None) -> None:
         with self._lock:
             pending = self._pending_acks.pop((relay_id, session_id, event), None)
             if pending is not None:
                 pending.resolve(payload)
 
-    def pending_ack(self, relay_id: str, session_id: str, event: str) -> Optional[PendingAck]:
+    def pending_ack(self, relay_id: str, session_id: str, event: str) -> PendingAck | None:
         with self._lock:
             return self._pending_acks.get((relay_id, session_id, event))
 
     # -- requêtes ------------------------------------------------------------
 
-    def get_relay(self, relay_id: str) -> Optional[AgentRelayState]:
+    def get_relay(self, relay_id: str) -> AgentRelayState | None:
         with self._lock:
             relay = self.relays.get(relay_id)
             if relay is not None and not relay.is_fresh(datetime.now()):
                 relay.connected = False
             return relay
 
-    def get_device(self, device_id: str) -> Optional[AgentDeviceState]:
+    def get_device(self, device_id: str) -> AgentDeviceState | None:
         with self._lock:
             st = self.devices.get(device_id)
             if st is not None and not st.is_fresh(datetime.now()):
@@ -262,12 +259,10 @@ class AgentRegistry:
         with self._lock:
             return dict(self.devices)
 
-    def device_for_session(self, session) -> Optional[str]:
+    def device_for_session(self, session) -> str | None:
         """Premier capteur lié à la séance (primary d'abord)."""
         role_order = {"primary": 0, "secondary": 1}
-        ordered = sorted(
-            session.devices.all(), key=lambda sd: role_order.get(sd.role, 9)
-        )
+        ordered = sorted(session.devices.all(), key=lambda sd: role_order.get(sd.role, 9))
         return str(ordered[0].device_id) if ordered else None
 
     @staticmethod

@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime
-from typing import Optional
 
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
@@ -34,12 +33,12 @@ CANCEL_TIMEOUT = 8.0
 
 
 class CommandResult:
-    def __init__(self, ok: bool, payload: Optional[dict] = None):
+    def __init__(self, ok: bool, payload: dict | None = None):
         self.ok = ok
         self.payload = payload or {}
 
     @property
-    def pending_blocks(self) -> Optional[int]:
+    def pending_blocks(self) -> int | None:
         value = self.payload.get("pending_blocks")
         return value if isinstance(value, int) else None
 
@@ -54,7 +53,7 @@ def send_session_command(
     session_id: str,
     relay_id: str,
     timeout: float,
-    extra: Optional[dict] = None,
+    extra: dict | None = None,
 ) -> CommandResult:
     """Envoie une commande WS au relay qui possède le capteur et attend l'ack.
 
@@ -82,7 +81,7 @@ def send_session_command(
     return CommandResult(True, payload)
 
 
-def device_relay_id(device_id: str) -> Optional[str]:
+def device_relay_id(device_id: str) -> str | None:
     """Retourne le ``relay_id`` fraîchement connecté pour ce capteur, ou ``None``."""
     st = get_registry().get_device(device_id)
     if st is None:
@@ -114,7 +113,7 @@ def device_audience_user_ids(device_id: str) -> list[int]:
     return list(User.objects.filter(pk__in=recipients).values_list("pk", flat=True))
 
 
-def apply_status_message(relay_id: str, devices: list[dict], session: Optional[dict]) -> list[dict]:
+def apply_status_message(relay_id: str, devices: list[dict], session: dict | None) -> list[dict]:
     """Applique un battement ``agent.status`` et diffuse les transitions de présence.
 
     Retourne la liste des événements émis (pour les tests).
@@ -145,14 +144,18 @@ def _emit_device_event(device_id: str, payload: dict) -> None:
         emit_user_event(user_id, "device.connection_changed", payload)
 
 
-def emit_session_acquisition_event(session_id, event_type: str, payload: Optional[dict] = None) -> None:
+def emit_session_acquisition_event(
+    session_id, event_type: str, payload: dict | None = None
+) -> None:
     """Émission dans la room de la séance (``session-{id}``)."""
     from apps.notifications.services import emit_session_event
 
     emit_session_event(str(session_id), event_type, payload)
 
 
-def emit_device_connection_changed(device_id: str, connected: bool, battery_level=None, acquisition_state=None, session_id=None) -> None:
+def emit_device_connection_changed(
+    device_id: str, connected: bool, battery_level=None, acquisition_state=None, session_id=None
+) -> None:
     """Émission explicite de ``device.connection_changed`` (ex. disconnect de relay)."""
     payload = {
         "device_id": device_id,

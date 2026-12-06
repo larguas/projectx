@@ -44,6 +44,4 @@ class HasAthleteScope(BasePermission):
         athlete = getattr(obj, "athlete", None) or obj
         if access.can_access_athlete(request.user, athlete, self.scope):
             return True
-        raise PermissionDenied(
-            f"Droit requis : « {self.scope} » sur les données de ce sportif."
-        )
+        raise PermissionDenied(f"Droit requis : « {self.scope} » sur les données de ce sportif.")

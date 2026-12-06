@@ -16,10 +16,10 @@ import pytest
 
 from apps.accounts.tests.factories import UserFactory
 from apps.athletes.tests.factories import AthleteProfileFactory
+from apps.devices.tests.factories import DeviceFactory
 from apps.sessions import services
 from apps.sessions.models import Session
 from apps.sessions.tests.factories import make_session
-from apps.devices.tests.factories import DeviceFactory
 from apps.teams.tests.factories import AccessGrantFactory
 
 from .helpers import SCOPE_WRITE

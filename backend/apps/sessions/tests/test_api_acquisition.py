@@ -84,12 +84,20 @@ class TestPauseResume:
         owner = UserFactory()
         profile = AthleteProfileFactory(user=owner)
         session, _device = _session_with_device(profile, status="recording")
-        assert client.post(f"/api/v1/sessions/{session.pk}/pause/", **auth_headers(owner)).status_code == 200
-        assert client.post(f"/api/v1/sessions/{session.pk}/pause/", **auth_headers(owner)).status_code == 200
+        assert (
+            client.post(f"/api/v1/sessions/{session.pk}/pause/", **auth_headers(owner)).status_code
+            == 200
+        )
+        assert (
+            client.post(f"/api/v1/sessions/{session.pk}/pause/", **auth_headers(owner)).status_code
+            == 200
+        )
 
 
 class TestCompleteAcquisition:
-    def test_complete_sends_stop_and_still_completes_on_offline(self, client, fake_relay_offline, reset_registry):
+    def test_complete_sends_stop_and_still_completes_on_offline(
+        self, client, fake_relay_offline, reset_registry
+    ):
         """Relay mort à la fin : la séance est quand même complétée (honnêtement).
 
         Les blocs restant dans le tampon du relay sont visibles via l'ingestion

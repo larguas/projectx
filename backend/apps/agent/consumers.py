@@ -68,9 +68,7 @@ class AgentConsumer(AsyncWebsocketConsumer):
         from apps.agent.registry import get_registry
 
         registry = await sync_to_async(get_registry)()
-        await sync_to_async(registry.connect_relay)(
-            self.relay_id, user.pk, "", self.channel_name
-        )
+        await sync_to_async(registry.connect_relay)(self.relay_id, user.pk, "", self.channel_name)
         self._group_added = False
         self._room = f"agent-{self.relay_id}"
         await self.channel_layer.group_add(self._room, self.channel_name)
@@ -87,7 +85,9 @@ class AgentConsumer(AsyncWebsocketConsumer):
             return
         mtype = message.get("type")
         if mtype == "ping":
-            await self.send(text_data=json.dumps({"type": "pong", "timestamp": timezone.now().isoformat()}))
+            await self.send(
+                text_data=json.dumps({"type": "pong", "timestamp": timezone.now().isoformat()})
+            )
             return
         if mtype == "agent.register":
             await self._handle_register(message)
@@ -99,7 +99,6 @@ class AgentConsumer(AsyncWebsocketConsumer):
 
     async def _handle_register(self, message):
         from apps.agent.registry import get_registry
-        from apps.agent import services
 
         registry = await sync_to_async(get_registry)()
         label = str(message.get("relay_label") or "")
@@ -108,10 +107,8 @@ class AgentConsumer(AsyncWebsocketConsumer):
         await sync_to_async(registry.register_devices)(self.relay_id, devices)
 
     async def _handle_status(self, message):
-        from apps.agent.registry import get_registry
         from apps.agent import services
 
-        registry = await sync_to_async(get_registry)()
         devices = message.get("devices") or []
         session = message.get("session") if isinstance(message.get("session"), dict) else None
         await sync_to_async(services.apply_status_message)(self.relay_id, devices, session)
@@ -141,9 +138,7 @@ class AgentConsumer(AsyncWebsocketConsumer):
             # backend doit refléter « hors ligne » honnêtement.
             from apps.agent.services import emit_device_connection_changed
 
-            await sync_to_async(emit_device_connection_changed)(
-                did, False, None, None, None
-            )
+            await sync_to_async(emit_device_connection_changed)(did, False, None, None, None)
         if getattr(self, "_group_added", False) and getattr(self, "_room", None):
             try:
                 await self.channel_layer.group_discard(self._room, self.channel_name)

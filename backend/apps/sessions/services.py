@@ -52,6 +52,8 @@ import structlog
 from django.db import transaction
 from django.utils import timezone
 
+from apps.agent import services as agent_services
+
 if TYPE_CHECKING:  # pragma: no cover — annotations uniquement (imports locaux au runtime)
     from apps.sessions.models import Session, SessionAnnotation
 
@@ -61,7 +63,8 @@ logger = structlog.get_logger(__name__)
 # Les commandes de cycle d'acquisition passent par /ws/agent/ : le backend
 # valide (machine à états + capteur en ligne) puis attend l'accusé du relay
 # avant de valider la transition. Toute commande non acquittée est refusée.
-from apps.agent import services as agent_services
+# (import `agent_services` en tête de fichier — pas de cycle : `apps.agent`
+# n'importe pas `apps.sessions` au niveau module.)
 
 
 def _agent_device_id(session):
@@ -668,8 +671,8 @@ def pause_session(user, session_pk: str) -> Session:
 
     Commande ``session.pause`` au relay ; émet ``session.acquisition_paused``.
     """
-    from apps.sessions.models import Session
     from apps.agent.services import emit_session_acquisition_event
+    from apps.sessions.models import Session
 
     session = Session.objects.filter(pk=session_pk).first()
     if session is None:
@@ -690,8 +693,8 @@ def resume_session(user, session_pk: str) -> Session:
 
     Commande ``session.resume`` au relay ; émet ``session.acquisition_resumed``.
     """
-    from apps.sessions.models import Session
     from apps.agent.services import emit_session_acquisition_event
+    from apps.sessions.models import Session
 
     session = Session.objects.filter(pk=session_pk).first()
     if session is None:
@@ -703,7 +706,9 @@ def resume_session(user, session_pk: str) -> Session:
             f"Reprise refusée : la séance est en état « {session.status} ».",
         )
     _agent_command(session, "session.resume", agent_services.RESUME_TIMEOUT)
-    emit_session_acquisition_event(session.pk, "session.acquisition_resumed", {"state": "recording"})
+    emit_session_acquisition_event(
+        session.pk, "session.acquisition_resumed", {"state": "recording"}
+    )
     return session
 
 

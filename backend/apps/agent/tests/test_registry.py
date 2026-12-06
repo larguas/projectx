@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from apps.agent.registry import AgentRegistry, HEARTBEAT_STALE_SECONDS
+from apps.agent.registry import HEARTBEAT_STALE_SECONDS, AgentRegistry
 
 
 @pytest.fixture
@@ -44,7 +44,7 @@ class TestRelayLifecycle:
     def test_new_device_after_disconnect_reappears(self, registry):
         registry.connect_relay("r1", 42, "relay", "ch-1")
         registry.update_status("r1", [{"device_id": "d1", "connected": True}], None)
-        device_ids = registry.disconnect_relay("r1")
+        registry.disconnect_relay("r1")
         # Re-register sur un nouveau relay — le capteur peut réapparaître
         registry.connect_relay("r2", 42, "relay", "ch-2")
         registry.register_devices("r2", [{"device_id": "d1"}])
@@ -81,8 +81,14 @@ class TestStatusUpdate:
         registry.register_devices("r1", [{"device_id": "d1"}])
         touched = registry.update_status(
             "r1",
-            [{"device_id": "d1", "connected": True, "battery_level": 73,
-              "quality": {"frames": 12, "samples": 900, "rate_hz": 100.0}}],
+            [
+                {
+                    "device_id": "d1",
+                    "connected": True,
+                    "battery_level": 73,
+                    "quality": {"frames": 12, "samples": 900, "rate_hz": 100.0},
+                }
+            ],
             None,
         )
         st = touched[0][0]

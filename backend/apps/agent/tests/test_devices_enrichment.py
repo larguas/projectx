@@ -1,11 +1,10 @@
 """Tests de l'enrichissement `connected` / `battery_level` / `acquisition` sur GET /devices/."""
 
 import pytest
-from django.utils import timezone
 
-from apps.agent import registry as registry_module
 from apps.accounts.tests.factories import UserFactory
 from apps.accounts.tests.helpers import auth_headers
+from apps.agent import registry as registry_module
 from apps.devices.tests.factories import DeviceFactory
 
 
@@ -42,14 +41,16 @@ class TestDevicesConnectedField:
         registry.register_devices("relay-x", [{"device_id": str(device.id)}])
         registry.update_status(
             "relay-x",
-            [{
-                "device_id": str(device.id),
-                "connected": True,
-                "battery_level": 89,
-                "quality": {"frames": 10, "samples": 900, "rate_hz": 100.0},
-                "acquisition_state": "recording",
-                "session_id": "session-1",
-            }],
+            [
+                {
+                    "device_id": str(device.id),
+                    "connected": True,
+                    "battery_level": 89,
+                    "quality": {"frames": 10, "samples": 900, "rate_hz": 100.0},
+                    "acquisition_state": "recording",
+                    "session_id": "session-1",
+                }
+            ],
             None,
         )
         response = client.get("/api/v1/devices/", **auth_headers(owner))
@@ -65,6 +66,7 @@ class TestDevicesConnectedField:
         from datetime import datetime, timedelta
 
         from apps.agent.registry import HEARTBEAT_STALE_SECONDS
+
         owner = UserFactory()
         device = DeviceFactory(owner=owner)
         registry.connect_relay("relay-x", owner.pk, "test", "ch-x")

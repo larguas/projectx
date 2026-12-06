@@ -41,7 +41,11 @@ def test_connect_and_hello_and_register():
 
         await communicator.send_to(
             text_data=json.dumps(
-                {"type": "agent.register", "relay_label": "Test", "devices": [{"device_id": str(device.pk), "identifier": "ble-1"}]}
+                {
+                    "type": "agent.register",
+                    "relay_label": "Test",
+                    "devices": [{"device_id": str(device.pk), "identifier": "ble-1"}],
+                }
             )
         )
         await communicator.send_to(text_data=json.dumps({"type": "ping"}))
@@ -90,7 +94,9 @@ def test_status_registers_device_state():
             text_data=json.dumps(
                 {
                     "type": "agent.status",
-                    "devices": [{"device_id": str(device.pk), "connected": True, "battery_level": 55}],
+                    "devices": [
+                        {"device_id": str(device.pk), "connected": True, "battery_level": 55}
+                    ],
                     "session": {"session_id": "sid-1", "state": "recording"},
                 }
             )
@@ -130,7 +136,10 @@ def test_command_forwarded_via_group():
         layer = get_channel_layer()
         await layer.group_send(
             f"agent-{relay_id}",
-            {"type": "session.command", "payload": {"type": "session.start", "session_id": "sid-1", "device_id": "dev-1"}},
+            {
+                "type": "session.command",
+                "payload": {"type": "session.start", "session_id": "sid-1", "device_id": "dev-1"},
+            },
         )
         raw = await asyncio.wait_for(communicator.receive_from(), timeout=2.0)
         command = json.loads(raw)
@@ -158,11 +167,18 @@ def test_ack_resolves_pending():
 
         registry = await sync_to_async(get_registry)()
         await sync_to_async(registry.connect_relay)(relay_id, user.pk, "Test", "ch-x")
-        pending = await sync_to_async(registry.register_pending_ack)(relay_id, "sid-1", "session.start")
+        pending = await sync_to_async(registry.register_pending_ack)(
+            relay_id, "sid-1", "session.start"
+        )
 
         await communicator.send_to(
             text_data=json.dumps(
-                {"type": "agent.ack", "event": "session.start", "session_id": "sid-1", "pending_blocks": 3}
+                {
+                    "type": "agent.ack",
+                    "event": "session.start",
+                    "session_id": "sid-1",
+                    "pending_blocks": 3,
+                }
             )
         )
         # Attendre que le consumer ait traité l'ack (il ne répond jamais).
@@ -197,8 +213,12 @@ def test_disconnect_marks_devices_offline():
         from apps.agent.registry import get_registry
 
         registry = await sync_to_async(get_registry)()
-        await sync_to_async(registry.register_devices)(hello["relay_id"], [{"device_id": str(device.pk)}])
-        await sync_to_async(registry.update_status)(hello["relay_id"], [{"device_id": str(device.pk), "connected": True}], None)
+        await sync_to_async(registry.register_devices)(
+            hello["relay_id"], [{"device_id": str(device.pk)}]
+        )
+        await sync_to_async(registry.update_status)(
+            hello["relay_id"], [{"device_id": str(device.pk), "connected": True}], None
+        )
 
         await communicator.disconnect()
 
