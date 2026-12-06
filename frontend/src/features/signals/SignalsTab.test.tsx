@@ -386,24 +386,54 @@ describe('SignalsTab — affichage en direct (enregistrement)', () => {
     lastEvent: null,
   }
 
-  it('badge « en direct » + requête couvrant l’écoulé (au-delà de la donnée connue)', async () => {
+  it('badge « en direct » + axe figé sur [0, 30 s] quand l’écoulé est plus court', async () => {
     const requests: Array<{ start: number; end: number; maxPoints: number }> = []
     server.use(recordingHandler(emgOnlyPayload, requests), runHandler)
-    renderTab(makeRecordingSession(30_000), connectedRealtime)
+    renderTab(makeRecordingSession(10_000), connectedRealtime)
 
     await screen.findAllByTestId('signal-plot')
     expect(screen.getByTestId('signals-live-badge')).toHaveTextContent('En direct')
 
-    // La requête doit aller AU-DELÀ de la donnée (fixtures : 0–1,5 s) — sinon
-    // les blocs suivants ne seraient jamais découverts. L'écoulé (~30 s) est
-    // la borne haute ; le backend clampe à la donnée réelle.
+    // Écoulé (~10 s) < largeur live : la fenêtre défilante est FIGÉE sur
+    // [0, 30] — aucun rescaling ne « vibre » le tracé, et la requête va
+    // au-delà de la donnée (fixtures : 0–1,5 s) pour découvrir les blocs
+    // suivants (le backend clampe à la donnée réelle).
     const last = mainWindows(requests).at(-1)
     expect(last?.start).toBe(0)
-    expect(last?.end).toBeGreaterThanOrEqual(25)
-    expect(last?.end).toBeLessThanOrEqual(60)
+    expect(last?.end).toBe(30)
 
-    // La fenêtre AFFICHÉE suit l'étendue réelle des données (0–1,5 s → 0:02).
-    expect(screen.getByTestId('signals-range')).toHaveTextContent('0:00–0:02')
+    // La fenêtre AFFICHÉE est la fenêtre live (largeur constante), pas
+    // l'étendue des données.
+    expect(screen.getByTestId('signals-range')).toHaveTextContent('0:00–0:30')
+  })
+
+  it('au-delà de 30 s : la fenêtre glisse d’1 s par pas, largeur constante', async () => {
+    vi.useFakeTimers()
+    try {
+      const requests: Array<{ start: number; end: number; maxPoints: number }> = []
+      server.use(recordingHandler(emgOnlyPayload, requests), runHandler)
+      // Horloge figée : écoulé = 100 s → fenêtre live = [70, 100] (requête
+      // immédiate : `useDebouncedValue` initialise avec la première valeur).
+      renderTab(makeRecordingSession(100_000), connectedRealtime)
+      await act(() => vi.advanceTimersByTimeAsync(400))
+      expect(mainWindows(requests).at(-1)).toMatchObject({ start: 70, end: 100 })
+
+      // Pas live (1 s) + anti-rebond (150 ms) : la fenêtre GLISSE — largeur
+      // toujours 30 s. C'est le comportement « temps réel » sans rescaling par
+      // lot (l'ancienne fenêtre suivait l'étendue des données et vibrait à
+      // chaque ingestion). Avancement par petits pas avec flush `act` entre
+      // chacun : sous faux timers, le rendu différé du scheduler React ne
+      // committe qu'au flush, qui reprogramme ensuite le debounce — un seul
+      // grand avancement le planterait après la fin du temps.
+      for (let step = 0; step < 15; step += 1) {
+        await act(() => vi.advanceTimersByTimeAsync(100))
+      }
+      const second = mainWindows(requests).at(-1)
+      expect(second).toMatchObject({ start: 71, end: 101 })
+      expect(second!.end - second!.start).toBe(30)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('sans bloc reçu : état « en attente des premiers blocs » (rien d’inventé)', async () => {

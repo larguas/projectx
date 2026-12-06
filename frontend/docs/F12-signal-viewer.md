@@ -31,7 +31,7 @@ Comparaison de séances (F14). Le stream brut temps réel reste dans le module P
 - Accessibilité : contrôle clavier du curseur et du zoom, résumé textuel (min/max/durée) pour lecteurs d'écran, palette distinguable sans couleur seule.
 
 ## Suivi en direct (pendant l'enregistrement)
-- **Fenêtre requêtée ≠ fenêtre affichée** : la requête fenêtre ne renvoie que l'existant ; pendant l'enregistrement, la fenêtre REQUÊTÉE va donc jusqu'à l'écoulé depuis `started_at` (borne que la donnée ne peut pas dépasser), avancée d'un pas d'1 s — le backend clampe à la donnée réelle. La fenêtre AFFICHÉE suit l'étendue réelle des données (minimap + clamp cohérents).
+- **Fenêtre live défilante à largeur constante** : pendant l'enregistrement, la fenêtre affichée ET requêtée est la fenêtre live ancrée sur l'écoulé depuis `started_at` — largeur constante de 30 s (`LIVE_WINDOW_S`). Pendant les 30 premières secondes l'axe reste figé sur `[0, 30]` (le signal pousse vers la droite, aucun rescaling) ; ensuite la fenêtre glisse d'1 s par pas. UNE seule source pour la requête et l'affichage : avant, la fenêtre affichée suivait l'étendue des DONNÉES (borne haute qui sautait à chaque lot ingéré) pendant que la requête avançait à 1 Hz — les deux se désynchronisaient et l'axe uPlot se rescalait par lots (« vibration » du tracé). Le backend clampe à la donnée réelle.
 - **Inspection** : pan/zoom manuel fige le suivi ; « Réinitialiser » le relance. La fin d'enregistrement adopte l'étendue pleine séance.
 - **Rafraîchissement** : événements WS `ingestion.progress` / `session.status_changed` invalident `[signals.all, séance]` (≤ 4/s via le throttle) ; repli par interrogation 3 s UNIQUEMENT si le WS de séance est indisponible (mirror de `SessionProgressBanner`).
 - **Honnêteté visuelle** : badge « En direct » / « Interrogation (repli) » ; état vide « En attente des premiers blocs… » pendant qu'aucun bloc n'est reçu.
@@ -44,7 +44,7 @@ Comparaison de séances (F14). Le stream brut temps réel reste dans le module P
 - [x] États : chargement progressif (squelette puis courbe), aucune donnée, erreur partielle par canal.
 - [x] Performance : 8 canaux × ~2 000 points à 60 images/s ; pas de rendu inutile ; mesure consignée (seuils manqués sur la machine de dev — voir « Mesure de performance », point d'optimisation ouvert).
 - [x] Captures Playwright (séance de démonstration, zoom, clair/sombre) : 4 captures dans `.dev/screenshots/`, zoom couvert par l'E2E.
-- [x] Suivi en direct pendant l'enregistrement (fenêtre requêtée sur l'écoulé, figeage au zoom manuel, badge live/repli, état vide « premiers blocs ») + invalidation `[signals.all, séance]` sur les événements WS + repli 3 s si WS absent ; captures `signals-live-*` et preuve de mise à jour sans rechargement dans `.dev/screenshots/`.
+- [x] Suivi en direct pendant l'enregistrement (fenêtre live défilante à largeur constante 30 s — axe stable, plus de vibration par lot ; figeage au zoom manuel, badge live/repli, état vide « premiers blocs ») + invalidation `[signals.all, séance]` sur les événements WS + repli 3 s si WS absent ; captures `signals-live-*` et preuve de mise à jour sans rechargement dans `.dev/screenshots/`.
 
 ## Tests
 - Wrapper : montage/démontage sans fuite, redimensionnement, thème.

@@ -72,6 +72,13 @@ const OVERVIEW_MAX_POINTS = 400
 const LIVE_FALLBACK_INTERVAL_MS = 3000
 /** Fréquence (ms) du pas de l'étendue « live » : écoulé depuis le début. */
 const LIVE_TICK_MS = 1000
+/**
+ * Largeur (s) de la fenêtre défilante pendant l'enregistrement. Largeur
+ * CONSTANTE : l'axe uPlot ne se rescale jamais batch après batch (plus de
+ * « vibration » du tracé) — il reste figé pendant les `LIVE_WINDOW_S` premières
+ * secondes, puis glisse d'1 s par pas.
+ */
+const LIVE_WINDOW_S = 30
 /** Types de données connus, dans l'ordre d'affichage (EMG avant IMU). */
 const DATA_TYPE_ORDER: readonly string[] = [
   'emg_raw',
@@ -429,14 +436,31 @@ export function SignalsTab({ sessionId, session, realtime }: SignalsTabProps) {
   const followLive = isRecording && !userAdjusted
   const elapsedS = React.useMemo(() => elapsedSinceStartS(session, liveNowMs), [session, liveNowMs])
   /**
-   * Fenêtre REQUÊTÉE : étendue bornée par l'écoulé en live, fenêtre utilisateur
-   * sinon. Mémoïsée : une identité neuve à chaque rendu relancerait en boucle
-   * l'anti-rebond de `useSignalWindow` (objets égaux mais non identiques).
+   * Fenêtre LIVE défilante, ancrée sur l'écoulé (pas d'1 s) : largeur constante
+   * `LIVE_WINDOW_S`. Pendant les premières `LIVE_WINDOW_S` secondes l'axe est
+   * figé sur `[0, W]` (le signal pousse vers la droite, aucun rescaling) ;
+   * ensuite la fenêtre glisse sans jamais changer de largeur.
+   *
+   * Avant : la fenêtre affichée suivait l'étendue des DONNÉES (borne haute qui
+   * saute à chaque lot ingéré) pendant que la requête avançait à 1 Hz — les
+   * deux se désynchronisaient et l'axe uPlot se rescalait par lots (« vibration »).
+   */
+  const liveWindow = React.useMemo<SignalWindow>(() => {
+    const endS = Math.max(elapsedS, LIVE_WINDOW_S)
+    return { startS: endS - LIVE_WINDOW_S, endS }
+  }, [elapsedS])
+  /**
+   * Fenêtre REQUÊTÉE : défilante en live, fenêtre utilisateur sinon — UNE seule
+   * source pour la requête et l'affichage (plus de désynchronisation). Mémoïsée :
+   * une identité neuve à chaque rendu relancerait en boucle l'anti-rebond de
+   * `useSignalWindow` (objets égaux mais non identiques).
    */
   const requestWindow = React.useMemo<SignalWindow>(
-    () => (followLive ? { startS: 0, endS: Math.max(elapsedS, MIN_DURATION_S) } : window),
-    [followLive, elapsedS, window],
+    () => (followLive ? liveWindow : window),
+    [followLive, liveWindow, window],
   )
+  /** Fenêtre AFFICHÉE (axe du plot, minimap, plage) : défilante en live. */
+  const displayWindow = followLive ? liveWindow : window
 
   const signalsQuery = useSignalWindow(sessionId, requestWindow, maxPoints, {
     refetchInterval: liveRefetchInterval,
@@ -467,10 +491,12 @@ export function SignalsTab({ sessionId, session, realtime }: SignalsTabProps) {
     wasRecordingRef.current = isRecording
   }, [isRecording])
 
-  // Suivi : la fenêtre affichée couvre l'étendue réelle des données, qui croît
-  // avec l'ingestion (la requête va au-delà — voir `requestWindow`). Aucun
-  // écrasement d'un zoom manuel (`userAdjusted`) ; « Réinitialiser » repasse
-  // en suivi. La garde de couverture évite les boucles (même valeur → même état).
+  // L'état `window` couvre l'étendue réelle des données : c'est la fenêtre
+  // AFFICHÉE dès que le suivi live s'arrête (fin d'enregistrement, inspection
+  // manuelle). En suivi live, l'affichage utilise `liveWindow` (défilante) —
+  // cet état reste à jour en coulisses pour la reprise. Aucun écrasement d'un
+  // zoom manuel (`userAdjusted`) ; « Réinitialiser » repasse en suivi. La garde
+  // de couverture évite les boucles (même valeur → même état).
   React.useEffect(() => {
     if (userAdjusted) return
     setWindow((prev) =>
@@ -613,7 +639,7 @@ export function SignalsTab({ sessionId, session, realtime }: SignalsTabProps) {
   /** Résumé accessible : par canal visible, min/max/unités/durée de la fenêtre. */
   const summaryParts = React.useMemo(() => {
     const parts: string[] = []
-    const windowDuration = formatMSS(window.endS - window.startS)
+    const windowDuration = formatMSS(displayWindow.endS - displayWindow.startS)
     for (const { panel, channel, series } of visibleChannels) {
       const extremes = series ? seriesExtremes(series) : null
       if (!extremes) continue
@@ -628,7 +654,7 @@ export function SignalsTab({ sessionId, session, realtime }: SignalsTabProps) {
       )
     }
     return parts
-  }, [visibleChannels, window, t])
+  }, [visibleChannels, displayWindow, t])
 
   /** Indicateur de résolution : buckets renvoyés (première série non vide). */
   const resolutionN = React.useMemo(() => {
@@ -864,8 +890,10 @@ export function SignalsTab({ sessionId, session, realtime }: SignalsTabProps) {
           </span>
         ) : null}
         <span data-testid="signals-range" className="tabular-nums">
-          {formatMSS(window.startS)}–{formatMSS(window.endS)} ·{' '}
-          {t('signals.range.duration', { duration: formatMSS(window.endS - window.startS) })}
+          {formatMSS(displayWindow.startS)}–{formatMSS(displayWindow.endS)} ·{' '}
+          {t('signals.range.duration', {
+            duration: formatMSS(displayWindow.endS - displayWindow.startS),
+          })}
         </span>
         <Button
           data-testid="signals-export"
@@ -917,7 +945,7 @@ export function SignalsTab({ sessionId, session, realtime }: SignalsTabProps) {
             <SignalPlot
               plotId={OVERLAY_PLOT_ID}
               overlay={overlayChannels}
-              window={window}
+              window={displayWindow}
               fullRange={fullRange}
               units={overlayUnits}
               phases={overlayPhases.length > 0 ? overlayPhases : undefined}
@@ -986,7 +1014,7 @@ export function SignalsTab({ sessionId, session, realtime }: SignalsTabProps) {
                       label={channel.label}
                       color={colorFor(channel)}
                       series={series}
-                      window={window}
+                      window={displayWindow}
                       fullRange={fullRange}
                       units={panel.units || undefined}
                       phases={channelPhases && channelPhases.length > 0 ? channelPhases : undefined}
@@ -1012,7 +1040,7 @@ export function SignalsTab({ sessionId, session, realtime }: SignalsTabProps) {
         <Minimap
           channels={minimapChannels}
           fullRange={fullRange}
-          window={window}
+          window={displayWindow}
           onWindowChange={handleWindowChange}
           ariaLabel={t('signals.minimap.ariaLabel')}
         />
