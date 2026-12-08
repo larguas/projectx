@@ -479,13 +479,18 @@ export function BodyPlacementCanvas({
                   )
                   onMarkerMove(marker.key, point, zone)
                 }}
+                // Couleur : `foreground` (jamais `primary`) — en sombre le volt de
+                // `primary` est LA teinte du muscle mis en avant (categorical[0]
+                // = chart-1 = volt) : le marqueur y serait invisible. `foreground`
+                // vaut quasi-noir en clair (apparence inchangée) et blanc en sombre
+                // (contraste maximal sur le volt ET sur le fond profond).
                 className={cn(
                   'pointer-events-auto absolute flex -translate-x-1/2 -translate-y-1/2 touch-none items-center justify-center rounded-full border-2 shadow-sm transition-transform duration-(--duration-fast)',
                   'cursor-grab active:cursor-grabbing',
                   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
                   selected
-                    ? 'size-5 border-primary bg-primary/25'
-                    : 'size-4 border-primary/70 bg-background/90 hover:scale-110',
+                    ? 'size-5 border-foreground bg-foreground/25'
+                    : 'size-4 border-foreground/70 bg-background/90 hover:scale-110',
                   dragging && 'scale-125',
                 )}
                 style={{ left: pct(position.x), top: pct(position.y) }}
@@ -494,7 +499,7 @@ export function BodyPlacementCanvas({
                   aria-hidden="true"
                   className={cn(
                     'rounded-full',
-                    selected ? 'size-2 bg-primary' : 'size-1.5 bg-primary/70',
+                    selected ? 'size-2 bg-foreground' : 'size-1.5 bg-foreground/70',
                   )}
                 />
               </button>
