@@ -63,6 +63,12 @@ VITE_DEV_HOST=0.0.0.0 VITE_DEV_ALLOWED_HOSTS=<ip-du-serveur> make dev-bg
 # puis ouvrir http://<ip-du-serveur>:5173/_dev/status
 ```
 
+Pour exposer aussi l'API directement (port 8000, ex. tests Postman/curl depuis
+ton poste) : ajouter `API_HOST=0.0.0.0` à la même commande, puis ouvrir
+`http://<ip-du-serveur>:8000/api/v1/health/`. Penser à ajouter
+`http://<ip-du-serveur>:5173` à `CORS_ALLOWED_ORIGINS` dans `backend/.env`
+si le navigateur appelle l'API en direct (cross-origin).
+
 `VITE_DEV_ALLOWED_HOSTS` accepte une liste séparée par des virgules
 (ex. `192.168.1.42,emg.local`). Sans elle, Vite rejette les requêtes dont
 l'en-tête Host n'est pas localhost (un avertissement s'affiche au démarrage).

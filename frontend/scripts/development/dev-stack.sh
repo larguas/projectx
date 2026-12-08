@@ -16,7 +16,10 @@ DEV_DIR="$FRONTEND_DIR/.dev"
 LOG_DIR="$DEV_DIR/logs"
 PID_DIR="$DEV_DIR/pids"
 
-API_HOST=127.0.0.1
+# API_HOST surchargeable via l'environnement : `API_HOST=0.0.0.0` expose l'API
+# sur le réseau (même approche que VITE_DEV_HOST, voir docs/DEV.md). Loopback
+# par défaut — l'exposition reste une option explicite.
+API_HOST="${API_HOST:-127.0.0.1}"
 API_PORT=8000
 VITE_HOST=127.0.0.1
 VITE_PORT=5173
