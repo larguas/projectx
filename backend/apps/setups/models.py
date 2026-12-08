@@ -32,6 +32,7 @@ from uuid import uuid4
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
 
@@ -156,12 +157,19 @@ class SensorSetup(TimestampedModel, UUIDModel):
 
 
 class SetupChannel(TimestampedModel, UUIDModel):
-    """Un canal du placement : muscle + côté, champs détaillés optionnels.
+    """Un canal du placement : muscle + côté, géométrie et champs détaillés.
 
     En mode ``simple`` seuls ``muscle`` et ``side`` sont renseignés ; en mode
     ``detailed`` s'ajoutent ``position_note``, ``inter_electrode_distance_mm``,
     ``skin_prep_done`` et ``photo`` (tous optionnels — le calcul du niveau est
     fait en service, cf. ``has_detailed_fields``).
+
+    ``position_x`` / ``position_y`` / ``body_view`` portent la GÉOMÉTRIE du
+    placement sur le schéma anatomique (ratios 0..1 du cadre SVG, vue
+    ``front``/``back``) : disponible dans les DEUX niveaux de détail et
+    volontairement HORS ``has_detailed_fields`` — un placement posé sur le
+    schéma reste un canal « simple » (la géométrie ne change pas la sémantique
+    de comparaison muscle/côté/distances du doc 05b).
 
     ``device`` est nullable : un canal peut être déclaré sans capteur précis
     (placement générique) ; la comparaison de setups utilise alors le modèle
@@ -172,6 +180,10 @@ class SetupChannel(TimestampedModel, UUIDModel):
         LEFT = "left", "Gauche"
         RIGHT = "right", "Droite"
         NA = "na", "Non applicable"
+
+    class BodyView(models.TextChoices):
+        FRONT = "front", "Face avant"
+        BACK = "back", "Face arrière"
 
     setup = models.ForeignKey(
         SensorSetup,
@@ -195,6 +207,42 @@ class SetupChannel(TimestampedModel, UUIDModel):
         related_name="setup_channels",
     )
     side = models.CharField("côté", max_length=8, choices=Side.choices, default=Side.NA)
+    # Géométrie du placement sur le schéma anatomique (placement visuel, F09) :
+    # ratios 0..1 du cadre SVG rendu. Les validateurs bornent la valeur pour les
+    # formulaires/admin ; l'API valide via ``SetupChannelInputSerializer``
+    # (les validateurs de modèle ne courent pas à ``save()``).
+    position_x = models.FloatField(
+        "position horizontale (ratio 0..1)",
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(0.0), MaxValueValidator(1.0)],
+        help_text=(
+            "Ratio 0..1 horizontal du capteur dans le cadre du schéma anatomique "
+            "(vue ``body_view``). Géométrie disponible dans les deux niveaux de "
+            "détail — ne compte pas comme champ détaillé."
+        ),
+    )
+    position_y = models.FloatField(
+        "position verticale (ratio 0..1)",
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(0.0), MaxValueValidator(1.0)],
+        help_text="Ratio 0..1 vertical du capteur (même cadre que ``position_x``).",
+    )
+    # Vue du schéma anatomique (placement visuel, F09). DJ001 recommande la
+    # chaîne vide mais le NULL base est ici sémantiquement significatif (« pas de
+    # géométrie ») et garde l'enum OpenAPI honnête : une chaîne vide renvoyée à
+    # l'exécution casserait le client frontend généré (même raison que
+    # ``device``/``parent`` — cf. ``SetupChannelSerializer``).
+    body_view = models.CharField(  # noqa: DJ001
+        "vue du schéma",
+        max_length=8,
+        choices=BodyView.choices,
+        null=True,
+        blank=True,
+        default=None,
+        help_text="Vue du schéma anatomique où la position a été posée (`front`/`back`).",
+    )
     position_note = models.TextField("note de position", blank=True)
     inter_electrode_distance_mm = models.PositiveIntegerField(
         "distance inter-électrodes (mm)", null=True, blank=True

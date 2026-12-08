@@ -19,12 +19,13 @@ Calcul de la MVC à partir des signaux (feature 09), affichage des guides (front
 
 ## Modèles
 - `setups.SensorSetup` : `id`, `athlete`, `name`, `version` (int), `parent` (version précédente, nullable), `detail_level` (`simple`/`detailed`), `is_current`, `created_by`, `notes`, `created_at`. Unique `(athlete, name, version)`.
-- `setups.SetupChannel` : `setup`, `device` (nullable), `channel_id` (canal du capteur), `muscle` (FK `exercises.Muscle`), `side` (`left`/`right`/`na`), `position_note`, `inter_electrode_distance_mm` (nullable), `skin_prep_done` (nullable bool), `photo` (fichier, nullable). Unique `(setup, device, channel_id)`.
+- `setups.SetupChannel` : `setup`, `device` (nullable), `channel_id` (canal du capteur), `muscle` (FK `exercises.Muscle`), `side` (`left`/`right`/`na`), `position_x`/`position_y` (ratios 0..1 du cadre du schéma anatomique, nullable — géométrie du placement visuel), `body_view` (`front`/`back`, nullable — vue du schéma), `position_note`, `inter_electrode_distance_mm` (nullable), `skin_prep_done` (nullable bool), `photo` (fichier, nullable). Unique `(setup, device, channel_id)`.
 - `setups.PlacementGuide` : `muscle`, `title`, `instructions`, `reference` (ex. recommandations SENIAM), `image` (nullable). Seed de quelques muscles courants.
 - `setups.Calibration` : `id`, `athlete`, `setup` (version précise), `setup_channel`, `type` (`mvc`/`rest_baseline`), `values` (JSON : ex. `mvc_rms`, fenêtre, paramètres utilisés), `source_session` (nullable, FK vers la séance de calibration, ajoutée en feature 06), `algorithm_version`, `valid_from`, `valid_until` (nullable), `invalidated_at`, `invalidation_reason`.
 
 ## Règles métier
 - Un setup est **modifiable librement tant qu'aucune séance ne l'utilise**. Ensuite : `POST /setups/{id}/new-version/` crée la version n+1.
+- **Géométrie du placement visuel** (`position_x`/`position_y` en ratios 0..1 + `body_view` `front`/`back`) : disponible dans les **deux** niveaux de détail — ce ne sont PAS des champs « détaillés » : poser une géométrie ne change ni `detail_level` ni la sémantique de comparaison. Sans géométrie (saisie classique), les trois champs valent `NULL`.
 - `new-version` accepte `placement_unchanged: true` quand l'utilisateur affirme que seul un détail non physique change (nom, notes). Dans ce cas les calibrations de la version précédente sont rattachées à la nouvelle. Sinon elles restent liées à l'ancienne version et ne s'appliquent pas à la nouvelle (une MVC n'a de sens que pour un placement donné).
 - Une calibration est **applicable** si : non invalidée, non expirée, et rattachée au setup de la séance.
 - Niveaux de comparabilité de deux setups (`compare_setups(a, b)`) :
@@ -63,6 +64,7 @@ Calcul de la MVC à partir des signaux (feature 09), affichage des guides (front
 - Matrice de `compare_setups` (identical / equivalent / approximate / different / unknown).
 - Permissions : sportif, coach avec/sans scope, autre utilisateur.
 - Suppression refusée si utilisée.
+- Géométrie du placement visuel : persistance et exposition à la lecture, bornes 0..1 refusées en 400, copie par `new_version`, `detail_level` inchangé (`simple`).
 
 ## Critères d'acceptation
 - Un sportif peut déclarer un setup simple en moins de deux appels API ; un coach peut déclarer un setup détaillé.

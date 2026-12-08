@@ -137,6 +137,9 @@ class SetupChannelSerializer(serializers.ModelSerializer):
             "channel_id",
             "muscle",
             "side",
+            "position_x",
+            "position_y",
+            "body_view",
             "position_note",
             "inter_electrode_distance_mm",
             "skin_prep_done",
@@ -253,6 +256,12 @@ class SetupChannelInputSerializer(serializers.Serializer):
     détaillé est un canal « simple » (muscle + côté) — le niveau de détail du
     setup est recalculé en service après le remplacement.
 
+    ``position_x`` / ``position_y`` (ratios 0..1 du cadre du schéma anatomique)
+    et ``body_view`` portent la géométrie du placement visuel : optionnels,
+    bornés 0..1, et HORS champs détaillés — un canal géolocalisé sur le schéma
+    reste « simple » (décision : la géométrie ne change pas la sémantique de
+    comparaison du doc 05b).
+
     ``device`` est optionnel (canal déclaré sans capteur précis — placement
     générique) ; ``muscle`` référence TOUJOURS ``exercises.Muscle`` (jamais
     ``MuscleGroup``, décision feature 05).
@@ -268,6 +277,18 @@ class SetupChannelInputSerializer(serializers.Serializer):
     channel_id = serializers.IntegerField(min_value=1)
     muscle = serializers.PrimaryKeyRelatedField(queryset=Muscle.objects.all())
     side = serializers.ChoiceField(choices=SetupChannel.Side.choices, required=False, default="na")
+    position_x = serializers.FloatField(
+        min_value=0.0, max_value=1.0, required=False, allow_null=True, default=None
+    )
+    position_y = serializers.FloatField(
+        min_value=0.0, max_value=1.0, required=False, allow_null=True, default=None
+    )
+    # ``allow_null`` (et non chaîne vide) : la valeur par défaut « pas de vue »
+    # doit rester dans l'enum OpenAPI (``BodyViewEnum``), sinon le client
+    # frontend généré ment sur le type (même raison que ``device``/``parent``).
+    body_view = serializers.ChoiceField(
+        choices=SetupChannel.BodyView.choices, required=False, allow_null=True, default=None
+    )
     position_note = serializers.CharField(required=False, allow_blank=True, default="")
     inter_electrode_distance_mm = serializers.IntegerField(
         min_value=1, required=False, allow_null=True, default=None

@@ -557,6 +557,143 @@ class TestSetupChannels:
         assert response.json()["error"]["code"] == "setup_frozen"
 
 
+class TestSetupChannelGeometry:
+    """Géométrie du placement visuel (``position_x`` / ``position_y`` / ``body_view``).
+
+    Contrats : bornes 0..1 refusées en 400 ; vue limitée à ``front``/``back`` ;
+    la géométrie est persistée, exposée à la lecture, copiée par ``new_version``
+    et NE compte PAS comme champ détaillé (un canal géolocalisé reste « simple »).
+    """
+
+    def _put_channels(self, client, owner, setup, channels):
+        return _put_json(
+            client, owner, f"/api/v1/setups/{setup.pk}/channels/", {"channels": channels}
+        )
+
+    def test_geometry_persisted_returned_and_level_stays_simple(self, client):
+        owner = UserFactory()
+        profile = AthleteProfileFactory(user=owner)
+        setup = SensorSetupFactory(athlete=profile)
+        muscle = MuscleFactory()
+        response = self._put_channels(
+            client,
+            owner,
+            setup,
+            [
+                {
+                    "channel_id": 1,
+                    "muscle": str(muscle.pk),
+                    "side": "left",
+                    "position_x": 0.42,
+                    "position_y": 0.61,
+                    "body_view": "front",
+                }
+            ],
+        )
+        assert response.status_code == 200, response.data
+        channel = response.json()[0]
+        assert channel["position_x"] == 0.42
+        assert channel["position_y"] == 0.61
+        assert channel["body_view"] == "front"
+        setup.refresh_from_db()
+        persisted = setup.channels.get()
+        assert persisted.position_x == 0.42
+        assert persisted.position_y == 0.61
+        assert persisted.body_view == "front"
+        # Décision documentée : la géométrie n'est PAS un champ détaillé —
+        # un placement posé sur le schéma reste au niveau « simple ».
+        assert setup.detail_level == SensorSetup.DetailLevel.SIMPLE
+
+    def test_geometry_optional_defaults_to_null(self, client):
+        """Un canal sans géométrie (saisie classique) : tout à ``null``."""
+        owner = UserFactory()
+        profile = AthleteProfileFactory(user=owner)
+        setup = SensorSetupFactory(athlete=profile)
+        muscle = MuscleFactory()
+        response = self._put_channels(
+            client,
+            owner,
+            setup,
+            [{"channel_id": 1, "muscle": str(muscle.pk)}],
+        )
+        assert response.status_code == 200, response.data
+        channel = response.json()[0]
+        assert channel["position_x"] is None
+        assert channel["position_y"] is None
+        assert channel["body_view"] is None
+
+    def test_position_out_of_bounds_refused_400(self, client):
+        owner = UserFactory()
+        profile = AthleteProfileFactory(user=owner)
+        setup = SensorSetupFactory(athlete=profile)
+        muscle = MuscleFactory()
+        for bad in (-0.2, 1.5):
+            response = self._put_channels(
+                client,
+                owner,
+                setup,
+                [
+                    {
+                        "channel_id": 1,
+                        "muscle": str(muscle.pk),
+                        "position_x": bad,
+                        "position_y": 0.5,
+                        "body_view": "front",
+                    }
+                ],
+            )
+            assert response.status_code == 400, bad
+
+    def test_invalid_body_view_refused_400(self, client):
+        owner = UserFactory()
+        profile = AthleteProfileFactory(user=owner)
+        setup = SensorSetupFactory(athlete=profile)
+        muscle = MuscleFactory()
+        response = self._put_channels(
+            client,
+            owner,
+            setup,
+            [
+                {
+                    "channel_id": 1,
+                    "muscle": str(muscle.pk),
+                    "position_x": 0.5,
+                    "position_y": 0.5,
+                    "body_view": "side",
+                }
+            ],
+        )
+        assert response.status_code == 400
+
+    def test_new_version_copies_geometry(self, client):
+        """``new_version`` copie la géométrie comme les autres champs du canal."""
+        owner = UserFactory()
+        profile = AthleteProfileFactory(user=owner)
+        setup = SensorSetupFactory(athlete=profile)
+        muscle = MuscleFactory()
+        response = self._put_channels(
+            client,
+            owner,
+            setup,
+            [
+                {
+                    "channel_id": 1,
+                    "muscle": str(muscle.pk),
+                    "side": "right",
+                    "position_x": 0.3,
+                    "position_y": 0.7,
+                    "body_view": "back",
+                }
+            ],
+        )
+        assert response.status_code == 200, response.data
+        new_setup = new_version_service(owner, setup, {"placement_unchanged": False})
+        copied = new_setup.channels.get()
+        assert copied.position_x == 0.3
+        assert copied.position_y == 0.7
+        assert copied.body_view == "back"
+
+
 class TestSetupCompare:
     """``GET /api/v1/setups/compare/?a={id}&b={id}`` : niveau de comparabilité."""
 

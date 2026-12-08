@@ -11320,6 +11320,14 @@ components:
       - sample_rate
       - sequence_number
       - session_id
+    BodyViewEnum:
+      enum:
+      - front
+      - back
+      type: string
+      description: |-
+        * `front` - Face avant
+        * `back` - Face arrière
     Calibration:
       type: object
       description: |-
@@ -15749,6 +15757,34 @@ components:
           - $ref: '#/components/schemas/SideEnum'
           readOnly: true
           title: Côté
+        position_x:
+          type: number
+          format: double
+          readOnly: true
+          nullable: true
+          title: Position horizontale (ratio 0..1)
+          description: Ratio 0..1 horizontal du capteur dans le cadre du schéma anatomique
+            (vue ``body_view``). Géométrie disponible dans les deux niveaux de détail
+            — ne compte pas comme champ détaillé.
+        position_y:
+          type: number
+          format: double
+          readOnly: true
+          nullable: true
+          title: Position verticale (ratio 0..1)
+          description: Ratio 0..1 vertical du capteur (même cadre que ``position_x``).
+        body_view:
+          readOnly: true
+          nullable: true
+          title: Vue du schéma
+          description: |-
+            Vue du schéma anatomique où la position a été posée (`front`/`back`).
+
+            * `front` - Face avant
+            * `back` - Face arrière
+          oneOf:
+          - $ref: '#/components/schemas/BodyViewEnum'
+          - $ref: '#/components/schemas/NullEnum'
         position_note:
           type: string
           readOnly: true
@@ -15768,6 +15804,7 @@ components:
           nullable: true
           readOnly: true
       required:
+      - body_view
       - channel_id
       - device
       - id
@@ -15775,6 +15812,8 @@ components:
       - muscle
       - photo
       - position_note
+      - position_x
+      - position_y
       - side
       - skin_prep_done
     SetupChannelInputRequest:
@@ -15786,6 +15825,12 @@ components:
         ``skin_prep_done``, ``photo``) sont optionnels : un canal sans aucun champ
         détaillé est un canal « simple » (muscle + côté) — le niveau de détail du
         setup est recalculé en service après le remplacement.
+
+        ``position_x`` / ``position_y`` (ratios 0..1 du cadre du schéma anatomique)
+        et ``body_view`` portent la géométrie du placement visuel : optionnels,
+        bornés 0..1, et HORS champs détaillés — un canal géolocalisé sur le schéma
+        reste « simple » (décision : la géométrie ne change pas la sémantique de
+        comparaison du doc 05b).
 
         ``device`` est optionnel (canal déclaré sans capteur précis — placement
         générique) ; ``muscle`` référence TOUJOURS ``exercises.Muscle`` (jamais
@@ -15809,6 +15854,23 @@ components:
           allOf:
           - $ref: '#/components/schemas/SideEnum'
           default: na
+        position_x:
+          type: number
+          format: double
+          maximum: 1.0
+          minimum: 0.0
+          nullable: true
+        position_y:
+          type: number
+          format: double
+          maximum: 1.0
+          minimum: 0.0
+          nullable: true
+        body_view:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/BodyViewEnum'
+          - $ref: '#/components/schemas/NullEnum'
         position_note:
           type: string
           default: ''
