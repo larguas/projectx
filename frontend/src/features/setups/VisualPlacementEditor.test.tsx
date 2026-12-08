@@ -62,7 +62,7 @@ describe('VisualPlacementEditor (F09 — placement visuel)', () => {
 
     expect(
       await screen.findByText(
-        'Cliquez sur une zone du schéma pour poser un capteur ; la liste permet d’affiner muscle, côté et capteur.',
+        'Cliquez sur une zone du schéma pour poser un capteur ; glissez un marqueur déjà posé pour le déplacer ; la liste permet d’affiner muscle, côté et capteur.',
       ),
     ).toBeInTheDocument()
     expect(
@@ -91,6 +91,30 @@ describe('VisualPlacementEditor (F09 — placement visuel)', () => {
     expect(screen.getByRole('button', { name: 'Capteur 1 — Biceps brachial' })).toBeInTheDocument()
     // Muscle pré-rempli depuis le catalogue.
     expect(screen.getAllByText('Biceps brachial').length).toBeGreaterThanOrEqual(2)
+  })
+
+  it('déplacement clavier : les flèches déplacent le marqueur (muscle conservé)', async () => {
+    mockEditorDependencies({})
+    const { container } = renderEditor()
+    const user = userEvent.setup()
+
+    await user.click(screen.getByText('Ajouter une zone au clavier'))
+    await screen.findByRole('button', { name: 'Biceps brachial' })
+    fireEvent.click(container.querySelector('#biceps') as Element)
+
+    const marker = screen.getByRole('button', { name: /Capteur 1 — Biceps brachial/ })
+    expect(marker).toHaveStyle({ left: '50%', top: '50%' })
+
+    // jsdom : pas d'`elementsFromPoint` → zone `null`, muscle conservé,
+    // position seule mise à jour (pas de 2 % ; Maj = pas large de 5 %).
+    marker.focus()
+    fireEvent.keyDown(marker, { key: 'ArrowRight' })
+    expect(marker).toHaveStyle({ left: '52%' })
+    fireEvent.keyDown(marker, { key: 'ArrowDown', shiftKey: true })
+    expect(marker).toHaveStyle({ top: '55%' })
+
+    // Le muscle n'a pas bougé (le drop ne porte pas de zone en jsdom).
+    expect(screen.getByRole('button', { name: /Capteur 1 — Biceps brachial/ })).toBeInTheDocument()
   })
 
   it('clic sur une zone du schéma : muscle pré-rempli, côté athlète déduit', async () => {
@@ -165,6 +189,11 @@ describe('VisualPlacementEditor (F09 — placement visuel)', () => {
           channel_id: 1,
           muscle: BICEPS_ID,
           side: 'left',
+          // Géométrie du placement visuel, envoyée aussi en mode simple
+          // (jsdom : rect nul → point central du cadre, vue face).
+          position_x: 0.5,
+          position_y: 0.5,
+          body_view: 'front',
           position_note: '',
           inter_electrode_distance_mm: null,
           skin_prep_done: null,

@@ -2362,7 +2362,7 @@ export const fr = {
       },
       visual: {
         tab: 'Schéma du corps',
-        hint: 'Cliquez sur une zone du schéma pour poser un capteur ; la liste permet d’affiner muscle, côté et capteur.',
+        hint: 'Cliquez sur une zone du schéma pour poser un capteur ; glissez un marqueur déjà posé pour le déplacer ; la liste permet d’affiner muscle, côté et capteur.',
         viewLabel: 'Vue du schéma',
         genderLabel: 'Silhouette',
         male: 'Homme',
@@ -2376,7 +2376,7 @@ export const fr = {
         noSensors: 'Aucun capteur posé : cliquez sur le schéma (ou utilisez le repli clavier).',
         noMuscle: 'Muscle à choisir',
         simpleNotice:
-          'Mode simple : la position exacte sur le schéma n’est pas enregistrée (seuls le muscle et le côté le sont). En mode détaillé, une note de position est conservée.',
+          'La position posée sur le schéma est enregistrée dans les deux modes. En mode simple, seuls la position, le muscle et le côté le sont ; en mode détaillé, une note de position vient s’y ajouter.',
         parts: {
           top: 'Partie haute',
           middle: 'Partie médiane',
@@ -2404,6 +2404,7 @@ export const fr = {
       edit: 'Modifier',
       channelsAction: 'Canaux',
       newVersionAction: 'Nouvelle version',
+      previewTitle: 'Position sur le schéma',
       channelsHeading: 'Canaux',
       noChannels: 'Aucun canal déclaré pour ce placement.',
       channelNumber: 'Canal {{number}}',

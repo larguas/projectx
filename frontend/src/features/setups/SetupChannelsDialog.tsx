@@ -100,6 +100,11 @@ export function SetupChannelsDialog({
           channel_id: Number(row.channel_id),
           muscle: row.muscle,
           side: row.side,
+          // Géométrie du placement visuel : conservée telle quelle (le
+          // remplacement est ATOMIQUE — l'omettre perdrait la position).
+          position_x: row.position_x,
+          position_y: row.position_y,
+          body_view: row.body_view,
           position_note: detailed ? row.position_note.trim() || undefined : undefined,
           inter_electrode_distance_mm:
             detailed && row.inter_electrode_distance_mm.trim() !== ''

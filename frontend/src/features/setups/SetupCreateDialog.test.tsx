@@ -84,6 +84,8 @@ describe('SetupCreateDialog (F09)', () => {
 
     expect(postBody).toEqual({ name: 'Placement test', athlete: ATHLETE_ID, notes: '' })
     // Niveau simple : les champs détaillés sont absents (défauts backend).
+    // La géométrie du placement visuel est toujours envoyée (null ici : le
+    // dialog de création n'a pas de schéma).
     expect(putBody).toEqual({
       channels: [
         {
@@ -91,6 +93,9 @@ describe('SetupCreateDialog (F09)', () => {
           channel_id: 1,
           muscle: BICEPS_ID,
           side: 'na',
+          position_x: null,
+          position_y: null,
+          body_view: null,
           position_note: '',
           inter_electrode_distance_mm: null,
           skin_prep_done: null,
@@ -159,6 +164,9 @@ describe('SetupCreateDialog (F09)', () => {
           channel_id: 1,
           muscle: BICEPS_ID,
           side: 'na',
+          position_x: null,
+          position_y: null,
+          body_view: null,
           position_note: 'Point saillant',
           inter_electrode_distance_mm: null,
           skin_prep_done: null,

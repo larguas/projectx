@@ -63,6 +63,9 @@ const SETUP_V1 = {
       channel_id: 1,
       muscle: MUSCLE_BICEPS,
       side: 'left',
+      position_x: null,
+      position_y: null,
+      body_view: null,
       position_note: '',
       inter_electrode_distance_mm: null,
       skin_prep_done: null,
@@ -74,6 +77,9 @@ const SETUP_V1 = {
       channel_id: 2,
       muscle: MUSCLE_BICEPS,
       side: 'right',
+      position_x: null,
+      position_y: null,
+      body_view: null,
       position_note: '',
       inter_electrode_distance_mm: null,
       skin_prep_done: null,
@@ -196,6 +202,11 @@ describe('setupApi (F09)', () => {
           channel_id: 1,
           muscle: MUSCLE_BICEPS.id,
           side: 'left',
+          // Géométrie du placement visuel : envoyée dans les deux formats,
+          // `null` quand le canal n'a pas été posé sur le schéma.
+          position_x: null,
+          position_y: null,
+          body_view: null,
           position_note: '',
           inter_electrode_distance_mm: null,
           skin_prep_done: null,
@@ -203,6 +214,48 @@ describe('setupApi (F09)', () => {
       ],
     })
     expect(channels).toHaveLength(1)
+  })
+
+  it('replaceChannels : la géométrie du placement visuel voyage (JSON et multipart)', async () => {
+    let seenBody: unknown = null
+    server.use(
+      http.put(`${O}/api/v1/setups/:id/channels/`, async ({ request }) => {
+        seenBody = await request.json()
+        return HttpResponse.json([SETUP_V1.channels[0]])
+      }),
+    )
+
+    await replaceChannels(SETUP_ID, [
+      {
+        channel_id: 1,
+        muscle: MUSCLE_BICEPS.id,
+        side: 'left',
+        position_x: 0.42,
+        position_y: 0.61,
+        body_view: 'front',
+      },
+    ])
+
+    expect(seenBody).toMatchObject({
+      channels: [{ position_x: 0.42, position_y: 0.61, body_view: 'front' }],
+    })
+
+    // Multipart : les mêmes clés dans le formulaire indexé.
+    const photo = new File(['fake-jpeg'], 'pose.jpg', { type: 'image/jpeg' })
+    const form = buildChannelsForm([
+      {
+        channel_id: 1,
+        muscle: MUSCLE_BICEPS.id,
+        side: 'left',
+        position_x: 0.42,
+        position_y: 0.61,
+        body_view: 'back',
+        photo,
+      },
+    ])
+    expect(form.get('channels[0][position_x]')).toBe('0.42')
+    expect(form.get('channels[0][position_y]')).toBe('0.61')
+    expect(form.get('channels[0][body_view]')).toBe('back')
   })
 
   it('buildChannelsForm : clés indexées channels[i][champ], champs vides omis, photo en File', () => {

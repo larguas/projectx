@@ -10,6 +10,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 
 import { PlacementGuideCard } from './PlacementGuideCard'
+import { PlacementPreviewMap, previewMarkers } from './PlacementPreviewMap'
 import { SetupChannelsDialog } from './SetupChannelsDialog'
 import { SetupEditDialog } from './SetupEditDialog'
 import { SetupNewVersionDialog } from './SetupNewVersionDialog'
@@ -28,21 +29,26 @@ function sideLabel(t: ReturnType<typeof useTranslation>['t'], side: string): str
 }
 
 /**
- * Détail d'un placement (F09) : canaux, historique des versions (lignée via
- * `parent`), « Nouvelle version » et guides de placement par muscle. Un setup
- * utilisé par une séance est figé : le bandeau l'explique et oriente vers la
- * nouvelle version ; les actions d'édition ne s'affichent que si `editable`
- * (cohérent avec le gel côté backend) et si l'utilisateur a l'écriture.
+ * Détail d'un placement (F09) : canaux, aperçu du positionnement sur le schéma
+ * anatomique (quand les canaux portent une géométrie), historique des versions
+ * (lignée via `parent`), « Nouvelle version » et guides de placement par
+ * muscle. Un setup utilisé par une séance est figé : le bandeau l'explique et
+ * oriente vers la nouvelle version ; les actions d'édition ne s'affichent que
+ * si `editable` (cohérent avec le gel côté backend) et si l'utilisateur a
+ * l'écriture.
  */
 export function SetupDetailPanel({
   setupId,
   hasWrite,
+  gender,
   onBack,
   onNavigate,
 }: {
   setupId: string
   /** Confort d'interface (F07) : le backend reste l'autorité (403/409 gérés). */
   hasWrite: boolean
+  /** Silhouette de l'aperçu (sexe du profil athlète, comme l'éditeur visuel). */
+  gender: 'male' | 'female'
   onBack: () => void
   /** Navigation vers une autre version de la lignée. */
   onNavigate: (setupId: string) => void
@@ -202,13 +208,24 @@ export function SetupDetailPanel({
             </div>
           ) : null}
 
+          {/* Aperçu du positionnement sur le schéma (capteurs géolocalisés
+              uniquement — les setups saisis classiquement n'ont pas de
+              coordonnées). Les numéros des marqueurs suivent l'index des
+              lignes de canaux ci-dessous. */}
+          {previewMarkers(setup.channels).length > 0 ? (
+            <section aria-label={t('setups.previewTitle')}>
+              <h3 className="mb-3 text-sm font-medium">{t('setups.previewTitle')}</h3>
+              <PlacementPreviewMap channels={setup.channels} gender={gender} />
+            </section>
+          ) : null}
+
           <section aria-label={t('setups.channelsTitle')}>
             <h3 className="mb-3 text-sm font-medium">{t('setups.channelsHeading')}</h3>
             {setup.channels.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t('setups.noChannels')}</p>
             ) : (
               <ul className="grid gap-3">
-                {setup.channels.map((channel) => {
+                {setup.channels.map((channel, index) => {
                   const photoUrl = setupPhotoUrl(channel.photo)
                   return (
                     <li
@@ -216,6 +233,13 @@ export function SetupDetailPanel({
                       className="rounded-xl border border-border/70 bg-muted/20 p-4"
                     >
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                        {/* Numéro assorti aux marqueurs de l'aperçu ci-dessus. */}
+                        <span
+                          aria-hidden="true"
+                          className="flex size-5 items-center justify-center rounded-full bg-primary/15 text-xs font-semibold text-primary"
+                        >
+                          {index + 1}
+                        </span>
                         <span className="font-medium">{channel.muscle.name}</span>
                         <Badge variant="outline" className="text-xs">
                           {sideLabel(t, channel.side)}

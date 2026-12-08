@@ -21,12 +21,19 @@ export type UpdateSetupInput = components['schemas']['PatchedUpdateSetupRequest'
  * Une entrée du remplacement des canaux (`SetupChannelInputSerializer`).
  * `photo` est un `File` côté client (multipart uniquement) ; les champs
  * détaillés sont optionnels — leur absence fait un canal « simple ».
+ *
+ * `position_x` / `position_y` / `body_view` portent la géométrie du placement
+ * visuel (ratios 0..1 du cadre du schéma, vue `front`/`back`) : disponibles
+ * dans les DEUX niveaux de détail (ce ne sont pas des champs « détaillés »).
  */
 export interface SetupChannelInput {
   device?: string | null
   channel_id: number
   muscle: string
   side: Side
+  position_x?: number | null
+  position_y?: number | null
+  body_view?: 'front' | 'back' | null
   position_note?: string
   inter_electrode_distance_mm?: number | null
   skin_prep_done?: boolean | null
@@ -108,6 +115,15 @@ export function buildChannelsForm(channels: SetupChannelInput[]): FormData {
     if (channel.skin_prep_done !== undefined && channel.skin_prep_done !== null) {
       form.append(`${prefix}[skin_prep_done]`, String(channel.skin_prep_done))
     }
+    if (channel.position_x !== undefined && channel.position_x !== null) {
+      form.append(`${prefix}[position_x]`, String(channel.position_x))
+    }
+    if (channel.position_y !== undefined && channel.position_y !== null) {
+      form.append(`${prefix}[position_y]`, String(channel.position_y))
+    }
+    if (channel.body_view !== undefined && channel.body_view !== null) {
+      form.append(`${prefix}[body_view]`, channel.body_view)
+    }
     if (channel.photo instanceof File) form.append(`${prefix}[photo]`, channel.photo)
   })
   return form
@@ -136,6 +152,9 @@ export async function replaceChannels(
             channel_id: rest.channel_id,
             muscle: rest.muscle,
             side: rest.side,
+            position_x: rest.position_x ?? null,
+            position_y: rest.position_y ?? null,
+            body_view: rest.body_view ?? null,
             position_note: rest.position_note ?? '',
             inter_electrode_distance_mm: rest.inter_electrode_distance_mm ?? null,
             skin_prep_done: rest.skin_prep_done ?? null,

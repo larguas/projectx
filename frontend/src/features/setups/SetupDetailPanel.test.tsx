@@ -35,6 +35,7 @@ function renderDetail(setupId: string, hasWrite = true) {
         <SetupDetailPanel
           setupId={setupId}
           hasWrite={hasWrite}
+          gender="female"
           onBack={() => undefined}
           onNavigate={onNavigate}
         />
@@ -162,6 +163,43 @@ describe('SetupDetailPanel (F09)', () => {
     expect(await screen.findByText('Placement démo')).toBeInTheDocument()
     const img = await screen.findByRole('img', { name: 'Photo de placement — Biceps brachial' })
     expect(img).toHaveAttribute('src', '/media/setups/photos/abc.jpeg')
+  })
+
+  it('canaux géolocalisés : aperçu du schéma, une figure par vue utilisée', async () => {
+    const setup = makeSetup({
+      channels: [
+        makeChannel({ channel_id: 1, position_x: 0.4, position_y: 0.6, body_view: 'front' }),
+        makeChannel({
+          channel_id: 2,
+          muscle: TRICEPS,
+          position_x: 0.5,
+          position_y: 0.3,
+          body_view: 'back',
+        }),
+      ],
+    })
+    mockDetail(setup)
+    renderDetail(setup.id)
+
+    expect(await screen.findByText('Position sur le schéma')).toBeInTheDocument()
+    // Une figure par vue portant des marqueurs (face + dos ici).
+    expect(screen.getAllByRole('figure')).toHaveLength(2)
+    expect(screen.getByText('Face')).toBeInTheDocument()
+    expect(screen.getByText('Dos')).toBeInTheDocument()
+    // Marqueur numéroté assorti au badge de la ligne de canal (les deux sont
+    // aria-hidden : le texte reste consultable).
+    expect(screen.getAllByText('1')).toHaveLength(2)
+    expect(screen.getAllByText('2')).toHaveLength(2)
+  })
+
+  it('setup saisi classiquement (sans géométrie) : pas d’aperçu', async () => {
+    const setup = makeSetup({ channels: [makeChannel()] })
+    mockDetail(setup)
+    renderDetail(setup.id)
+
+    expect(await screen.findByText('Placement démo')).toBeInTheDocument()
+    expect(screen.queryByText('Position sur le schéma')).not.toBeInTheDocument()
+    expect(screen.queryByRole('figure')).not.toBeInTheDocument()
   })
 
   it('erreur de chargement : message + « Réessayer » relance la requête', async () => {

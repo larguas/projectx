@@ -146,9 +146,10 @@ interface VisualPlacementEditorProps {
  * note de position en mode détaillé). La sauvegarde suit le même contrat que
  * l'assistant existant : `POST /setups/` puis `PUT .../channels/`.
  *
- * Limite backend assumée : aucun champ-coordonnée n'existe côté backend — la
- * position exacte n'est persistable qu'en mode détaillé, via `position_note`
- * (tiercelle verticale) ; en mode simple seuls muscle + côté sont enregistrés.
+ * Géométrie persistée : chaque marqueur envoie `position_x` / `position_y` /
+ * `body_view` (ratios 0..1 + vue du schéma), disponibles dans les DEUX niveaux
+ * de détail ; la note de position (tiercelle) n'est envoyée qu'en mode
+ * détaillé, où le niveau `detailed` est recalculé par le backend.
  */
 export function VisualPlacementEditor({
   athleteId,
@@ -261,6 +262,40 @@ export function VisualPlacementEditor({
     if (selectedKey === key) setSelectedKey(null)
   }
 
+  /**
+   * Déplacement d'un marqueur déjà posé (glisser-déposer ou flèches clavier),
+   * fourni par `BodyPlacementCanvas` avec la zone résolue sous le nouveau
+   * point. Règles :
+   * - même zone → muscle conservé, tiercelle recalculée ;
+   * - zone différente → muscle réinitialisé au défaut de la nouvelle zone,
+   *   côté recalculé depuis x (sauf zone médiane) ;
+   * - drop hors zone plaçable → position seule mise à jour (muscle intact).
+   *
+   * Note de position : régénérée depuis la tiercelle (même règle qu'à la pose
+   * et qu'au changement de côté au clavier — cf. `updatePlacement`).
+   */
+  const movePlacement = (key: string, point: PlacementPoint, zone: PlacementZone | null) => {
+    setPlacements((current) =>
+      current.map((placement) => {
+        if (placement.key !== key) return placement
+        const moved = {
+          ...placement,
+          x: point.x,
+          y: point.y,
+          part: point.part,
+          positionNote: t(`setups.visual.parts.${point.part}`),
+        }
+        if (zone === null || zone.slug === placement.slug) return moved
+        return {
+          ...moved,
+          slug: zone.slug,
+          muscleId: muscleIdByCode.get(zone.defaultMuscleCode) ?? placement.muscleId,
+          side: zone.midline ? 'na' : athleteSideForClick(view, point.x),
+        }
+      }),
+    )
+  }
+
   const onSubmit = form.handleSubmit(async (values) => {
     if (submitting) return // Protection contre le double envoi.
     const errors = validatePlacements(placements, t)
@@ -283,9 +318,13 @@ export function VisualPlacementEditor({
           channel_id: placement.channelId,
           muscle: placement.muscleId,
           side: placement.side,
-          // Position exacte non persistable en mode simple (pas de champ
-          // coordonnée côté backend) : la note de position n'est envoyée qu'en
-          // mode détaillé, où le niveau `detailed` est recalculé par le backend.
+          // Géométrie du placement visuel : envoyée dans les DEUX niveaux de
+          // détail (ne compte pas comme champ détaillé côté backend).
+          position_x: placement.x,
+          position_y: placement.y,
+          body_view: placement.view,
+          // La note de position (tiercelle) n'est persistée qu'en mode
+          // détaillé, où le niveau `detailed` est recalculé par le backend.
           position_note:
             level === 'detailed' ? placement.positionNote.trim() || undefined : undefined,
         })),
@@ -353,6 +392,7 @@ export function VisualPlacementEditor({
           selectedKey={selectedKey}
           onZonePress={(zone, point) => addPlacement(zone, point, { fromKeyboard: false })}
           onMarkerSelect={setSelectedKey}
+          onMarkerMove={movePlacement}
           onNotPlaceable={() => setNotPlaceable(true)}
           onKeyboardAdd={(zone, centroid) =>
             addPlacement(

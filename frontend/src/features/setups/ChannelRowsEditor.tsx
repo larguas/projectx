@@ -35,6 +35,14 @@ export interface ChannelRowState {
   channel_id: string
   muscle: string
   side: Side
+  /**
+   * Géométrie du placement visuel (ratios 0..1 du schéma + vue) : champ de
+   * PASSERELLE — non éditable ici (le placement visuel est l'éditeur dédié),
+   * mais conservé pour ne pas la perdre au remplacement des canaux d'un setup.
+   */
+  position_x: number | null
+  position_y: number | null
+  body_view: 'front' | 'back' | null
   position_note: string
   inter_electrode_distance_mm: string
   skin_prep_done: boolean
@@ -52,6 +60,9 @@ export function emptyChannelRow(): ChannelRowState {
     channel_id: '1',
     muscle: '',
     side: 'na',
+    position_x: null,
+    position_y: null,
+    body_view: null,
     position_note: '',
     inter_electrode_distance_mm: '',
     skin_prep_done: false,
@@ -65,6 +76,9 @@ export function channelRowFrom(channel: {
   channel_id: number
   muscle: { id: string }
   side: Side
+  position_x?: number | null
+  position_y?: number | null
+  body_view?: 'front' | 'back' | null
   position_note?: string
   inter_electrode_distance_mm?: number | null
   skin_prep_done?: boolean | null
@@ -76,6 +90,9 @@ export function channelRowFrom(channel: {
     channel_id: String(channel.channel_id),
     muscle: channel.muscle.id,
     side: channel.side,
+    position_x: channel.position_x ?? null,
+    position_y: channel.position_y ?? null,
+    body_view: channel.body_view ?? null,
     position_note: channel.position_note ?? '',
     inter_electrode_distance_mm:
       channel.inter_electrode_distance_mm === null ||

@@ -44,21 +44,38 @@ caché en lecture seule). La liste et l'assistant existants sont conservés tels
   clic → message dédié.
 - **Positionnement précis** : la tiercelle verticale du clic (haut/médian/bas, mesurée
   dans le `bbox` du path) devient une note de position **en mode détaillé uniquement**.
+- **Déplacement des capteurs posés** : glisser-déposer au pointeur (seuil de 4 px,
+  capture du pointeur) ou flèches du clavier (2 %, Maj = 5 %) tant que le marqueur
+  est focus. Au drop, le point est re-hit-testé (`elementsFromPoint`) :
+  - même zone → muscle conservé, tiercelle recalculée ;
+  - zone différente → muscle réinitialisé au défaut de la nouvelle zone, côté
+    recalculé depuis x (sauf zone médiane) ;
+  - drop hors zone plaçable → position seule mise à jour (muscle intact).
 - **Repli clavier** (`<details>` sous le schéma) : un bouton par zone plaçable de la
   vue, ajout au centroïde de la zone (les paths SVG ne sont pas focusables).
 - **Sauvegarde** : même contrat que l'assistant existant — `POST /setups/` puis
-  `PUT .../channels/` ; retour à la liste après création.
+  `PUT .../channels/` ; retour à la liste après création. La géométrie
+  (`position_x`/`position_y`/`body_view`) est envoyée dans les **deux** niveaux.
+- **Détail d'un setup** : les canaux géolocalisés sont rejoués sur le schéma
+  (`PlacementPreviewMap`, lecture seule) — une figure par vue utilisée, marqueurs
+  numérotés assortis aux lignes de canaux. Les setups saisis classiquement (sans
+  coordonnées) n'affichent pas d'aperçu.
 - **Ouvert** : l'édition d'un setup existant (nouvelle version) passe encore par
   l'assistant/liste ; le placement visuel n'est pas (pas encore) proposé pour une
   nouvelle version d'un setup figé.
 
-### À corriger côté backend (limites rencontrées, sans contournement)
+### Résolu côté backend (géométrie du placement)
 
-- `SetupChannel` **n'a aucun champ coordonnée** (x/y) : la position exacte d'un
-  capteur sur le schéma n'est pas persistable. Contournement assumé côté frontend :
-  note de position (tiercelle verticale) en mode détaillé via `position_note` ;
-  en mode simple, seuls muscle + côté sont enregistrés (notice affichée à l'utilisateur).
-  Un couple `(x, y)` normalisé par canal permettrait de rejouer le placement exact.
+- `SetupChannel` porte désormais `position_x`/`position_y` (ratios 0..1, nullable)
+  et `body_view` (`front`/`back`, nullable) — migration `0005`, bornes 0..1
+  validées (400 hors bornes), `null` = « pas de géométrie » (saisie classique).
+  La géométrie est disponible dans les **deux** niveaux de détail et ne compte
+  pas comme champ détaillé : un placement posé sur le schéma reste au niveau
+  « simple » (sémantique de comparaison inchangée, doc backend 05b).
+- `new_version` copie la géométrie comme les autres champs du canal.
+- L'édition de canaux (`SetupChannelsDialog`/`ChannelRowsEditor`) fait
+  **passerelle** de la géométrie : non éditable là, mais conservée au
+  remplacement atomique des canaux (sinon les positions seraient perdues).
 
 ## Tâches
 - [x] Pages et assistant, formulaires RHF + Zod ; photo en option avec limites de taille/type affichées.
@@ -69,6 +86,10 @@ caché en lecture seule). La liste et l'assistant existants sont conservés tels
 - [x] Extension « placement visuel » : onglet « Schéma du corps » (clic sur zone → muscle
       pré-rempli + côté déduit, marqueurs multi-capteurs, repli clavier, note de position
       en mode détaillé). L'ancienne page (liste + assistant) est conservée.
+- [x] Géométrie persistée (`position_x`/`position_y`/`body_view`, backend 05b) :
+      déplacement des marqueurs (glisser-déposer + flèches clavier), aperçu du
+      placement dans le détail d'un setup, pass-through de la géométrie dans
+      l'édition de canaux.
 
 ## Tests
 - Création d'un setup simple en quelques actions ; création détaillée.
@@ -78,6 +99,9 @@ caché en lecture seule). La liste et l'assistant existants sont conservés tels
 - Placement visuel : mapping zone↔muscle pur (unitaire), côté athlète déduit du clic,
   zone non plaçable, repli clavier, corps `POST`/`PUT` envoyés (simple vs détaillé),
   validation canal, onglet visible selon les droits (`SetupsPanel.test.tsx`).
+- Géométrie : corps `PUT` avec `position_x`/`position_y`/`body_view` (JSON + multipart),
+  déplacement clavier des marqueurs, pass-through dans l'édition de canaux,
+  aperçu du détail (figure par vue + numéros assortis, absent sans géométrie).
 
 ## Critères d'acceptation
 - Un sportif déclare un placement simple facilement ; un coach déclare un placement détaillé.

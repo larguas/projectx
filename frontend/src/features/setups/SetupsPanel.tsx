@@ -84,6 +84,13 @@ export function SetupsPanel() {
 
   const setups = data?.results ?? []
 
+  // Silhouette des schémas (éditeur visuel + aperçu du détail) : sexe du
+  // profil athlète cible, sinon `male`.
+  const targetGender =
+    (athletes ?? []).find((athlete) => athlete.id === targetAthleteId)?.sex === 'female'
+      ? 'female'
+      : 'male'
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -105,6 +112,7 @@ export function SetupsPanel() {
         <SetupDetailPanel
           setupId={selectedSetupId}
           hasWrite={access.hasWrite}
+          gender={targetGender}
           onBack={() => setParam('setup', null)}
           onNavigate={(id) => setParam('setup', id)}
         />
@@ -259,12 +267,7 @@ export function SetupsPanel() {
             <TabsContent value="visual">
               <VisualPlacementEditor
                 athleteId={targetAthleteId}
-                defaultGender={
-                  (athletes ?? []).find((athlete) => athlete.id === targetAthleteId)?.sex ===
-                  'female'
-                    ? 'female'
-                    : 'male'
-                }
+                defaultGender={targetGender}
                 onCreated={() => setParam('view', null)}
               />
             </TabsContent>

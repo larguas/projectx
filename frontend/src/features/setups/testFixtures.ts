@@ -53,6 +53,10 @@ export function makeChannel(
     channel_id: channelSeq,
     muscle: BICEPS,
     side: 'left',
+    // Géométrie du placement visuel (F09) : null par défaut (saisie classique).
+    position_x: null,
+    position_y: null,
+    body_view: null,
     position_note: '',
     inter_electrode_distance_mm: null,
     skin_prep_done: null,

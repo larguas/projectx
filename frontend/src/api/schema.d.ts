@@ -3129,6 +3129,12 @@ export interface components {
             dropped_samples?: number;
         };
         /**
+         * @description * `front` - Face avant
+         *     * `back` - Face arrière
+         * @enum {string}
+         */
+        BodyViewEnum: "front" | "back";
+        /**
          * @description Calibration (lecture) ; ``applicable`` est calculé pour le moment courant.
          *
          *     Rattachée à une version PRÉCISE d'un setup : les références ``setup`` et
@@ -5508,6 +5514,26 @@ export interface components {
             readonly muscle: components["schemas"]["MuscleReference"];
             /** Côté */
             readonly side: components["schemas"]["SideEnum"];
+            /**
+             * Position horizontale (ratio 0..1)
+             * Format: double
+             * @description Ratio 0..1 horizontal du capteur dans le cadre du schéma anatomique (vue ``body_view``). Géométrie disponible dans les deux niveaux de détail — ne compte pas comme champ détaillé.
+             */
+            readonly position_x: number | null;
+            /**
+             * Position verticale (ratio 0..1)
+             * Format: double
+             * @description Ratio 0..1 vertical du capteur (même cadre que ``position_x``).
+             */
+            readonly position_y: number | null;
+            /**
+             * Vue du schéma
+             * @description Vue du schéma anatomique où la position a été posée (`front`/`back`).
+             *
+             *     * `front` - Face avant
+             *     * `back` - Face arrière
+             */
+            readonly body_view: (components["schemas"]["BodyViewEnum"] | components["schemas"]["NullEnum"]) | null;
             /** Note de position */
             readonly position_note: string;
             /** Distance inter-électrodes (mm) */
@@ -5523,6 +5549,12 @@ export interface components {
          *     ``skin_prep_done``, ``photo``) sont optionnels : un canal sans aucun champ
          *     détaillé est un canal « simple » (muscle + côté) — le niveau de détail du
          *     setup est recalculé en service après le remplacement.
+         *
+         *     ``position_x`` / ``position_y`` (ratios 0..1 du cadre du schéma anatomique)
+         *     et ``body_view`` portent la géométrie du placement visuel : optionnels,
+         *     bornés 0..1, et HORS champs détaillés — un canal géolocalisé sur le schéma
+         *     reste « simple » (décision : la géométrie ne change pas la sémantique de
+         *     comparaison du doc 05b).
          *
          *     ``device`` est optionnel (canal déclaré sans capteur précis — placement
          *     générique) ; ``muscle`` référence TOUJOURS ``exercises.Muscle`` (jamais
@@ -5540,6 +5572,11 @@ export interface components {
             muscle: string;
             /** @default na */
             side: components["schemas"]["SideEnum"];
+            /** Format: double */
+            position_x?: number | null;
+            /** Format: double */
+            position_y?: number | null;
+            body_view?: (components["schemas"]["BodyViewEnum"] | components["schemas"]["NullEnum"]) | null;
             /** @default  */
             position_note: string;
             inter_electrode_distance_mm?: number | null;

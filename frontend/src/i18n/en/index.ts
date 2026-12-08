@@ -2342,7 +2342,7 @@ export const en: { translation: Translation } = {
         noSensors: 'No sensor placed yet: click the body map (or use the keyboard fallback).',
         noMuscle: 'Muscle to choose',
         simpleNotice:
-          'Simple mode: the exact position on the map is not stored (only muscle and side are). In detailed mode, a position note is kept.',
+          'The position placed on the body map is stored in both modes. In simple mode, only position, muscle and side are stored; in detailed mode, a position note is added.',
         parts: {
           top: 'Upper part',
           middle: 'Middle part',
@@ -2370,6 +2370,7 @@ export const en: { translation: Translation } = {
       edit: 'Edit',
       channelsAction: 'Channels',
       newVersionAction: 'New version',
+      previewTitle: 'Positions on the body map',
       channelsHeading: 'Channels',
       noChannels: 'No channel declared for this placement.',
       channelNumber: 'Channel {{number}}',

@@ -37,6 +37,11 @@ function makeDetailedSetup() {
       channel_id: 1,
       muscle: BICEPS,
       side: 'left',
+      // Géométrie du placement visuel : doit traverser l'édition de canaux
+      // sans être perdue (le remplacement est atomique).
+      position_x: 0.42,
+      position_y: 0.61,
+      body_view: 'front',
       position_note: 'Point saillant',
       inter_electrode_distance_mm: 20,
       skin_prep_done: true,
@@ -112,6 +117,10 @@ describe('SetupChannelsDialog (F09)', () => {
           channel_id: 1,
           muscle: BICEPS_ID,
           side: 'left',
+          // Géométrie conservée telle quelle (pass-through de l'édition).
+          position_x: 0.42,
+          position_y: 0.61,
+          body_view: 'front',
           position_note: 'Point saillant',
           inter_electrode_distance_mm: 20,
           skin_prep_done: true,
@@ -121,6 +130,9 @@ describe('SetupChannelsDialog (F09)', () => {
           channel_id: 2,
           muscle: TRICEPS.id,
           side: 'right',
+          position_x: null,
+          position_y: null,
+          body_view: null,
           position_note: '',
           inter_electrode_distance_mm: null,
           skin_prep_done: null,
