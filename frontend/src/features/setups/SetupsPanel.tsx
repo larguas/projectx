@@ -21,9 +21,10 @@ import { CalibrationsSection } from './CalibrationsSection'
 import { CompareView } from './CompareView'
 import { SetupCreateDialog } from './SetupCreateDialog'
 import { SetupDetailPanel } from './SetupDetailPanel'
+import { VisualPlacementEditor } from './VisualPlacementEditor'
 import { listCurrentSetups, type SensorSetup } from './setupApi'
 
-type View = 'list' | 'compare' | 'calibrations'
+type View = 'list' | 'compare' | 'calibrations' | 'visual'
 
 /** Badge du niveau de détail (valeur du backend : `simple` / `detailed`). */
 function DetailLevelBadge({ setup }: { setup: SensorSetup }) {
@@ -62,7 +63,9 @@ export function SetupsPanel() {
       ? 'compare'
       : searchParams.get('view') === 'calibrations'
         ? 'calibrations'
-        : 'list'
+        : searchParams.get('view') === 'visual' && access.hasWrite
+          ? 'visual'
+          : 'list'
   const selectedSetupId = searchParams.get('setup')
 
   const page = Math.max(1, Number(searchParams.get('page') ?? '1') || 1)
@@ -114,6 +117,9 @@ export function SetupsPanel() {
             <TabsTrigger value="list">{t('setups.tab.placements')}</TabsTrigger>
             <TabsTrigger value="compare">{t('setups.tab.compare')}</TabsTrigger>
             <TabsTrigger value="calibrations">{t('setups.tab.calibrations')}</TabsTrigger>
+            {access.hasWrite && targetAthleteId !== null ? (
+              <TabsTrigger value="visual">{t('setups.visual.tab')}</TabsTrigger>
+            ) : null}
           </TabsList>
 
           <TabsContent value="list">
@@ -248,6 +254,21 @@ export function SetupsPanel() {
               setups={setups}
             />
           </TabsContent>
+
+          {access.hasWrite && targetAthleteId !== null ? (
+            <TabsContent value="visual">
+              <VisualPlacementEditor
+                athleteId={targetAthleteId}
+                defaultGender={
+                  (athletes ?? []).find((athlete) => athlete.id === targetAthleteId)?.sex ===
+                  'female'
+                    ? 'female'
+                    : 'male'
+                }
+                onCreated={() => setParam('view', null)}
+              />
+            </TabsContent>
+          ) : null}
         </Tabs>
       )}
 

@@ -223,5 +223,21 @@ describe('SetupsPanel (F09)', () => {
 
     expect(await screen.findByText('Placement démo')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Nouveau placement' })).not.toBeInTheDocument()
+    // Lecture seule : pas d'onglet de placement visuel.
+    expect(screen.queryByRole('tab', { name: 'Schéma du corps' })).not.toBeInTheDocument()
+  })
+
+  it('onglet « Schéma du corps » : ouvre l’éditeur de placement visuel', async () => {
+    mockBaseline(paginated([]))
+    renderPanel()
+
+    await userEvent.click(await screen.findByRole('tab', { name: 'Schéma du corps' }))
+    expect(
+      await screen.findByText(
+        'Aucun capteur posé : cliquez sur le schéma (ou utilisez le repli clavier).',
+      ),
+    ).toBeInTheDocument()
+    // L'assistant de création existant reste disponible (onglets + en-tête).
+    expect(screen.getByRole('tab', { name: 'Placements' })).toBeInTheDocument()
   })
 })
