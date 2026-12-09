@@ -1,6 +1,7 @@
 import { CircleAlert, TriangleAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { ActivityRing } from '@/components/ActivityRing'
 import { cn } from '@/lib/utils'
 
 import type { QualityAlert, QualityStream } from '../types'
@@ -15,6 +16,13 @@ const LEVEL_CLASS: Record<ReturnType<typeof qualityLevel>, string> = {
   good: 'text-success',
   degraded: 'text-warning',
   poor: 'text-destructive',
+}
+
+/** Teinte d'anneau par niveau (tokens sémantiques) — cohérente avec le texte. */
+const LEVEL_ACCENT_VAR: Record<ReturnType<typeof qualityLevel>, string> = {
+  good: '--success',
+  degraded: '--warning',
+  poor: '--destructive',
 }
 
 /** Plage en secondes → « 12,3 s » (1 décimale, locale). */
@@ -60,15 +68,21 @@ function QualityStreamCard({ stream, locale }: { stream: QualityStream; locale: 
 
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        {/* Pas de heading ici : le libellé dupliquerait celui de la section du canal
-            (même nom accessible) — titre de carte, pas une section du document. */}
-        <span className="text-sm font-medium">{stream.label}</span>
-        <span className="text-sm tabular-nums text-muted-foreground">
-          {t('analytics.quality.score', { score: stream.score })}
-        </span>
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-1">
+          {/* Pas de heading ici : le libellé dupliquerait celui de la section du canal
+              (même nom accessible) — titre de carte, pas une section du document. */}
+          <span className="text-sm font-medium">{stream.label}</span>
+          <p className={cn('text-sm', LEVEL_CLASS[level])}>{t(`analytics.quality.${level}`)}</p>
+        </div>
+        <div className="flex shrink-0 items-center gap-3">
+          <span className="text-sm tabular-nums text-muted-foreground">
+            {t('analytics.quality.score', { score: stream.score })}
+          </span>
+          {/* Score borné 0–100 → anneau d'activité (teinte sémantique du niveau). */}
+          <ActivityRing fraction={stream.score / 100} accentVar={LEVEL_ACCENT_VAR[level]} />
+        </div>
       </div>
-      <p className={cn('text-sm', LEVEL_CLASS[level])}>{t(`analytics.quality.${level}`)}</p>
 
       {stream.alerts.length > 0 ? (
         <div className="flex flex-col gap-2">

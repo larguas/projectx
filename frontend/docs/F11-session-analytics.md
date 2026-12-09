@@ -14,10 +14,10 @@ Visualiseur de signaux (F12), comparaisons (F14), insights (F15).
 
 ## Contenu de l'onglet
 - **En-tête d'état** : état du run (`pending/running/succeeded/failed`), message d'erreur lisible en cas d'échec.
-- **Cartes par canal/muscle** (nom du muscle et côté, pas l'identifiant technique) : RMS, MAV, iEMG, Peak, Mean/Median Frequency, Zero Crossing, Waveform Length, durée et rapport d'activation, nombre de répétitions. Unités visibles.
+- **Cartes par canal/muscle** (nom du muscle et côté, pas l'identifiant technique) : RMS, MAV, iEMG, Peak, Mean/Median Frequency, Zero Crossing, Waveform Length, durée et rapport d'activation, nombre de répétitions. Unités visibles. Style « activity » (inspiré des anneaux Apple Watch) : pastille d'accent + libellé en majuscules espacées, grande valeur, teinte par métrique issue de la palette catégorielle (`--chart-1..8`, tokens), et anneau de progression (`ActivityRing`) uniquement pour les échelles bornées 0–100 (rapport d'activation, valeur normalisée en % MVC) — une métrique non bornée n'a pas d'anneau trompeur. Survol : légère élévation + ombre.
 - **Valeurs en % MVC** : affichées **uniquement si le backend les fournit** ; sinon mention « pas de calibration applicable » (caveat `no_applicable_calibration`).
 - **Tableau détaillé** des indicateurs (tri, export CSV de ce qui est affiché).
-- **Qualité du signal** : rapport (score, alertes, plages problématiques) en langage clair.
+- **Qualité du signal** : rapport (score, alertes, plages problématiques) en langage clair. Le score /100 est aussi porté par un anneau d'activité (`ActivityRing`, teinte sémantique du niveau : succès/avertissement/destruction).
 - **Réserves** : `CaveatList` toujours visible en haut (placement non déclaré, calibration absente, qualité…).
 - **Historique des runs** : sélecteur (dernier réussi, runs précédents, run épinglé), version d'algorithme, date, déclencheur.
 - **Traçabilité** (panneau latéral) : version de l'algorithme, paramètres de filtrage, fréquence d'échantillonnage, modèle de capteur, calibration, placement, version du protocole, date de traitement.
@@ -30,6 +30,7 @@ Visualiseur de signaux (F12), comparaisons (F14), insights (F15).
 - [x] Libellés de fatigue/fréquence médiane présentés comme indicateurs indirects.
 - [x] États : analyse en cours (squelettes + progression), échec, séance sans données.
 - [x] Captures Playwright.
+- [x] Restyle visuel « activity » (09/12/2026) : cartes d'indicateurs à accent par métrique (palette `--chart-1..8`), grande valeur, anneau `ActivityRing` (nouveau composant partagé) pour les métriques bornées 0–100 et le score de qualité ; hover lift. Captures 1440 px + 390 px, clair/sombre.
 
 > **État au 21/11/2026** : l'onglet « Analyse » est entièrement branché sur le client généré (run courant avec suivi par interrogation régulière, historique des runs, retraitement avec bascule sur le nouveau run). Aucune séance de démonstration n'a de run d'analyse — le simulateur (F07/F08) n'est pas implémenté : les états avec données sont couverts par les fixtures MSW `// MOCK(backend-09)` (voir `MOCKS.md`) et l'E2E contre le vrai backend vérifie l'état vide honnête (`e2e/f11-analytics.spec.ts`, captures desktop/mobile × clair/sombre, axe sans violation).
 >

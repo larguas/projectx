@@ -268,7 +268,7 @@ describe('AnalyticsTab — vue complète (succeeded)', () => {
     expect(within(channel2).queryAllByText('% MVC').length).toBe(0)
 
     // Niveau séance : répétitions (IMU, channel_id=null).
-    expect(screen.getByText('12', { selector: '.text-2xl' })).toBeInTheDocument()
+    expect(screen.getByText('12', { selector: '.text-3xl' })).toBeInTheDocument()
 
     // Tableau détaillé : lignes canal×métrique + ligne de niveau séance.
     const table = screen.getByTestId('analytics-metrics-table')
