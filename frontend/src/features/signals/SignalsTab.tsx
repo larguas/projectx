@@ -36,6 +36,7 @@ import type { UseSessionEventsResult } from '@/features/realtime/hooks'
 import type { SessionChannel, SessionDetailData } from '@/features/sessions/sessionApi'
 
 import { Minimap, type MinimapChannel } from './Minimap'
+import { PlotResizer, readStoredPlotHeight } from './PlotResizer'
 import { SignalPlot } from './SignalPlot'
 import { composePanels, downloadCanvas, type PngPanel } from './exportPng'
 import { useChartTheme } from '../../lib/chart-theme'
@@ -400,6 +401,11 @@ export function SignalsTab({ sessionId, session, realtime }: SignalsTabProps) {
     endS: durationS ?? MIN_DURATION_S,
   }))
   const [maxPoints, setMaxPoints] = React.useState(DEFAULT_MAX_POINTS)
+  /**
+   * Hauteur des panneaux de signal (préférence d'interface, mémorisée) —
+   * ajustable par la poignée `PlotResizer` sous chaque panneau.
+   */
+  const [plotHeight, setPlotHeight] = React.useState(readStoredPlotHeight)
   /**
    * Zoom/pan manuel : la fenêtre affichée ne suit plus la croissance des
    * données (« inspection figée »). Le bouton « Réinitialiser » relance le suivi.
@@ -952,12 +958,14 @@ export function SignalsTab({ sessionId, session, realtime }: SignalsTabProps) {
               reps={reps.length > 0 ? reps : undefined}
               annotations={annotations.length > 0 ? annotations : undefined}
               loading={signalsQuery.isFetching}
+              heightPx={plotHeight}
               cursorGroupId="signals"
               ariaLabel={t('signals.plot.ariaLabel', { label: t('sessions.detail.tabs.signals') })}
               onWindowChange={handleWindowChange}
               onReset={handleReset}
               onResize={handleResize}
             />
+            <PlotResizer heightPx={plotHeight} onHeightChange={setPlotHeight} />
             {/* Légende : libellé + couleur par série visible. */}
             <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
               {visibleChannels.map(({ channel }) => (
@@ -1009,24 +1017,30 @@ export function SignalsTab({ sessionId, session, realtime }: SignalsTabProps) {
                       {t('signals.states.channelUnavailable')}
                     </p>
                   ) : (
-                    <SignalPlot
-                      plotId={plotIdFor(channel)}
-                      label={channel.label}
-                      color={colorFor(channel)}
-                      series={series}
-                      window={displayWindow}
-                      fullRange={fullRange}
-                      units={panel.units || undefined}
-                      phases={channelPhases && channelPhases.length > 0 ? channelPhases : undefined}
-                      reps={reps.length > 0 ? reps : undefined}
-                      annotations={annotations.length > 0 ? annotations : undefined}
-                      loading={signalsQuery.isFetching}
-                      cursorGroupId="signals"
-                      ariaLabel={t('signals.plot.ariaLabel', { label: channel.label })}
-                      onWindowChange={handleWindowChange}
-                      onReset={handleReset}
-                      onResize={handleResize}
-                    />
+                    <>
+                      <SignalPlot
+                        plotId={plotIdFor(channel)}
+                        label={channel.label}
+                        color={colorFor(channel)}
+                        series={series}
+                        window={displayWindow}
+                        fullRange={fullRange}
+                        units={panel.units || undefined}
+                        phases={
+                          channelPhases && channelPhases.length > 0 ? channelPhases : undefined
+                        }
+                        reps={reps.length > 0 ? reps : undefined}
+                        annotations={annotations.length > 0 ? annotations : undefined}
+                        loading={signalsQuery.isFetching}
+                        heightPx={plotHeight}
+                        cursorGroupId="signals"
+                        ariaLabel={t('signals.plot.ariaLabel', { label: channel.label })}
+                        onWindowChange={handleWindowChange}
+                        onReset={handleReset}
+                        onResize={handleResize}
+                      />
+                      <PlotResizer heightPx={plotHeight} onHeightChange={setPlotHeight} />
+                    </>
                   )}
                 </div>
               )

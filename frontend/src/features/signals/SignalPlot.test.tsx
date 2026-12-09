@@ -404,7 +404,7 @@ describe('redimensionnement (ResizeObserver)', () => {
     const inst = lastInstance()
     const setSizeCalls = inst.calls.filter((c) => c.method === 'setSize')
     expect(setSizeCalls).toHaveLength(1)
-    expect(setSizeCalls[0].args[0]).toEqual({ width: 640, height: 160 })
+    expect(setSizeCalls[0].args[0]).toEqual({ width: 640, height: 240 })
     expect(onResize).toHaveBeenCalledTimes(1)
     expect(onResize).toHaveBeenCalledWith(640)
   })

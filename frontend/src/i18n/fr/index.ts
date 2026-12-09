@@ -2283,6 +2283,9 @@ export const fr = {
       },
     },
     signals: {
+      resize: {
+        ariaLabel: 'Redimensionner la hauteur du graphique',
+      },
       resolution: {
         indicator: 'Affichage décimé : min/max par pixel ({{count}} buckets)',
       },

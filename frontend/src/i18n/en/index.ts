@@ -2249,6 +2249,9 @@ export const en: { translation: Translation } = {
       },
     },
     signals: {
+      resize: {
+        ariaLabel: 'Resize plot height',
+      },
       resolution: {
         indicator: 'Decimated display: min/max per pixel ({{count}} buckets)',
       },

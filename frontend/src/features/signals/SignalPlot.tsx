@@ -39,6 +39,7 @@ import {
   registerCursorPlot,
   unregisterCursorPlot,
 } from './cursorSync'
+import { DEFAULT_HEIGHT_PX } from './PlotResizer'
 import type {
   ActivationPhase,
   AnnotationMarker,
@@ -70,7 +71,7 @@ export interface SignalPlotProps {
   fullRange?: SignalWindow
   /** Unités y (infobulle + label d'axe). */
   units?: string
-  /** Hauteur en px (défaut 160). */
+  /** Hauteur en px (défaut {@link DEFAULT_HEIGHT_PX}). */
   heightPx?: number
   /** Bandes d'activation translucides. */
   phases?: readonly ActivationPhase[]
@@ -93,7 +94,6 @@ export interface SignalPlotProps {
 }
 
 const EMPTY_OVERLAYS: readonly SignalOverlayChannel[] = []
-const DEFAULT_HEIGHT_PX = 160
 /** Span minimal après zoom/clamping (secondes). */
 const MIN_SPAN_S = 0.05
 /** Facteur de zoom par cran de molette ou touche +/-. */

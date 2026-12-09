@@ -19,6 +19,7 @@ Comparaison de séances (F14). Le stream brut temps réel reste dans le module P
 
 ## Fonctionnalités
 - **Canaux empilés** (un graphique par muscle/canal, axes temps synchronisés, curseur commun) ; EMG et IMU dans des panneaux distincts alignés dans le temps.
+- **Hauteur des graphiques réglable** (`PlotResizer`) : poignée de redimensionnement sous chaque tracé (pointeur + clavier, `role="slider"`), une seule hauteur partagée par tous les graphiques, défaut 240 px, bornes 120–720 px, préférence mémorisée dans `localStorage` (`signals.plot-height`).
 - **Aperçu global** (minimap) de toute la séance avec sélection de la plage ; zoom par glisser, molette/pincement, déplacement, double clic pour réinitialiser.
 - **Couches** activables : signal filtré, enveloppe, RMS glissant ; (signal « brut » seulement si le backend l'expose décimé).
 - **Phases d'activation** en bandes translucides ; **répétitions détectées** en marqueurs numérotés ; **annotations** (`rep_start`, `rep_end`, `note`, `set_*`, `sync_pulse`, `artifact`) en marqueurs point — le backend ne fournit que `offset_ms` (pas de durée) : les plages hachurées prévues à l'origine pour `artifact` sont impossibles, voir « À corriger côté backend ».
@@ -45,6 +46,7 @@ Comparaison de séances (F14). Le stream brut temps réel reste dans le module P
 - [x] Performance : 8 canaux × ~2 000 points à 60 images/s ; pas de rendu inutile ; mesure consignée (seuils manqués sur la machine de dev — voir « Mesure de performance », point d'optimisation ouvert).
 - [x] Captures Playwright (séance de démonstration, zoom, clair/sombre) : 4 captures dans `.dev/screenshots/`, zoom couvert par l'E2E.
 - [x] Suivi en direct pendant l'enregistrement (fenêtre live défilante à largeur constante 30 s — axe stable, plus de vibration par lot ; figeage au zoom manuel, badge live/repli, état vide « premiers blocs ») + invalidation `[signals.all, séance]` sur les événements WS + repli 3 s si WS absent ; captures `signals-live-*` et preuve de mise à jour sans rechargement dans `.dev/screenshots/`.
+- [x] Hauteur des graphiques augmentée par défaut (160 → 240 px) et réglable par poignée de redimensionnement `PlotResizer` (pointeur + clavier, mémorisée en `localStorage`) — 09/12/2026.
 
 ## Tests
 - Wrapper : montage/démontage sans fuite, redimensionnement, thème.
