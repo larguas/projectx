@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, GitBranch, Lock, Pencil, Plus, RefreshCw } from 'lucide-react'
+import { ArrowLeft, GitBranch, Lock, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useMemo, useState } from 'react'
 
@@ -12,6 +12,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { PlacementGuideCard } from './PlacementGuideCard'
 import { PlacementPreviewMap, previewMarkers } from './PlacementPreviewMap'
 import { SetupChannelsDialog } from './SetupChannelsDialog'
+import { SetupDeleteDialog } from './SetupDeleteDialog'
 import { SetupEditDialog } from './SetupEditDialog'
 import { SetupNewVersionDialog } from './SetupNewVersionDialog'
 import { getSetup, getSetupLineage, setupPhotoUrl } from './setupApi'
@@ -35,7 +36,8 @@ function sideLabel(t: ReturnType<typeof useTranslation>['t'], side: string): str
  * muscle. Un setup utilisé par une séance est figé : le bandeau l'explique et
  * oriente vers la nouvelle version ; les actions d'édition ne s'affichent que
  * si `editable` (cohérent avec le gel côté backend) et si l'utilisateur a
- * l'écriture.
+ * l'écriture. La suppression ne concerne que la version courante non figée —
+ * les autres refus (calibrations, versions enfants) restent au backend (409).
  */
 export function SetupDetailPanel({
   setupId,
@@ -57,6 +59,7 @@ export function SetupDetailPanel({
   const [editOpen, setEditOpen] = useState(false)
   const [channelsOpen, setChannelsOpen] = useState(false)
   const [newVersionOpen, setNewVersionOpen] = useState(false)
+  const [deleteOpen, setDeleteOpen] = useState(false)
 
   const {
     data: setup,
@@ -157,6 +160,20 @@ export function SetupDetailPanel({
             <Button size="sm" onClick={() => setNewVersionOpen(true)}>
               <RefreshCw className="size-4" aria-hidden />
               {t('setups.newVersionAction')}
+            </Button>
+          ) : null}
+          {/* Suppression : seulement sur une version courante non figée. Le
+              backend refuse aussi calibrations et versions enfants (409) —
+              l'UI n'anticipe que ce qu'elle connaît (`is_current`, `editable`). */}
+          {editable && setup.is_current ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+              onClick={() => setDeleteOpen(true)}
+            >
+              <Trash2 className="size-4" aria-hidden />
+              {t('setups.deleteAction')}
             </Button>
           ) : null}
         </div>
@@ -363,6 +380,12 @@ export function SetupDetailPanel({
         onOpenChange={setNewVersionOpen}
         setup={setup}
         onCreated={(id) => onNavigate(id)}
+      />
+      <SetupDeleteDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        setup={setup}
+        onDeleted={onBack}
       />
     </div>
   )

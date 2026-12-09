@@ -1,5 +1,5 @@
 import { http, HttpResponse } from 'msw'
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -28,6 +28,7 @@ const V2_ID = '77aa0f2c-2222-4222-8222-222222222222'
 
 function renderDetail(setupId: string, hasWrite = true) {
   const onNavigate = vi.fn()
+  const onBack = vi.fn()
   const utils = renderWithProviders([
     {
       path: '*',
@@ -36,13 +37,13 @@ function renderDetail(setupId: string, hasWrite = true) {
           setupId={setupId}
           hasWrite={hasWrite}
           gender="female"
-          onBack={() => undefined}
+          onBack={onBack}
           onNavigate={onNavigate}
         />
       ),
     },
   ])
-  return { ...utils, onNavigate }
+  return { ...utils, onNavigate, onBack }
 }
 
 /** Détail + guides des muscles distincts (+ capteurs si le setup est éditable). */
@@ -219,5 +220,53 @@ describe('SetupDetailPanel (F09)', () => {
 
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
     expect(await screen.findByText('Placement démo')).toBeInTheDocument()
+  })
+
+  it('version courante éditable : bouton « Supprimer » proposé', async () => {
+    const setup = makeSetup()
+    mockDetail(setup)
+    renderDetail(setup.id)
+
+    await screen.findByText('Placement démo')
+    expect(screen.getByRole('button', { name: 'Supprimer' })).toBeInTheDocument()
+  })
+
+  it.each([
+    ['figé (utilisé par une séance)', { is_used: true, editable: false }],
+    ['version aînée (des enfants existent)', { is_current: false }],
+  ])('pas de « Supprimer » pour un setup %s', async (_label, overrides) => {
+    const setup = makeSetup(overrides)
+    mockDetail(setup)
+    renderDetail(setup.id)
+
+    await screen.findByText('Placement démo')
+    expect(screen.queryByRole('button', { name: 'Supprimer' })).not.toBeInTheDocument()
+  })
+
+  it('lecture seule : pas de « Supprimer »', async () => {
+    const setup = makeSetup()
+    mockDetail(setup)
+    renderDetail(setup.id, false)
+
+    await screen.findByText('Placement démo')
+    expect(screen.queryByRole('button', { name: 'Supprimer' })).not.toBeInTheDocument()
+  })
+
+  it('parcours complet : confirmation → DELETE → retour à la liste', async () => {
+    const setup = makeSetup()
+    mockDetail(setup)
+    server.use(
+      http.delete(`${O}/api/v1/setups/${setup.id}/`, () => new HttpResponse(null, { status: 204 })),
+    )
+    const user = userEvent.setup()
+    const { onBack } = renderDetail(setup.id)
+
+    await user.click(await screen.findByRole('button', { name: 'Supprimer' }))
+    // Le déclencheur reste masqué (aria-hidden) derrière le modal : le bouton
+    // « Supprimer » accessible est alors celui de confirmation, dans le dialog.
+    const dialog = await screen.findByRole('dialog', { name: 'Supprimer le placement' })
+    await user.click(within(dialog).getByRole('button', { name: 'Supprimer' }))
+
+    await waitFor(() => expect(onBack).toHaveBeenCalledTimes(1))
   })
 })

@@ -21,7 +21,7 @@ Calcul de la MVC (backend), séances de calibration (module PC).
 ## Écrans
 - **Placements** (de l'athlète actif) : liste avec version courante, niveau, nombre de canaux, dernière utilisation.
 - **Assistant de création** : choix du niveau → canaux (un par ligne : canal du capteur, muscle, côté ; champs détaillés en option) → enregistrement. « Déclarer un placement simple » doit tenir en une étape courte.
-- **Détail d'un setup** : canaux, historique des versions (lignée), bouton « Nouvelle version » (avec choix « le placement physique n'a pas changé » qui conserve les calibrations), guide de placement par muscle (texte, référence, image).
+- **Détail d'un setup** : canaux, historique des versions (lignée), bouton « Nouvelle version » (avec choix « le placement physique n'a pas changé » qui conserve les calibrations), guide de placement par muscle (texte, référence, image), **suppression** (dialogue de confirmation ; bouton proposé seulement sur la version courante non figée — les autres refus backend, calibrations et versions enfants, sont mappés en messages dédiés).
 - **Comparer deux setups** : niveau (`identical`, `equivalent`, `approximate`, `different`, `unknown`) avec `ComparabilityBadge` et liste de raisons (`CaveatList`).
 - **Calibrations** : liste par setup et canal (MVC, repos), validité, état (applicable, expirée, invalidée) ; invalidation manuelle avec confirmation ; explication : « une calibration n'est valable que pour un placement précis ».
 - **Schéma du corps** en SVG cliquable pour choisir les muscles ; sinon sélecteur de muscles. → **Implémenté** (extension « placement visuel », voir ci-dessous).
@@ -90,6 +90,12 @@ caché en lecture seule). La liste et l'assistant existants sont conservés tels
       déplacement des marqueurs (glisser-déposer + flèches clavier), aperçu du
       placement dans le détail d'un setup, pass-through de la géométrie dans
       l'édition de canaux.
+- [x] Suppression d'un placement (09/12/2026) : bouton « Supprimer » dans le détail
+      (version courante éditable uniquement), dialogue de confirmation nom + version,
+      `DELETE /setups/{id}/`, toast + invalidation du cache `setups`, retour à la
+      liste ; refus 409 (`setup_frozen`, `has_newer_version`, `has_calibrations`)
+      en messages dédiés dans le dialogue. Captures du détail et du dialogue
+      (1440 px + 390 px, clair/sombre).
 
 ## Tests
 - Création d'un setup simple en quelques actions ; création détaillée.
@@ -102,6 +108,9 @@ caché en lecture seule). La liste et l'assistant existants sont conservés tels
 - Géométrie : corps `PUT` avec `position_x`/`position_y`/`body_view` (JSON + multipart),
   déplacement clavier des marqueurs, pass-through dans l'édition de canaux,
   aperçu du détail (figure par vue + numéros assortis, absent sans géométrie).
+- Suppression : bouton absent si figé / version aînée / lecture seule, confirmation →
+  `DELETE` + retour à la liste, annulation sans appel, refus 409 en messages dédiés
+  (`SetupDeleteDialog.test.tsx`, `SetupDetailPanel.test.tsx`).
 
 ## Critères d'acceptation
 - Un sportif déclare un placement simple facilement ; un coach déclare un placement détaillé.

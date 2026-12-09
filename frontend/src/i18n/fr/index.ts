@@ -2456,6 +2456,12 @@ export const fr = {
       newVersionSubmitting: 'Création en cours…',
       newVersionCreate: 'Créer la version',
       newVersionCreated: 'Version {{version}} créée.',
+      deleteAction: 'Supprimer',
+      deleteTitle: 'Supprimer le placement',
+      deleteDescription:
+        '« {{name}} » (version {{version}}) et ses canaux seront définitivement supprimés. Cette action est irréversible.',
+      deleted: 'Placement supprimé.',
+      deleting: 'Suppression en cours…',
       compareHint:
         'Comparez deux placements : le niveau de comparabilité et ses raisons sont fournis par le backend.',
       compareSetupA: 'Premier placement',
@@ -2534,6 +2540,10 @@ export const fr = {
         forbidden: 'Vous n’avez pas les droits pour effectuer cette action sur ce placement.',
         frozen:
           'Ce placement est utilisé par une séance et est figé : créez une nouvelle version pour le modifier.',
+        deleteFrozen: 'Ce placement est utilisé par une séance : il ne peut pas être supprimé.',
+        deleteNewerVersion:
+          'Ce placement a des versions plus récentes : supprimez d’abord celles-ci.',
+        deleteCalibrations: 'Ce placement porte des calibrations : il ne peut pas être supprimé.',
         channelMuscleRequired: 'Chaque canal doit référencer un muscle.',
         channelIdInvalid: 'Le numéro de canal doit être un entier positif.',
         channelDuplicate:

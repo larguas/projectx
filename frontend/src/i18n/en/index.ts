@@ -2422,6 +2422,12 @@ export const en: { translation: Translation } = {
       newVersionSubmitting: 'Creating…',
       newVersionCreate: 'Create version',
       newVersionCreated: 'Version {{version}} created.',
+      deleteAction: 'Delete',
+      deleteTitle: 'Delete placement',
+      deleteDescription:
+        '“{{name}}” (version {{version}}) and its channels will be permanently deleted. This action cannot be undone.',
+      deleted: 'Placement deleted.',
+      deleting: 'Deleting…',
       compareHint:
         'Compare two placements: the comparability level and its reasons are provided by the backend.',
       compareSetupA: 'First placement',
@@ -2499,6 +2505,9 @@ export const en: { translation: Translation } = {
         forbidden: 'You do not have permission to perform this action on this placement.',
         frozen:
           'This placement is used by a session and is frozen: create a new version to modify it.',
+        deleteFrozen: 'This placement is used by a session: it cannot be deleted.',
+        deleteNewerVersion: 'This placement has newer versions: delete those ones first.',
+        deleteCalibrations: 'This placement carries calibrations: it cannot be deleted.',
         channelMuscleRequired: 'Each channel must reference a muscle.',
         channelIdInvalid: 'The channel number must be a positive integer.',
         channelDuplicate:
