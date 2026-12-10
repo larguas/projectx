@@ -5,7 +5,9 @@
   (``athlete``, nullable — un plan personnel sans profil sportif reste
   possible, cas « propriétaire sans profil » identique à la feature 04).
 - ``WorkoutExercise`` : ligne ordonnée du plan (``order`` 1..N, unique par
-  plan) associant un exercice à ses cibles (séries / reps) et paramètres.
+  plan) associant un exercice à sa prescription (séries, et de façon
+  optionnelle reps OU durée, poids, repos — modèle openGym, cf. section
+  « Ajouts » de ``docs/05-exercises-workouts.md``) et ses paramètres.
 
 L'ordre est une donnée métier : la liste est remplacée de façon atomique via
 ``PUT /api/v1/workouts/{id}/exercises/`` (les lignes sont réindexées 1..N).
@@ -70,6 +72,13 @@ class WorkoutExercise(TimestampedModel, UUIDModel):
     ``exercise`` est en ``CASCADE`` : la suppression d'un exercice personnel
     retire les lignes des plans de son créateur (seul celui-ci pouvait y
     référencer un exercice personnel, cf. visibilité de la feature 05).
+
+    Prescription optionnelle (modèle openGym recopié) : hormis ``target_sets``
+    (requis), tous les champs de cible sont nullable — ``target_reps``
+    (1–100) OU ``target_seconds`` (5–3600, mode « hold »/isométrique),
+    ``target_weight`` (kg) et ``rest_seconds``. Le XOR reps/durée et les
+    plages sont validés au SÉRIALISEUR (visibles OpenAPI), pas en base ;
+    les deux cibles à ``NULL`` est autorisé (ligne « séries seules »).
     """
 
     workout = models.ForeignKey(
@@ -86,7 +95,32 @@ class WorkoutExercise(TimestampedModel, UUIDModel):
     )
     order = models.PositiveIntegerField("ordre", help_text="Position 1-based dans le plan.")
     target_sets = models.PositiveIntegerField("séries cibles")
-    target_reps = models.PositiveIntegerField("reps cibles")
+    target_reps = models.PositiveIntegerField(
+        "reps cibles",
+        null=True,
+        blank=True,
+        help_text="Répétitions par série (1–100, standard openGym) ; exclusif avec la durée cible.",
+    )
+    target_seconds = models.PositiveIntegerField(
+        "durée cible (s)",
+        null=True,
+        blank=True,
+        help_text="Mode temps (isométriques, standard openGym 5–3600 s) ; exclusif avec les reps cibles.",
+    )
+    target_weight = models.DecimalField(
+        "poids cible (kg)",
+        max_digits=6,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        help_text="Poids en kg (0 = poids du corps). NULL = non prescrit.",
+    )
+    rest_seconds = models.PositiveIntegerField(
+        "repos (s)",
+        null=True,
+        blank=True,
+        help_text="Secondes entre les séries. NULL = défaut 90 s (standard openGym).",
+    )
     parameters = models.JSONField(
         "paramètres",
         default=dict,

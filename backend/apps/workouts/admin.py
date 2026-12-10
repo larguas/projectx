@@ -34,8 +34,24 @@ class WorkoutAdmin(admin.ModelAdmin):
 
 @admin.register(WorkoutExercise)
 class WorkoutExerciseAdmin(admin.ModelAdmin):
-    """Lignes de plan (consultation directe)."""
+    """Lignes de plan (consultation directe).
 
-    list_display = ("id", "workout", "exercise", "order", "target_sets", "target_reps")
+    La prescription openGym (reps OU durée, poids, repos — cf. help_text des
+    champs du modèle) est consultable colonne par colonne ; les valeurs
+    ``NULL`` = non prescrit (le défaut d'affichage, ex. repos 90 s, est porté
+    par l'interface, pas par la donnée).
+    """
+
+    list_display = (
+        "id",
+        "workout",
+        "exercise",
+        "order",
+        "target_sets",
+        "target_reps",
+        "target_seconds",
+        "target_weight",
+        "rest_seconds",
+    )
     search_fields = ("workout__name", "exercise__name")
     readonly_fields = ("id", "created_at", "updated_at")

@@ -7,8 +7,12 @@
 - ``GET/POST /api/v1/exercises/`` : liste des exercices visibles (sélecteur
   ``apps.exercises.selectors.visible_exercises`` — globaux + personnels du
   connecté) avec filtres (muscle, groupe musculaire, global/personnel, archivé,
-  type de mouvement) et recherche texte ; la création est réservée à l'utilisateur
+  type de mouvement, zone corporelle / équipement / catégorie en correspondance
+  exacte) et recherche texte ; la création est réservée à l'utilisateur
   connecté : staff → exercice global (bibliothèque), sinon personnel ;
+- ``GET /api/v1/exercises/facets/`` : valeurs distinctes des filtres de
+  taxonomie (``body_parts`` / ``equipment`` / ``categories``), sans pagination
+  — alimente le picker d'exercices ;
 - ``GET/PATCH/DELETE /api/v1/exercises/{id}/`` : détail visible selon
   ``selectors.can_read_exercise`` (404 sinon — l'existence n'est pas révélée,
   même convention que la feature 04) ; PATCH par le staff (global) ou le
@@ -74,7 +78,11 @@ class ExerciseFilter(django_filters.FilterSet):
       un critère de filtrage ici ;
     - ``muscles__muscle_group`` : uuid du groupe musculaire ;
     - ``is_global`` / ``is_archived`` : booléens ; ``movement_type`` : valeurs
-      des choices du modèle.
+      des choices du modèle ;
+    - ``body_part`` / ``equipment`` / ``category`` : libellés de taxonomie du
+      catalogue importé, correspondance EXACTE (le picker construit ses
+      options avec ``GET /api/v1/exercises/facets/`` — valeurs distinctes du
+      catalogue, jamais de sous-chaîne).
 
     Les références à des objets du catalogue (muscle, groupe) sont des UUID —
     même convention de valeur que le reste de l'API (les muscles y sont
@@ -92,10 +100,22 @@ class ExerciseFilter(django_filters.FilterSet):
         field_name="muscles__muscle_group",
         queryset=MuscleGroup.objects.all(),
     )
+    body_part = django_filters.CharFilter()
+    equipment = django_filters.CharFilter()
+    category = django_filters.CharFilter()
 
     class Meta:
         model = Exercise
-        fields = ("muscle", "is_global", "is_archived", "movement_type", "muscles__muscle_group")
+        fields = (
+            "muscle",
+            "is_global",
+            "is_archived",
+            "movement_type",
+            "muscles__muscle_group",
+            "body_part",
+            "equipment",
+            "category",
+        )
 
 
 class ExerciseListView(generics.ListCreateAPIView):
@@ -127,6 +147,40 @@ class ExerciseListView(generics.ListCreateAPIView):
             return _service_error(exc)
         output = serializers.ExerciseSerializer(exercise, context={"request": request})
         return Response(output.data, status=status.HTTP_201_CREATED)
+
+
+class ExerciseFacetListView(generics.GenericAPIView):
+    """Valeurs distinctes des filtres de la bibliothèque (``GET /api/v1/exercises/facets/``).
+
+    Alimente le picker d'exercices (façon Library d'openGym) : zone corporelle
+    (``body_parts``), équipement (``equipment``), catégorie (``categories``).
+    Calculé sur TOUS les exercices — la taxonomie est partagée et ne contient
+    aucune donnée sensible, elle ne suit donc pas la visibilité de la liste.
+    Valeurs non vides (les libellés blank des exercices non importés sont
+    exclus), triées alphabétiquement ; réponse SANS pagination (liste courte
+    de libellés distincts).
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+    pagination_class = None
+
+    @extend_schema(responses={status.HTTP_200_OK: serializers.ExerciseFacetsSerializer})
+    def get(self, request, *args, **kwargs):
+        def facet_values(field: str) -> list[str]:
+            # DISTINCT + tri sur la colonne sélectionnée (valable Postgres comme SQLite).
+            return list(
+                Exercise.objects.exclude(**{field: ""})
+                .order_by(field)
+                .values_list(field, flat=True)
+                .distinct()
+            )
+
+        payload = {
+            "body_parts": facet_values("body_part"),
+            "equipment": facet_values("equipment"),
+            "categories": facet_values("category"),
+        }
+        return Response(serializers.ExerciseFacetsSerializer(payload).data)
 
 
 class ExerciseDetailView(generics.RetrieveUpdateDestroyAPIView):

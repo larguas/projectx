@@ -147,7 +147,12 @@ def replace_workout_exercises(user, workout: Workout, entries: list) -> list:
                 exercise=entry["exercise"],
                 order=index,
                 target_sets=entry["target_sets"],
-                target_reps=entry["target_reps"],
+                # Prescription openGym optionnelle : reps OU durée (XOR déjà
+                # validé au sérialiseur), poids, repos — ``None`` si non prescrit.
+                target_reps=entry.get("target_reps"),
+                target_seconds=entry.get("target_seconds"),
+                target_weight=entry.get("target_weight"),
+                rest_seconds=entry.get("rest_seconds"),
                 parameters=entry.get("parameters") or {},
             )
             for index, entry in enumerate(entries, start=1)

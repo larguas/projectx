@@ -14,11 +14,11 @@ Séances d'acquisition (feature 06), analyses.
 - `exercises.MuscleGroup` : `code` (unique), `name`, `body_region`.
 - `exercises.Exercise` : `name`, `description`, `muscle_groups` (M2M avec rôle primaire/secondaire via table intermédiaire), `movement_type`, `default_parameters` (JSON : reps cibles, tempo...), `is_global` (bool), `created_by` (nullable), `is_archived`.
 - `workouts.Workout` : `name`, `owner`, `athlete` (nullable : plan pour un sportif), `notes`.
-- `workouts.WorkoutExercise` : `workout`, `exercise`, `order`, `target_sets`, `target_reps`, `parameters` (JSON).
+- `workouts.WorkoutExercise` : `workout`, `exercise`, `order`, `target_sets`, `target_reps` (nullable), `target_seconds` (nullable), `target_weight` (nullable, kg), `rest_seconds` (nullable), `parameters` (JSON).
 
 ## Endpoints
 - `GET /api/v1/muscle-groups/`
-- `GET/POST /api/v1/exercises/`, `GET/PATCH/DELETE /api/v1/exercises/{id}/`
+- `GET/POST /api/v1/exercises/` (filtres `body_part`/`equipment`/`category`), `GET /api/v1/exercises/facets/`, `GET/PATCH/DELETE /api/v1/exercises/{id}/`
 - `GET/POST /api/v1/workouts/`, `GET/PATCH/DELETE /api/v1/workouts/{id}/`
 - `PUT /api/v1/workouts/{id}/exercises/` (remplacement de la liste ordonnée)
 
@@ -44,6 +44,88 @@ Les groupes musculaires sont trop grossiers pour le placement des capteurs et l'
 - [x] Seed : ~30 muscles courants (biceps brachii, triceps brachii, vastus lateralis, vastus medialis, rectus femoris, biceps femoris, gluteus maximus, gastrocnemius, tibialis anterior, erector spinae, trapezius, deltoid, pectoralis major, latissimus dorsi, rectus abdominis...) rattachés à leurs groupes ; exercices seedés reliés à leurs muscles.
 - [ ] Les features 05b (setups) et 06 (canaux de séance) référencent `Muscle`, pas `MuscleGroup`.
 - Tests : filtres, rôle d'un muscle dans un exercice, intégrité des références du seed.
+
+## Ajouts : prescription openGym (reps/poids/repos optionnels) + facettes bibliothèque
+
+Deux extensions de la feature 05, en recopiant le modèle de prescription
+d'exercices d'openGym (projet voisin du même auteur) :
+
+1. la prescription par ligne d'entraînement devient optionnelle et complète
+   (durée « hold », poids, repos) ;
+2. la bibliothèque d'exercices s'accompagne de facettes + filtres de
+   taxonomie pour alimenter le picker d'exercices (recherche serveur +
+   filtres + pagination — le builder frontend ne pouvait pas voir les
+   5 632 exercices au-delà de la première page).
+
+### Prescription des lignes d'entraînement (`workouts.WorkoutExercise`)
+
+Migration `0002_workoutexercise_rest_seconds_and_more` : `target_reps` passe
+`null=True` (les lignes existantes gardent leurs valeurs), nouveaux champs
+`target_seconds`, `target_weight`, `rest_seconds` — tous `null=True`
+(non prescrit). Aucune contrainte de plage en base : les plages vivent au
+sérialiseur (`WorkoutExerciseInputSerializer`) pour être visibles dans
+OpenAPI.
+
+| Champ API (`PUT /workouts/{id}/exercises/`) | Type | Obligatoire | Plages / règles | Défaut UI à l'ajout |
+|---|---|---|---|---|
+| `exercise` | UUID | oui | exercice visible par le demandeur | — |
+| `target_sets` | int | oui | 1–10 | 3 |
+| `target_reps` | int \| null | non | 1–100 ; exclusif avec `target_seconds` | 10 |
+| `target_seconds` | int \| null | non | 5–3600 (mode temps, isométriques) ; exclusif avec `target_reps` | null |
+| `target_weight` | decimal \| null | non | kg, 0–9999.99, 2 décimales (0 = poids du corps) | null (vide) |
+| `rest_seconds` | int \| null | non | 0–3600 secondes ; `null` = défaut plateforme **90 s** | 90 |
+| `parameters` | JSON | non | inchangé (tempo, notes…) | `{}` |
+
+Règles :
+- **XOR reps/temps** : `target_reps` et `target_seconds` ne peuvent pas être
+  tous les deux non-nuls sur une même ligne (mode « reps » OU mode « temps »,
+  comme openGym) → 400 `validation` ; les deux à `null` est autorisé (ligne
+  « séries seules ») ;
+- `rest_seconds = null` signifie « pas de saisie → défaut 90 s » (le frontend
+  préremplit 90 à l'ajout ; la valeur stockée reste nullable) ;
+- lecture (`WorkoutExercise`) : tous les champs exposés, `target_reps`
+  désormais nullable ; `target_weight` est un NOMBRE JSON (ou `null`) —
+  `coerce_to_string=False` évite l'émission `""`/chaîne du `DecimalField`
+  DRF par défaut ;
+- le service `replace_workout_exercises` persiste les nouveaux champs
+  (`entry.get(...)`) ; remplacement toujours atomique et réindexé 1..N.
+
+Provenance (standards openGym recopiés) : `docs/ROUTINES_LIBRARY.md` (sets
+1–10, reps 1–100 **ou** sec 5–3600 pour un hold, rest optionnel en
+secondes), `frontend/src/lib/forgotten-workout.js` (`DEFAULT_REST_SEC = 90`),
+`api/coach/core/schemas.js` (`EX_SCHEMA` : `sets` requis, reps/sec/weight
+optionnels).
+
+### Recherche / facettes de la bibliothèque (`apps.exercises`)
+
+- `GET /api/v1/exercises/` : nouveaux filtres EXACTS `body_part`,
+  `equipment`, `category` (CharFields du modèle, peuplés par l'import
+  catalogue) — cumulables avec la recherche texte (`?search=`) et la
+  pagination existantes (inchangées) ;
+- NOUVEAU `GET /api/v1/exercises/facets/` (authentifié, sans pagination) :
+  `{"body_parts": [...], "equipment": [...], "categories": [...]}` — valeurs
+  distinctes non vides (blank exclus), triées alphabétiquement, calculées sur
+  TOUS les exercices (taxonomie partagée, pas de donnée sensible : pas de
+  filtrage par visibilité). Route déclarée AVANT `<uuid:pk>/` (convention du
+  fichier) ; schéma de réponse déclaré (`ExerciseFacetsSerializer`) pour
+  OpenAPI. Pas d'audit (comme le reste de l'app exercises).
+
+### Tâches
+
+- [x] `WorkoutExercise` : `target_reps` nullable + `target_seconds`,
+      `target_weight`, `rest_seconds` (migration, sans modification de données).
+- [x] `WorkoutExerciseInputSerializer` : plages openGym (sets 1–10, reps
+      1–100, sec 5–3600, poids 0–9999.99, repos 0–3600), XOR reps/temps en
+      validation, champs optionnels nullable.
+- [x] Lecture : exposition des nouveaux champs (`WorkoutExercise`), poids en
+      nombre JSON.
+- [x] Service `replace_workout_exercises` : persistance des nouveaux champs.
+- [x] Admin : `list_display` étendu (consultation de la prescription).
+- [x] Filtres exacts `body_part` / `equipment` / `category` sur la liste.
+- [x] Endpoint `GET /api/v1/exercises/facets/` (+ sérialiseur OpenAPI).
+- [x] Tests : XOR, plages, round-trip de lecture, poids décimal, facettes
+      (shape/tri/blank/auth), filtres (exact, combinés avec la recherche).
+- [x] `openapi.yaml` régénéré (`make schema`).
 
 ## Critères d'acceptation
 - Bibliothèque seedée consultable ; création d'un workout avec exercices ordonnés.

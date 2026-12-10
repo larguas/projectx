@@ -3547,6 +3547,18 @@ paths:
       description: Liste des exercices visibles + création d'un exercice.
       parameters:
       - in: query
+        name: body_part
+        schema:
+          type: string
+      - in: query
+        name: category
+        schema:
+          type: string
+      - in: query
+        name: equipment
+        schema:
+          type: string
+      - in: query
         name: is_archived
         schema:
           type: boolean
@@ -3924,6 +3936,66 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Exercise'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/exercises/facets/:
+    get:
+      operationId: exercises_facets_retrieve
+      description: |-
+        Valeurs distinctes des filtres de la bibliothèque (``GET /api/v1/exercises/facets/``).
+
+        Alimente le picker d'exercices (façon Library d'openGym) : zone corporelle
+        (``body_parts``), équipement (``equipment``), catégorie (``categories``).
+        Calculé sur TOUS les exercices — la taxonomie est partagée et ne contient
+        aucune donnée sensible, elle ne suit donc pas la visibilité de la liste.
+        Valeurs non vides (les libellés blank des exercices non importés sont
+        exclus), triées alphabétiquement ; réponse SANS pagination (liste courte
+        de libellés distincts).
+      tags:
+      - exercises
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExerciseFacets'
           description: ''
         '400':
           description: Erreur de validation.
@@ -12309,6 +12381,31 @@ components:
       - muscles
       - name
       - updated_at
+    ExerciseFacets:
+      type: object
+      description: |-
+        Réponse de ``GET /api/v1/exercises/facets/`` (déclarée pour OpenAPI).
+
+        Trois listes de libellés distincts non vides, triées alphabétiquement —
+        zone corporelle, équipement, catégorie. Le client les utilise comme
+        options des filtres du picker d'exercices (façon Library d'openGym).
+      properties:
+        body_parts:
+          type: array
+          items:
+            type: string
+        equipment:
+          type: array
+          items:
+            type: string
+        categories:
+          type: array
+          items:
+            type: string
+      required:
+      - body_parts
+      - categories
+      - equipment
     ExerciseImageLibrary:
       type: object
       description: 'Entrée de la bibliothèque de photos (lecture seule) : ``url``
@@ -16419,7 +16516,22 @@ components:
       - updated_at
     WorkoutExercise:
       type: object
-      description: 'Ligne d''un plan (lecture) : exercice en référence compacte.'
+      description: |-
+        Ligne d'un plan (lecture) : exercice en référence compacte.
+
+        Prescription openGym : ``target_reps``, ``target_seconds``,
+        ``target_weight`` et ``rest_seconds`` sont nullable (une ligne sans
+        saisie renvoie ``null`` — le défaut d'affichage, ex. repos 90 s, est
+        porté par l'interface).
+
+        ``target_weight`` est déclaré explicitement avec ``coerce_to_string=False``
+        : le ``DecimalField`` DRF par défaut (``COERCE_DECIMAL_TO_STRING``) émet
+        ``""`` pour un NULL et une chaîne pour une valeur — le contrat API exige
+        un NOMBRE JSON (ou ``null``), conforme au ``DecimalField`` du modèle.
+        ``allow_null=True`` est requis malgré ``read_only`` : un champ déclaré
+        explicitement ne hérite pas du ``null=True`` du modèle, et le schéma
+        émettrait ``number`` (non nullable) alors que l'exécution renvoie bien
+        ``null`` — le client frontend généré ne pourrait pas typer ce cas.
       properties:
         id:
           type: string
@@ -16441,7 +16553,30 @@ components:
         target_reps:
           type: integer
           readOnly: true
+          nullable: true
           title: Reps cibles
+          description: Répétitions par série (1–100, standard openGym) ; exclusif
+            avec la durée cible.
+        target_seconds:
+          type: integer
+          readOnly: true
+          nullable: true
+          title: Durée cible (s)
+          description: Mode temps (isométriques, standard openGym 5–3600 s) ; exclusif
+            avec les reps cibles.
+        target_weight:
+          type: number
+          format: double
+          maximum: 9999.99
+          minimum: 0
+          readOnly: true
+          nullable: true
+        rest_seconds:
+          type: integer
+          readOnly: true
+          nullable: true
+          title: Repos (s)
+          description: Secondes entre les séries. NULL = défaut 90 s (standard openGym).
         parameters:
           readOnly: true
           title: Paramètres
@@ -16451,8 +16586,11 @@ components:
       - id
       - order
       - parameters
+      - rest_seconds
       - target_reps
+      - target_seconds
       - target_sets
+      - target_weight
     WorkoutExerciseInputRequest:
       type: object
       description: |-
@@ -16462,20 +16600,45 @@ components:
         demandeur (global ou personnel du demandeur) est contrôlée en service —
         référencer un exercice invisible serait une fuite de son existence via
         les lignes du plan.
+
+        Prescription openGym (plages portées ici, pas en modèle — elles doivent
+        être visibles dans le schéma OpenAPI) : ``target_sets`` 1–10 (requis) ;
+        ``target_reps`` 1–100 OU ``target_seconds`` 5–3600 (mode temps, XOR
+        validé ci-dessous) ; ``target_weight`` 0–9999.99 kg (0 = poids du corps) ;
+        ``rest_seconds`` 0–3600 (``null`` = défaut plateforme 90 s). Tous
+        optionnels et nullable : absent ou ``null`` → non prescrit.
       properties:
         exercise:
           type: string
           format: uuid
         target_sets:
           type: integer
+          maximum: 10
           minimum: 1
         target_reps:
           type: integer
+          maximum: 100
           minimum: 1
+          nullable: true
+        target_seconds:
+          type: integer
+          maximum: 3600
+          minimum: 5
+          nullable: true
+        target_weight:
+          type: number
+          format: double
+          maximum: 9999.99
+          minimum: 0
+          nullable: true
+        rest_seconds:
+          type: integer
+          maximum: 3600
+          minimum: 0
+          nullable: true
         parameters: {}
       required:
       - exercise
-      - target_reps
       - target_sets
   securitySchemes:
     jwtAuth:

@@ -21,8 +21,14 @@ Règles d'exposition :
   rattaché à un sportif est une donnée d'entraînement de ce sportif) ;
 - ``WorkoutExerciseInputSerializer`` porte une ligne du remplacement ordonné
   (``PUT /api/v1/workouts/{id}/exercises/``) : un même exercice ne peut pas
-  apparaître deux fois dans la liste.
+  apparaître deux fois dans la liste. La prescription reproduit le modèle
+  openGym : ``target_sets`` requis (1–10), puis ``target_reps`` (1–100) OU
+  ``target_seconds`` (5–3600, mode temps) — XOR validé ici —, ``target_weight``
+  (kg) et ``rest_seconds`` optionnels nullable (``null`` = non prescrit) ;
+  les plages vivent au sérialiseur pour rester visibles dans OpenAPI.
 """
+
+import decimal
 
 from rest_framework import serializers
 
@@ -55,13 +61,52 @@ class ExerciseReferenceSerializer(serializers.ModelSerializer):
 
 
 class WorkoutExerciseSerializer(serializers.ModelSerializer):
-    """Ligne d'un plan (lecture) : exercice en référence compacte."""
+    """Ligne d'un plan (lecture) : exercice en référence compacte.
+
+    Prescription openGym : ``target_reps``, ``target_seconds``,
+    ``target_weight`` et ``rest_seconds`` sont nullable (une ligne sans
+    saisie renvoie ``null`` — le défaut d'affichage, ex. repos 90 s, est
+    porté par l'interface).
+
+    ``target_weight`` est déclaré explicitement avec ``coerce_to_string=False``
+    : le ``DecimalField`` DRF par défaut (``COERCE_DECIMAL_TO_STRING``) émet
+    ``""`` pour un NULL et une chaîne pour une valeur — le contrat API exige
+    un NOMBRE JSON (ou ``null``), conforme au ``DecimalField`` du modèle.
+    ``allow_null=True`` est requis malgré ``read_only`` : un champ déclaré
+    explicitement ne hérite pas du ``null=True`` du modèle, et le schéma
+    émettrait ``number`` (non nullable) alors que l'exécution renvoie bien
+    ``null`` — le client frontend généré ne pourrait pas typer ce cas.
+    """
 
     exercise = ExerciseReferenceSerializer(read_only=True)
+    target_weight = serializers.DecimalField(
+        max_digits=6,
+        decimal_places=2,
+        # Plages alignées sur l'entrée (``WorkoutExerciseInputSerializer``) :
+        # sans validateurs explicites, drf-spectacular déduit des chiffres
+        # significatifs un intervalle exclusif (-10000, 10000) incohérent avec
+        # l'écriture [0, 9999.99]. Champ en lecture seule : les validateurs ne
+        # s'exécutent jamais, ils documentent le schéma.
+        min_value=0,
+        max_value=decimal.Decimal("9999.99"),
+        coerce_to_string=False,
+        allow_null=True,
+        read_only=True,
+    )
 
     class Meta:
         model = WorkoutExercise
-        fields = ("id", "exercise", "order", "target_sets", "target_reps", "parameters")
+        fields = (
+            "id",
+            "exercise",
+            "order",
+            "target_sets",
+            "target_reps",
+            "target_seconds",
+            "target_weight",
+            "rest_seconds",
+            "parameters",
+        )
         read_only_fields = fields
 
 
@@ -149,12 +194,50 @@ class WorkoutExerciseInputSerializer(serializers.Serializer):
     demandeur (global ou personnel du demandeur) est contrôlée en service —
     référencer un exercice invisible serait une fuite de son existence via
     les lignes du plan.
+
+    Prescription openGym (plages portées ici, pas en modèle — elles doivent
+    être visibles dans le schéma OpenAPI) : ``target_sets`` 1–10 (requis) ;
+    ``target_reps`` 1–100 OU ``target_seconds`` 5–3600 (mode temps, XOR
+    validé ci-dessous) ; ``target_weight`` 0–9999.99 kg (0 = poids du corps) ;
+    ``rest_seconds`` 0–3600 (``null`` = défaut plateforme 90 s). Tous
+    optionnels et nullable : absent ou ``null`` → non prescrit.
     """
 
     exercise = serializers.PrimaryKeyRelatedField(queryset=Exercise.objects.all())
-    target_sets = serializers.IntegerField(min_value=1)
-    target_reps = serializers.IntegerField(min_value=1)
+    target_sets = serializers.IntegerField(min_value=1, max_value=10)
+    target_reps = serializers.IntegerField(
+        min_value=1, max_value=100, required=False, allow_null=True, default=None
+    )
+    target_seconds = serializers.IntegerField(
+        min_value=5, max_value=3600, required=False, allow_null=True, default=None
+    )
+    # ``coerce_to_string=False`` aligne le schéma de requête sur le contrat
+    # (nombre JSON) : sans lui, drf-spectacular décrirait une chaîne.
+    target_weight = serializers.DecimalField(
+        max_digits=6,
+        decimal_places=2,
+        min_value=0,
+        max_value=decimal.Decimal("9999.99"),
+        coerce_to_string=False,
+        required=False,
+        allow_null=True,
+        default=None,
+    )
+    rest_seconds = serializers.IntegerField(
+        min_value=0, max_value=3600, required=False, allow_null=True, default=None
+    )
     parameters = serializers.JSONField(required=False, default=dict)
+
+    def validate(self, data):
+        # XOR reps/temps (modèle openGym) : une ligne porte soit des
+        # répétitions, soit une durée — jamais les deux. Les deux à ``null``
+        # est autorisé (ligne « séries seules »).
+        if data.get("target_reps") is not None and data.get("target_seconds") is not None:
+            raise serializers.ValidationError(
+                "Précisez soit des répétitions (target_reps), soit une durée "
+                "(target_seconds) — pas les deux."
+            )
+        return data
 
 
 def _validate_exercise_entries(value: list) -> list:

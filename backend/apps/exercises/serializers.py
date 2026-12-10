@@ -218,6 +218,19 @@ class UpdateExerciseSerializer(serializers.Serializer):
         return _validate_muscle_entries(value)
 
 
+class ExerciseFacetsSerializer(serializers.Serializer):
+    """Réponse de ``GET /api/v1/exercises/facets/`` (déclarée pour OpenAPI).
+
+    Trois listes de libellés distincts non vides, triées alphabétiquement —
+    zone corporelle, équipement, catégorie. Le client les utilise comme
+    options des filtres du picker d'exercices (façon Library d'openGym).
+    """
+
+    body_parts = serializers.ListField(child=serializers.CharField())
+    equipment = serializers.ListField(child=serializers.CharField())
+    categories = serializers.ListField(child=serializers.CharField())
+
+
 class ExerciseImageLibrarySerializer(serializers.ModelSerializer):
     """Entrée de la bibliothèque de photos (lecture seule) : ``url`` est l'URL servie sous ``/media/``."""
 
