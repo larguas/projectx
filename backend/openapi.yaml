@@ -12486,9 +12486,13 @@ components:
       description: |-
         Référence compacte d'un exercice dans une ligne de plan.
 
-        Seuls ``id``, ``name`` et ``movement_type`` : le reste du contenu
-        (description, muscles, paramètres par défaut) ne fuit pas via un plan —
-        un exercice personnel référencé par son auteur y compris.
+        ``id``, ``name``, ``movement_type`` et les MEDIA (``image_url``,
+        ``animation_url`` — mixin partagé avec ``ExerciseSerializer``) : le reste
+        du contenu (description, muscles, paramètres par défaut) ne fuit pas via un
+        plan — un exercice personnel référencé par son auteur y compris. Les
+        médias de la bibliothèque partagée sont déjà publics pour tout utilisateur
+        authentifié (``GET /exercises/``) ; les ajouter ici sert uniquement les
+        miniatures des lignes de plan (cf. ``ExerciseMediaURLMixin``).
       properties:
         id:
           type: string
@@ -12503,8 +12507,25 @@ components:
           - $ref: '#/components/schemas/MovementTypeEnum'
           readOnly: true
           title: Type de mouvement
+        image_url:
+          type: string
+          nullable: true
+          description: URL servie sous ``/media/`` de la photo de l'exercice (upload
+            ou bibliothèque).
+          readOnly: true
+        animation_url:
+          type: string
+          nullable: true
+          description: |-
+            URL servie sous ``/media/`` de la boucle d'animation, ou ``None``.
+
+            L'interface joue cette vidéo en lecture continue quand elle est présente,
+            et retombe sur la photo (``image_url``) sinon.
+          readOnly: true
       required:
+      - animation_url
       - id
+      - image_url
       - movement_type
       - name
     ExportRequestRequest:
@@ -16577,6 +16598,35 @@ components:
           nullable: true
           title: Repos (s)
           description: Secondes entre les séries. NULL = défaut 90 s (standard openGym).
+        pyramid:
+          type: array
+          items:
+            anyOf:
+            - type: integer
+              minimum: 1
+              maximum: 100
+            - type: string
+              enum:
+              - max
+          readOnly: true
+          nullable: true
+        pyramid_weight:
+          type: array
+          items:
+            type: number
+            format: double
+            maximum: 9999.99
+            minimum: 0
+          readOnly: true
+          nullable: true
+        pyramid_rest:
+          type: array
+          items:
+            type: integer
+            maximum: 3600
+            minimum: 0
+          readOnly: true
+          nullable: true
         parameters:
           readOnly: true
           title: Paramètres
@@ -16586,6 +16636,9 @@ components:
       - id
       - order
       - parameters
+      - pyramid
+      - pyramid_rest
+      - pyramid_weight
       - rest_seconds
       - target_reps
       - target_seconds
@@ -16607,6 +16660,12 @@ components:
         validé ci-dessous) ; ``target_weight`` 0–9999.99 kg (0 = poids du corps) ;
         ``rest_seconds`` 0–3600 (``null`` = défaut plateforme 90 s). Tous
         optionnels et nullable : absent ou ``null`` → non prescrit.
+
+        « Pyramid sets » openGym (prescription PAR série) : ``pyramid`` (cibles de
+        reps 1–100 ou « max », une par série), ``pyramid_weight`` (kg par série)
+        et ``pyramid_rest`` (secondes par série). Une cellule 0/vide = repli sur
+        la valeur uniforme de la ligne ; liste vide ou tout à zéro → ``null``
+        (convention openGym « all zeros is no field at all »).
       properties:
         exercise:
           type: string
@@ -16635,6 +16694,32 @@ components:
           type: integer
           maximum: 3600
           minimum: 0
+          nullable: true
+        pyramid:
+          type: array
+          items:
+            anyOf:
+            - type: integer
+              minimum: 1
+              maximum: 100
+            - type: string
+              enum:
+              - max
+          nullable: true
+        pyramid_weight:
+          type: array
+          items:
+            type: number
+            format: double
+            maximum: 9999.99
+            minimum: 0
+          nullable: true
+        pyramid_rest:
+          type: array
+          items:
+            type: integer
+            maximum: 3600
+            minimum: 0
           nullable: true
         parameters: {}
       required:

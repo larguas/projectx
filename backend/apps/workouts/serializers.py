@@ -25,16 +25,24 @@ Règles d'exposition :
   openGym : ``target_sets`` requis (1–10), puis ``target_reps`` (1–100) OU
   ``target_seconds`` (5–3600, mode temps) — XOR validé ici —, ``target_weight``
   (kg) et ``rest_seconds`` optionnels nullable (``null`` = non prescrit) ;
-  les plages vivent au sérialiseur pour rester visibles dans OpenAPI.
+  les plages vivent au sérialiseur pour rester visibles dans OpenAPI. Les
+  « pyramid sets » (``pyramid``, ``pyramid_weight``, ``pyramid_rest``)
+  prescription PAR série y sont validés avec leurs règles d'interaction
+  (mode reps, longueurs, « tout à zéro = NULL »).
 """
 
 import decimal
 
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.athletes.models import AthleteProfile
 from apps.exercises.models import Exercise
+from apps.exercises.serializers import ExerciseMediaURLMixin
 from apps.workouts.models import Workout, WorkoutExercise
+
+#: Valeur ouverte d'une cible de pyramide (« autant que possible », ``PYRAMID_MAX`` d'openGym).
+PYRAMID_MAX = "max"
 
 
 class AthleteReferenceSerializer(serializers.ModelSerializer):
@@ -46,17 +54,76 @@ class AthleteReferenceSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
-class ExerciseReferenceSerializer(serializers.ModelSerializer):
+@extend_schema_field(
+    {
+        "type": "array",
+        "items": {
+            "anyOf": [
+                {"type": "integer", "minimum": 1, "maximum": 100},
+                {"type": "string", "enum": [PYRAMID_MAX]},
+            ]
+        },
+    }
+)
+class PyramidRepsListField(serializers.ListField):
+    """Cibles de reps PAR série (openGym « pyramid sets »).
+
+    Chaque élément est un entier 1–100 OU la chaîne ``"max"`` (« autant que
+    possible »). Le schéma OpenAPI (``anyOf`` entier | « max ») est porté par
+    ``@extend_schema_field`` sur la classe ; la validation (liste non vide de
+    1 à 10 éléments, éléments dans la plage) vit dans ``to_internal_value``
+    avec des messages français, comme le reste du contrat.
+    """
+
+    def to_internal_value(self, data):
+        if not isinstance(data, list):
+            raise serializers.ValidationError("« pyramid » doit être une liste de cibles.")
+        if not 1 <= len(data) <= 10:
+            raise serializers.ValidationError(
+                "« pyramid » doit compter entre 1 et 10 cibles (une par série)."
+            )
+        values = []
+        for item in data:
+            # ``bool`` est un ``int`` en Python : « true » n'est pas une cible valide.
+            if isinstance(item, bool):
+                raise serializers.ValidationError(
+                    "Chaque cible de « pyramid » est un entier 1–100 ou la chaîne « max »."
+                )
+            if item == PYRAMID_MAX:
+                values.append(PYRAMID_MAX)
+            elif isinstance(item, int) and 1 <= item <= 100:
+                values.append(item)
+            else:
+                raise serializers.ValidationError(
+                    "Chaque cible de « pyramid » est un entier 1–100 ou la chaîne « max »."
+                )
+        return values
+
+    def to_representation(self, data):
+        # Les valeurs sont stockées telles quelles (entier ou « max ») : on les
+        # relit sans conversion (le ``child`` par défaut d'un ListField
+        # transformerait les entiers en chaînes).
+        return list(data)
+
+
+class ExerciseReferenceSerializer(ExerciseMediaURLMixin, serializers.ModelSerializer):
     """Référence compacte d'un exercice dans une ligne de plan.
 
-    Seuls ``id``, ``name`` et ``movement_type`` : le reste du contenu
-    (description, muscles, paramètres par défaut) ne fuit pas via un plan —
-    un exercice personnel référencé par son auteur y compris.
+    ``id``, ``name``, ``movement_type`` et les MEDIA (``image_url``,
+    ``animation_url`` — mixin partagé avec ``ExerciseSerializer``) : le reste
+    du contenu (description, muscles, paramètres par défaut) ne fuit pas via un
+    plan — un exercice personnel référencé par son auteur y compris. Les
+    médias de la bibliothèque partagée sont déjà publics pour tout utilisateur
+    authentifié (``GET /exercises/``) ; les ajouter ici sert uniquement les
+    miniatures des lignes de plan (cf. ``ExerciseMediaURLMixin``).
     """
+
+    image_url = serializers.SerializerMethodField()
+    animation_url = serializers.SerializerMethodField()
 
     class Meta:
         model = Exercise
-        fields = ("id", "name", "movement_type")
+        fields = ("id", "name", "movement_type", "image_url", "animation_url")
         read_only_fields = fields
 
 
@@ -93,6 +160,32 @@ class WorkoutExerciseSerializer(serializers.ModelSerializer):
         allow_null=True,
         read_only=True,
     )
+    # « pyramid sets » openGym : les 3 champs sont toujours présents en lecture
+    # (valeur ``null`` = non prescrit). ``pyramid`` réutilise le champ custom
+    # (schéma ``anyOf`` entier | « max ») ; poids/repos sont des listes
+    # typées (``number[]`` / ``integer[]``) — les valeurs stockées en JSON
+    # passent par les ``child`` pour un schéma fidèle. ``allow_null=True`` est
+    # requis malgré ``read_only`` : un champ déclaré explicitement n'hérite pas
+    # du ``null=True`` du modèle et le schéma émettrait un tableau non
+    # nullable alors que l'exécution renvoie bien ``null`` (même piège que
+    # ``target_weight`` ci-dessus).
+    pyramid = PyramidRepsListField(read_only=True, allow_null=True)
+    pyramid_weight = serializers.ListField(
+        child=serializers.DecimalField(
+            max_digits=6,
+            decimal_places=2,
+            min_value=0,
+            max_value=decimal.Decimal("9999.99"),
+            coerce_to_string=False,
+        ),
+        allow_null=True,
+        read_only=True,
+    )
+    pyramid_rest = serializers.ListField(
+        child=serializers.IntegerField(min_value=0, max_value=3600),
+        allow_null=True,
+        read_only=True,
+    )
 
     class Meta:
         model = WorkoutExercise
@@ -105,6 +198,9 @@ class WorkoutExerciseSerializer(serializers.ModelSerializer):
             "target_seconds",
             "target_weight",
             "rest_seconds",
+            "pyramid",
+            "pyramid_weight",
+            "pyramid_rest",
             "parameters",
         )
         read_only_fields = fields
@@ -201,6 +297,12 @@ class WorkoutExerciseInputSerializer(serializers.Serializer):
     validé ci-dessous) ; ``target_weight`` 0–9999.99 kg (0 = poids du corps) ;
     ``rest_seconds`` 0–3600 (``null`` = défaut plateforme 90 s). Tous
     optionnels et nullable : absent ou ``null`` → non prescrit.
+
+    « Pyramid sets » openGym (prescription PAR série) : ``pyramid`` (cibles de
+    reps 1–100 ou « max », une par série), ``pyramid_weight`` (kg par série)
+    et ``pyramid_rest`` (secondes par série). Une cellule 0/vide = repli sur
+    la valeur uniforme de la ligne ; liste vide ou tout à zéro → ``null``
+    (convention openGym « all zeros is no field at all »).
     """
 
     exercise = serializers.PrimaryKeyRelatedField(queryset=Exercise.objects.all())
@@ -226,6 +328,28 @@ class WorkoutExerciseInputSerializer(serializers.Serializer):
     rest_seconds = serializers.IntegerField(
         min_value=0, max_value=3600, required=False, allow_null=True, default=None
     )
+    # Cibles PAR série (openGym) : le champ custom porte le schéma ``anyOf``
+    # (entier 1–100 | « max ») et la validation des éléments.
+    pyramid = PyramidRepsListField(required=False, allow_null=True, default=None)
+    pyramid_weight = serializers.ListField(
+        child=serializers.DecimalField(
+            max_digits=6,
+            decimal_places=2,
+            min_value=0,
+            max_value=decimal.Decimal("9999.99"),
+            # Schéma de requête en NOMBRE (contrat) : sans lui, une chaîne.
+            coerce_to_string=False,
+        ),
+        required=False,
+        allow_null=True,
+        default=None,
+    )
+    pyramid_rest = serializers.ListField(
+        child=serializers.IntegerField(min_value=0, max_value=3600),
+        required=False,
+        allow_null=True,
+        default=None,
+    )
     parameters = serializers.JSONField(required=False, default=dict)
 
     def validate(self, data):
@@ -237,6 +361,38 @@ class WorkoutExerciseInputSerializer(serializers.Serializer):
                 "Précisez soit des répétitions (target_reps), soit une durée "
                 "(target_seconds) — pas les deux."
             )
+        # Pyramide (openGym ``isPyramid``) : mode reps uniquement, et le
+        # tableau EST la liste des séries — une cible par ``target_sets``.
+        pyramid = data.get("pyramid")
+        if pyramid is not None:
+            if data.get("target_seconds") is not None:
+                raise serializers.ValidationError(
+                    "La pyramide de répétitions est réservée au mode reps : "
+                    "effacez la durée cible (target_seconds)."
+                )
+            if len(pyramid) != data["target_sets"]:
+                raise serializers.ValidationError(
+                    "La pyramide doit contenir une cible par série "
+                    f"({data['target_sets']} attendue(s), {len(pyramid)} fournie(s))."
+                )
+        # Poids/repos par série : au plus ``target_sets`` cellules ; les index
+        # absents retombent sur les valeurs uniformes (sémantique openGym).
+        # « all zeros is no field at all » : liste vide ou tout à zéro → NULL.
+        for field in ("pyramid_weight", "pyramid_rest"):
+            values = data.get(field)
+            if values is None:
+                continue
+            if len(values) > data["target_sets"]:
+                raise serializers.ValidationError(
+                    f"« {field} » ne peut pas dépasser le nombre de séries "
+                    f"({data['target_sets']}) : {len(values)} cellules fournies."
+                )
+            if all(value == 0 for value in values):
+                data[field] = None
+            elif field == "pyramid_weight":
+                # Le ``child`` émet des ``Decimal`` : on stocke des NOMBRES
+                # JSON (l'encodeur Django serializerait les Decimal en chaînes).
+                data[field] = [float(value) for value in values]
         return data
 
 

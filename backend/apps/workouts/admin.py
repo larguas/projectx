@@ -39,7 +39,9 @@ class WorkoutExerciseAdmin(admin.ModelAdmin):
     La prescription openGym (reps OU durée, poids, repos — cf. help_text des
     champs du modèle) est consultable colonne par colonne ; les valeurs
     ``NULL`` = non prescrit (le défaut d'affichage, ex. repos 90 s, est porté
-    par l'interface, pas par la donnée).
+    par l'interface, pas par la donnée). Les « pyramid sets » (cibles par
+    série : ``pyramid``, ``pyramid_weight``, ``pyramid_rest``) s'affichent
+    tels que stockés (JSON brut — la validation vit au sérialiseur).
     """
 
     list_display = (
@@ -52,6 +54,9 @@ class WorkoutExerciseAdmin(admin.ModelAdmin):
         "target_seconds",
         "target_weight",
         "rest_seconds",
+        "pyramid",
+        "pyramid_weight",
+        "pyramid_rest",
     )
     search_fields = ("workout__name", "exercise__name")
     readonly_fields = ("id", "created_at", "updated_at")

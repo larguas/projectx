@@ -92,13 +92,25 @@ class TestWorkoutDetailRead:
         assert response.status_code == 404
 
     def test_lines_expose_compact_exercise_reference_only(self, client):
-        """Les lignes ne révèlent que id/nom/type de mouvement de l'exercice."""
+        """Les lignes ne révèlent que id/nom/type/médias de l'exercice.
+
+        Contrat « pyramid sets » : la référence compacte ajoute ``image_url``
+        et ``animation_url`` (miniatures des lignes de plan — les médias de la
+        bibliothèque sont déjà publics via ``GET /exercises/``) ; le reste du
+        contenu (description, muscles, paramètres) ne fuite toujours pas.
+        """
         owner = UserFactory()
         workout = WorkoutFactory(owner=owner)
         WorkoutExerciseFactory(workout=workout)
         response = client.get(f"/api/v1/workouts/{workout.pk}/", **auth_headers(owner))
         line = response.json()["exercises"][0]
-        assert set(line["exercise"]) == {"id", "name", "movement_type"}
+        assert set(line["exercise"]) == {
+            "id",
+            "name",
+            "movement_type",
+            "image_url",
+            "animation_url",
+        }
         assert line["order"] == 1
 
 

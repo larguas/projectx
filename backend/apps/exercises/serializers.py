@@ -37,6 +37,36 @@ def _media_url(path) -> str | None:
     return f"/media/{str(path).lstrip('/')}"
 
 
+class ExerciseMediaURLMixin:
+    """``image_url`` / ``animation_url`` — partagé entre l'exercice complet et la
+    référence compacte des lignes de plan.
+
+    Les médias de la bibliothèque partagée sont déjà exposés à tout utilisateur
+    authentifié par ``GET /exercises/`` ; les exposer aussi sur la référence
+    compacte d'un plan permet à l'interface d'afficher les miniatures des
+    lignes sans fuiter le RESTE du contenu d'un exercice personnel
+    (description, muscles, paramètres) : seuls les médias sont ajoutés.
+    """
+
+    def get_image_url(self, obj) -> str | None:
+        """URL servie sous ``/media/`` de la photo de l'exercice (upload ou bibliothèque)."""
+        if obj.image_upload:
+            return _media_url(obj.image_upload.name)
+        if obj.image_library:
+            return _media_url(obj.image_library.file.name)
+        return None
+
+    def get_animation_url(self, obj) -> str | None:
+        """URL servie sous ``/media/`` de la boucle d'animation, ou ``None``.
+
+        L'interface joue cette vidéo en lecture continue quand elle est présente,
+        et retombe sur la photo (``image_url``) sinon.
+        """
+        if obj.animation_upload:
+            return _media_url(obj.animation_upload.name)
+        return None
+
+
 class MuscleGroupSerializer(serializers.ModelSerializer):
     """Entrée du catalogue des groupes musculaires (lecture seule)."""
 
@@ -68,7 +98,7 @@ class ExerciseMuscleSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
-class ExerciseSerializer(serializers.ModelSerializer):
+class ExerciseSerializer(ExerciseMediaURLMixin, serializers.ModelSerializer):
     """Exercice ; ``editable`` est calculé pour l'utilisateur courant.
 
     ``muscles`` sourcit la table intermédiaire (``source="muscle_links"``) et
@@ -131,28 +161,10 @@ class ExerciseSerializer(serializers.ModelSerializer):
         user = getattr(request, "user", None) if request is not None else None
         return selectors.can_write_exercise(user, obj)
 
-    def get_image_url(self, obj) -> str | None:
-        """URL servie sous ``/media/`` de la photo de l'exercice (upload ou bibliothèque)."""
-        if obj.image_upload:
-            return _media_url(obj.image_upload.name)
-        if obj.image_library:
-            return _media_url(obj.image_library.file.name)
-        return None
-
     def get_image_library_slug(self, obj) -> str | None:
         """Slug de l'entrée de bibliothèque associée (pour le picker), ou ``None``."""
         if obj.image_library:
             return obj.image_library.slug
-        return None
-
-    def get_animation_url(self, obj) -> str | None:
-        """URL servie sous ``/media/`` de la boucle d'animation, ou ``None``.
-
-        L'interface joue cette vidéo en lecture continue quand elle est présente,
-        et retombe sur la photo (``image_url``) sinon.
-        """
-        if obj.animation_upload:
-            return _media_url(obj.animation_upload.name)
         return None
 
 

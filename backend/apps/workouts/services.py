@@ -153,6 +153,11 @@ def replace_workout_exercises(user, workout: Workout, entries: list) -> list:
                 target_seconds=entry.get("target_seconds"),
                 target_weight=entry.get("target_weight"),
                 rest_seconds=entry.get("rest_seconds"),
+                # « pyramid sets » openGym : cibles par série (validées au
+                # sérialiseur ; ``None`` = non prescrit / repli uniforme).
+                pyramid=entry.get("pyramid"),
+                pyramid_weight=entry.get("pyramid_weight"),
+                pyramid_rest=entry.get("pyramid_rest"),
                 parameters=entry.get("parameters") or {},
             )
             for index, entry in enumerate(entries, start=1)

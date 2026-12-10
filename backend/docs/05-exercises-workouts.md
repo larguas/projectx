@@ -127,6 +127,83 @@ optionnels).
       (shape/tri/blank/auth), filtres (exact, combinés avec la recherche).
 - [x] `openapi.yaml` régénéré (`make schema`).
 
+## Ajouts : « pyramid sets » openGym (prescription PAR série) + médias de la référence
+
+La prescription uniforme (une valeur par ligne) ne couvre pas le réel : le
+poids et le repos **varient généralement entre la première et la dernière
+série**. openGym résout ça avec les « pyramid sets »
+(`frontend/src/lib/pyramid.js`) : la cible de l'exercice porte des **tableaux
+alignés sur les séries**, avec repli sur les valeurs uniformes. On recopie ce
+modèle — deux axes :
+
+1. **prescription par série** : `pyramid` (reps par série), `pyramid_weight`
+   (kg par série), `pyramid_rest` (s par série) ;
+2. **médias de la référence d'exercice** : `image_url` / `animation_url` sur
+   `ExerciseReference` (miniatures des lignes de plan et du picker frontend).
+
+### Prescription par série (`workouts.WorkoutExercise`)
+
+Migration `0003_workoutexercise_pyramid_workoutexercise_pyramid_rest_and_more` :
+trois champs JSON `null=True` — aucune contrainte en base (les règles vivent
+au sérialiseur, visibles OpenAPI).
+
+| Champ API (`PUT /workouts/{id}/exercises/`) | Type | Règles (openGym) |
+|---|---|---|
+| `pyramid` | liste \| null | Cibles de reps PAR série, dans l'ordre : chaque élément = entier 1–100 OU la chaîne `"max"` (`PYRAMID_MAX`, « autant que possible »). Longueur 1–10. Présente = mode reps uniquement (`target_seconds` DOIT être null, cf. `isPyramid`) ET `target_sets` DOIT valoir `len(pyramid)` (le tableau EST la liste des séries, cf. `flatFromPyramid`). |
+| `pyramid_weight` | number[] \| null | Poids prévus par série (kg, 0–9999.99, 2 décimales). **0 = « pas de plan »** → repli sur `target_weight`. Longueur ≤ `target_sets` ; index absents → repli (cf. `pyramidWeightAt` : jamais de valeur inventée). |
+| `pyramid_rest` | integer[] \| null | Repos prévus par série (secondes, 0–3600). **0 = « le repos de l'exercice »** → repli sur `rest_seconds` (cf. `pyramidRestFor`). Longueur ≤ `target_sets`. |
+
+Règles validées au sérialiseur (`WorkoutExerciseInputSerializer.validate`) :
+- pyramide + `target_seconds` non null → 400 (pyramide réservée au mode reps) ;
+- `len(pyramid)` ≠ `target_sets` (pyramide présente) → 400 ;
+- éléments hors plage, chaîne ≠ `"max"`, booléen/flottant → 400 (champ custom
+  `PyramidRepsListField`, messages français) ;
+- `pyramid_weight` / `pyramid_rest` plus longs que `target_sets` → 400 ;
+- **« all zeros is no field at all »** (cf. `normalizePyramidWeight` /
+  `normalizePyramidRest`) : liste vide ou tableau tout à zéro → stocké `null` ;
+- poids par série sérialisés en NOMBRES JSON (les `Decimal` du `child` sont
+  convertis en `float` — l'encodeur JSON de Django les transformerait en
+  chaînes) ;
+- les poids/repos par série sont **indépendants** de la pyramide (reps
+  uniformes + poids variables = cas d'usage central, accepté par l'API) ;
+- lecture (`WorkoutExercise`) : les 3 champs sont toujours présents (clé
+  nullable) ; `pyramid` porte le schéma `anyOf` (entier 1–100 | `"max"`) via
+  `@extend_schema_field` sur le champ custom — `allow_null=True` explicite
+  (même piège que `target_weight` : un champ déclaré explicitement n'hérite
+  pas du `null=True` du modèle).
+
+Sémantique de repli (modèle openGym, documentée pour le frontend) : une série
+*i* sans valeur propre (cellule 0/vide, ou index absent) utilise la valeur
+UNIFORME de la ligne (`target_weight` / `rest_seconds`) ; si elle est elle-même
+null, la valeur n'est pas prescrite.
+
+### Médias de la référence d'exercice (`ExerciseReference`)
+
+`image_url` + `animation_url` ajoutés à la référence compacte des lignes de
+plan (mêmes `SerializerMethodField` que `ExerciseSerializer`, logique
+extraite dans `ExerciseMediaURLMixin` — upload ou bibliothèque, servie sous
+`/media/`). Justification : les médias de la bibliothèque partagée sont déjà
+exposés à tout utilisateur authentifié par `GET /exercises/` ; la référence
+compacte reste SANS description/muscles/paramètres (aucune fuite de contenu
+d'exercice personnel) — seuls les médias, ajoutés pour les miniatures du
+picker et des lignes de plan côté frontend.
+
+### Tâches
+
+- [x] `WorkoutExercise` : `pyramid`, `pyramid_weight`, `pyramid_rest`
+      (migration `0003`, JSON nullable).
+- [x] `PyramidRepsListField` (champ custom : validation 1–100 | `"max"`,
+      schéma `anyOf` via `@extend_schema_field`).
+- [x] `WorkoutExerciseInputSerializer` : règles d'interaction (mode reps,
+      longueurs, « tout à zéro = null », conversion JSON des poids).
+- [x] Lecture : exposition nullable des 3 champs ; `ExerciseReference` enrichie
+      (`ExerciseMediaURLMixin` partagé avec `ExerciseSerializer`).
+- [x] Service `replace_workout_exercises` : persistance des 3 champs.
+- [x] Tests : round-trip complet (pyramide + poids/repos), `"max"`,
+      normalisation (zéros/vide → null), rejets (mode temps, longueurs,
+      plages, cellules > séries), forme de lecture, médias de la référence.
+- [x] `openapi.yaml` régénéré (`make schema`) ; client frontend régénéré.
+
 ## Critères d'acceptation
 - Bibliothèque seedée consultable ; création d'un workout avec exercices ordonnés.
 - `make check` passe.

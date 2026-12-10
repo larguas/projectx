@@ -79,6 +79,15 @@ class WorkoutExercise(TimestampedModel, UUIDModel):
     ``target_weight`` (kg) et ``rest_seconds``. Le XOR reps/durée et les
     plages sont validés au SÉRIALISEUR (visibles OpenAPI), pas en base ;
     les deux cibles à ``NULL`` est autorisé (ligne « séries seules »).
+
+    Prescription PAR série (« pyramid sets » openGym) : ``pyramid`` porte les
+    cibles de reps d'une série à l'autre (entier 1–100 ou « max »), et
+    ``pyramid_weight`` / ``pyramid_rest`` les poids/repos prévus par série.
+    Une série sans valeur propre (cellule 0/vide ou index absent) retombe sur
+    la valeur UNIFORME de la ligne (``target_weight`` / ``rest_seconds``) —
+    jamais de valeur inventée (cf. ``pyramidWeightAt`` d'openGym). La
+    validation (longueurs, XOR avec le mode temps, normalisation « tout à
+    zéro = NULL ») vit au sérialiseur.
     """
 
     workout = models.ForeignKey(
@@ -120,6 +129,37 @@ class WorkoutExercise(TimestampedModel, UUIDModel):
         null=True,
         blank=True,
         help_text="Secondes entre les séries. NULL = défaut 90 s (standard openGym).",
+    )
+    pyramid = models.JSONField(
+        "pyramide de reps",
+        null=True,
+        blank=True,
+        help_text=(
+            "Cibles de reps PAR série (openGym « pyramid sets ») : liste de 1 à 10 "
+            "éléments, chaque élément = entier 1–100 ou la chaîne « max » (autant que "
+            "possible). Présente = mode reps uniquement (target_seconds null) et "
+            "target_sets égal à sa longueur. NULL = reps uniformes (target_reps)."
+        ),
+    )
+    pyramid_weight = models.JSONField(
+        "poids par série (kg)",
+        null=True,
+        blank=True,
+        help_text=(
+            "Poids prévus par série (kg) alignés sur les séries ; 0 = « pas de plan » "
+            "→ repli sur target_weight. Liste vide ou tout à zéro normalisé NULL "
+            "(convention openGym)."
+        ),
+    )
+    pyramid_rest = models.JSONField(
+        "repos par série (s)",
+        null=True,
+        blank=True,
+        help_text=(
+            "Repos prévus par série (secondes) alignés sur les séries ; 0 = « le repos "
+            "de l'exercice » → repli sur rest_seconds. Liste vide ou tout à zéro "
+            "normalisé NULL (convention openGym)."
+        ),
     )
     parameters = models.JSONField(
         "paramètres",
