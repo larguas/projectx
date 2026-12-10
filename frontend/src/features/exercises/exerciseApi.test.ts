@@ -11,6 +11,7 @@ const {
   createExercise,
   deleteExercise,
   getExercise,
+  listExerciseFacets,
   listExerciseImageLibrary,
   listExercises,
   setExerciseImage,
@@ -121,6 +122,44 @@ describe('exerciseApi (F08)', () => {
     )
 
     await listExercises(1, { is_global: null, is_archived: null })
+  })
+
+  it('liste avec les filtres de la taxonomie (`body_part`, `equipment`, `category`)', async () => {
+    server.use(
+      http.get(`${O}/api/v1/exercises/`, ({ request }) => {
+        const url = new URL(request.url)
+        expect(url.searchParams.get('body_part')).toBe('chest')
+        expect(url.searchParams.get('equipment')).toBe('barbell')
+        expect(url.searchParams.get('category')).toBe('strength')
+        return HttpResponse.json(paginated([EXERCISE]))
+      }),
+    )
+
+    const page = await listExercises(1, {
+      body_part: 'chest',
+      equipment: 'barbell',
+      category: 'strength',
+    })
+
+    expect(page.results[0].name).toBe(EXERCISE.name)
+  })
+
+  it('liste les facettes de la bibliothèque (`GET /exercises/facets/`)', async () => {
+    server.use(
+      http.get(`${O}/api/v1/exercises/facets/`, () =>
+        HttpResponse.json({
+          body_parts: ['back', 'chest'],
+          equipment: ['barbell', 'body weight'],
+          categories: ['calisthenics', 'strength'],
+        }),
+      ),
+    )
+
+    const facets = await listExerciseFacets()
+
+    expect(facets.body_parts).toEqual(['back', 'chest'])
+    expect(facets.equipment).toEqual(['barbell', 'body weight'])
+    expect(facets.categories).toEqual(['calisthenics', 'strength'])
   })
 
   it('lit le détail d’un exercice', async () => {

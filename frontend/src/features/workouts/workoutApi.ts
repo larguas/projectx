@@ -1,11 +1,26 @@
 import { api, ApiError, toApiError } from '@/api/client'
 import type { components } from '@/api/schema'
 
-export type Workout = components['schemas']['Workout']
 export type PaginatedWorkoutList = components['schemas']['PaginatedWorkoutList']
 type AthleteReference = components['schemas']['AthleteReference']
-type WorkoutExercise = components['schemas']['WorkoutExercise']
-type WorkoutExerciseInput = components['schemas']['WorkoutExerciseInputRequest']
+
+/**
+ * Entrée de `PUT /workouts/{id}/exercises/` : prescription openGym (schéma
+ * généré) — séries requises, puis `target_reps` OU `target_seconds`,
+ * `target_weight`, `rest_seconds` : tous optionnels et acceptant `null`.
+ */
+export type WorkoutExerciseInput = components['schemas']['WorkoutExerciseInputRequest']
+
+/**
+ * Ligne de plan en lecture (schéma généré) : prescription openGym — `target_reps`,
+ * `target_seconds`, `target_weight`, `rest_seconds` sont nullable (absence de
+ * saisie = non prescrit ; le défaut d'affichage, ex. repos 90 s, est porté par
+ * l'interface).
+ */
+export type WorkoutExercise = components['schemas']['WorkoutExercise']
+
+/** Plan en lecture, avec ses lignes ordonnées (schéma généré). */
+export type Workout = components['schemas']['Workout']
 
 /** Corps de création de plan (`CreateWorkoutRequest`, documenté dans le schéma généré) : `athlete` est optionnel (PK d'un profil sportif). */
 export type CreateWorkoutInput = components['schemas']['CreateWorkoutRequest']
@@ -73,8 +88,11 @@ export function deleteWorkout(id: string): Promise<void> {
 
 /**
  * Remplace INTÉGRALEMENT les lignes du plan (`PUT /workouts/{id}/exercises/`) :
- * liste ordonnée complète, sans doublon, séries et reps ≥ 1. Le backend renvoie
- * un tableau PLAIN de lignes réindexées (contrat déclaré dans le schéma).
+ * liste ordonnée complète, sans doublon. Chaque ligne porte la prescription
+ * openGym : séries (1–10, requis), répétitions (1–100) OU durée (5–3600 s) —
+ * XOR garanti côté UI, poids (kg, 0–9999.99) et repos (s, 0–3600, `null` =
+ * défaut plateforme 90 s) — tous optionnels (`null`). Le backend renvoie un
+ * tableau PLAIN de lignes réindexées (contrat déclaré dans le schéma).
  * Erreurs stables : `validation` (400), `forbidden` (403, exercice invisible ou
  * plan non modifiable), `not_found` (404).
  */
@@ -90,4 +108,4 @@ export function replaceWorkoutExercises(
   )
 }
 
-export type { AthleteReference, WorkoutExercise, WorkoutExerciseInput }
+export type { AthleteReference }

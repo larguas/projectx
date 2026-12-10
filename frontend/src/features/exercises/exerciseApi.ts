@@ -23,7 +23,16 @@ export interface ExerciseListFilters {
   is_global?: boolean | null
   movement_type?: MovementType
   is_archived?: boolean | null
+  /** Zone corporelle (`body_part`). */
+  body_part?: string
+  /** Équipement (`equipment`). */
+  equipment?: string
+  /** Catégorie (`category`). */
+  category?: string
 }
+
+/** Facettes de la bibliothèque : valeurs distinctes non vides, triées alphabétiquement. */
+export type ExerciseFacets = components['schemas']['ExerciseFacets']
 
 type ApiResult<TData> = { data?: TData; error?: unknown; response: Response }
 
@@ -72,8 +81,20 @@ export function listExercises(
     is_global: filters?.is_global ?? undefined,
     movement_type: filters?.movement_type,
     is_archived: filters?.is_archived ?? undefined,
+    body_part: filters?.body_part,
+    equipment: filters?.equipment,
+    category: filters?.category,
   }
   return call(() => api.GET('/api/v1/exercises/', { params: { query } }))
+}
+
+/**
+ * Facettes de la bibliothèque (`GET /exercises/facets/`) : valeurs distinctes
+ * des filtres `body_part` / `equipment` / `category`, pour alimenter le picker
+ * d'exercices. Taxonomie partagée (pas de donnée sensible), sans pagination.
+ */
+export function listExerciseFacets(): Promise<ExerciseFacets> {
+  return call(() => api.GET('/api/v1/exercises/facets/'))
 }
 
 /** Détail d'un exercice. Erreurs stables : `not_found` (404), `forbidden` (403). */

@@ -916,6 +916,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/exercises/facets/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Valeurs distinctes des filtres de la bibliothèque (``GET /api/v1/exercises/facets/``).
+         *
+         *     Alimente le picker d'exercices (façon Library d'openGym) : zone corporelle
+         *     (``body_parts``), équipement (``equipment``), catégorie (``categories``).
+         *     Calculé sur TOUS les exercices — la taxonomie est partagée et ne contient
+         *     aucune donnée sensible, elle ne suit donc pas la visibilité de la liste.
+         *     Valeurs non vides (les libellés blank des exercices non importés sont
+         *     exclus), triées alphabétiquement ; réponse SANS pagination (liste courte
+         *     de libellés distincts).
+         */
+        get: operations["exercises_facets_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/exercises/images/library/": {
         parameters: {
             query?: never;
@@ -3650,6 +3677,18 @@ export interface components {
             /** Format: date-time */
             readonly updated_at: string;
         };
+        /**
+         * @description Réponse de ``GET /api/v1/exercises/facets/`` (déclarée pour OpenAPI).
+         *
+         *     Trois listes de libellés distincts non vides, triées alphabétiquement —
+         *     zone corporelle, équipement, catégorie. Le client les utilise comme
+         *     options des filtres du picker d'exercices (façon Library d'openGym).
+         */
+        ExerciseFacets: {
+            body_parts: string[];
+            equipment: string[];
+            categories: string[];
+        };
         /** @description Entrée de la bibliothèque de photos (lecture seule) : ``url`` est l'URL servie sous ``/media/``. */
         ExerciseImageLibrary: {
             /** Format: uuid */
@@ -5860,7 +5899,23 @@ export interface components {
             /** Format: date-time */
             readonly updated_at: string;
         };
-        /** @description Ligne d'un plan (lecture) : exercice en référence compacte. */
+        /**
+         * @description Ligne d'un plan (lecture) : exercice en référence compacte.
+         *
+         *     Prescription openGym : ``target_reps``, ``target_seconds``,
+         *     ``target_weight`` et ``rest_seconds`` sont nullable (une ligne sans
+         *     saisie renvoie ``null`` — le défaut d'affichage, ex. repos 90 s, est
+         *     porté par l'interface).
+         *
+         *     ``target_weight`` est déclaré explicitement avec ``coerce_to_string=False``
+         *     : le ``DecimalField`` DRF par défaut (``COERCE_DECIMAL_TO_STRING``) émet
+         *     ``""`` pour un NULL et une chaîne pour une valeur — le contrat API exige
+         *     un NOMBRE JSON (ou ``null``), conforme au ``DecimalField`` du modèle.
+         *     ``allow_null=True`` est requis malgré ``read_only`` : un champ déclaré
+         *     explicitement ne hérite pas du ``null=True`` du modèle, et le schéma
+         *     émettrait ``number`` (non nullable) alors que l'exécution renvoie bien
+         *     ``null`` — le client frontend généré ne pourrait pas typer ce cas.
+         */
         WorkoutExercise: {
             /** Format: uuid */
             readonly id: string;
@@ -5872,8 +5927,23 @@ export interface components {
             readonly order: number;
             /** Séries cibles */
             readonly target_sets: number;
-            /** Reps cibles */
-            readonly target_reps: number;
+            /**
+             * Reps cibles
+             * @description Répétitions par série (1–100, standard openGym) ; exclusif avec la durée cible.
+             */
+            readonly target_reps: number | null;
+            /**
+             * Durée cible (s)
+             * @description Mode temps (isométriques, standard openGym 5–3600 s) ; exclusif avec les reps cibles.
+             */
+            readonly target_seconds: number | null;
+            /** Format: double */
+            readonly target_weight: number | null;
+            /**
+             * Repos (s)
+             * @description Secondes entre les séries. NULL = défaut 90 s (standard openGym).
+             */
+            readonly rest_seconds: number | null;
             /**
              * Paramètres
              * @description JSON : tempo, repos, notes par exercice… (ex. {"tempo": "3-1-2"}).
@@ -5887,12 +5957,23 @@ export interface components {
          *     demandeur (global ou personnel du demandeur) est contrôlée en service —
          *     référencer un exercice invisible serait une fuite de son existence via
          *     les lignes du plan.
+         *
+         *     Prescription openGym (plages portées ici, pas en modèle — elles doivent
+         *     être visibles dans le schéma OpenAPI) : ``target_sets`` 1–10 (requis) ;
+         *     ``target_reps`` 1–100 OU ``target_seconds`` 5–3600 (mode temps, XOR
+         *     validé ci-dessous) ; ``target_weight`` 0–9999.99 kg (0 = poids du corps) ;
+         *     ``rest_seconds`` 0–3600 (``null`` = défaut plateforme 90 s). Tous
+         *     optionnels et nullable : absent ou ``null`` → non prescrit.
          */
         WorkoutExerciseInputRequest: {
             /** Format: uuid */
             exercise: string;
             target_sets: number;
-            target_reps: number;
+            target_reps?: number | null;
+            target_seconds?: number | null;
+            /** Format: double */
+            target_weight?: number | null;
+            rest_seconds?: number | null;
             parameters?: unknown;
         };
     };
@@ -9938,6 +10019,9 @@ export interface operations {
     exercises_list: {
         parameters: {
             query?: {
+                body_part?: string;
+                category?: string;
+                equipment?: string;
                 is_archived?: boolean;
                 is_global?: boolean;
                 /**
@@ -10357,6 +10441,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Exercise"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    exercises_facets_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExerciseFacets"];
                 };
             };
             /** @description Erreur de validation. */

@@ -90,8 +90,23 @@ export const queryKeys = {
         is_global?: boolean | null
         movement_type?: string
         is_archived?: boolean | null
+        body_part?: string
+        equipment?: string
+        category?: string
       },
     ) => [...queryKeys.exercises.all, 'list', page, JSON.stringify(filters ?? {})] as const,
+    /**
+     * Recherche paginée de la bibliothèque (picker du constructeur
+     * d'entraînement) : `useInfiniteQuery` — TanStack Query ajoute les pages à
+     * la clé lui-même, la clé de base reste donc stable (filtres JSON).
+     */
+    search: (filters?: ExercisePickerFilters) =>
+      [...queryKeys.exercises.all, 'search', JSON.stringify(filters ?? {})] as const,
+    /**
+     * Facettes de la bibliothèque (filtres du picker) : taxonomie partagée qui
+     * change rarement — clé stable, `staleTime` long côté requête.
+     */
+    facets: () => [...queryKeys.exercises.all, 'facets'] as const,
     /** Détail d'un exercice (`GET /exercises/{id}/`). */
     detail: (id: string) => [...queryKeys.exercises.all, 'detail', id] as const,
     /** Bibliothèque non archivée, agrégée sur plusieurs pages (options de formulaires). */
@@ -292,6 +307,19 @@ export const queryKeys = {
       [...queryKeys.dashboard.all, 'sessions', athleteId ?? 'none'] as const,
   },
 } satisfies Record<string, unknown>
+
+/**
+ * Filtres de recherche du picker d'exercices (paramètres réels de
+ * `GET /exercises/`) : recherche texte + taxonomie catalogue. Clé de base de
+ * l'`useInfiniteQuery` du picker (les pages sont ajoutées par TanStack Query).
+ */
+export interface ExercisePickerFilters {
+  search?: string
+  body_part?: string
+  equipment?: string
+  category?: string
+  is_archived?: boolean | null
+}
 
 /** Filtres de la liste des calibrations (paramètres réels de `GET /athletes/{id}/calibrations/`). */
 export interface CalibrationListFilters {

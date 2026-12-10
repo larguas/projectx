@@ -18,15 +18,39 @@ const WORKOUT_ID = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'
 const EX1 = { id: 'ex-0001', name: 'Développé couché', movement_type: 'compound' as const }
 const EX2 = { id: 'ex-0002', name: 'Rowing', movement_type: 'isolation' as const }
 
-/** Forme réelle observée : `athlete` est `null` pour un plan sans sportif. */
+/**
+ * Forme réelle observée : `athlete` est `null` pour un plan sans sportif.
+ * Lignes avec la prescription openGym (`target_seconds`, `target_weight`,
+ * `rest_seconds`) — schéma généré à jour.
+ */
 const WORKOUT = {
   id: WORKOUT_ID,
   name: 'Push — semaine 3',
   athlete: null,
   notes: '',
   exercises: [
-    { id: 'line-1', exercise: EX1, order: 1, target_sets: 4, target_reps: 8, parameters: null },
-    { id: 'line-2', exercise: EX2, order: 2, target_sets: 3, target_reps: 10, parameters: null },
+    {
+      id: 'line-1',
+      exercise: EX1,
+      order: 1,
+      target_sets: 4,
+      target_reps: 8,
+      target_seconds: null,
+      target_weight: null,
+      rest_seconds: 90,
+      parameters: null,
+    },
+    {
+      id: 'line-2',
+      exercise: EX2,
+      order: 2,
+      target_sets: 3,
+      target_reps: 10,
+      target_seconds: null,
+      target_weight: null,
+      rest_seconds: null,
+      parameters: null,
+    },
   ],
   editable: true,
   created_at: '2026-11-16T08:00:00Z',
@@ -73,8 +97,8 @@ describe('WorkoutsPanel (F08)', () => {
         expect(new URL(request.url).pathname).toBe(`/api/v1/workouts/${WORKOUT_ID}/`)
         return HttpResponse.json(WORKOUT)
       }),
-      // Le constructeur charge aussi la bibliothèque et les sportifs autorisés.
-      http.get(`${O}/api/v1/exercises/`, () => HttpResponse.json(paginated([EX1, EX2]))),
+      // Le constructeur charge aussi les sportifs autorisés (la bibliothèque
+      // n'est requêtée qu'à l'ouverture du picker d'exercices).
       http.get(`${O}/api/v1/athletes/`, () => HttpResponse.json(paginated([]))),
     )
     const user = userEvent.setup()
@@ -126,8 +150,8 @@ describe('WorkoutsPanel (F08)', () => {
         HttpResponse.json(paginated([replaced ? WORKOUT : { ...WORKOUT, exercises: [] }])),
       ),
       http.get(`${O}/api/v1/workouts/:id/`, () => HttpResponse.json(WORKOUT)),
-      // Le constructeur charge aussi la bibliothèque et les sportifs autorisés.
-      http.get(`${O}/api/v1/exercises/`, () => HttpResponse.json(paginated([EX1, EX2]))),
+      // Le constructeur charge aussi les sportifs autorisés (la bibliothèque
+      // n'est requêtée qu'à l'ouverture du picker d'exercices).
       http.get(`${O}/api/v1/athletes/`, () => HttpResponse.json(paginated([]))),
       http.patch(`${O}/api/v1/workouts/:id/`, () => HttpResponse.json(WORKOUT)),
       http.put(`${O}/api/v1/workouts/:id/exercises/`, async ({ request }) => {
@@ -151,10 +175,25 @@ describe('WorkoutsPanel (F08)', () => {
     await user.type(sets, '5')
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
 
-    // Le PUT remplace les lignes dans l'ordre du constructeur.
+    // Le PUT remplace les lignes dans l'ordre du constructeur, avec la
+    // prescription openGym complète (champs présents ou `null`).
     expect(replaced).toEqual([
-      { exercise: EX1.id, target_sets: 5, target_reps: 8 },
-      { exercise: EX2.id, target_sets: 3, target_reps: 10 },
+      {
+        exercise: EX1.id,
+        target_sets: 5,
+        target_reps: 8,
+        target_seconds: null,
+        target_weight: null,
+        rest_seconds: 90,
+      },
+      {
+        exercise: EX2.id,
+        target_sets: 3,
+        target_reps: 10,
+        target_seconds: null,
+        target_weight: null,
+        rest_seconds: null,
+      },
     ])
     // L'invalidation recharge la liste : le compte d'exercices est à jour.
     await waitFor(() => expect(screen.getByText('2 exercice(s)')).toBeInTheDocument())

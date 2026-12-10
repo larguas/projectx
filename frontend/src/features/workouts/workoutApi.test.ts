@@ -179,6 +179,109 @@ describe('workoutApi (F08)', () => {
     expect(lines.map((line) => line.order)).toEqual([1, 2])
   })
 
+  it('remplace les lignes avec la prescription openGym (reps OU temps, poids, repos)', async () => {
+    server.use(
+      http.put(`${O}/api/v1/workouts/:id/exercises/`, async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>
+        expect(body).toEqual({
+          exercises: [
+            {
+              exercise: EXERCISE_ID,
+              target_sets: 3,
+              target_reps: 10,
+              target_seconds: null,
+              target_weight: 22.5,
+              rest_seconds: 90,
+            },
+            {
+              exercise: '22222222-3333-4444-8555-666666666666',
+              target_sets: 4,
+              target_reps: null,
+              target_seconds: 40,
+              target_weight: null,
+              rest_seconds: null,
+            },
+          ],
+        })
+        return HttpResponse.json([
+          {
+            id: 'line-a',
+            exercise: { id: EXERCISE_ID, name: 'Développé couché' },
+            order: 1,
+            target_sets: 3,
+            target_reps: 10,
+            target_seconds: null,
+            target_weight: 22.5,
+            rest_seconds: 90,
+            parameters: null,
+          },
+          {
+            id: 'line-b',
+            exercise: { id: '22222222-3333-4444-8555-666666666666', name: 'Rowing' },
+            order: 2,
+            target_sets: 4,
+            target_reps: null,
+            target_seconds: 40,
+            target_weight: null,
+            rest_seconds: null,
+            parameters: null,
+          },
+        ])
+      }),
+    )
+
+    const lines = await replaceWorkoutExercises(WORKOUT_ID, [
+      {
+        exercise: EXERCISE_ID,
+        target_sets: 3,
+        target_reps: 10,
+        target_seconds: null,
+        target_weight: 22.5,
+        rest_seconds: 90,
+      },
+      {
+        exercise: '22222222-3333-4444-8555-666666666666',
+        target_sets: 4,
+        target_reps: null,
+        target_seconds: 40,
+        target_weight: null,
+        rest_seconds: null,
+      },
+    ])
+
+    expect(lines[0].target_weight).toBe(22.5)
+    expect(lines[1].target_seconds).toBe(40)
+    expect(lines[1].target_reps).toBeNull()
+  })
+
+  it('lit un plan avec des lignes « séries seules » (`target_reps` null)', async () => {
+    server.use(
+      http.get(`${O}/api/v1/workouts/:id/`, () =>
+        HttpResponse.json({
+          ...WORKOUT,
+          exercises: [
+            {
+              id: 'line-1',
+              exercise: { id: EXERCISE_ID, name: 'Développé couché' },
+              order: 1,
+              target_sets: 3,
+              target_reps: null,
+              target_seconds: null,
+              target_weight: null,
+              rest_seconds: null,
+              parameters: null,
+            },
+          ],
+        }),
+      ),
+    )
+
+    const workout = await getWorkout(WORKOUT_ID)
+
+    expect(workout.exercises[0].target_reps).toBeNull()
+    expect(workout.exercises[0].rest_seconds).toBeNull()
+  })
+
   it('remplacement refusé (403) : exercice invisible pour le compte courant', async () => {
     server.use(
       http.put(`${O}/api/v1/workouts/:id/exercises/`, () =>
