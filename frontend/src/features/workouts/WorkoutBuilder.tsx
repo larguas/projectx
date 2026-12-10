@@ -921,8 +921,10 @@ function PyramidSetEditor({
 
   return (
     <div className="mt-2.5 space-y-1.5 rounded-lg border border-border/60 bg-muted/30 px-3 py-2">
-      {/* En-têtes de colonnes. */}
-      <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+      {/* En-têtes de colonnes — desktop uniquement : en mobile les sous-lignes
+          se replient sur deux rangées, l'alignement des colonnes casserait ;
+          chaque cellule porte alors son propre libellé visible. */}
+      <div className="hidden items-center gap-2 text-xs font-medium text-muted-foreground sm:flex">
         <span className="w-14 shrink-0">{t('workouts.builder.pyramidSetHeader')}</span>
         <span className="w-36 shrink-0">{t('workouts.builder.pyramidRepsHeader')}</span>
         <span className="w-24 shrink-0">{t('workouts.builder.pyramidWeightHeader')}</span>
@@ -930,70 +932,87 @@ function PyramidSetEditor({
       </div>
 
       {cells.map((cell, index) => (
-        <div key={index} className="flex flex-wrap items-center gap-2">
-          <span className="w-14 shrink-0 text-xs text-muted-foreground">
+        <div key={index} className="flex flex-wrap items-end gap-2">
+          <span className="w-14 shrink-0 pb-1 text-xs text-muted-foreground">
             {t('workouts.builder.pyramidSetN', { n: index + 1 })}
           </span>
 
           {/* Reps de la série : valeur numérique OU « Max » (bascule). */}
-          <div className="flex w-36 shrink-0 items-center gap-1">
+          <div className="flex w-36 shrink-0 flex-col gap-0.5">
+            <span className="text-xs text-muted-foreground sm:hidden">
+              {t('workouts.builder.pyramidRepsHeader')}
+            </span>
+            <div className="flex items-center gap-1">
+              <Input
+                type="number"
+                min={1}
+                max={100}
+                value={cell === 'max' ? '' : (cell ?? '')}
+                disabled={cell === 'max'}
+                onChange={(event) => onCellChange(index, parseNullableNumber(event.target.value))}
+                className="h-7 flex-1 text-center text-sm disabled:opacity-50"
+                aria-label={t('workouts.builder.pyramidRepsCellLabel', {
+                  exercise: exerciseName,
+                  n: index + 1,
+                })}
+              />
+              <Button
+                type="button"
+                variant={cell === 'max' ? 'secondary' : 'ghost'}
+                size="sm"
+                className="h-7 shrink-0 px-2 text-xs"
+                aria-pressed={cell === 'max'}
+                aria-label={t('workouts.builder.pyramidMaxCellLabel', {
+                  exercise: exerciseName,
+                  n: index + 1,
+                })}
+                onClick={() => onCellChange(index, cell === 'max' ? null : 'max')}
+              >
+                {t('workouts.builder.maxTarget')}
+              </Button>
+            </div>
+          </div>
+
+          {/* Poids prévu (kg) — vide/0 = repli sur le poids uniforme : la
+              valeur 0 s'affiche comme une case vide (convention openGym
+              « 0 = pas de plan », cf. l'indication sous la table). */}
+          <div className="flex w-24 shrink-0 flex-col gap-0.5">
+            <span className="text-xs text-muted-foreground sm:hidden">
+              {t('workouts.builder.pyramidWeightHeader')}
+            </span>
             <Input
               type="number"
-              min={1}
-              max={100}
-              value={cell === 'max' ? '' : (cell ?? '')}
-              disabled={cell === 'max'}
-              onChange={(event) => onCellChange(index, parseNullableNumber(event.target.value))}
-              className="h-7 flex-1 text-center text-sm disabled:opacity-50"
-              aria-label={t('workouts.builder.pyramidRepsCellLabel', {
+              step={0.25}
+              min={0}
+              max={9999.99}
+              value={line.pyramidWeight[index] || ''}
+              onChange={(event) => onWeightChange(index, parseNullableNumber(event.target.value))}
+              className="h-7 w-24 text-center text-sm"
+              aria-label={t('workouts.builder.pyramidWeightCellLabel', {
                 exercise: exerciseName,
                 n: index + 1,
               })}
             />
-            <Button
-              type="button"
-              variant={cell === 'max' ? 'secondary' : 'ghost'}
-              size="sm"
-              className="h-7 shrink-0 px-2 text-xs"
-              aria-pressed={cell === 'max'}
-              aria-label={t('workouts.builder.pyramidMaxCellLabel', {
+          </div>
+
+          {/* Repos prévu (s) — vide/0 = repli sur le repos uniforme. */}
+          <div className="flex w-24 shrink-0 flex-col gap-0.5">
+            <span className="text-xs text-muted-foreground sm:hidden">
+              {t('workouts.builder.pyramidRestHeader')}
+            </span>
+            <Input
+              type="number"
+              min={0}
+              max={3600}
+              value={line.pyramidRest[index] || ''}
+              onChange={(event) => onRestChange(index, parseNullableNumber(event.target.value))}
+              className="h-7 w-24 text-center text-sm"
+              aria-label={t('workouts.builder.pyramidRestCellLabel', {
                 exercise: exerciseName,
                 n: index + 1,
               })}
-              onClick={() => onCellChange(index, cell === 'max' ? null : 'max')}
-            >
-              {t('workouts.builder.maxTarget')}
-            </Button>
+            />
           </div>
-
-          {/* Poids prévu (kg) — vide/0 = repli sur le poids uniforme. */}
-          <Input
-            type="number"
-            step={0.25}
-            min={0}
-            max={9999.99}
-            value={line.pyramidWeight[index] ?? ''}
-            onChange={(event) => onWeightChange(index, parseNullableNumber(event.target.value))}
-            className="h-7 w-24 text-center text-sm"
-            aria-label={t('workouts.builder.pyramidWeightCellLabel', {
-              exercise: exerciseName,
-              n: index + 1,
-            })}
-          />
-
-          {/* Repos prévu (s) — vide/0 = repli sur le repos uniforme. */}
-          <Input
-            type="number"
-            min={0}
-            max={3600}
-            value={line.pyramidRest[index] ?? ''}
-            onChange={(event) => onRestChange(index, parseNullableNumber(event.target.value))}
-            className="h-7 w-24 text-center text-sm"
-            aria-label={t('workouts.builder.pyramidRestCellLabel', {
-              exercise: exerciseName,
-              n: index + 1,
-            })}
-          />
         </div>
       ))}
 
