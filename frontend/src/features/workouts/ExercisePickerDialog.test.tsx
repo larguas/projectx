@@ -302,4 +302,34 @@ describe('ExercisePickerDialog (F08 — prescription openGym)', () => {
 
     expect(await screen.findByText('Squat barre')).toBeInTheDocument()
   })
+
+  it('média du résultat : boucle vidéo quand l’exercice a une animation', async () => {
+    server.use(
+      http.get(`${O}/api/v1/exercises/`, () =>
+        HttpResponse.json({
+          count: 2,
+          next: null,
+          previous: null,
+          results: [
+            exerciseFixture({
+              id: 'ex-anim',
+              name: 'Rowing animé',
+              animation_url: '/media/exercise-media/clip/x.mp4',
+            }),
+            // Sans média : placeholder neutre (aucune image inventée).
+            EX_SQUAT,
+          ],
+        }),
+      ),
+      facetsHandler(),
+    )
+    renderPicker()
+
+    // Animation présente → vidéo en boucle (composant F08 réutilisé tel quel).
+    expect(await screen.findByLabelText('Image de l’exercice « Rowing animé »')).toBeInTheDocument()
+    expect(document.querySelectorAll('video')).toHaveLength(1)
+    // Exercice sans média : pas de vidéo dans sa ligne.
+    const squatItem = screen.getByRole('button', { name: /Squat barre/ })
+    expect(squatItem.querySelector('video')).toBeNull()
+  })
 })

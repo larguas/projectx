@@ -16,7 +16,7 @@ import {
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { useQueryClient } from '@tanstack/react-query'
-import { GripVertical, Plus, Trash2 } from 'lucide-react'
+import { ChevronDown, GripVertical, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -26,6 +26,12 @@ import { queryKeys } from '@/api/queryKeys'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import {
@@ -35,10 +41,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { athleteDisplayName } from '@/features/athletes/athleteDisplay'
 import { useAuthorizedAthletes } from '@/features/athletes/useAuthorizedAthletes'
 import { authErrorMessage } from '@/features/authentication/authErrors'
+import { ExerciseThumbnail } from '@/features/exercises/ExerciseThumbnail'
 import type { Exercise, MovementType } from '@/features/exercises/exerciseApi'
 
 import { ExercisePickerDialog } from './ExercisePickerDialog'
@@ -53,6 +61,12 @@ const NO_ATHLETE = 'none'
  * l'autre champ.
  */
 type TargetMode = 'reps' | 'time'
+
+/**
+ * Cible de reps d'une série : entier 1–100 OU « max » (« autant que possible »,
+ * `PYRAMID_MAX` d'openGym). `null` = cellule non renseignée (blocage validation).
+ */
+type PyramidCell = number | 'max' | null
 
 /** Ligne locale du constructeur (non sauvegardée tant que « Enregistrer »). */
 interface BuilderLine {
@@ -73,6 +87,21 @@ interface BuilderLine {
   targetWeight: number | null
   /** Repos entre séries en secondes (0–3600) — `null` = défaut plateforme 90 s. */
   restSeconds: number | null
+  /**
+   * « Pyramid sets » openGym : cibles de reps PAR série (une cellule par
+   * série, longueur synchronisée sur ``targetSets``) — `null` = toggle
+   * désactivé (reps uniformes). Mode reps uniquement.
+   */
+  pyramid: PyramidCell[] | null
+  /** Poids prévus par série (kg) — longueur = ``targetSets`` ; vide/0 = repli
+   * sur le poids uniforme (convention openGym : 0 = « pas de plan »). */
+  pyramidWeight: Array<number | null>
+  /** Repos prévus par série (s) — longueur = ``targetSets`` ; vide/0 = repli
+   * sur le repos uniforme. Indépendants du toggle pyramide (contrat API). */
+  pyramidRest: Array<number | null>
+  /** Médias de l'exercice (miniature de la ligne) — référence compacte enrichie. */
+  imageUrl: string | null
+  animationUrl: string | null
 }
 
 /** Patch éditable d'une ligne (le mode de cible passe par un handler dédié, XOR). */
@@ -86,6 +115,64 @@ function parseNullableNumber(raw: string): number | null {
   if (trimmed === '') return null
   const value = Number(trimmed)
   return Number.isFinite(value) ? value : null
+}
+
+/** Presets openGym (`PYRAMID_PRESETS`) : remplissent les reps par série — et
+ * ajustent le nombre de séries à la longueur du preset (le tableau EST la
+ * liste des séries, comme `flatFromPyramid`). */
+const PYRAMID_PRESETS: Array<Array<number | 'max'>> = [
+  [12, 10, 8, 6],
+  [6, 8, 10, 12],
+  [12, 10, 8, 10, 12],
+  [12, 8, 6, 'max', 12],
+]
+
+/** Libellé lisible d'un preset (« 12 · 10 · 8 · 6 », « Max » pour la chaîne). */
+function pyramidPresetLabel(preset: Array<number | 'max'>): string {
+  return preset.map((cell) => (cell === 'max' ? 'Max' : cell)).join(' · ')
+}
+
+/** Une cellule de pyramide valide : entier 1–100 OU la chaîne « max ». */
+function isPyramidCell(value: PyramidCell): value is number | 'max' {
+  return (
+    value === 'max' ||
+    (typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 100)
+  )
+}
+
+/** Redimensionne les cellules de pyramide sur `sets` (tronque / complète par du vide). */
+function resizePyramid(cells: readonly PyramidCell[] | null, sets: number): PyramidCell[] | null {
+  if (cells === null) return null
+  return Array.from({ length: sets }, (_, index) => cells[index] ?? null)
+}
+
+/** Redimensionne un tableau par série (poids/repos) sur `sets` (vide = repli). */
+function resizePerSet(values: Array<number | null>, sets: number): Array<number | null> {
+  return Array.from({ length: sets }, (_, index) => values[index] ?? null)
+}
+
+/**
+ * Payload d'un tableau par série : longueur = ``sets``, cellule vide → 0
+ * (« pas de plan », repli sur la valeur uniforme — convention openGym) ;
+ * tableau tout à zéro (ou vide) → `null` (« all zeros is no field at all »).
+ */
+function perSetPayload(values: readonly (number | null)[], sets: number): number[] | null {
+  const padded = Array.from({ length: sets }, (_, index) => values[index] ?? 0)
+  return padded.every((value) => value === 0) ? null : padded
+}
+
+/** Clé de comparaison (dirty check) : la pyramide normalisée d'une ligne. */
+function pyramidKey(
+  pyramid: readonly PyramidCell[] | null,
+  pyramidWeight: readonly (number | null)[],
+  pyramidRest: readonly (number | null)[],
+  sets: number,
+): string {
+  return JSON.stringify([
+    pyramid === null ? null : resizePyramid(pyramid, sets),
+    perSetPayload(pyramidWeight, sets),
+    perSetPayload(pyramidRest, sets),
+  ])
 }
 
 /**
@@ -119,6 +206,14 @@ export function WorkoutBuilder({ workout, onBack }: { workout: Workout; onBack: 
         targetSeconds: line.target_seconds ?? null,
         targetWeight: line.target_weight ?? null,
         restSeconds: line.rest_seconds ?? null,
+        // « pyramid sets » openGym : reflétés tels quels (tableaux redimensionnés
+        // sur les séries — le backend garantit les longueurs, on s'aligne).
+        pyramid: line.pyramid == null ? null : resizePyramid(line.pyramid, line.target_sets),
+        pyramidWeight: resizePerSet(line.pyramid_weight ?? [], line.target_sets),
+        pyramidRest: resizePerSet(line.pyramid_rest ?? [], line.target_sets),
+        // Médias de la référence compacte (miniature de la ligne).
+        imageUrl: line.exercise.image_url ?? null,
+        animationUrl: line.exercise.animation_url ?? null,
       })),
   )
   const [pickerOpen, setPickerOpen] = useState(false)
@@ -150,7 +245,8 @@ export function WorkoutBuilder({ workout, onBack }: { workout: Workout; onBack: 
 
   /**
    * Ajout depuis le picker : défauts openGym du contrat — 3 séries de 10
-   * répétitions (mode reps), repos 90 s, poids non prescrit.
+   * répétitions (mode reps), repos 90 s, poids non prescrit. Les médias de
+   * l'exercice (objet complet du picker) alimentent la miniature de la ligne.
    */
   const addExercise = (exercise: Exercise) => {
     if (lines.some((line) => line.exerciseId === exercise.id)) return
@@ -167,6 +263,11 @@ export function WorkoutBuilder({ workout, onBack }: { workout: Workout; onBack: 
         targetSeconds: null,
         targetWeight: null,
         restSeconds: 90,
+        pyramid: null,
+        pyramidWeight: resizePerSet([], 3),
+        pyramidRest: resizePerSet([], 3),
+        imageUrl: exercise.image_url ?? null,
+        animationUrl: exercise.animation_url ?? null,
       },
     ])
   }
@@ -179,14 +280,115 @@ export function WorkoutBuilder({ workout, onBack }: { workout: Workout; onBack: 
     setLines((current) => current.map((line) => (line.key === key ? { ...line, ...patch } : line)))
   }
 
-  /** Bascule reps ↔ temps : l'autre champ est vidé (XOR garanti côté UI). */
+  /**
+   * Changement du nombre de séries : les tableaux par série (pyramide, poids,
+   * repos) sont redimensionnés — troncature si diminution, cellules vides
+   * (= repli sur la valeur uniforme) si augmentation.
+   */
+  const changeTargetSets = (key: string, sets: number) => {
+    setLines((current) =>
+      current.map((line) =>
+        line.key === key
+          ? {
+              ...line,
+              targetSets: sets,
+              pyramid: resizePyramid(line.pyramid, sets),
+              pyramidWeight: resizePerSet(line.pyramidWeight, sets),
+              pyramidRest: resizePerSet(line.pyramidRest, sets),
+            }
+          : line,
+      ),
+    )
+  }
+
+  /**
+   * Bascule « Pyramide » (mode reps uniquement) : activation = une cellule par
+   * série pré-remplie avec les reps uniformes courants ; désactivation =
+   * retour au plat (les poids/repos par série sont CONSERVÉS — contrairement
+   * à openGym, aucune donnée saisie n'est perdue silencieusement, et le
+   * contrat API les accepte indépendamment de la pyramide).
+   */
+  const togglePyramid = (key: string, enabled: boolean) => {
+    setLines((current) =>
+      current.map((line) =>
+        line.key === key
+          ? {
+              ...line,
+              pyramid: enabled
+                ? Array.from({ length: line.targetSets }, () => line.targetReps)
+                : null,
+            }
+          : line,
+      ),
+    )
+  }
+
+  /** Édition d'une cellule de la table pyramide (reps, poids ou repos). */
+  const updatePyramidCell = (key: string, index: number, value: PyramidCell) => {
+    setLines((current) =>
+      current.map((line) =>
+        line.key === key && line.pyramid !== null
+          ? {
+              ...line,
+              pyramid: line.pyramid.map((cell, i) => (i === index ? value : cell)),
+            }
+          : line,
+      ),
+    )
+  }
+
+  const updatePyramidWeightCell = (key: string, index: number, value: number | null) => {
+    setLines((current) =>
+      current.map((line) =>
+        line.key === key
+          ? {
+              ...line,
+              pyramidWeight: line.pyramidWeight.map((cell, i) => (i === index ? value : cell)),
+            }
+          : line,
+      ),
+    )
+  }
+
+  const updatePyramidRestCell = (key: string, index: number, value: number | null) => {
+    setLines((current) =>
+      current.map((line) =>
+        line.key === key
+          ? {
+              ...line,
+              pyramidRest: line.pyramidRest.map((cell, i) => (i === index ? value : cell)),
+            }
+          : line,
+      ),
+    )
+  }
+
+  /** Preset openGym : remplit les reps par série et ajuste le nombre de séries. */
+  const applyPyramidPreset = (key: string, preset: Array<number | 'max'>) => {
+    setLines((current) =>
+      current.map((line) =>
+        line.key === key
+          ? {
+              ...line,
+              targetSets: preset.length,
+              pyramid: [...preset],
+              pyramidWeight: resizePerSet(line.pyramidWeight, preset.length),
+              pyramidRest: resizePerSet(line.pyramidRest, preset.length),
+            }
+          : line,
+      ),
+    )
+  }
+
+  /** Bascule reps ↔ temps : l'autre champ est vidé (XOR garanti côté UI).
+   * Passer en mode temps DÉSACTIVE la pyramide (réservée au mode reps). */
   const switchTargetMode = (key: string, mode: TargetMode) => {
     setLines((current) =>
       current.map((line) =>
         line.key === key
           ? mode === 'reps'
             ? { ...line, targetMode: mode, targetSeconds: null }
-            : { ...line, targetMode: mode, targetReps: null }
+            : { ...line, targetMode: mode, targetReps: null, pyramid: null }
           : line,
       ),
     )
@@ -203,7 +405,16 @@ export function WorkoutBuilder({ workout, onBack }: { workout: Workout; onBack: 
         (line.targetReps ?? null) !== (original[index].target_reps ?? null) ||
         (line.targetSeconds ?? null) !== (original[index].target_seconds ?? null) ||
         (line.targetWeight ?? null) !== (original[index].target_weight ?? null) ||
-        (line.restSeconds ?? null) !== (original[index].rest_seconds ?? null),
+        (line.restSeconds ?? null) !== (original[index].rest_seconds ?? null) ||
+        // « pyramid sets » : comparaison sur la forme NORMALISÉE (tableaux
+        // pads sur les séries, tout à zéro → null) des deux côtés.
+        pyramidKey(line.pyramid, line.pyramidWeight, line.pyramidRest, line.targetSets) !==
+          pyramidKey(
+            original[index].pyramid ?? null,
+            original[index].pyramid_weight ?? [],
+            original[index].pyramid_rest ?? [],
+            original[index].target_sets,
+          ),
     )
   }, [lines, workout])
 
@@ -248,6 +459,23 @@ export function WorkoutBuilder({ workout, onBack }: { workout: Workout; onBack: 
       ) {
         return t('workouts.builder.invalidRest')
       }
+      // « pyramid sets » : chaque cellule de reps doit être saisie (entier
+      // 1–100 ou « Max ») ; poids/repos par série dans les plages du contrat.
+      if (line.pyramid !== null && !line.pyramid.every(isPyramidCell)) {
+        return t('workouts.builder.invalidPyramid')
+      }
+      if (
+        line.pyramidWeight.some((weight) => weight !== null && (weight < 0 || weight > 9999.99))
+      ) {
+        return t('workouts.builder.invalidPyramidWeight')
+      }
+      if (
+        line.pyramidRest.some(
+          (rest) => rest !== null && (!Number.isInteger(rest) || rest < 0 || rest > 3600),
+        )
+      ) {
+        return t('workouts.builder.invalidPyramidRest')
+      }
     }
     return null
   }
@@ -279,6 +507,13 @@ export function WorkoutBuilder({ workout, onBack }: { workout: Workout; onBack: 
             target_seconds: line.targetSeconds,
             target_weight: line.targetWeight,
             rest_seconds: line.restSeconds,
+            // « pyramid sets » openGym : la pyramide n'est envoyée que si le
+            // toggle est actif (la validation ci-dessus garantit des cellules
+            // saisies) ; poids/repos par série normalisés (« tout à zéro →
+            // null », cellule vide → 0 = repli), indépendants du toggle.
+            pyramid: line.pyramid === null ? null : line.pyramid.filter(isPyramidCell),
+            pyramid_weight: perSetPayload(line.pyramidWeight, line.targetSets),
+            pyramid_rest: perSetPayload(line.pyramidRest, line.targetSets),
           })),
         )
       }
@@ -390,6 +625,18 @@ export function WorkoutBuilder({ workout, onBack }: { workout: Workout; onBack: 
                       order={index + 1}
                       onChange={(patch) => updateLine(line.key, patch)}
                       onModeChange={(mode) => switchTargetMode(line.key, mode)}
+                      onSetsChange={(sets) => changeTargetSets(line.key, sets)}
+                      onPyramidToggle={(enabled) => togglePyramid(line.key, enabled)}
+                      onPyramidCell={(cellIndex, value) =>
+                        updatePyramidCell(line.key, cellIndex, value)
+                      }
+                      onPyramidWeightCell={(cellIndex, value) =>
+                        updatePyramidWeightCell(line.key, cellIndex, value)
+                      }
+                      onPyramidRestCell={(cellIndex, value) =>
+                        updatePyramidRestCell(line.key, cellIndex, value)
+                      }
+                      onPyramidPreset={(preset) => applyPyramidPreset(line.key, preset)}
                       onRemove={() => removeLine(line.key)}
                     />
                   ))}
@@ -420,21 +667,35 @@ export function WorkoutBuilder({ workout, onBack }: { workout: Workout; onBack: 
 }
 
 /**
- * Ligne réordonnable du constructeur : poignée de drag, nom + badge, puis la
- * prescription openGym — séries (1–10), bascule de mode « Répétitions » /
- * « Temps » (XOR), poids (kg) et repos (s, défaut plateforme 90 s).
+ * Ligne réordonnable du constructeur : poignée de drag, miniature de
+ * l'exercice, nom + badge, puis la prescription openGym — séries (1–10),
+ * bascule de mode « Répétitions » / « Temps » (XOR), poids (kg) et repos (s,
+ * défaut plateforme 90 s), et table « Pyramide » (cibles par série) en mode
+ * reps.
  */
 function SortableLine({
   line,
   order,
   onChange,
   onModeChange,
+  onSetsChange,
+  onPyramidToggle,
+  onPyramidCell,
+  onPyramidWeightCell,
+  onPyramidRestCell,
+  onPyramidPreset,
   onRemove,
 }: {
   line: BuilderLine
   order: number
   onChange: (patch: LinePatch) => void
   onModeChange: (mode: TargetMode) => void
+  onSetsChange: (sets: number) => void
+  onPyramidToggle: (enabled: boolean) => void
+  onPyramidCell: (index: number, value: PyramidCell) => void
+  onPyramidWeightCell: (index: number, value: number | null) => void
+  onPyramidRestCell: (index: number, value: number | null) => void
+  onPyramidPreset: (preset: Array<number | 'max'>) => void
   onRemove: () => void
 }) {
   const { t } = useTranslation()
@@ -478,6 +739,15 @@ function SortableLine({
           {order}
         </span>
 
+        {/* Miniature de l'exercice (animation en boucle si présente, photo
+            sinon, placeholder neutre) — composants F08 réutilisés tels quels. */}
+        <ExerciseThumbnail
+          animationUrl={line.animationUrl}
+          imageUrl={line.imageUrl}
+          name={line.exerciseName}
+          className="size-10"
+        />
+
         <div className="min-w-0 flex-1 space-y-0.5">
           <p className="truncate text-sm font-medium">{line.exerciseName}</p>
           {line.movementType ? (
@@ -507,7 +777,7 @@ function SortableLine({
             min={1}
             max={10}
             value={line.targetSets}
-            onChange={(event) => onChange({ targetSets: Number(event.target.value) || 0 })}
+            onChange={(event) => onSetsChange(Number(event.target.value) || 0)}
             className="h-8 w-16 text-center"
             aria-label={t('workouts.builder.targetSetsLabel', { exercise: line.exerciseName })}
           />
@@ -523,6 +793,21 @@ function SortableLine({
           aria-label={t('workouts.builder.modeLabel')}
           className="h-8"
         />
+
+        {/* « Pyramide » openGym : cibles par série (mode reps uniquement —
+            la pyramide est interdite en mode temps, contrat API). */}
+        {line.targetMode === 'reps' ? (
+          <div className="flex items-center gap-1.5">
+            <span className="text-sm text-muted-foreground">{t('workouts.builder.pyramid')}</span>
+            <Switch
+              checked={line.pyramid !== null}
+              onCheckedChange={onPyramidToggle}
+              aria-label={t('workouts.builder.pyramidToggleLabel', {
+                exercise: line.exerciseName,
+              })}
+            />
+          </div>
+        ) : null}
 
         {line.targetMode === 'reps' ? (
           <label className="flex items-center gap-1.5 text-sm text-muted-foreground">
@@ -588,6 +873,149 @@ function SortableLine({
           />
         </label>
       </div>
+
+      {/* Table « Pyramide » openGym : une sous-ligne par série (reps ou
+          « Max », poids, repos) — visible en mode reps quand le toggle est
+          actif. Les poids/repos par série restent éditables via la table ;
+          une cellule vide retombe sur la valeur uniforme de la ligne. */}
+      {line.targetMode === 'reps' && line.pyramid !== null ? (
+        <PyramidSetEditor
+          line={line}
+          exerciseName={line.exerciseName}
+          onCellChange={onPyramidCell}
+          onWeightChange={onPyramidWeightCell}
+          onRestChange={onPyramidRestCell}
+          onPreset={onPyramidPreset}
+        />
+      ) : null}
     </li>
+  )
+}
+
+/**
+ * Table « pyramid sets » openGym d'une ligne : une sous-ligne par série avec
+ * [reps (1–100 ou « Max »)] [poids kg] [repos s]. Cellule vide = repli sur la
+ * valeur uniforme de la ligne (convention openGym : 0 = « pas de plan »). Le
+ * menu « Presets » remplit les reps par série et ajuste le nombre de séries à
+ * la longueur du preset (le tableau EST la liste des séries).
+ */
+function PyramidSetEditor({
+  line,
+  exerciseName,
+  onCellChange,
+  onWeightChange,
+  onRestChange,
+  onPreset,
+}: {
+  line: BuilderLine
+  exerciseName: string
+  onCellChange: (index: number, value: PyramidCell) => void
+  onWeightChange: (index: number, value: number | null) => void
+  onRestChange: (index: number, value: number | null) => void
+  onPreset: (preset: Array<number | 'max'>) => void
+}) {
+  const { t } = useTranslation()
+  // Les tableaux par série sont synchronisés sur `targetSets` par les handlers
+  // du constructeur ; `pyramid` fait foi pour le nombre de lignes affichées.
+  const cells = line.pyramid ?? []
+
+  return (
+    <div className="mt-2.5 space-y-1.5 rounded-lg border border-border/60 bg-muted/30 px-3 py-2">
+      {/* En-têtes de colonnes. */}
+      <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+        <span className="w-14 shrink-0">{t('workouts.builder.pyramidSetHeader')}</span>
+        <span className="w-36 shrink-0">{t('workouts.builder.pyramidRepsHeader')}</span>
+        <span className="w-24 shrink-0">{t('workouts.builder.pyramidWeightHeader')}</span>
+        <span className="w-24 shrink-0">{t('workouts.builder.pyramidRestHeader')}</span>
+      </div>
+
+      {cells.map((cell, index) => (
+        <div key={index} className="flex flex-wrap items-center gap-2">
+          <span className="w-14 shrink-0 text-xs text-muted-foreground">
+            {t('workouts.builder.pyramidSetN', { n: index + 1 })}
+          </span>
+
+          {/* Reps de la série : valeur numérique OU « Max » (bascule). */}
+          <div className="flex w-36 shrink-0 items-center gap-1">
+            <Input
+              type="number"
+              min={1}
+              max={100}
+              value={cell === 'max' ? '' : (cell ?? '')}
+              disabled={cell === 'max'}
+              onChange={(event) => onCellChange(index, parseNullableNumber(event.target.value))}
+              className="h-7 flex-1 text-center text-sm disabled:opacity-50"
+              aria-label={t('workouts.builder.pyramidRepsCellLabel', {
+                exercise: exerciseName,
+                n: index + 1,
+              })}
+            />
+            <Button
+              type="button"
+              variant={cell === 'max' ? 'secondary' : 'ghost'}
+              size="sm"
+              className="h-7 shrink-0 px-2 text-xs"
+              aria-pressed={cell === 'max'}
+              aria-label={t('workouts.builder.pyramidMaxCellLabel', {
+                exercise: exerciseName,
+                n: index + 1,
+              })}
+              onClick={() => onCellChange(index, cell === 'max' ? null : 'max')}
+            >
+              {t('workouts.builder.maxTarget')}
+            </Button>
+          </div>
+
+          {/* Poids prévu (kg) — vide/0 = repli sur le poids uniforme. */}
+          <Input
+            type="number"
+            step={0.25}
+            min={0}
+            max={9999.99}
+            value={line.pyramidWeight[index] ?? ''}
+            onChange={(event) => onWeightChange(index, parseNullableNumber(event.target.value))}
+            className="h-7 w-24 text-center text-sm"
+            aria-label={t('workouts.builder.pyramidWeightCellLabel', {
+              exercise: exerciseName,
+              n: index + 1,
+            })}
+          />
+
+          {/* Repos prévu (s) — vide/0 = repli sur le repos uniforme. */}
+          <Input
+            type="number"
+            min={0}
+            max={3600}
+            value={line.pyramidRest[index] ?? ''}
+            onChange={(event) => onRestChange(index, parseNullableNumber(event.target.value))}
+            className="h-7 w-24 text-center text-sm"
+            aria-label={t('workouts.builder.pyramidRestCellLabel', {
+              exercise: exerciseName,
+              n: index + 1,
+            })}
+          />
+        </div>
+      ))}
+
+      {/* Presets openGym + rappel du repli. */}
+      <div className="flex flex-wrap items-center gap-2 pt-1">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="sm" className="h-7 px-2 text-xs">
+              {t('workouts.builder.pyramidPresets')}
+              <ChevronDown className="size-3" aria-hidden />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start">
+            {PYRAMID_PRESETS.map((preset) => (
+              <DropdownMenuItem key={pyramidPresetLabel(preset)} onClick={() => onPreset(preset)}>
+                {pyramidPresetLabel(preset)}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <span className="text-xs text-muted-foreground">{t('workouts.builder.pyramidHint')}</span>
+      </div>
+    </div>
   )
 }

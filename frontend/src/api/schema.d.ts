@@ -3725,9 +3725,13 @@ export interface components {
         /**
          * @description Référence compacte d'un exercice dans une ligne de plan.
          *
-         *     Seuls ``id``, ``name`` et ``movement_type`` : le reste du contenu
-         *     (description, muscles, paramètres par défaut) ne fuit pas via un plan —
-         *     un exercice personnel référencé par son auteur y compris.
+         *     ``id``, ``name``, ``movement_type`` et les MEDIA (``image_url``,
+         *     ``animation_url`` — mixin partagé avec ``ExerciseSerializer``) : le reste
+         *     du contenu (description, muscles, paramètres par défaut) ne fuit pas via un
+         *     plan — un exercice personnel référencé par son auteur y compris. Les
+         *     médias de la bibliothèque partagée sont déjà publics pour tout utilisateur
+         *     authentifié (``GET /exercises/``) ; les ajouter ici sert uniquement les
+         *     miniatures des lignes de plan (cf. ``ExerciseMediaURLMixin``).
          */
         ExerciseReference: {
             /** Format: uuid */
@@ -3736,6 +3740,15 @@ export interface components {
             readonly name: string;
             /** Type de mouvement */
             readonly movement_type: components["schemas"]["MovementTypeEnum"];
+            /** @description URL servie sous ``/media/`` de la photo de l'exercice (upload ou bibliothèque). */
+            readonly image_url: string | null;
+            /**
+             * @description URL servie sous ``/media/`` de la boucle d'animation, ou ``None``.
+             *
+             *     L'interface joue cette vidéo en lecture continue quand elle est présente,
+             *     et retombe sur la photo (``image_url``) sinon.
+             */
+            readonly animation_url: string | null;
         };
         /** @description Corps de ``POST /privacy/export/`` — vide ou ``{"include_audit": true}``. */
         ExportRequestRequest: {
@@ -5944,6 +5957,9 @@ export interface components {
              * @description Secondes entre les séries. NULL = défaut 90 s (standard openGym).
              */
             readonly rest_seconds: number | null;
+            readonly pyramid: (number | "max")[] | null;
+            readonly pyramid_weight: number[] | null;
+            readonly pyramid_rest: number[] | null;
             /**
              * Paramètres
              * @description JSON : tempo, repos, notes par exercice… (ex. {"tempo": "3-1-2"}).
@@ -5964,6 +5980,12 @@ export interface components {
          *     validé ci-dessous) ; ``target_weight`` 0–9999.99 kg (0 = poids du corps) ;
          *     ``rest_seconds`` 0–3600 (``null`` = défaut plateforme 90 s). Tous
          *     optionnels et nullable : absent ou ``null`` → non prescrit.
+         *
+         *     « Pyramid sets » openGym (prescription PAR série) : ``pyramid`` (cibles de
+         *     reps 1–100 ou « max », une par série), ``pyramid_weight`` (kg par série)
+         *     et ``pyramid_rest`` (secondes par série). Une cellule 0/vide = repli sur
+         *     la valeur uniforme de la ligne ; liste vide ou tout à zéro → ``null``
+         *     (convention openGym « all zeros is no field at all »).
          */
         WorkoutExerciseInputRequest: {
             /** Format: uuid */
@@ -5974,6 +5996,9 @@ export interface components {
             /** Format: double */
             target_weight?: number | null;
             rest_seconds?: number | null;
+            pyramid?: (number | "max")[] | null;
+            pyramid_weight?: number[] | null;
+            pyramid_rest?: number[] | null;
             parameters?: unknown;
         };
     };

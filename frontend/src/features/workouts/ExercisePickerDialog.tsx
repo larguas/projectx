@@ -21,6 +21,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
+import { ExerciseThumbnail } from '@/features/exercises/ExerciseThumbnail'
 import { listExerciseFacets, listExercises, type Exercise } from '@/features/exercises/exerciseApi'
 import { cn } from '@/lib/utils'
 
@@ -55,8 +56,9 @@ interface ExercisePickerDialogProps {
  * openGym) : recherche serveur (`?search=`, anti-rebond 300 ms), filtres
  * zone corporelle / équipement / catégorie alimentés par les facettes backend,
  * liste paginée côté serveur (« Charger plus » accumule les pages, le total
- * est affiché). La sélection ajoute la ligne au plan avec les défauts openGym
- * (gérés par l'appelant) et ferme le dialogue.
+ * est affiché). Chaque résultat affiche le média de l'exercice (animation en
+ * boucle ou photo — `ExerciseThumbnail`). La sélection ajoute la ligne au plan
+ * avec les défauts openGym (gérés par l'appelant) et ferme le dialogue.
  */
 export function ExercisePickerDialog({
   open,
@@ -246,6 +248,16 @@ export function ExercisePickerDialog({
                           'disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-card',
                         )}
                       >
+                        {/* Média de l'exercice : boucle d'animation si présente
+                            (pause hors écran, `prefers-reduced-motion` respecté
+                            — composants F08 réutilisés tels quels), photo sinon,
+                            placeholder neutre quand l'exercice n'a aucun média. */}
+                        <ExerciseThumbnail
+                          animationUrl={exercise.animation_url}
+                          imageUrl={exercise.image_url}
+                          name={exercise.name}
+                          className="size-10"
+                        />
                         <span className="min-w-0 flex-1 truncate text-sm font-medium">
                           {exercise.name}
                         </span>

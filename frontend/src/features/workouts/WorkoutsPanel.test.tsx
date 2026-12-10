@@ -176,7 +176,8 @@ describe('WorkoutsPanel (F08)', () => {
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
 
     // Le PUT remplace les lignes dans l'ordre du constructeur, avec la
-    // prescription openGym complète (champs présents ou `null`).
+    // prescription openGym complète (champs présents ou `null`, y compris les
+    // « pyramid sets » — non prescrits ici).
     expect(replaced).toEqual([
       {
         exercise: EX1.id,
@@ -185,6 +186,9 @@ describe('WorkoutsPanel (F08)', () => {
         target_seconds: null,
         target_weight: null,
         rest_seconds: 90,
+        pyramid: null,
+        pyramid_weight: null,
+        pyramid_rest: null,
       },
       {
         exercise: EX2.id,
@@ -193,6 +197,9 @@ describe('WorkoutsPanel (F08)', () => {
         target_seconds: null,
         target_weight: null,
         rest_seconds: null,
+        pyramid: null,
+        pyramid_weight: null,
+        pyramid_rest: null,
       },
     ])
     // L'invalidation recharge la liste : le compte d'exercices est à jour.

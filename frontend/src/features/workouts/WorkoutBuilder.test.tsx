@@ -17,7 +17,13 @@ type Workout = import('./workoutApi').Workout
 const O = TEST_API_ORIGIN
 const WORKOUT_ID = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'
 
-const EX1 = { id: 'ex-0001', name: 'Développé couché', movement_type: 'compound' as const }
+const EX1 = {
+  id: 'ex-0001',
+  name: 'Développé couché',
+  movement_type: 'compound' as const,
+  image_url: null,
+  animation_url: null,
+}
 
 /** Exercice complet de la bibliothèque (picker du constructeur). */
 const EX_FULL: Exercise = {
@@ -63,6 +69,9 @@ const WORKOUT: Workout = {
       target_seconds: null,
       target_weight: null,
       rest_seconds: 90,
+      pyramid: null,
+      pyramid_weight: null,
+      pyramid_rest: null,
       parameters: null,
     },
   ],
@@ -112,6 +121,9 @@ describe('WorkoutBuilder (F08 — prescription openGym)', () => {
           target_seconds: 40,
           target_weight: 20.5,
           rest_seconds: 120,
+          pyramid: null,
+          pyramid_weight: null,
+          pyramid_rest: null,
           parameters: null,
         },
       ],
@@ -163,6 +175,9 @@ describe('WorkoutBuilder (F08 — prescription openGym)', () => {
           target_seconds: null,
           target_weight: 22.5,
           rest_seconds: 60,
+          pyramid: null,
+          pyramid_weight: null,
+          pyramid_rest: null,
         },
       ]),
     )
@@ -200,6 +215,9 @@ describe('WorkoutBuilder (F08 — prescription openGym)', () => {
           target_seconds: 45,
           target_weight: null,
           rest_seconds: 90,
+          pyramid: null,
+          pyramid_weight: null,
+          pyramid_rest: null,
         },
       ]),
     )
@@ -218,6 +236,9 @@ describe('WorkoutBuilder (F08 — prescription openGym)', () => {
           target_seconds: 40,
           target_weight: null,
           rest_seconds: null,
+          pyramid: null,
+          pyramid_weight: null,
+          pyramid_rest: null,
           parameters: null,
         },
       ],
@@ -247,6 +268,9 @@ describe('WorkoutBuilder (F08 — prescription openGym)', () => {
           target_seconds: null,
           target_weight: null,
           rest_seconds: null,
+          pyramid: null,
+          pyramid_weight: null,
+          pyramid_rest: null,
         },
       ]),
     )
@@ -274,6 +298,9 @@ describe('WorkoutBuilder (F08 — prescription openGym)', () => {
           target_seconds: null,
           target_weight: null,
           rest_seconds: null,
+          pyramid: null,
+          pyramid_weight: null,
+          pyramid_rest: null,
         },
       ]),
     )
@@ -356,6 +383,9 @@ describe('WorkoutBuilder (F08 — prescription openGym)', () => {
           target_seconds: 40,
           target_weight: null,
           rest_seconds: null,
+          pyramid: null,
+          pyramid_weight: null,
+          pyramid_rest: null,
           parameters: null,
         },
       ],
@@ -439,5 +469,295 @@ describe('WorkoutBuilder (F08 — prescription openGym)', () => {
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
 
     await waitFor(() => expect(replaced).toEqual([]))
+  })
+})
+
+describe('WorkoutBuilder (F08 — « pyramid sets » openGym)', () => {
+  /** Bascule « Pyramide » de la ligne (mode reps uniquement). */
+  const pyramidSwitch = () =>
+    screen.getByRole('switch', {
+      name: 'Prescrire les répétitions série par série — Développé couché',
+    })
+  const repsCell = (n: number) =>
+    screen.getByLabelText(`Répétitions de la série ${n} — Développé couché`)
+  const weightCell = (n: number) =>
+    screen.getByLabelText(`Poids (kg) de la série ${n} — Développé couché`)
+  const restCell = (n: number) =>
+    screen.getByLabelText(`Repos (s) de la série ${n} — Développé couché`)
+  const maxButton = (n: number) =>
+    screen.getByRole('button', {
+      name: `Série ${n} : autant de répétitions que possible (Développé couché)`,
+    })
+
+  it('activation : la table par série apparaît, pré-remplie avec les reps uniformes', async () => {
+    renderBuilder()
+    await builderTitle()
+    const user = userEvent.setup()
+
+    expect(
+      screen.queryByLabelText('Répétitions de la série 1 — Développé couché'),
+    ).not.toBeInTheDocument()
+
+    await user.click(pyramidSwitch())
+
+    // 4 séries (target_sets du plan) → 4 cellules de reps pré-remplies avec 8.
+    for (const n of [1, 2, 3, 4]) {
+      expect(repsCell(n)).toHaveValue(8)
+    }
+    expect(
+      screen.queryByLabelText('Répétitions de la série 5 — Développé couché'),
+    ).not.toBeInTheDocument()
+    expect(pyramidSwitch()).toBeChecked()
+  })
+
+  it('édition par série : reps, poids et repos partent dans le PUT (cellules vides = 0 / repli)', async () => {
+    let replaced: unknown[] | null = null
+    server.use(...saveHandlers((exercises) => (replaced = exercises)))
+    renderBuilder()
+    await builderTitle()
+    const user = userEvent.setup()
+
+    await user.click(pyramidSwitch())
+    fireEvent.change(repsCell(1), { target: { value: '12' } })
+    fireEvent.change(weightCell(1), { target: { value: '60' } })
+    fireEvent.change(restCell(1), { target: { value: '120' } })
+
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+
+    // Cellules vides → 0 (« pas de plan », repli sur l'uniforme — openGym) ;
+    // les champs uniformes restent envoyés (base du repli).
+    await waitFor(() =>
+      expect(replaced).toEqual([
+        {
+          exercise: EX1.id,
+          target_sets: 4,
+          target_reps: 8,
+          target_seconds: null,
+          target_weight: null,
+          rest_seconds: 90,
+          pyramid: [12, 8, 8, 8],
+          pyramid_weight: [60, 0, 0, 0],
+          pyramid_rest: [120, 0, 0, 0],
+        },
+      ]),
+    )
+  })
+
+  it('« Max » par cellule : la cible vaut "max" dans le PUT', async () => {
+    let replaced: unknown[] | null = null
+    server.use(...saveHandlers((exercises) => (replaced = exercises)))
+    renderBuilder()
+    await builderTitle()
+    const user = userEvent.setup()
+
+    await user.click(pyramidSwitch())
+    await user.click(maxButton(2))
+
+    // La cellule bascule en « Max » : saisie numérique désactivée, bouton pressé.
+    expect(repsCell(2)).toBeDisabled()
+    expect(maxButton(2)).toHaveAttribute('aria-pressed', 'true')
+
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+
+    await waitFor(() =>
+      expect(replaced).toEqual([expect.objectContaining({ pyramid: [8, 'max', 8, 8] })]),
+    )
+  })
+
+  it('presets : remplissent les reps par série et ajustent le nombre de séries', async () => {
+    let replaced: unknown[] | null = null
+    server.use(...saveHandlers((exercises) => (replaced = exercises)))
+    renderBuilder()
+    await builderTitle()
+    const user = userEvent.setup()
+
+    await user.click(pyramidSwitch())
+    await user.click(screen.getByRole('button', { name: 'Presets' }))
+    await user.click(await screen.findByRole('menuitem', { name: '12 · 8 · 6 · Max · 12' }))
+
+    // Le preset ajuste les séries à sa longueur (5) et remplit les cellules.
+    expect(screen.getByLabelText('Séries cibles de Développé couché')).toHaveValue(5)
+    expect(repsCell(1)).toHaveValue(12)
+    expect(repsCell(5)).toHaveValue(12)
+    expect(maxButton(4)).toHaveAttribute('aria-pressed', 'true')
+
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+
+    await waitFor(() =>
+      expect(replaced).toEqual([
+        expect.objectContaining({ target_sets: 5, pyramid: [12, 8, 6, 'max', 12] }),
+      ]),
+    )
+  })
+
+  it('changement de séries : la table se redimensionne (troncature + replis à null)', async () => {
+    let replaced: unknown[] | null = null
+    server.use(...saveHandlers((exercises) => (replaced = exercises)))
+    renderBuilder()
+    await builderTitle()
+    const user = userEvent.setup()
+
+    await user.click(pyramidSwitch())
+    fireEvent.change(repsCell(1), { target: { value: '12' } })
+    fireEvent.change(screen.getByLabelText('Séries cibles de Développé couché'), {
+      target: { value: '2' },
+    })
+
+    // 4 → 2 séries : les cellules 3/4 sont tronquées.
+    expect(repsCell(2)).toBeInTheDocument()
+    expect(
+      screen.queryByLabelText('Répétitions de la série 3 — Développé couché'),
+    ).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+
+    // Poids/repos par série vides → tout à zéro → null (« all zeros is no
+    // field at all ») ; les séries uniformes portent la prescription.
+    await waitFor(() =>
+      expect(replaced).toEqual([
+        {
+          exercise: EX1.id,
+          target_sets: 2,
+          target_reps: 8,
+          target_seconds: null,
+          target_weight: null,
+          rest_seconds: 90,
+          pyramid: [12, 8],
+          pyramid_weight: null,
+          pyramid_rest: null,
+        },
+      ]),
+    )
+  })
+
+  it('désactivation : retour au plat — pyramide null, poids/repos par série conservés', async () => {
+    let replaced: unknown[] | null = null
+    server.use(...saveHandlers((exercises) => (replaced = exercises)))
+    renderBuilder()
+    await builderTitle()
+    const user = userEvent.setup()
+
+    await user.click(pyramidSwitch())
+    fireEvent.change(weightCell(1), { target: { value: '60' } })
+    await user.click(pyramidSwitch())
+
+    // Table masquée, toggle relâché.
+    expect(
+      screen.queryByLabelText('Poids (kg) de la série 1 — Développé couché'),
+    ).not.toBeInTheDocument()
+    expect(pyramidSwitch()).not.toBeChecked()
+
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+
+    // Contrairement à openGym, la désactivation NE PERD PAS les poids/repos
+    // par série (le contrat API les accepte indépendamment de la pyramide).
+    await waitFor(() =>
+      expect(replaced).toEqual([
+        expect.objectContaining({
+          pyramid: null,
+          pyramid_weight: [60, 0, 0, 0],
+        }),
+      ]),
+    )
+  })
+
+  it('mode temps : bascule masquée et pyramide désactivée (réservée au mode reps)', async () => {
+    let replaced: unknown[] | null = null
+    server.use(...saveHandlers((exercises) => (replaced = exercises)))
+    renderBuilder()
+    await builderTitle()
+    const user = userEvent.setup()
+
+    await user.click(pyramidSwitch())
+    await user.click(screen.getByRole('radio', { name: 'Temps' }))
+
+    // La bascule disparaît en mode temps (contrat : pyramide interdite avec
+    // une durée) et la pyramide active a été désactivée.
+    expect(
+      screen.queryByRole('switch', { name: /Prescrire les répétitions/ }),
+    ).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+
+    await waitFor(() =>
+      expect(replaced).toEqual([
+        expect.objectContaining({ target_reps: null, target_seconds: null, pyramid: null }),
+      ]),
+    )
+  })
+
+  it('validation bloquante : cellule de reps non renseignée', async () => {
+    let putSent = false
+    server.use(
+      http.patch(`${O}/api/v1/workouts/:id/`, () => HttpResponse.json(WORKOUT)),
+      http.put(`${O}/api/v1/workouts/:id/exercises/`, () => {
+        putSent = true
+        return HttpResponse.json([])
+      }),
+    )
+    renderBuilder()
+    await builderTitle()
+    const user = userEvent.setup()
+
+    await user.click(pyramidSwitch())
+    await user.clear(repsCell(1))
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Chaque série de la pyramide doit prévoir entre 1 et 100 répétitions',
+    )
+    expect(putSent).toBe(false)
+  })
+
+  it('chargement : pyramide existante reflétée, miniature de la ligne, dirty check', async () => {
+    const workout: Workout = {
+      ...WORKOUT,
+      exercises: [
+        {
+          id: 'line-1',
+          exercise: { ...EX1, animation_url: '/media/exercise-media/clip/line-1.mp4' },
+          order: 1,
+          target_sets: 4,
+          target_reps: 12,
+          target_seconds: null,
+          target_weight: 60,
+          rest_seconds: 120,
+          pyramid: [12, 10, 8, 6],
+          pyramid_weight: [60, 55, 50, 0],
+          pyramid_rest: [120, 90, 60, 0],
+          parameters: null,
+        },
+      ],
+    }
+    renderBuilder(workout)
+    await builderTitle()
+
+    // Toggle actif, cellules reflétées (reps, poids, repos par série).
+    expect(pyramidSwitch()).toBeChecked()
+    expect(repsCell(1)).toHaveValue(12)
+    expect(repsCell(4)).toHaveValue(6)
+    expect(weightCell(1)).toHaveValue(60)
+    expect(weightCell(3)).toHaveValue(50)
+    expect(restCell(2)).toHaveValue(90)
+    // Enregistrer désactivé : l'état chargé est inchangé (comparaison normalisée).
+    expect(screen.getByRole('button', { name: 'Enregistrer' })).toBeDisabled()
+    // Miniature de la ligne : animation de l'exercice (référence compacte enrichie).
+    expect(
+      document.querySelector('video[src="/media/exercise-media/clip/line-1.mp4"]'),
+    ).not.toBeNull()
+  })
+
+  it('dirty : activer la pyramide suffit à activer Enregistrer', async () => {
+    renderBuilder()
+    await builderTitle()
+    const user = userEvent.setup()
+
+    const save = screen.getByRole('button', { name: 'Enregistrer' })
+    expect(save).toBeDisabled()
+
+    await user.click(pyramidSwitch())
+
+    expect(save).toBeEnabled()
+    expect(screen.getByText('Modifications non enregistrées')).toBeInTheDocument()
   })
 })

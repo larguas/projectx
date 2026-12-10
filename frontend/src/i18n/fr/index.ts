@@ -2048,6 +2048,26 @@ export const fr = {
           'Le poids d’une ligne doit être compris entre 0 et 9 999,99 kg — ou laissé vide.',
         invalidRest:
           'Le repos d’une ligne doit être compris entre 0 et 3 600 secondes — ou laissé vide.',
+        pyramid: 'Pyramide',
+        pyramidToggleLabel: 'Prescrire les répétitions série par série — {{exercise}}',
+        pyramidHint: 'Case vide = valeur uniforme de la ligne',
+        pyramidSetHeader: 'Série',
+        pyramidSetN: 'Série {{n}}',
+        pyramidRepsHeader: 'Reps',
+        pyramidWeightHeader: 'Poids (kg)',
+        pyramidRestHeader: 'Repos (s)',
+        pyramidRepsCellLabel: 'Répétitions de la série {{n}} — {{exercise}}',
+        pyramidMaxCellLabel: 'Série {{n}} : autant de répétitions que possible ({{exercise}})',
+        pyramidWeightCellLabel: 'Poids (kg) de la série {{n}} — {{exercise}}',
+        pyramidRestCellLabel: 'Repos (s) de la série {{n}} — {{exercise}}',
+        pyramidPresets: 'Presets',
+        maxTarget: 'Max',
+        invalidPyramid:
+          'Chaque série de la pyramide doit prévoir entre 1 et 100 répétitions — ou « Max ».',
+        invalidPyramidWeight:
+          'Le poids d’une série doit être compris entre 0 et 9 999,99 kg — ou laissé vide.',
+        invalidPyramidRest:
+          'Le repos d’une série doit être compris entre 0 et 3 600 secondes — ou laissé vide.',
       },
       picker: {
         title: 'Ajouter un exercice',
