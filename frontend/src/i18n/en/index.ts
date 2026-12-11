@@ -1831,6 +1831,12 @@ export const en: { translation: Translation } = {
         isolation: 'Isolation',
         isometric: 'Isometric',
       },
+      bodyMap: {
+        title: 'Targeted muscles',
+        front: 'Front',
+        back: 'Back',
+        summary: 'Targeted muscles: {{muscles}}',
+      },
       archived: 'Archived',
       emptyTitle: 'No exercise matches',
       emptyMessage: 'Adjust your filters or create a new exercise to add it to your library.',
@@ -2051,6 +2057,7 @@ export const en: { translation: Translation } = {
         error: 'Could not load exercises.',
       },
       detail: {
+        back: 'Back to the list',
         subtitle: '{{athlete}} · {{count}} exercise(s) · updated {{date}}',
         exercisesLabel: 'Exercises in this plan',
         empty: 'No exercise in this plan yet — add one from the builder.',

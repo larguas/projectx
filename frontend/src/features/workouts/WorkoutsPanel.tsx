@@ -22,7 +22,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 
 import { WorkoutBuilder } from './WorkoutBuilder'
-import { WorkoutDetailDialog } from './WorkoutDetailDialog'
+import { WorkoutDetailPage } from './WorkoutDetailPage'
 import { WorkoutFormDialog } from './WorkoutFormDialog'
 import { deleteWorkout, getWorkout, listWorkouts, type Workout } from './workoutApi'
 import { formatDateTime } from './workoutFormat'
@@ -30,9 +30,10 @@ import { formatDateTime } from './workoutFormat'
 /**
  * Entraînements (F08) : liste des plans visibles (propres + partages
  * `sessions:read`), création via `WorkoutFormDialog`, consultation en lecture
- * seule via `WorkoutDetailDialog` (clic sur une ligne ou carte), construction
- * dans `WorkoutBuilder` (réordonnancement dnd-kit, séries/reps cibles,
- * enregistrement par remplacement intégral des lignes), suppression confirmée.
+ * seule via `WorkoutDetailPage` (pleine page ouverte par un clic sur une ligne
+ * ou carte), construction dans `WorkoutBuilder` (réordonnancement dnd-kit,
+ * séries/reps cibles, enregistrement par remplacement intégral des lignes),
+ * suppression confirmée.
  */
 export function WorkoutsPanel() {
   const { t, i18n } = useTranslation()
@@ -99,6 +100,21 @@ export function WorkoutsPanel() {
         <Skeleton className="h-9 w-full" />
         <Skeleton className="h-64 w-full" />
       </div>
+    )
+  }
+
+  // Page détail en lecture seule : aucune requête — les lignes du plan sont
+  // déjà incluses dans la liste.
+  if (detail) {
+    return (
+      <WorkoutDetailPage
+        workout={detail}
+        onBack={() => setDetail(null)}
+        onEdit={() => {
+          setDetail(null)
+          setBuilding(detail)
+        }}
+      />
     )
   }
 
@@ -335,19 +351,6 @@ export function WorkoutsPanel() {
         open={createOpen}
         onOpenChange={setCreateOpen}
         onCreated={(workout) => setBuilding(workout)}
-      />
-
-      {/* Détail en lecture seule : un clic sur une ligne (ou carte) de la liste. */}
-      <WorkoutDetailDialog
-        workout={detail}
-        onOpenChange={(open) => {
-          if (!open) setDetail(null)
-        }}
-        onEdit={() => {
-          const target = detail
-          setDetail(null)
-          if (target !== null) setBuilding(target)
-        }}
       />
 
       {/* Confirmation de suppression. */}

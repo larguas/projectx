@@ -1858,6 +1858,12 @@ export const fr = {
         isolation: 'Isolation',
         isometric: 'Isométrique',
       },
+      bodyMap: {
+        title: 'Muscles sollicités',
+        front: 'Face',
+        back: 'Dos',
+        summary: 'Muscles sollicités : {{muscles}}',
+      },
       archived: 'Archivé',
       emptyTitle: 'Aucun exercice ne correspond',
       emptyMessage:
@@ -2089,6 +2095,7 @@ export const fr = {
         error: 'Impossible de charger les exercices.',
       },
       detail: {
+        back: 'Retour à la liste',
         subtitle: '{{athlete}} · {{count}} exercice(s) · mis à jour le {{date}}',
         exercisesLabel: 'Exercices du plan',
         empty: 'Aucun exercice dans ce plan — ajoutez-en un depuis le constructeur.',

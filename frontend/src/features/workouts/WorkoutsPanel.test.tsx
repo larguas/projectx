@@ -1,5 +1,5 @@
 import { http, HttpResponse } from 'msw'
-import { screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -28,6 +28,56 @@ const EX2 = {
   movement_type: 'isolation' as const,
   image_url: null,
   animation_url: null,
+}
+
+/**
+ * Détail d'un exercice (`GET /exercises/{id}/`) : seul le bloc `muscles`
+ * intéresse la page détail — le schéma anatomique replie le groupe
+ * (`muscle_group.code`) sur les slugs du mapping F13.
+ */
+const EX1_DETAIL = {
+  ...EX1,
+  muscles: [
+    {
+      id: 'em-1',
+      muscle: {
+        id: 'm-pec',
+        code: 'pectoralis_major',
+        name: 'Pectoral majeur',
+        latin_name: 'Pectoralis major',
+        muscle_group: { id: 'g-chest', code: 'chest', name: 'Pectoraux' },
+        region: 'face antérieure',
+        side_relevant: true,
+      },
+      role: 'primary' as const,
+    },
+  ],
+}
+const EX2_DETAIL = {
+  ...EX2,
+  muscles: [
+    {
+      id: 'em-2',
+      muscle: {
+        id: 'm-dors',
+        code: 'latissimus_dorsi',
+        name: 'Grand dorsal',
+        latin_name: 'Latissimus dorsi',
+        muscle_group: { id: 'g-back', code: 'back', name: 'Dos' },
+        region: 'dos',
+        side_relevant: true,
+      },
+      role: 'primary' as const,
+    },
+  ],
+}
+
+/** Détail d'exercice : acheminé par id (le schéma en requiert un par ligne). */
+function exerciseDetailHandler() {
+  return http.get(`${O}/api/v1/exercises/:id/`, ({ request }) => {
+    const id = new URL(request.url).pathname.split('/').at(-2)
+    return HttpResponse.json(id === EX2.id ? EX2_DETAIL : EX1_DETAIL)
+  })
 }
 
 /**
@@ -255,11 +305,13 @@ describe('WorkoutsPanel (F08)', () => {
     await waitFor(() => expect(screen.getByText('2 exercice(s)')).toBeInTheDocument())
   })
 
-  it('clic sur un entraînement : détail en lecture seule — prescription uniforme', async () => {
+  it('clic sur un entraînement : page de détail en lecture seule — prescription uniforme', async () => {
     server.use(
       http.get(`${O}/api/v1/workouts/`, () =>
         HttpResponse.json(paginated([WORKOUT, WORKOUT_PYRAMID])),
       ),
+      // Le schéma des muscles sollicités requiert le détail de chaque exercice.
+      exerciseDetailHandler(),
     )
     const user = userEvent.setup()
     renderPanel()
@@ -267,13 +319,27 @@ describe('WorkoutsPanel (F08)', () => {
     await screen.findByText('Push — semaine 3')
     await user.click(screen.getByRole('button', { name: 'Push — semaine 3' }))
 
-    const dialog = await screen.findByRole('dialog')
-    expect(dialog).toHaveTextContent('Sans sportif · 2 exercice(s) · mis à jour le')
+    // La liste est remplacée par la page détail (pleine page, pas de dialogue).
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Push — semaine 3' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('2 plan(s) visible(s)')).not.toBeInTheDocument()
     // Repos prescrit tel quel ; repos `null` = défaut plateforme 90 s affiché.
-    expect(dialog).toHaveTextContent('4 séries × 8 reps · repos 90 s')
-    expect(dialog).toHaveTextContent('3 séries × 10 reps · repos 90 s (défaut)')
-    // Lecture seule : aucun champ éditable dans le dialogue.
-    expect(dialog.querySelector('input, select, textarea')).toBeNull()
+    expect(screen.getByText('4 séries × 8 reps · repos 90 s')).toBeInTheDocument()
+    expect(screen.getByText('3 séries × 10 reps · repos 90 s (défaut)')).toBeInTheDocument()
+    // Schéma anatomique : un résumé accessible (liste des muscles) par exercice.
+    expect(
+      await screen.findByRole('img', { name: 'Muscles sollicités : Pectoral majeur' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('img', { name: 'Muscles sollicités : Grand dorsal' }),
+    ).toBeInTheDocument()
+    // Lecture seule : aucun champ éditable sur la page.
+    expect(document.querySelector('input, select, textarea')).toBeNull()
+
+    // Le bouton retour ramène à la liste.
+    await user.click(screen.getByRole('button', { name: 'Retour à la liste' }))
+    expect(await screen.findByText('2 plan(s) visible(s)')).toBeInTheDocument()
   })
 
   it('détail : pyramide — valeurs effectives par série (« Max », replis, défaut repos)', async () => {
@@ -281,6 +347,7 @@ describe('WorkoutsPanel (F08)', () => {
       http.get(`${O}/api/v1/workouts/`, () =>
         HttpResponse.json(paginated([WORKOUT, WORKOUT_PYRAMID])),
       ),
+      exerciseDetailHandler(),
     )
     const user = userEvent.setup()
     renderPanel()
@@ -288,20 +355,26 @@ describe('WorkoutsPanel (F08)', () => {
     await screen.findByText('Push — pyramide')
     await user.click(screen.getByRole('button', { name: 'Push — pyramide' }))
 
-    const dialog = await screen.findByRole('dialog')
-    expect(dialog).toHaveTextContent('Consignes du coach.')
+    expect(await screen.findByRole('heading', { name: 'Push — pyramide' })).toBeInTheDocument()
+    expect(screen.getByText('Consignes du coach.')).toBeInTheDocument()
+    // Schéma anatomique : muscle du plan (groupe « chest » → accent).
+    expect(
+      await screen.findByRole('img', { name: 'Muscles sollicités : Pectoral majeur' }),
+    ).toBeInTheDocument()
     // Série 1 : cellules propres. Série 2 : poids 0 → repli uniforme (50 kg),
     // repos 0 → repli `null` → défaut 90 s. Série 3 : « max », poids 40 kg.
-    expect(dialog).toHaveTextContent('Série 1 : 12 reps · 60 kg · repos 120 s')
-    expect(dialog).toHaveTextContent('Série 2 : 10 reps · 50 kg · repos 90 s (défaut)')
-    expect(dialog).toHaveTextContent('Série 3 : Max · 40 kg · repos 90 s (défaut)')
+    expect(screen.getByText('Série 1 : 12 reps · 60 kg · repos 120 s')).toBeInTheDocument()
+    expect(screen.getByText('Série 2 : 10 reps · 50 kg · repos 90 s (défaut)')).toBeInTheDocument()
+    expect(screen.getByText('Série 3 : Max · 40 kg · repos 90 s (défaut)')).toBeInTheDocument()
+    expect(document.querySelector('input, select, textarea')).toBeNull()
   })
 
-  it('détail → « Modifier » : le dialogue se referme et le constructeur s’ouvre', async () => {
+  it('page détail → « Modifier » : le constructeur s’ouvre', async () => {
     server.use(
       http.get(`${O}/api/v1/workouts/`, () => HttpResponse.json(paginated([WORKOUT_PYRAMID]))),
       http.get(`${O}/api/v1/workouts/:id/`, () => HttpResponse.json(WORKOUT_PYRAMID)),
-      // Le constructeur charge aussi les sportifs autorisés.
+      // Le détail requiert le schéma des muscles ; le constructeur aussi les sportifs.
+      exerciseDetailHandler(),
       http.get(`${O}/api/v1/athletes/`, () => HttpResponse.json(paginated([]))),
     )
     const user = userEvent.setup()
@@ -309,11 +382,11 @@ describe('WorkoutsPanel (F08)', () => {
 
     await screen.findByText('Push — pyramide')
     await user.click(screen.getByRole('button', { name: 'Push — pyramide' }))
-    const dialog = await screen.findByRole('dialog')
-    await user.click(within(dialog).getByRole('button', { name: 'Modifier' }))
+    await screen.findByRole('heading', { name: 'Push — pyramide' })
+    await user.click(screen.getByRole('button', { name: 'Modifier' }))
 
     expect(await screen.findByText('Constructeur d’entraînement')).toBeInTheDocument()
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Push — pyramide' })).not.toBeInTheDocument()
   })
 
   it('« Modifier » n’ouvre pas le détail (propagation stoppée)', async () => {
@@ -331,8 +404,8 @@ describe('WorkoutsPanel (F08)', () => {
     await user.click(screen.getByRole('button', { name: 'Retour à la liste' }))
 
     expect(await screen.findByText('Push — semaine 3')).toBeInTheDocument()
-    // Sans `stopPropagation`, le détail serait ouvert en même temps que le
+    // Sans `stopPropagation`, la page détail s'ouvrirait en même temps que le
     // constructeur et réapparaîtrait au retour à la liste.
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Push — semaine 3' })).not.toBeInTheDocument()
   })
 })

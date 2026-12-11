@@ -3,10 +3,10 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 
 // F08 détail en lecture seule : clic sur un entraînement de la liste →
-// dialogue `WorkoutDetailDialog` (prescription par série, replis openGym,
+// page pleine `WorkoutDetailPage` (prescription par série, replis openGym,
 // « Max », poids du corps, repos défaut). Captures visuelles obligatoires
 // (AGENTS.md : desktop 1440 px / mobile 390 px, thème clair et sombre) —
-// liste modifiée (ligne/carte cliquable) + détail.
+// liste modifiée (ligne/carte cliquable) + page détail.
 //
 // Le plan de capture est créé par l'API dans `beforeAll` (idempotent : les
 // plans homonymes laissés par un run échoué sont supprimés d'abord).
@@ -148,23 +148,33 @@ async function dismissConsentModal(page: Page): Promise<void> {
   await expect(modal).toBeHidden()
 }
 
+/**
+ * Attend que le plan de capture apparaisse dans la liste. Timeout large : sous
+ * charge 1 CPU, le refetch de la liste après un `reload()` peut dépasser les
+ * 5 s par défaut (le squelette `aria-busy` est affiché pendant ce temps).
+ */
+async function expectInList(page: Page) {
+  await expect(page.getByRole('button', { name: WORKOUT_NAME })).toBeVisible({
+    timeout: 20_000,
+  })
+}
+
 /** Ouvre le détail du plan de capture depuis la liste (ligne ou carte). */
 async function openDetail(page: Page) {
-  await expect(page.getByRole('button', { name: WORKOUT_NAME })).toBeVisible()
+  await expectInList(page)
   await page.getByRole('button', { name: WORKOUT_NAME }).click()
-  const dialog = page.getByRole('dialog')
-  await expect(dialog).toBeVisible()
-  return dialog
+  // La liste est remplacée par la page détail (pleine page, pas de dialogue).
+  await expect(page.getByRole('heading', { level: 1, name: WORKOUT_NAME })).toBeVisible()
 }
 
 /**
- * Attend que la vidéo du dialogue soit décodée ET compositée : `readyState >= 2`
+ * Attend que la vidéo de la page soit décodée ET compositée : `readyState >= 2`
  * seul peut photographier un cadre encore absent du compositeur (le fond
  * `bg-muted/40` du wrapper s'affiche alors à la place de l'image) — une
  * marge de quelques frames après le décodage le garantit.
  */
-async function waitForDialogVideo(page: Page): Promise<void> {
-  const video = page.getByRole('dialog').locator('video').first()
+async function waitForDetailVideo(page: Page): Promise<void> {
+  const video = page.locator('video').first()
   await expect
     .poll(() => video.evaluate((el) => (el as HTMLVideoElement).readyState), {
       timeout: 15_000,
@@ -194,22 +204,27 @@ test('détail en lecture seule : liste cliquable, prescription par série (captu
   await dismissConsentModal(page)
 
   mkdirSync(OUT_DIR, { recursive: true })
-  await expect(page.getByRole('button', { name: WORKOUT_NAME })).toBeVisible()
+  await expectInList(page)
   await page.screenshot({
     path: join(OUT_DIR, 'f08-workout-list-desktop-light.png'),
     fullPage: true,
   })
 
-  const dialog = await openDetail(page)
+  await openDetail(page)
   // Prescription résumée : pyramide par série (repli de la série 4 sur le
   // poids uniforme) + ligne mode temps au poids du corps (repos défaut).
-  await expect(dialog).toContainText('Série 1 : 12 reps · 60 kg · repos 120 s')
-  await expect(dialog).toContainText('Série 4 : 6 reps · 50 kg · repos 60 s')
-  await expect(dialog).toContainText('3 séries × 30 s · poids du corps · repos 90 s (défaut)')
-  // Lecture seule : aucun champ éditable dans le dialogue.
-  await expect(dialog.locator('input, select, textarea')).toHaveCount(0)
-  if (pyramidExerciseHasAnimation) await waitForDialogVideo(page)
-  await page.screenshot({ path: join(OUT_DIR, 'f08-workout-detail-desktop-light.png') })
+  await expect(page.getByText('Série 1 : 12 reps · 60 kg · repos 120 s')).toBeVisible()
+  await expect(page.getByText('Série 4 : 6 reps · 50 kg · repos 60 s')).toBeVisible()
+  await expect(
+    page.getByText('3 séries × 30 s · poids du corps · repos 90 s (défaut)'),
+  ).toBeVisible()
+  // Lecture seule : aucun champ éditable sur la page.
+  await expect(page.locator('input, select, textarea')).toHaveCount(0)
+  if (pyramidExerciseHasAnimation) await waitForDetailVideo(page)
+  await page.screenshot({
+    path: join(OUT_DIR, 'f08-workout-detail-desktop-light.png'),
+    fullPage: true,
+  })
 
   // Desktop sombre.
   await page.evaluate(() => window.localStorage.setItem('theme', 'dark'))
@@ -217,8 +232,11 @@ test('détail en lecture seule : liste cliquable, prescription par série (captu
   await page.reload()
   await dismissConsentModal(page)
   await openDetail(page)
-  if (pyramidExerciseHasAnimation) await waitForDialogVideo(page)
-  await page.screenshot({ path: join(OUT_DIR, 'f08-workout-detail-desktop-dark.png') })
+  if (pyramidExerciseHasAnimation) await waitForDetailVideo(page)
+  await page.screenshot({
+    path: join(OUT_DIR, 'f08-workout-detail-desktop-dark.png'),
+    fullPage: true,
+  })
 
   // Mobile clair : carte entière cliquable → détail.
   await page.evaluate(() => window.localStorage.setItem('theme', 'light'))
@@ -227,20 +245,30 @@ test('détail en lecture seule : liste cliquable, prescription par série (captu
   await page.reload()
   await dismissConsentModal(page)
   await openDetail(page)
-  if (pyramidExerciseHasAnimation) await waitForDialogVideo(page)
-  await page.screenshot({ path: join(OUT_DIR, 'f08-workout-detail-mobile-light.png') })
+  if (pyramidExerciseHasAnimation) await waitForDetailVideo(page)
+  await page.screenshot({
+    path: join(OUT_DIR, 'f08-workout-detail-mobile-light.png'),
+    fullPage: true,
+  })
 
   // Mobile sombre : liste modifiée puis détail.
   await page.evaluate(() => window.localStorage.setItem('theme', 'dark'))
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })
   await page.reload()
   await dismissConsentModal(page)
-  await expect(page.getByRole('button', { name: WORKOUT_NAME })).toBeVisible()
+  await expectInList(page)
   await page.screenshot({
     path: join(OUT_DIR, 'f08-workout-list-mobile-dark.png'),
     fullPage: true,
   })
   await openDetail(page)
-  if (pyramidExerciseHasAnimation) await waitForDialogVideo(page)
-  await page.screenshot({ path: join(OUT_DIR, 'f08-workout-detail-mobile-dark.png') })
+  if (pyramidExerciseHasAnimation) await waitForDetailVideo(page)
+  await page.screenshot({
+    path: join(OUT_DIR, 'f08-workout-detail-mobile-dark.png'),
+    fullPage: true,
+  })
+
+  // Retour à la liste depuis la page détail.
+  await page.getByRole('button', { name: 'Retour à la liste' }).click()
+  await expectInList(page)
 })

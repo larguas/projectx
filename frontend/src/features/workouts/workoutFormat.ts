@@ -1,6 +1,6 @@
 /**
  * Formatage d'affichage des plans (F08) : date-heure locale et masse en kg,
- * partagé entre la liste (`WorkoutsPanel`) et le détail (`WorkoutDetailDialog`).
+ * partagé entre la liste (`WorkoutsPanel`) et la page détail (`WorkoutDetailPage`).
  */
 
 /** Date-heure lisible (ex. « 16 nov. 2026, 09:00 ») — repli sur la valeur brute si invalide. */
