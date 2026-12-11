@@ -22,14 +22,17 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 
 import { WorkoutBuilder } from './WorkoutBuilder'
+import { WorkoutDetailDialog } from './WorkoutDetailDialog'
 import { WorkoutFormDialog } from './WorkoutFormDialog'
 import { deleteWorkout, getWorkout, listWorkouts, type Workout } from './workoutApi'
+import { formatDateTime } from './workoutFormat'
 
 /**
  * Entraînements (F08) : liste des plans visibles (propres + partages
- * `sessions:read`), création via `WorkoutFormDialog`, construction dans
- * `WorkoutBuilder` (réordonnancement dnd-kit, séries/reps cibles, enregistrement
- * par remplacement intégral des lignes), suppression confirmée.
+ * `sessions:read`), création via `WorkoutFormDialog`, consultation en lecture
+ * seule via `WorkoutDetailDialog` (clic sur une ligne ou carte), construction
+ * dans `WorkoutBuilder` (réordonnancement dnd-kit, séries/reps cibles,
+ * enregistrement par remplacement intégral des lignes), suppression confirmée.
  */
 export function WorkoutsPanel() {
   const { t, i18n } = useTranslation()
@@ -48,6 +51,7 @@ export function WorkoutsPanel() {
 
   const [createOpen, setCreateOpen] = useState(false)
   const [building, setBuilding] = useState<Workout | null>(null)
+  const [detail, setDetail] = useState<Workout | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Workout | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
@@ -84,16 +88,7 @@ export function WorkoutsPanel() {
     }
   }
 
-  const formatUpdated = (value: string) => {
-    try {
-      return new Intl.DateTimeFormat(i18n.resolvedLanguage ?? 'fr', {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-      }).format(new Date(value))
-    } catch {
-      return value
-    }
-  }
+  const formatUpdated = (value: string) => formatDateTime(value, i18n.resolvedLanguage ?? 'fr')
 
   // Vue constructeur (le plan est chargé avant de monter le builder).
   if (building) {
@@ -190,8 +185,22 @@ export function WorkoutsPanel() {
                     </thead>
                     <tbody>
                       {workouts.map((workout) => (
-                        <tr key={workout.id} className="border-b border-border/60 last:border-0">
-                          <td className="py-3 pr-4 font-medium">{workout.name}</td>
+                        // Ligne entière cliquable (confort souris) ; clavier et
+                        // lecteurs d'écran passent par le bouton du nom.
+                        <tr
+                          key={workout.id}
+                          onClick={() => setDetail(workout)}
+                          className="cursor-pointer border-b border-border/60 last:border-0 hover:bg-accent/40"
+                        >
+                          <td className="py-3 pr-4 font-medium">
+                            <button
+                              type="button"
+                              onClick={() => setDetail(workout)}
+                              className="max-w-full truncate text-left font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                            >
+                              {workout.name}
+                            </button>
+                          </td>
                           <td className="py-3 pr-4 text-muted-foreground">
                             {workout.athlete
                               ? workout.athlete.sport || '—'
@@ -208,7 +217,10 @@ export function WorkoutsPanel() {
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                onClick={() => setBuilding(workout)}
+                                onClick={(event) => {
+                                  event.stopPropagation() // Pas le détail : le constructeur.
+                                  setBuilding(workout)
+                                }}
                               >
                                 {t('workouts.edit')}
                               </Button>
@@ -217,7 +229,8 @@ export function WorkoutsPanel() {
                                   variant="ghost"
                                   size="sm"
                                   className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                                  onClick={() => {
+                                  onClick={(event) => {
+                                    event.stopPropagation() // Pas le détail : la confirmation.
                                     setDeleteTarget(workout)
                                     setDeleteError(null)
                                   }}
@@ -235,15 +248,30 @@ export function WorkoutsPanel() {
               ) : (
                 <ul className="divide-y divide-border/60 overflow-hidden rounded-xl border border-border/60">
                   {workouts.map((workout) => (
-                    <li key={workout.id} className="space-y-3 p-4">
+                    // Carte entière cliquable (confort souris) ; clavier et
+                    // lecteurs d'écran passent par le bouton du nom —
+                    // disables justifiés, même convention que `Minimap`.
+                    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/click-events-have-key-events
+                    <li
+                      key={workout.id}
+                      onClick={() => setDetail(workout)}
+                      className="cursor-pointer space-y-3 p-4 hover:bg-accent/40"
+                    >
                       <div className="flex items-start justify-between gap-3">
-                        <p className="min-w-0 truncate text-sm font-medium">{workout.name}</p>
+                        <button
+                          type="button"
+                          onClick={() => setDetail(workout)}
+                          className="min-w-0 flex-1 truncate text-left text-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        >
+                          {workout.name}
+                        </button>
                         {workout.editable ? (
                           <Button
                             variant="ghost"
                             size="sm"
                             className="shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                            onClick={() => {
+                            onClick={(event) => {
+                              event.stopPropagation() // Pas le détail : la confirmation.
                               setDeleteTarget(workout)
                               setDeleteError(null)
                             }}
@@ -262,7 +290,14 @@ export function WorkoutsPanel() {
                         <dt className="text-muted-foreground">{t('workouts.column.updated')}</dt>
                         <dd>{formatUpdated(workout.updated_at)}</dd>
                       </dl>
-                      <Button variant="secondary" size="sm" onClick={() => setBuilding(workout)}>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={(event) => {
+                          event.stopPropagation() // Pas le détail : le constructeur.
+                          setBuilding(workout)
+                        }}
+                      >
                         {t('workouts.edit')}
                       </Button>
                     </li>
@@ -300,6 +335,19 @@ export function WorkoutsPanel() {
         open={createOpen}
         onOpenChange={setCreateOpen}
         onCreated={(workout) => setBuilding(workout)}
+      />
+
+      {/* Détail en lecture seule : un clic sur une ligne (ou carte) de la liste. */}
+      <WorkoutDetailDialog
+        workout={detail}
+        onOpenChange={(open) => {
+          if (!open) setDetail(null)
+        }}
+        onEdit={() => {
+          const target = detail
+          setDetail(null)
+          if (target !== null) setBuilding(target)
+        }}
       />
 
       {/* Confirmation de suppression. */}

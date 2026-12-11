@@ -1,5 +1,5 @@
 import { http, HttpResponse } from 'msw'
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -15,13 +15,25 @@ const { WorkoutsPanel } = await import('./WorkoutsPanel')
 const O = TEST_API_ORIGIN
 const WORKOUT_ID = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'
 
-const EX1 = { id: 'ex-0001', name: 'Développé couché', movement_type: 'compound' as const }
-const EX2 = { id: 'ex-0002', name: 'Rowing', movement_type: 'isolation' as const }
+const EX1 = {
+  id: 'ex-0001',
+  name: 'Développé couché',
+  movement_type: 'compound' as const,
+  image_url: null,
+  animation_url: null,
+}
+const EX2 = {
+  id: 'ex-0002',
+  name: 'Rowing',
+  movement_type: 'isolation' as const,
+  image_url: null,
+  animation_url: null,
+}
 
 /**
  * Forme réelle observée : `athlete` est `null` pour un plan sans sportif.
  * Lignes avec la prescription openGym (`target_seconds`, `target_weight`,
- * `rest_seconds`) — schéma généré à jour.
+ * `rest_seconds`, « pyramid sets ») — schéma généré à jour.
  */
 const WORKOUT = {
   id: WORKOUT_ID,
@@ -38,6 +50,9 @@ const WORKOUT = {
       target_seconds: null,
       target_weight: null,
       rest_seconds: 90,
+      pyramid: null,
+      pyramid_weight: null,
+      pyramid_rest: null,
       parameters: null,
     },
     {
@@ -49,12 +64,46 @@ const WORKOUT = {
       target_seconds: null,
       target_weight: null,
       rest_seconds: null,
+      pyramid: null,
+      pyramid_weight: null,
+      pyramid_rest: null,
       parameters: null,
     },
   ],
   editable: true,
   created_at: '2026-11-16T08:00:00Z',
   updated_at: '2026-11-16T09:00:00Z',
+}
+
+/**
+ * Plan avec « pyramid sets » : cellules 0 = repli sur la valeur uniforme de la
+ * ligne (poids 50 kg, repos non prescrit → défaut 90 s), dernière série en
+ * « max » — vérifiées dans le détail en lecture seule.
+ */
+const WORKOUT_PYRAMID = {
+  id: 'dddddddd-eeee-4fff-8aaa-bbbbbbbbbbbb',
+  name: 'Push — pyramide',
+  athlete: null,
+  notes: 'Consignes du coach.',
+  exercises: [
+    {
+      id: 'line-p1',
+      exercise: EX1,
+      order: 1,
+      target_sets: 3,
+      target_reps: 10,
+      target_seconds: null,
+      target_weight: 50,
+      rest_seconds: null,
+      pyramid: [12, 10, 'max'],
+      pyramid_weight: [60, 0, 40],
+      pyramid_rest: [120, 0, 0],
+      parameters: null,
+    },
+  ],
+  editable: true,
+  created_at: '2026-11-16T08:00:00Z',
+  updated_at: '2026-11-16T09:30:00Z',
 }
 
 function paginated(results: object[]) {
@@ -204,5 +253,86 @@ describe('WorkoutsPanel (F08)', () => {
     ])
     // L'invalidation recharge la liste : le compte d'exercices est à jour.
     await waitFor(() => expect(screen.getByText('2 exercice(s)')).toBeInTheDocument())
+  })
+
+  it('clic sur un entraînement : détail en lecture seule — prescription uniforme', async () => {
+    server.use(
+      http.get(`${O}/api/v1/workouts/`, () =>
+        HttpResponse.json(paginated([WORKOUT, WORKOUT_PYRAMID])),
+      ),
+    )
+    const user = userEvent.setup()
+    renderPanel()
+
+    await screen.findByText('Push — semaine 3')
+    await user.click(screen.getByRole('button', { name: 'Push — semaine 3' }))
+
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent('Sans sportif · 2 exercice(s) · mis à jour le')
+    // Repos prescrit tel quel ; repos `null` = défaut plateforme 90 s affiché.
+    expect(dialog).toHaveTextContent('4 séries × 8 reps · repos 90 s')
+    expect(dialog).toHaveTextContent('3 séries × 10 reps · repos 90 s (défaut)')
+    // Lecture seule : aucun champ éditable dans le dialogue.
+    expect(dialog.querySelector('input, select, textarea')).toBeNull()
+  })
+
+  it('détail : pyramide — valeurs effectives par série (« Max », replis, défaut repos)', async () => {
+    server.use(
+      http.get(`${O}/api/v1/workouts/`, () =>
+        HttpResponse.json(paginated([WORKOUT, WORKOUT_PYRAMID])),
+      ),
+    )
+    const user = userEvent.setup()
+    renderPanel()
+
+    await screen.findByText('Push — pyramide')
+    await user.click(screen.getByRole('button', { name: 'Push — pyramide' }))
+
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent('Consignes du coach.')
+    // Série 1 : cellules propres. Série 2 : poids 0 → repli uniforme (50 kg),
+    // repos 0 → repli `null` → défaut 90 s. Série 3 : « max », poids 40 kg.
+    expect(dialog).toHaveTextContent('Série 1 : 12 reps · 60 kg · repos 120 s')
+    expect(dialog).toHaveTextContent('Série 2 : 10 reps · 50 kg · repos 90 s (défaut)')
+    expect(dialog).toHaveTextContent('Série 3 : Max · 40 kg · repos 90 s (défaut)')
+  })
+
+  it('détail → « Modifier » : le dialogue se referme et le constructeur s’ouvre', async () => {
+    server.use(
+      http.get(`${O}/api/v1/workouts/`, () => HttpResponse.json(paginated([WORKOUT_PYRAMID]))),
+      http.get(`${O}/api/v1/workouts/:id/`, () => HttpResponse.json(WORKOUT_PYRAMID)),
+      // Le constructeur charge aussi les sportifs autorisés.
+      http.get(`${O}/api/v1/athletes/`, () => HttpResponse.json(paginated([]))),
+    )
+    const user = userEvent.setup()
+    renderPanel()
+
+    await screen.findByText('Push — pyramide')
+    await user.click(screen.getByRole('button', { name: 'Push — pyramide' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Modifier' }))
+
+    expect(await screen.findByText('Constructeur d’entraînement')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('« Modifier » n’ouvre pas le détail (propagation stoppée)', async () => {
+    server.use(
+      http.get(`${O}/api/v1/workouts/`, () => HttpResponse.json(paginated([WORKOUT]))),
+      http.get(`${O}/api/v1/workouts/:id/`, () => HttpResponse.json(WORKOUT)),
+      http.get(`${O}/api/v1/athletes/`, () => HttpResponse.json(paginated([]))),
+    )
+    const user = userEvent.setup()
+    renderPanel()
+
+    await screen.findByText('Push — semaine 3')
+    await user.click(screen.getByRole('button', { name: 'Modifier' }))
+    await screen.findByText('Constructeur d’entraînement')
+    await user.click(screen.getByRole('button', { name: 'Retour à la liste' }))
+
+    expect(await screen.findByText('Push — semaine 3')).toBeInTheDocument()
+    // Sans `stopPropagation`, le détail serait ouvert en même temps que le
+    // constructeur et réapparaîtrait au retour à la liste.
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })
