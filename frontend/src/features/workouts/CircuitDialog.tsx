@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
   Dialog,
   DialogContent,
@@ -28,11 +29,19 @@ import type { CircuitMode } from './workoutApi'
  * Pas de champ « repos entre exercices » : un circuit S'ENCHAÎNE (gap forcé
  * à 0 au saving), la pause se règle entre les tours.
  *
- * Deux variantes : « create » (regroupe les lignes sélectionnées du
- * constructeur) et « edit » (redresse la configuration d'un groupe existant —
- * la config est recopiée sur TOUS les membres, comme le `sgCircuit`
- * d'openGym).
+ * Deux variantes : « create » (le bouton « Créer un circuit » du constructeur
+ * ouvre le dialogue avec la liste des exercices du plan TOUTE cochée par
+ * défaut — décocher un exercice l'exclut du circuit) et « edit » (redresse la
+ * configuration d'un groupe existant — la config est recopiée sur TOUS les
+ * membres, comme le `sgCircuit` d'openGym ; la liste est masquée, les membres
+ * du groupe sont figés).
  */
+
+/** Exercice du plan proposé dans la liste d'inclusion (variante création). */
+export interface CircuitMemberOption {
+  key: string
+  name: string
+}
 
 /** Brouillon du dialogue : tous les champs, quel que soit le mode actif. */
 export interface CircuitConfigDraft {
@@ -83,11 +92,17 @@ function cleanDraft(draft: CircuitConfigDraft): CircuitConfigDraft {
 export interface CircuitDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  /** « create » : regroupe les lignes sélectionnées ; « edit » : reconfigure un groupe. */
+  /** « create » : regroupe les exercices cochés ; « edit » : reconfigure un groupe. */
   variant: 'create' | 'edit'
   /** Valeurs initiales (édition : configuration courante du groupe). */
   initial: CircuitConfigDraft
-  onSubmit: (config: CircuitConfigDraft) => void
+  /**
+   * Exercices du plan (variante création) : liste d'inclusion TOUTE cochée par
+   * défaut — l'ouverture fige le snapshot, les décoches sont locales au
+   * dialogue. Masquée en édition (membres du groupe figés).
+   */
+  members: ReadonlyArray<CircuitMemberOption>
+  onSubmit: (config: CircuitConfigDraft, keys: string[]) => void
 }
 
 export function CircuitDialog({
@@ -95,11 +110,15 @@ export function CircuitDialog({
   onOpenChange,
   variant,
   initial,
+  members,
   onSubmit,
 }: CircuitDialogProps) {
   const { t } = useTranslation()
   const [draft, setDraft] = useState<CircuitConfigDraft>(initial)
   const [error, setError] = useState<string | null>(null)
+  // Inclusion des exercices (création) : TOUS cochés à l'ouverture, décocher
+  // pour exclure — le défaut « tout le plan » évite un geste de sélection.
+  const [checked, setChecked] = useState<ReadonlySet<string>>(new Set())
 
   // Réinitialisation à chaque ouverture (les valeurs viennent du groupe en édition,
   // des défauts en création) — le brouillon n'est pas partagé entre les
@@ -108,8 +127,11 @@ export function CircuitDialog({
     if (open) {
       setDraft(initial)
       setError(null)
+      setChecked(new Set(members.map((member) => member.key)))
     }
-  }, [open, initial])
+    // `members` est un snapshot figé à l'ouverture (côté constructeur) : pas
+    // de changement d'identité entre les rendus, pas de réinitialisation parasite.
+  }, [open, initial, members])
 
   const patch = (changes: Partial<CircuitConfigDraft>) =>
     setDraft((current) => ({ ...current, ...changes }))
@@ -132,13 +154,36 @@ export function CircuitDialog({
     return null
   }
 
+  /** Bascule l'inclusion d'un exercice (liste de la variante création). */
+  const toggleMember = (key: string, included: boolean) =>
+    setChecked((current) => {
+      const next = new Set(current)
+      if (included) next.add(key)
+      else next.delete(key)
+      return next
+    })
+
   const submit = () => {
+    // Création : la sélection doit former un bloc CONSÉCUTIF d'au moins 2
+    // exercices (règle backend) — refusé ici, avant l'application au plan.
+    let keys: string[] = []
+    if (variant === 'create') {
+      const indices = members
+        .map((member, index) => (checked.has(member.key) ? index : -1))
+        .filter((index) => index >= 0)
+      const contiguous = indices.every((value, i) => i === 0 || value === indices[i - 1] + 1)
+      if (indices.length < 2 || !contiguous) {
+        setError(t('workouts.builder.circuit.nonContiguous'))
+        return
+      }
+      keys = indices.map((index) => members[index].key)
+    }
     const validationError = validateDraft(draft)
     if (validationError) {
       setError(validationError)
       return
     }
-    onSubmit(cleanDraft(draft))
+    onSubmit(cleanDraft(draft), keys)
   }
 
   return (
@@ -158,6 +203,39 @@ export function CircuitDialog({
         </DialogHeader>
 
         <div className="space-y-4">
+          {/* Liste d'inclusion (création) : tous les exercices du plan cochés
+              par défaut, décocher pour exclure ; la bulle d'information
+              explique le geste. Masquée en édition (membres figés). */}
+          {variant === 'create' ? (
+            <div className="space-y-1.5">
+              <span className="text-sm font-medium">
+                {t('workouts.builder.circuit.membersTitle')}
+              </span>
+              <p className="text-xs text-muted-foreground">
+                {t('workouts.builder.circuit.membersHint')}
+              </p>
+              <ul className="max-h-48 space-y-0.5 overflow-y-auto rounded-lg border border-border/60 bg-muted/20 p-1.5">
+                {members.map((member, index) => (
+                  <li key={member.key} className="flex items-center gap-2">
+                    <span className="w-5 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
+                      {index + 1}
+                    </span>
+                    <label className="flex flex-1 cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-sm hover:bg-muted/60">
+                      <Checkbox
+                        checked={checked.has(member.key)}
+                        onCheckedChange={(value) => toggleMember(member.key, value === true)}
+                        aria-label={t('workouts.builder.circuit.selectLine', {
+                          exercise: member.name,
+                        })}
+                      />
+                      <span className="truncate">{member.name}</span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
           <div className="space-y-1.5">
             <span className="text-sm font-medium">{t('workouts.builder.circuit.modeLabel')}</span>
             <SegmentedControl

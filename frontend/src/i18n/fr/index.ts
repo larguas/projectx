@@ -2090,15 +2090,20 @@ export const fr = {
           'Le poids d’une série doit être compris entre 0 et 9 999,99 kg — ou laissé vide.',
         invalidPyramidRest:
           'Le repos d’une série doit être compris entre 0 et 3 600 secondes — ou laissé vide.',
-        // Circuits (openGym) : sélection des lignes, dialogue de configuration,
-        // validation au saving. Plages identiques au contrat backend.
+        // Circuits (openGym) : bouton d'entrée unique (« Créer un circuit » à
+        // côté de « Ajouter un exercice »), liste d'inclusion du dialogue
+        // (tout coché par défaut), validation au saving. Plages identiques au
+        // contrat backend.
         circuit: {
           selectLine: 'Sélectionner {{exercise}} pour un circuit',
-          selectedCount: '{{count}} exercice(s) sélectionné(s)',
           create: 'Créer un circuit',
-          clearSelection: 'Effacer la sélection',
-          nonContiguous:
-            'Un circuit regroupe des exercices consécutifs — sélectionnez des lignes voisines.',
+          needTwoLines: 'Ajoutez au moins 2 exercices pour créer un circuit.',
+          // Bulle d'information du dialogue : le défaut « tout le plan » évite
+          // un geste de sélection — décocher exclut.
+          membersTitle: 'Exercices inclus',
+          membersHint:
+            'Tous les exercices du plan sont cochés par défaut — décochez ceux à exclure du circuit.',
+          nonContiguous: 'Les exercices cochés doivent être consécutifs dans le plan (au moins 2).',
           editConfig: 'Modifier la configuration du circuit — {{exercise}}',
           ungroup: 'Retirer {{exercise}} du circuit',
           dialogCreateTitle: 'Créer un circuit',

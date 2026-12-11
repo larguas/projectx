@@ -2052,14 +2052,20 @@ export const en: { translation: Translation } = {
         invalidPyramid: 'Each pyramid set must target between 1 and 100 reps — or "Max".',
         invalidPyramidWeight: 'Set weight must be between 0 and 9,999.99 kg — or left empty.',
         invalidPyramidRest: 'Set rest must be between 0 and 3600 seconds — or left empty.',
-        // Circuits (openGym) : sélection des lignes, dialogue de configuration,
-        // validation au saving. Plages identiques au contrat backend.
+        // Circuits (openGym) : bouton d'entrée unique (« Créer un circuit » à
+        // côté de « Ajouter un exercice »), liste d'inclusion du dialogue
+        // (tout coché par défaut), validation au saving. Plages identiques au
+        // contrat backend.
         circuit: {
           selectLine: 'Select {{exercise}} for a circuit',
-          selectedCount: '{{count}} exercise(s) selected',
           create: 'Create a circuit',
-          clearSelection: 'Clear selection',
-          nonContiguous: 'A circuit groups consecutive exercises — select adjacent rows.',
+          needTwoLines: 'Add at least 2 exercises to create a circuit.',
+          // Dialog info bubble: the "whole plan" default avoids a selection
+          // gesture — unchecking excludes.
+          membersTitle: 'Included exercises',
+          membersHint:
+            'All exercises in the plan are checked by default — uncheck the ones to exclude from the circuit.',
+          nonContiguous: 'Checked exercises must be consecutive in the plan (at least 2).',
           editConfig: 'Edit the circuit configuration — {{exercise}}',
           ungroup: 'Remove {{exercise}} from the circuit',
           dialogCreateTitle: 'Create a circuit',

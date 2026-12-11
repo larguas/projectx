@@ -26,7 +26,7 @@ import { queryKeys } from '@/api/queryKeys'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Checkbox } from '@/components/ui/checkbox'
+
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -142,10 +142,15 @@ type LinePatch = Partial<
   Pick<BuilderLine, 'targetSets' | 'targetReps' | 'targetSeconds' | 'targetWeight' | 'restSeconds'>
 >
 
-/** État du dialogue de configuration d'un circuit : création (depuis la
- * sélection de lignes) ou édition d'un groupe existant (jeton). */
+/** État du dialogue de configuration d'un circuit : création (la liste des
+ * exercices du plan, figée à l'ouverture, a tout coché par défaut) ou édition
+ * d'un groupe existant (jeton). */
 type CircuitDialogState =
-  | { variant: 'create'; initial: CircuitConfigDraft }
+  | {
+      variant: 'create'
+      initial: CircuitConfigDraft
+      members: ReadonlyArray<{ key: string; name: string }>
+    }
   | { variant: 'edit'; token: string; initial: CircuitConfigDraft }
 
 /** Signature de la configuration d'une ligne (cohérence du groupe de circuit). */
@@ -416,8 +421,6 @@ export function WorkoutBuilder({ workout, onBack }: { workout: Workout; onBack: 
   const [pickerOpen, setPickerOpen] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
-  // Sélection de lignes (clés) pour la création d'un circuit openGym.
-  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   // Dialogue de configuration d'un circuit — `null` = fermé.
   const [circuitDialog, setCircuitDialog] = useState<CircuitDialogState | null>(null)
 
@@ -467,7 +470,7 @@ export function WorkoutBuilder({ workout, onBack }: { workout: Workout; onBack: 
         pyramid: null,
         pyramidWeight: resizePerSet([], 3),
         pyramidRest: resizePerSet([], 3),
-        // Hors circuit par défaut : la sélection de lignes regroupe ensuite.
+        // Hors circuit par défaut : le dialogue « Créer un circuit » regroupe ensuite.
         ...NO_CIRCUIT,
         imageUrl: exercise.image_url ?? null,
         animationUrl: exercise.animation_url ?? null,
@@ -478,12 +481,6 @@ export function WorkoutBuilder({ workout, onBack }: { workout: Workout; onBack: 
   /** Suppression d'une ligne : les groupes de circuit orphelins sont défaits. */
   const removeLine = (key: string) => {
     setLines((current) => repairCircuits(current.filter((line) => line.key !== key)))
-    setSelected((current) => {
-      if (!current.has(key)) return current
-      const next = new Set(current)
-      next.delete(key)
-      return next
-    })
   }
 
   const updateLine = (key: string, patch: LinePatch) => {
@@ -606,34 +603,21 @@ export function WorkoutBuilder({ workout, onBack }: { workout: Workout; onBack: 
 
   // --- Circuits openGym -----------------------------------------------------
   // Modèle du groupe (`sgCircuit` d'openGym) : des lignes CONSÉCUTIVES (≥ 2)
-  // partagent un jeton + une configuration identiques. La sélection de lignes
-  // (cases à cocher) regroupe ; le dialogue configure le mode. Sur une ligne
-  // circuit, séries / repos / pyramide sont masqués et forcés au payload
-  // (1 série par tour, repos 0, pyramide `null`) : le nombre de passages vit
-  // dans les TOURS, la pause dans le repos ENTRE tours (pas de pause entre
-  // exercices — un circuit s'enchaîne).
+  // partagent un jeton + une configuration identiques. Le bouton « Créer un
+  // circuit » ouvre le dialogue avec la liste des exercices du plan TOUTE
+  // cochée par défaut (décocher exclut) ; le dialogue configure le mode et
+  // refuse une sélection non contiguë. Sur une ligne circuit, séries / repos /
+  // pyramide sont masqués et forcés au payload (1 série par tour, repos 0,
+  // pyramide `null`) : le nombre de passages vit dans les TOURS, la pause dans
+  // le repos ENTRE tours (pas de pause entre exercices — un circuit s'enchaîne).
 
-  /** Bascule la sélection d'une ligne (création de circuit). */
-  const toggleSelect = (key: string, checked: boolean) => {
-    setSelected((current) => {
-      const next = new Set(current)
-      if (checked) next.add(key)
-      else next.delete(key)
-      return next
-    })
-  }
-
-  /** Ouvre le dialogue de création : la sélection doit former un bloc consécutif. */
+  /** Ouvre le dialogue de création : liste des exercices figée à l'ouverture. */
   const openCreateCircuit = () => {
-    const indices = lines
-      .map((line, index) => (selected.has(line.key) ? index : -1))
-      .filter((index) => index >= 0)
-    const contiguous = indices.every((value, i) => i === 0 || value === indices[i - 1] + 1)
-    if (indices.length < 2 || !contiguous) {
-      toast(t('workouts.builder.circuit.nonContiguous'))
-      return
-    }
-    setCircuitDialog({ variant: 'create', initial: DEFAULT_CIRCUIT_CONFIG })
+    setCircuitDialog({
+      variant: 'create',
+      initial: DEFAULT_CIRCUIT_CONFIG,
+      members: lines.map((line) => ({ key: line.key, name: line.exerciseName })),
+    })
   }
 
   /** Ouvre l'édition de configuration du groupe dont la ligne est membre. */
@@ -655,17 +639,17 @@ export function WorkoutBuilder({ workout, onBack }: { workout: Workout; onBack: 
     })
   }
 
-  /** Application du dialogue : création (lignes sélectionnées) ou édition (tout le groupe). */
-  const submitCircuit = (config: CircuitConfigDraft) => {
+  /** Application du dialogue : création (exercices cochés) ou édition (tout le groupe). */
+  const submitCircuit = (config: CircuitConfigDraft, keys: string[]) => {
     if (circuitDialog === null) return
     if (circuitDialog.variant === 'create') {
       const token = crypto.randomUUID()
+      const included = new Set(keys)
       setLines((current) =>
         current.map((line) =>
-          selected.has(line.key) ? { ...line, circuit: token, ...circuitLineFields(config) } : line,
+          included.has(line.key) ? { ...line, circuit: token, ...circuitLineFields(config) } : line,
         ),
       )
-      setSelected(new Set())
     } else {
       const { token } = circuitDialog
       setLines((current) =>
@@ -914,38 +898,26 @@ export function WorkoutBuilder({ workout, onBack }: { workout: Workout; onBack: 
           </div>
 
           {/* Ajout d'un exercice depuis la bibliothèque (picker : recherche serveur,
-              facettes, « Charger plus »). */}
-          <div>
+              facettes, « Charger plus ») + entrée UNIQUE de création d'un circuit
+              openGym : le dialogue liste les exercices du plan tout coché par
+              défaut (décocher exclut) — le geste se découvre sans convention
+              préalable (pas de cases à cocher à connaître). Désactivé sous
+              2 exercices (taille minimale d'un circuit). */}
+          <div className="flex flex-wrap gap-2">
             <Button variant="secondary" onClick={() => setPickerOpen(true)}>
               <Plus className="size-4" aria-hidden />
               {t('workouts.builder.addExercise')}
             </Button>
+            <Button
+              variant="secondary"
+              onClick={openCreateCircuit}
+              disabled={lines.length < 2}
+              title={lines.length < 2 ? t('workouts.builder.circuit.needTwoLines') : undefined}
+            >
+              <Repeat className="size-4" aria-hidden />
+              {t('workouts.builder.circuit.create')}
+            </Button>
           </div>
-
-          {/* Barre de sélection (circuits openGym) : visible dès qu'au moins
-              une ligne est cochée ; « Créer un circuit » exige ≥ 2 lignes
-              consécutives (la règle backend). */}
-          {selected.size > 0 ? (
-            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border/60 bg-muted/40 px-3 py-2">
-              <span className="text-sm text-muted-foreground">
-                {t('workouts.builder.circuit.selectedCount', { count: selected.size })}
-              </span>
-              <div className="ml-auto flex items-center gap-2">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={openCreateCircuit}
-                  disabled={selected.size < 2}
-                >
-                  <Repeat className="size-4" aria-hidden />
-                  {t('workouts.builder.circuit.create')}
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
-                  {t('workouts.builder.circuit.clearSelection')}
-                </Button>
-              </div>
-            </div>
-          ) : null}
 
           {/* Lignes réordonnables (dnd-kit, accessible au clavier). */}
           {lines.length === 0 ? (
@@ -964,9 +936,6 @@ export function WorkoutBuilder({ workout, onBack }: { workout: Workout; onBack: 
                       key={line.key}
                       line={line}
                       order={index + 1}
-                      selected={selected.has(line.key)}
-                      selectable={lines.length >= 2}
-                      onToggleSelect={(checked) => toggleSelect(line.key, checked)}
                       onChange={(patch) => updateLine(line.key, patch)}
                       onModeChange={(mode) => switchTargetMode(line.key, mode)}
                       onSetsChange={(sets) => changeTargetSets(line.key, sets)}
@@ -998,9 +967,10 @@ export function WorkoutBuilder({ workout, onBack }: { workout: Workout; onBack: 
             onSelect={addExercise}
           />
 
-          {/* Dialogue de configuration d'un circuit (création depuis la
-              sélection, ou édition d'un groupe existant) — monté seulement
-              quand il est ouvert (brouillon frais à chaque ouverture). */}
+          {/* Dialogue de configuration d'un circuit (création depuis la liste
+              des exercices du plan, ou édition d'un groupe existant) — monté
+              seulement quand il est ouvert (brouillon frais à chaque
+              ouverture). */}
           {circuitDialog === null ? null : (
             <CircuitDialog
               open
@@ -1009,6 +979,7 @@ export function WorkoutBuilder({ workout, onBack }: { workout: Workout; onBack: 
               }}
               variant={circuitDialog.variant}
               initial={circuitDialog.initial}
+              members={circuitDialog.variant === 'create' ? circuitDialog.members : []}
               onSubmit={submitCircuit}
             />
           )}
@@ -1038,9 +1009,6 @@ export function WorkoutBuilder({ workout, onBack }: { workout: Workout; onBack: 
 function SortableLine({
   line,
   order,
-  selected,
-  selectable,
-  onToggleSelect,
   onChange,
   onModeChange,
   onSetsChange,
@@ -1055,11 +1023,6 @@ function SortableLine({
 }: {
   line: BuilderLine
   order: number
-  /** Ligne cochée pour la création d'un circuit. */
-  selected: boolean
-  /** La sélection n'a de sens qu'à partir de 2 lignes (taille minimale d'un circuit). */
-  selectable: boolean
-  onToggleSelect: (checked: boolean) => void
   onChange: (patch: LinePatch) => void
   onModeChange: (mode: TargetMode) => void
   onSetsChange: (sets: number) => void
@@ -1111,18 +1074,6 @@ function SortableLine({
       }`}
     >
       <div className="flex items-center gap-3">
-        {/* Case de sélection (circuits) : le regroupement se fait au plan,
-            pas ligne à ligne — on coche plusieurs lignes puis « Créer un
-            circuit ». Masquée sous 2 lignes (pas de circuit possible). */}
-        {selectable ? (
-          <Checkbox
-            checked={selected}
-            onCheckedChange={(checked) => onToggleSelect(checked === true)}
-            aria-label={t('workouts.builder.circuit.selectLine', { exercise: line.exerciseName })}
-            className="shrink-0"
-          />
-        ) : null}
-
         <button
           type="button"
           className="flex h-8 w-8 shrink-0 cursor-grab items-center justify-center rounded-lg text-muted-foreground hover:bg-muted active:cursor-grabbing"

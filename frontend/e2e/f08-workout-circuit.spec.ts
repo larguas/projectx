@@ -10,10 +10,11 @@ import { join } from 'node:path'
 // desktop 1440 px / mobile 390 px, thème clair et sombre) — matrice complète
 // détail + constructeur × 2 viewports × 2 thèmes = 8 captures pleine page
 // (détail : badges sur chaque membre + cible PAR TOUR uniquement — séries /
-// repos portés par le circuit ; constructeur : puces circuit + barre de
-// sélection, contrôles séries/repos masqués sur les lignes circuit) + 1
-// capture viewport du dialogue de configuration (desktop clair — un
-// `fullPage` avec élément `fixed` artefacte la couture).
+// repos portés par le circuit ; constructeur : puces circuit, contrôles
+// séries/repos masqués sur les lignes circuit, bouton « Créer un circuit » à
+// côté de « Ajouter un exercice ») + 1 capture viewport du dialogue de
+// configuration avec sa liste d'inclusion (desktop clair — un `fullPage`
+// avec élément `fixed` artefacte la couture).
 const OUT_DIR = join('.dev', 'screenshots')
 const API = 'http://127.0.0.1:8000'
 
@@ -22,7 +23,8 @@ const ACCOUNT = { email: 'athlete@demo.local', password: 'Demo-Sportif-2026' }
 const WORKOUT_NAME = 'F08 Circuit E2E'
 
 // Exercices de démonstration (bibliothèque globale) : 2 en circuit, 2 hors
-// circuit pour la sélection du constructeur.
+// circuit (le dialogue du constructeur liste les 4 : tout coché par défaut,
+// la capture décoche une ligne hors circuit pour montrer l'exclusion).
 const CIRCUIT_SEARCHES = ['Bicep Curl', 'Squat']
 const PLAIN_SEARCHES = ['Pull-Up', 'Leg Press']
 
@@ -296,19 +298,40 @@ test('circuits : badges sur le détail, puces + dialogue dans le constructeur (c
   await expect(
     page.getByText('3 tour(s) · enchaînement · 90 s entre tours', { exact: true }),
   ).toHaveCount(2)
-  for (const name of plainNames) {
-    await page.getByRole('checkbox', { name: `Sélectionner ${name} pour un circuit` }).check()
-  }
-  // Constructeur SANS dialogue en pleine page : puces + barre de sélection.
-  // Retour en haut avant la capture : `check()` a fait défiler la page et un
-  // `fullPage` avec chrome `fixed` renderait celui-ci en pleine page.
+  // Constructeur SANS dialogue en pleine page : puces circuit sur les membres
+  // + bouton « Créer un circuit » à côté de « Ajouter un exercice » (plus de
+  // cases à cocher dans la liste : l'inclusion se règle dans le dialogue).
+  // Retour en haut avant la capture : un `fullPage` avec chrome `fixed`
+  // renderait celui-ci en pleine page.
   await page.evaluate(() => window.scrollTo(0, 0))
   await page.waitForTimeout(800)
   await shot('builder-desktop-light')
+
+  // Entrée unique du geste : le bouton ouvre le dialogue avec la liste des
+  // exercices du plan TOUTE cochée par défaut (décocher exclut) + la bulle
+  // d'information qui explique le défaut.
   await page.getByRole('button', { name: 'Créer un circuit' }).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog).toBeVisible()
   await expect(dialog.getByRole('heading', { name: 'Créer un circuit' })).toBeVisible()
+  await expect(
+    dialog.getByText(
+      'Tous les exercices du plan sont cochés par défaut — décochez ceux à exclure du circuit.',
+      { exact: true },
+    ),
+  ).toBeVisible()
+  const memberBoxes = dialog.getByRole('checkbox')
+  await expect(memberBoxes).toHaveCount(4)
+  for (const box of await memberBoxes.all()) {
+    await expect(box).toHaveAttribute('aria-checked', 'true')
+  }
+  // Décocher un exercice l'exclut du circuit (la dernière ligne du plan).
+  await dialog
+    .getByRole('checkbox', { name: `Sélectionner ${plainNames[1]} pour un circuit` })
+    .uncheck()
+  await expect(
+    dialog.getByRole('checkbox', { name: `Sélectionner ${plainNames[1]} pour un circuit` }),
+  ).toHaveAttribute('aria-checked', 'false')
   // `exact` : sans quoi « Tours » matcherait aussi « Repos entre tours (s) »
   // (Playwright cherche par sous-chaîne, contrairement à RTL).
   await expect(dialog.getByLabel('Tours', { exact: true })).toBeVisible()

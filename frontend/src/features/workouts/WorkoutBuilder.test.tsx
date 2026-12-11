@@ -934,6 +934,12 @@ describe('WorkoutBuilder (F08 — « circuits » openGym)', () => {
     ],
   }
 
+  /** Plan à 1 ligne : le circuit exige ≥ 2 exercices → bouton désactivé. */
+  const WORKOUT_1: Workout = {
+    ...WORKOUT_3,
+    exercises: [circuitLine('line-1', 1, EX1)],
+  }
+
   /** Plan à 3 lignes dans le même circuit. */
   const WORKOUT_CIRCUIT_3: Workout = {
     ...WORKOUT_3,
@@ -985,7 +991,7 @@ describe('WorkoutBuilder (F08 — « circuits » openGym)', () => {
   const selectCheckbox = (exercise: string) =>
     screen.getByRole('checkbox', { name: `Sélectionner ${exercise} pour un circuit` })
 
-  it('création : deux lignes consécutives sélectionnées → dialogue → groupe et payload envoyés', async () => {
+  it('création : bouton « Créer un circuit » → dialogue tout coché → décocher exclut, payload envoyé', async () => {
     let rows: Array<Record<string, unknown>> = []
     renderCircuit(WORKOUT_3, (exercises) => {
       rows = exercises as Array<Record<string, unknown>>
@@ -993,28 +999,35 @@ describe('WorkoutBuilder (F08 — « circuits » openGym)', () => {
     await builderTitle()
     const user = userEvent.setup()
 
-    // La barre de sélection apparaît dès qu'une ligne est cochée ; le bouton
-    // de création exige 2 lignes minimum.
-    await user.click(selectCheckbox('Développé couché'))
-    expect(screen.getByText('1 exercice(s) sélectionné(s)')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Créer un circuit' })).toBeDisabled()
-
-    await user.click(selectCheckbox('Rowing'))
-    expect(screen.getByText('2 exercice(s) sélectionné(s)')).toBeInTheDocument()
+    // Entrée unique du geste : le bouton du haut ouvre le dialogue (aucune
+    // case à cocher à connaître dans la liste des lignes).
     await user.click(screen.getByRole('button', { name: 'Créer un circuit' }))
-
-    // Dialogue de création : défauts openGym (circuit, 3 tours, enchaînement, repos 90 s).
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText('Créer un circuit')).toBeInTheDocument()
+
+    // Défaut : TOUS les exercices du plan cochés ; la bulle d'information
+    // explique le geste (décocher exclut).
+    expect(
+      within(dialog).getByText(
+        'Tous les exercices du plan sont cochés par défaut — décochez ceux à exclure du circuit.',
+      ),
+    ).toBeInTheDocument()
+    const boxes = within(dialog).getAllByRole('checkbox')
+    expect(boxes).toHaveLength(3)
+    for (const box of boxes) expect(box).toHaveAttribute('aria-checked', 'true')
+
+    // Décocher le 3e exercice l'exclut du circuit ; défauts openGym (circuit,
+    // 3 tours, enchaînement, repos 90 s) → tours portés à 5.
+    await user.click(selectCheckbox('Squat barre'))
+    expect(selectCheckbox('Squat barre')).toHaveAttribute('aria-checked', 'false')
     const rounds = within(dialog).getByLabelText('Tours')
     await user.clear(rounds)
     await user.type(rounds, '5')
     await user.click(within(dialog).getByRole('button', { name: 'Créer le circuit' }))
 
-    // Badge sur les DEUX lignes + résumé lisible ; la sélection est effacée.
+    // Badge sur les DEUX lignes cochées + résumé lisible.
     expect(screen.getAllByText('Circuit')).toHaveLength(2)
     expect(screen.getAllByText('5 tour(s) · enchaînement · 90 s entre tours')).toHaveLength(2)
-    expect(screen.queryByText('2 exercice(s) sélectionné(s)')).not.toBeInTheDocument()
 
     // Saving : jeton partagé par les 2 lignes, config recopiée ; la 3e ligne
     // reste hors circuit (champs à `null`).
@@ -1075,21 +1088,37 @@ describe('WorkoutBuilder (F08 — « circuits » openGym)', () => {
     expect(second.rest_seconds).toBe(0)
   }, 15000)
 
-  it('création : sélection non contiguë → message explicite, pas de dialogue', async () => {
+  it('bouton « Créer un circuit » : désactivé sous 2 exercices (taille minimale du circuit)', async () => {
+    renderCircuit(WORKOUT_1, () => {})
+    await builderTitle()
+
+    expect(screen.getByRole('button', { name: 'Créer un circuit' })).toBeDisabled()
+  })
+
+  it('création : sélection non contiguë refusée DANS le dialogue (message explicite)', async () => {
     renderCircuit(WORKOUT_3, () => {})
     await builderTitle()
     const user = userEvent.setup()
 
-    await user.click(selectCheckbox('Développé couché'))
-    await user.click(selectCheckbox('Squat barre'))
     await user.click(screen.getByRole('button', { name: 'Créer un circuit' }))
+    const dialog = await screen.findByRole('dialog')
+
+    // Décocher le milieu : les deux restantes ne sont plus consécutives.
+    await user.click(selectCheckbox('Rowing'))
+    await user.click(within(dialog).getByRole('button', { name: 'Créer le circuit' }))
 
     expect(
-      await screen.findByText(
-        'Un circuit regroupe des exercices consécutifs — sélectionnez des lignes voisines.',
+      within(dialog).getByText(
+        'Les exercices cochés doivent être consécutifs dans le plan (au moins 2).',
       ),
     ).toBeInTheDocument()
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    // Rien n'est appliqué au plan : aucun résumé de circuit sur les lignes
+    // (le seul « Circuit » visible est le mode du dialogue), et le dialogue
+    // reste ouvert pour corriger la sélection.
+    expect(
+      screen.queryByText('3 tour(s) · enchaînement · 90 s entre tours'),
+    ).not.toBeInTheDocument()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 
   it('édition : la configuration s’applique à tous les membres du groupe (AMRAP)', async () => {
@@ -1110,6 +1139,9 @@ describe('WorkoutBuilder (F08 — « circuits » openGym)', () => {
     )
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText('Modifier le circuit')).toBeInTheDocument()
+    // Édition : la liste d'inclusion est masquée (les membres du groupe sont
+    // figés — seule la configuration change).
+    expect(within(dialog).queryAllByRole('checkbox')).toHaveLength(0)
 
     // Bascule AMRAP : les champs « circuit » laissent place au temps imparti.
     await user.click(within(dialog).getByRole('radio', { name: 'AMRAP' }))
@@ -1209,8 +1241,6 @@ describe('WorkoutBuilder (F08 — « circuits » openGym)', () => {
     await builderTitle()
     const user = userEvent.setup()
 
-    await user.click(selectCheckbox('Développé couché'))
-    await user.click(selectCheckbox('Rowing'))
     await user.click(screen.getByRole('button', { name: 'Créer un circuit' }))
     const dialog = await screen.findByRole('dialog')
 
