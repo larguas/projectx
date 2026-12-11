@@ -16,7 +16,7 @@ import {
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { useQueryClient } from '@tanstack/react-query'
-import { ChevronDown, GripVertical, Plus, Trash2 } from 'lucide-react'
+import { ChevronDown, GripVertical, Pencil, Plus, Repeat, Trash2, Unlink } from 'lucide-react'
 import { toast } from 'sonner'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -26,6 +26,7 @@ import { queryKeys } from '@/api/queryKeys'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -49,8 +50,17 @@ import { authErrorMessage } from '@/features/authentication/authErrors'
 import { ExerciseThumbnail } from '@/features/exercises/ExerciseThumbnail'
 import type { Exercise, MovementType } from '@/features/exercises/exerciseApi'
 
+import { CircuitDialog, DEFAULT_CIRCUIT_CONFIG, type CircuitConfigDraft } from './CircuitDialog'
+import { circuitModeLabel, circuitSummary, type CircuitConfigValues } from './circuitDisplay'
 import { ExercisePickerDialog } from './ExercisePickerDialog'
-import { replaceWorkoutExercises, updateWorkout, type Workout } from './workoutApi'
+import { parseNullableNumber } from './workoutFormat'
+import {
+  replaceWorkoutExercises,
+  updateWorkout,
+  type CircuitMode,
+  type Workout,
+  type WorkoutExercise,
+} from './workoutApi'
 
 /** Valeur du sélecteur « sans sportif ». */
 const NO_ATHLETE = 'none'
@@ -99,6 +109,27 @@ interface BuilderLine {
   /** Repos prévus par série (s) — longueur = ``targetSets`` ; vide/0 = repli
    * sur le repos uniforme. Indépendants du toggle pyramide (contrat API). */
   pyramidRest: Array<number | null>
+  /**
+   * Circuits openGym : jeton de groupe partagé par les lignes CONSÉCUTIVES
+   * d'un même circuit (≥ 2) — `null` = hors circuit. La configuration
+   * (mode + champs propres au mode) est recopiée sur TOUS les membres du
+   * groupe (modèle `sgCircuit` d'openGym).
+   */
+  circuit: string | null
+  /** Mode du circuit — `null` = hors circuit. */
+  circuitMode: CircuitMode | null
+  /** Tours du mode « circuit » (1–50) — `null` = hors mode. */
+  circuitRounds: number | null
+  /** Repos ENTRE stations du mode « circuit » (0–300 s) — 0/`null` = enchaînement sans pause. */
+  circuitGap: number | null
+  /** Repos ENTRE tours du mode « circuit » (0–600 s). */
+  circuitRest: number | null
+  /** Marque de temps du mode « emom » (10–600 s). */
+  circuitEvery: number | null
+  /** Minutes totales du mode « emom » (1–99). */
+  circuitCount: number | null
+  /** Temps imparti du mode « amrap » (60–3600 s). */
+  circuitCap: number | null
   /** Médias de l'exercice (miniature de la ligne) — référence compacte enrichie. */
   imageUrl: string | null
   animationUrl: string | null
@@ -109,12 +140,166 @@ type LinePatch = Partial<
   Pick<BuilderLine, 'targetSets' | 'targetReps' | 'targetSeconds' | 'targetWeight' | 'restSeconds'>
 >
 
-/** Champ numérique effaçable : vide (ou non numérique) → `null` (champs optionnels). */
-function parseNullableNumber(raw: string): number | null {
-  const trimmed = raw.trim()
-  if (trimmed === '') return null
-  const value = Number(trimmed)
-  return Number.isFinite(value) ? value : null
+/** État du dialogue de configuration d'un circuit : création (depuis la
+ * sélection de lignes) ou édition d'un groupe existant (jeton). */
+type CircuitDialogState =
+  | { variant: 'create'; initial: CircuitConfigDraft }
+  | { variant: 'edit'; token: string; initial: CircuitConfigDraft }
+
+/** Signature de la configuration d'une ligne (cohérence du groupe de circuit). */
+function circuitSignature(line: BuilderLine): string {
+  return JSON.stringify([
+    line.circuitMode,
+    line.circuitRounds,
+    line.circuitGap,
+    line.circuitRest,
+    line.circuitEvery,
+    line.circuitCount,
+    line.circuitCap,
+  ])
+}
+
+/** Configuration d'affichage d'une ligne (résumé du badge circuit). */
+function circuitValues(line: BuilderLine): CircuitConfigValues {
+  return {
+    mode: line.circuitMode,
+    rounds: line.circuitRounds,
+    gap: line.circuitGap,
+    rest: line.circuitRest,
+    every: line.circuitEvery,
+    count: line.circuitCount,
+    cap: line.circuitCap,
+  }
+}
+
+/** Champs circuit d'une ligne hors circuit (jeton + mode + configuration à `null`). */
+const NO_CIRCUIT: Pick<
+  BuilderLine,
+  | 'circuit'
+  | 'circuitMode'
+  | 'circuitRounds'
+  | 'circuitGap'
+  | 'circuitRest'
+  | 'circuitEvery'
+  | 'circuitCount'
+  | 'circuitCap'
+> = {
+  circuit: null,
+  circuitMode: null,
+  circuitRounds: null,
+  circuitGap: null,
+  circuitRest: null,
+  circuitEvery: null,
+  circuitCount: null,
+  circuitCap: null,
+}
+
+/** Configuration du dialogue → champs circuit d'une ligne (le jeton est posé à part). */
+function circuitLineFields(
+  config: CircuitConfigDraft,
+): Pick<
+  BuilderLine,
+  | 'circuitMode'
+  | 'circuitRounds'
+  | 'circuitGap'
+  | 'circuitRest'
+  | 'circuitEvery'
+  | 'circuitCount'
+  | 'circuitCap'
+> {
+  return {
+    circuitMode: config.mode,
+    circuitRounds: config.rounds,
+    circuitGap: config.gap,
+    circuitRest: config.rest,
+    circuitEvery: config.every,
+    circuitCount: config.count,
+    circuitCap: config.cap,
+  }
+}
+
+/** Champs circuit d'une ligne pour le payload de sauvegarde (contrat d'entrée). */
+function circuitPayload(line: BuilderLine): {
+  circuit: string | null
+  circuit_mode: CircuitMode | null
+  circuit_rounds: number | null
+  circuit_gap: number | null
+  circuit_rest: number | null
+  circuit_every: number | null
+  circuit_count: number | null
+  circuit_cap: number | null
+} {
+  return {
+    circuit: line.circuit,
+    circuit_mode: line.circuitMode,
+    circuit_rounds: line.circuitRounds,
+    circuit_gap: line.circuitGap,
+    circuit_rest: line.circuitRest,
+    circuit_every: line.circuitEvery,
+    circuit_count: line.circuitCount,
+    circuit_cap: line.circuitCap,
+  }
+}
+
+/**
+ * Tous les groupes de circuit sont-ils valides — ≥ 2 lignes CONSÉCUTIVES à
+ * configuration identique (règle backend `_validate_circuit_groups`) ? La
+ * suppression répare les groupes orphelins ; seul le glisser-déposer peut
+ * briser la contiguïté : la validation au saving le signale alors plutôt
+ * qu'un 400.
+ */
+function circuitGroupsValid(lines: BuilderLine[]): boolean {
+  const groups = new Map<string, number[]>()
+  lines.forEach((line, index) => {
+    if (line.circuit === null) return
+    const indices = groups.get(line.circuit)
+    if (indices) indices.push(index)
+    else groups.set(line.circuit, [index])
+  })
+  for (const indices of groups.values()) {
+    if (indices.length < 2) return false
+    const contiguous = indices.every((value, i) => i === 0 || value === indices[i - 1] + 1)
+    if (!contiguous) return false
+    const signature = circuitSignature(lines[indices[0]])
+    if (!indices.every((index) => circuitSignature(lines[index]) === signature)) return false
+  }
+  return true
+}
+
+/**
+ * Répare les circuits après une suppression : un groupe dont il ne reste
+ * qu'un membre ne peut pas former de circuit (règle backend ≥ 2) — il perd
+ * son jeton, sinon le saving renverrait un 400. La suppression préserve la
+ * contiguïté (un bloc consécutif le reste après retrait), donc le seul
+ * comptage est nécessaire ici.
+ */
+function repairCircuits(lines: BuilderLine[]): BuilderLine[] {
+  const counts = new Map<string, number>()
+  for (const line of lines) {
+    if (line.circuit === null) continue
+    counts.set(line.circuit, (counts.get(line.circuit) ?? 0) + 1)
+  }
+  const orphans = new Set(
+    [...counts.entries()].filter(([, count]) => count < 2).map(([token]) => token),
+  )
+  if (orphans.size === 0) return lines
+  return lines.map((line) =>
+    line.circuit !== null && orphans.has(line.circuit) ? { ...line, ...NO_CIRCUIT } : line,
+  )
+}
+
+/** Le circuit d'une ligne est-il identique à l'original (dirty check) ? */
+function circuitUnchanged(line: BuilderLine, original: WorkoutExercise): boolean {
+  return (
+    (line.circuit ?? null) === (original.circuit ?? null) &&
+    (line.circuitMode ?? null) === (original.circuit_mode ?? null) &&
+    (line.circuitRounds ?? null) === (original.circuit_rounds ?? null) &&
+    (line.circuitGap ?? null) === (original.circuit_gap ?? null) &&
+    (line.circuitRest ?? null) === (original.circuit_rest ?? null) &&
+    (line.circuitEvery ?? null) === (original.circuit_every ?? null) &&
+    (line.circuitCount ?? null) === (original.circuit_count ?? null) &&
+    (line.circuitCap ?? null) === (original.circuit_cap ?? null)
+  )
 }
 
 /** Presets openGym (`PYRAMID_PRESETS`) : remplissent les reps par série — et
@@ -211,6 +396,16 @@ export function WorkoutBuilder({ workout, onBack }: { workout: Workout; onBack: 
         pyramid: line.pyramid == null ? null : resizePyramid(line.pyramid, line.target_sets),
         pyramidWeight: resizePerSet(line.pyramid_weight ?? [], line.target_sets),
         pyramidRest: resizePerSet(line.pyramid_rest ?? [], line.target_sets),
+        // Circuits openGym : jeton + mode + configuration reflétés tels quels
+        // (la cohérence du groupe est garantie par le backend à l'écriture).
+        circuit: line.circuit ?? null,
+        circuitMode: line.circuit_mode ?? null,
+        circuitRounds: line.circuit_rounds ?? null,
+        circuitGap: line.circuit_gap ?? null,
+        circuitRest: line.circuit_rest ?? null,
+        circuitEvery: line.circuit_every ?? null,
+        circuitCount: line.circuit_count ?? null,
+        circuitCap: line.circuit_cap ?? null,
         // Médias de la référence compacte (miniature de la ligne).
         imageUrl: line.exercise.image_url ?? null,
         animationUrl: line.exercise.animation_url ?? null,
@@ -219,6 +414,10 @@ export function WorkoutBuilder({ workout, onBack }: { workout: Workout; onBack: 
   const [pickerOpen, setPickerOpen] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  // Sélection de lignes (clés) pour la création d'un circuit openGym.
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
+  // Dialogue de configuration d'un circuit — `null` = fermé.
+  const [circuitDialog, setCircuitDialog] = useState<CircuitDialogState | null>(null)
 
   // La liste des plans est mise à jour après chaque enregistrement réussi.
   const queryClient = useQueryClient()
@@ -266,14 +465,23 @@ export function WorkoutBuilder({ workout, onBack }: { workout: Workout; onBack: 
         pyramid: null,
         pyramidWeight: resizePerSet([], 3),
         pyramidRest: resizePerSet([], 3),
+        // Hors circuit par défaut : la sélection de lignes regroupe ensuite.
+        ...NO_CIRCUIT,
         imageUrl: exercise.image_url ?? null,
         animationUrl: exercise.animation_url ?? null,
       },
     ])
   }
 
+  /** Suppression d'une ligne : les groupes de circuit orphelins sont défaits. */
   const removeLine = (key: string) => {
-    setLines((current) => current.filter((line) => line.key !== key))
+    setLines((current) => repairCircuits(current.filter((line) => line.key !== key)))
+    setSelected((current) => {
+      if (!current.has(key)) return current
+      const next = new Set(current)
+      next.delete(key)
+      return next
+    })
   }
 
   const updateLine = (key: string, patch: LinePatch) => {
@@ -394,6 +602,84 @@ export function WorkoutBuilder({ workout, onBack }: { workout: Workout; onBack: 
     )
   }
 
+  // --- Circuits openGym -----------------------------------------------------
+  // Modèle du groupe (`sgCircuit` d'openGym) : des lignes CONSÉCUTIVES (≥ 2)
+  // partagent un jeton + une configuration identiques. La sélection de lignes
+  // (cases à cocher) regroupe ; le dialogue configure le mode.
+
+  /** Bascule la sélection d'une ligne (création de circuit). */
+  const toggleSelect = (key: string, checked: boolean) => {
+    setSelected((current) => {
+      const next = new Set(current)
+      if (checked) next.add(key)
+      else next.delete(key)
+      return next
+    })
+  }
+
+  /** Ouvre le dialogue de création : la sélection doit former un bloc consécutif. */
+  const openCreateCircuit = () => {
+    const indices = lines
+      .map((line, index) => (selected.has(line.key) ? index : -1))
+      .filter((index) => index >= 0)
+    const contiguous = indices.every((value, i) => i === 0 || value === indices[i - 1] + 1)
+    if (indices.length < 2 || !contiguous) {
+      toast(t('workouts.builder.circuit.nonContiguous'))
+      return
+    }
+    setCircuitDialog({ variant: 'create', initial: DEFAULT_CIRCUIT_CONFIG })
+  }
+
+  /** Ouvre l'édition de configuration du groupe dont la ligne est membre. */
+  const openEditCircuit = (key: string) => {
+    const line = lines.find((candidate) => candidate.key === key)
+    if (!line || line.circuit === null || line.circuitMode === null) return
+    setCircuitDialog({
+      variant: 'edit',
+      token: line.circuit,
+      initial: {
+        mode: line.circuitMode,
+        rounds: line.circuitRounds,
+        gap: line.circuitGap,
+        rest: line.circuitRest,
+        every: line.circuitEvery,
+        count: line.circuitCount,
+        cap: line.circuitCap,
+      },
+    })
+  }
+
+  /** Application du dialogue : création (lignes sélectionnées) ou édition (tout le groupe). */
+  const submitCircuit = (config: CircuitConfigDraft) => {
+    if (circuitDialog === null) return
+    if (circuitDialog.variant === 'create') {
+      const token = crypto.randomUUID()
+      setLines((current) =>
+        current.map((line) =>
+          selected.has(line.key) ? { ...line, circuit: token, ...circuitLineFields(config) } : line,
+        ),
+      )
+      setSelected(new Set())
+    } else {
+      const { token } = circuitDialog
+      setLines((current) =>
+        current.map((line) =>
+          line.circuit === token ? { ...line, ...circuitLineFields(config) } : line,
+        ),
+      )
+    }
+    setCircuitDialog(null)
+  }
+
+  /** Retire tous les membres d'un groupe du circuit (jeton + configuration remis à `null`). */
+  const ungroupCircuit = (key: string) => {
+    const token = lines.find((candidate) => candidate.key === key)?.circuit
+    if (token === null || token === undefined) return
+    setLines((current) =>
+      current.map((line) => (line.circuit === token ? { ...line, ...NO_CIRCUIT } : line)),
+    )
+  }
+
   // Les lignes ont-elles changé par rapport à l'état chargé ? (dirty = lignes ou méta)
   const linesChanged = useMemo(() => {
     const original = [...workout.exercises].sort((a, b) => a.order - b.order)
@@ -414,7 +700,9 @@ export function WorkoutBuilder({ workout, onBack }: { workout: Workout; onBack: 
             original[index].pyramid_weight ?? [],
             original[index].pyramid_rest ?? [],
             original[index].target_sets,
-          ),
+          ) ||
+        // « circuits » openGym : jeton + mode + configuration comparés aussi.
+        !circuitUnchanged(line, original[index]),
     )
   }, [lines, workout])
 
@@ -477,6 +765,12 @@ export function WorkoutBuilder({ workout, onBack }: { workout: Workout; onBack: 
         return t('workouts.builder.invalidPyramidRest')
       }
     }
+    // Circuits : la règle backend (≥ 2 lignes consécutives à configuration
+    // identique) est vérifiée avant envoi — le glisser-déposer peut briser la
+    // contiguïté d'un groupe ; on refuse alors plutôt que de renvoyer un 400.
+    if (!circuitGroupsValid(lines)) {
+      return t('workouts.builder.circuit.invalidGroup')
+    }
     return null
   }
 
@@ -514,6 +808,9 @@ export function WorkoutBuilder({ workout, onBack }: { workout: Workout; onBack: 
             pyramid: line.pyramid === null ? null : line.pyramid.filter(isPyramidCell),
             pyramid_weight: perSetPayload(line.pyramidWeight, line.targetSets),
             pyramid_rest: perSetPayload(line.pyramidRest, line.targetSets),
+            // « circuits » openGym : jeton + mode + configuration (toujours
+            // présents — `null` hors circuit, comme la pyramide).
+            ...circuitPayload(line),
           })),
         )
       }
@@ -606,6 +903,31 @@ export function WorkoutBuilder({ workout, onBack }: { workout: Workout; onBack: 
             </Button>
           </div>
 
+          {/* Barre de sélection (circuits openGym) : visible dès qu'au moins
+              une ligne est cochée ; « Créer un circuit » exige ≥ 2 lignes
+              consécutives (la règle backend). */}
+          {selected.size > 0 ? (
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border/60 bg-muted/40 px-3 py-2">
+              <span className="text-sm text-muted-foreground">
+                {t('workouts.builder.circuit.selectedCount', { count: selected.size })}
+              </span>
+              <div className="ml-auto flex items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={openCreateCircuit}
+                  disabled={selected.size < 2}
+                >
+                  <Repeat className="size-4" aria-hidden />
+                  {t('workouts.builder.circuit.create')}
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
+                  {t('workouts.builder.circuit.clearSelection')}
+                </Button>
+              </div>
+            </div>
+          ) : null}
+
           {/* Lignes réordonnables (dnd-kit, accessible au clavier). */}
           {lines.length === 0 ? (
             <p className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
@@ -623,6 +945,9 @@ export function WorkoutBuilder({ workout, onBack }: { workout: Workout; onBack: 
                       key={line.key}
                       line={line}
                       order={index + 1}
+                      selected={selected.has(line.key)}
+                      selectable={lines.length >= 2}
+                      onToggleSelect={(checked) => toggleSelect(line.key, checked)}
                       onChange={(patch) => updateLine(line.key, patch)}
                       onModeChange={(mode) => switchTargetMode(line.key, mode)}
                       onSetsChange={(sets) => changeTargetSets(line.key, sets)}
@@ -637,6 +962,8 @@ export function WorkoutBuilder({ workout, onBack }: { workout: Workout; onBack: 
                         updatePyramidRestCell(line.key, cellIndex, value)
                       }
                       onPyramidPreset={(preset) => applyPyramidPreset(line.key, preset)}
+                      onEditCircuit={() => openEditCircuit(line.key)}
+                      onUngroupCircuit={() => ungroupCircuit(line.key)}
                       onRemove={() => removeLine(line.key)}
                     />
                   ))}
@@ -651,6 +978,21 @@ export function WorkoutBuilder({ workout, onBack }: { workout: Workout; onBack: 
             addedExerciseIds={lines.map((line) => line.exerciseId)}
             onSelect={addExercise}
           />
+
+          {/* Dialogue de configuration d'un circuit (création depuis la
+              sélection, ou édition d'un groupe existant) — monté seulement
+              quand il est ouvert (brouillon frais à chaque ouverture). */}
+          {circuitDialog === null ? null : (
+            <CircuitDialog
+              open
+              onOpenChange={(open) => {
+                if (!open) setCircuitDialog(null)
+              }}
+              variant={circuitDialog.variant}
+              initial={circuitDialog.initial}
+              onSubmit={submitCircuit}
+            />
+          )}
 
           <div className="flex items-center justify-end gap-3 border-t border-border pt-4">
             {dirty ? (
@@ -676,6 +1018,9 @@ export function WorkoutBuilder({ workout, onBack }: { workout: Workout; onBack: 
 function SortableLine({
   line,
   order,
+  selected,
+  selectable,
+  onToggleSelect,
   onChange,
   onModeChange,
   onSetsChange,
@@ -684,10 +1029,17 @@ function SortableLine({
   onPyramidWeightCell,
   onPyramidRestCell,
   onPyramidPreset,
+  onEditCircuit,
+  onUngroupCircuit,
   onRemove,
 }: {
   line: BuilderLine
   order: number
+  /** Ligne cochée pour la création d'un circuit. */
+  selected: boolean
+  /** La sélection n'a de sens qu'à partir de 2 lignes (taille minimale d'un circuit). */
+  selectable: boolean
+  onToggleSelect: (checked: boolean) => void
   onChange: (patch: LinePatch) => void
   onModeChange: (mode: TargetMode) => void
   onSetsChange: (sets: number) => void
@@ -696,6 +1048,8 @@ function SortableLine({
   onPyramidWeightCell: (index: number, value: number | null) => void
   onPyramidRestCell: (index: number, value: number | null) => void
   onPyramidPreset: (preset: Array<number | 'max'>) => void
+  onEditCircuit: () => void
+  onUngroupCircuit: () => void
   onRemove: () => void
 }) {
   const { t } = useTranslation()
@@ -712,6 +1066,13 @@ function SortableLine({
   // réordonnancement clavier (on voit où l'exercice atterrira).
   const isDropTarget = Boolean(active && over && over.id !== active.id && over.id === line.key)
 
+  // Résumé lisible du circuit (mode + configuration) — affiché à côté du
+  // badge, même formulation que la page détail (`circuitDisplay`).
+  const circuitSummaryText =
+    line.circuit !== null && line.circuitMode !== null
+      ? circuitSummary(circuitValues(line), t)
+      : null
+
   return (
     <li
       ref={setNodeRef}
@@ -725,6 +1086,18 @@ function SortableLine({
       }`}
     >
       <div className="flex items-center gap-3">
+        {/* Case de sélection (circuits) : le regroupement se fait au plan,
+            pas ligne à ligne — on coche plusieurs lignes puis « Créer un
+            circuit ». Masquée sous 2 lignes (pas de circuit possible). */}
+        {selectable ? (
+          <Checkbox
+            checked={selected}
+            onCheckedChange={(checked) => onToggleSelect(checked === true)}
+            aria-label={t('workouts.builder.circuit.selectLine', { exercise: line.exerciseName })}
+            className="shrink-0"
+          />
+        ) : null}
+
         <button
           type="button"
           className="flex h-8 w-8 shrink-0 cursor-grab items-center justify-center rounded-lg text-muted-foreground hover:bg-muted active:cursor-grabbing"
@@ -750,11 +1123,49 @@ function SortableLine({
 
         <div className="min-w-0 flex-1 space-y-0.5">
           <p className="truncate text-sm font-medium">{line.exerciseName}</p>
-          {line.movementType ? (
-            <Badge variant="secondary" className="text-xs">
-              {t(`exercises.movementTypes.${line.movementType}`)}
-            </Badge>
-          ) : null}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {line.movementType ? (
+              <Badge variant="secondary" className="text-xs">
+                {t(`exercises.movementTypes.${line.movementType}`)}
+              </Badge>
+            ) : null}
+            {/* Badge circuit (openGym) : mode + configuration du groupe, avec
+                les actions « modifier la configuration » et « retirer du
+                circuit » (le groupe entier suit). */}
+            {line.circuit !== null && line.circuitMode !== null ? (
+              <>
+                <Badge variant="outline" className="gap-1 text-xs font-normal">
+                  <Repeat className="size-3" aria-hidden />
+                  {circuitModeLabel(line.circuitMode, t)}
+                </Badge>
+                {circuitSummaryText ? (
+                  <span className="text-xs text-muted-foreground">{circuitSummaryText}</span>
+                ) : null}
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="size-6 text-muted-foreground"
+                  onClick={onEditCircuit}
+                  aria-label={t('workouts.builder.circuit.editConfig', {
+                    exercise: line.exerciseName,
+                  })}
+                >
+                  <Pencil className="size-3.5" aria-hidden />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="size-6 text-muted-foreground"
+                  onClick={onUngroupCircuit}
+                  aria-label={t('workouts.builder.circuit.ungroup', {
+                    exercise: line.exerciseName,
+                  })}
+                >
+                  <Unlink className="size-3.5" aria-hidden />
+                </Button>
+              </>
+            ) : null}
+          </div>
         </div>
 
         <Button

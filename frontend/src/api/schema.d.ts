@@ -3228,6 +3228,13 @@ export interface components {
             provider: string;
         };
         /**
+         * @description * `circuit` - Circuit — tours par stations
+         *     * `emom` - EMOM — une station par marque de temps
+         *     * `amrap` - AMRAP — maximum jusqu'au temps imparti
+         * @enum {string}
+         */
+        CircuitModeEnum: "circuit" | "emom" | "amrap";
+        /**
          * @description * `pc_agent` - Module PC
          *     * `mobile` - Mobile
          * @enum {string}
@@ -5918,7 +5925,9 @@ export interface components {
          *     Prescription openGym : ``target_reps``, ``target_seconds``,
          *     ``target_weight`` et ``rest_seconds`` sont nullable (une ligne sans
          *     saisie renvoie ``null`` — le défaut d'affichage, ex. repos 90 s, est
-         *     porté par l'interface).
+         *     porté par l'interface). Les 8 champs de circuit (``circuit``,
+         *     ``circuit_mode`` et les configurations par mode) suivent la même
+         *     convention : toujours présents, ``null`` = hors circuit / hors mode.
          *
          *     ``target_weight`` est déclaré explicitement avec ``coerce_to_string=False``
          *     : le ``DecimalField`` DRF par défaut (``COERCE_DECIMAL_TO_STRING``) émet
@@ -5961,6 +5970,50 @@ export interface components {
             readonly pyramid_weight: number[] | null;
             readonly pyramid_rest: number[] | null;
             /**
+             * Circuit (jeton de groupe)
+             * @description Jeton partagé par les lignes consécutives d'un même circuit (openGym). NULL = ligne hors circuit. Un groupe compte au moins 2 lignes et tous ses membres portent la même configuration.
+             */
+            readonly circuit: string | null;
+            /**
+             * Mode du circuit
+             * @description « circuit » (tours par stations), « emom » (une station par marque de temps) ou « amrap » (maximum jusqu'au temps imparti). NULL = hors circuit.
+             *
+             *     * `circuit` - Circuit — tours par stations
+             *     * `emom` - EMOM — une station par marque de temps
+             *     * `amrap` - AMRAP — maximum jusqu'au temps imparti
+             */
+            readonly circuit_mode: (components["schemas"]["CircuitModeEnum"] | components["schemas"]["NullEnum"]) | null;
+            /**
+             * Tours (circuit)
+             * @description Mode « circuit » : nombre de tours complets par les stations (1–50, openGym LIMITS.rounds). NULL = hors mode.
+             */
+            readonly circuit_rounds: number | null;
+            /**
+             * Repos entre stations (s)
+             * @description Mode « circuit » : secondes de repos ENTRE deux stations ; 0 (ou NULL) = enchaînement sans pause. Plage 0–300 (openGym LIMITS.gap).
+             */
+            readonly circuit_gap: number | null;
+            /**
+             * Repos entre tours (s)
+             * @description Mode « circuit » : secondes de repos entre deux tours (0–600 ; NULL = 0, comme le ``sgRest`` d'openGym).
+             */
+            readonly circuit_rest: number | null;
+            /**
+             * Marque de temps (s, EMOM)
+             * @description Mode « emom » : secondes séparant le départ de chaque station (10–600, openGym LIMITS.every).
+             */
+            readonly circuit_every: number | null;
+            /**
+             * Minutes (EMOM)
+             * @description Mode « emom » : durée totale en minutes (1–99, openGym LIMITS.count).
+             */
+            readonly circuit_count: number | null;
+            /**
+             * Temps imparti (s, AMRAP)
+             * @description Mode « amrap » : secondes maximales de la séance (60–3600, openGym LIMITS.cap).
+             */
+            readonly circuit_cap: number | null;
+            /**
              * Paramètres
              * @description JSON : tempo, repos, notes par exercice… (ex. {"tempo": "3-1-2"}).
              */
@@ -5999,6 +6052,14 @@ export interface components {
             pyramid?: (number | "max")[] | null;
             pyramid_weight?: number[] | null;
             pyramid_rest?: number[] | null;
+            circuit?: string | null;
+            circuit_mode?: (components["schemas"]["CircuitModeEnum"] | components["schemas"]["NullEnum"]) | null;
+            circuit_rounds?: number | null;
+            circuit_gap?: number | null;
+            circuit_rest?: number | null;
+            circuit_every?: number | null;
+            circuit_count?: number | null;
+            circuit_cap?: number | null;
             parameters?: unknown;
         };
     };

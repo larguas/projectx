@@ -2019,6 +2019,22 @@ export const fr = {
       created: 'Entraînement créé.',
       saving: 'Enregistrement en cours…',
       saved: 'Entraînement enregistré.',
+      // Circuits (openGym) : résumé lisible partagé entre le badge du
+      // constructeur et la page détail — une seule formulation pour les deux
+      // écrans (voir `circuitDisplay.ts`).
+      circuit: {
+        mode: {
+          circuit: 'Circuit',
+          emom: 'EMOM',
+          amrap: 'AMRAP',
+        },
+        rounds: '{{count}} tour(s)',
+        betweenStations: '{{seconds}} s entre exercices',
+        chained: 'enchaînement',
+        betweenRounds: '{{seconds}} s entre tours',
+        secondsValue: '{{seconds}} s',
+        minutes: '{{count}} min',
+      },
       builder: {
         title: 'Constructeur d’entraînement',
         back: 'Retour à la liste',
@@ -2074,6 +2090,42 @@ export const fr = {
           'Le poids d’une série doit être compris entre 0 et 9 999,99 kg — ou laissé vide.',
         invalidPyramidRest:
           'Le repos d’une série doit être compris entre 0 et 3 600 secondes — ou laissé vide.',
+        // Circuits (openGym) : sélection des lignes, dialogue de configuration,
+        // validation au saving. Plages identiques au contrat backend.
+        circuit: {
+          selectLine: 'Sélectionner {{exercise}} pour un circuit',
+          selectedCount: '{{count}} exercice(s) sélectionné(s)',
+          create: 'Créer un circuit',
+          clearSelection: 'Effacer la sélection',
+          nonContiguous:
+            'Un circuit regroupe des exercices consécutifs — sélectionnez des lignes voisines.',
+          editConfig: 'Modifier la configuration du circuit — {{exercise}}',
+          ungroup: 'Retirer {{exercise}} du circuit',
+          dialogCreateTitle: 'Créer un circuit',
+          dialogCreateDescription:
+            'Les exercices sélectionnés s’enchaînent tour après tour : chaque tour parcourt tous les exercices du circuit, dans l’ordre du plan.',
+          dialogEditTitle: 'Modifier le circuit',
+          dialogEditDescription: 'La configuration s’applique à tous les exercices du circuit.',
+          modeLabel: 'Mode',
+          rounds: 'Tours',
+          betweenStations: 'Repos entre exercices (s)',
+          betweenRounds: 'Repos entre tours (s)',
+          chainedHint: '0 ou vide = enchaînement sans pause',
+          every: 'Marque de temps (s)',
+          count: 'Minutes totales',
+          cap: 'Temps imparti (s)',
+          confirmCreate: 'Créer le circuit',
+          invalidRounds: 'Le nombre de tours doit être un entier entre 1 et 50.',
+          invalidGap:
+            'Le repos entre exercices doit être un entier entre 0 et 300 secondes — ou laissé vide.',
+          invalidRest:
+            'Le repos entre tours doit être un entier entre 0 et 600 secondes — ou laissé vide.',
+          invalidEvery: 'La marque de temps doit être un entier entre 10 et 600 secondes.',
+          invalidCount: 'La durée totale doit être un entier entre 1 et 99 minutes.',
+          invalidCap: 'Le temps imparti doit être un entier entre 60 et 3600 secondes.',
+          invalidGroup:
+            'Un circuit doit regrouper au moins 2 exercices consécutifs — réordonnez les lignes ou retirez le circuit.',
+        },
       },
       picker: {
         title: 'Ajouter un exercice',

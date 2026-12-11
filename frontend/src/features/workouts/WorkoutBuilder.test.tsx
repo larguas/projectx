@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
+import { Toaster } from '@/components/ui/sonner'
 import type { Exercise, ExerciseFacets } from '@/features/exercises/exerciseApi'
 import { TEST_API_ORIGIN } from '@/test/api-origin'
 import { renderWithProviders } from '@/test/render'
@@ -13,6 +14,7 @@ vi.stubEnv('VITE_API_BASE_URL', TEST_API_ORIGIN)
 // Import dynamique APRÈS le stub : le client d'API résout l'origine au chargement du module.
 const { WorkoutBuilder } = await import('./WorkoutBuilder')
 type Workout = import('./workoutApi').Workout
+type WorkoutExercise = import('./workoutApi').WorkoutExercise
 
 const O = TEST_API_ORIGIN
 const WORKOUT_ID = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'
@@ -72,6 +74,14 @@ const WORKOUT: Workout = {
       pyramid: null,
       pyramid_weight: null,
       pyramid_rest: null,
+      circuit: null,
+      circuit_mode: null,
+      circuit_rounds: null,
+      circuit_gap: null,
+      circuit_rest: null,
+      circuit_every: null,
+      circuit_count: null,
+      circuit_cap: null,
       parameters: null,
     },
   ],
@@ -124,6 +134,14 @@ describe('WorkoutBuilder (F08 — prescription openGym)', () => {
           pyramid: null,
           pyramid_weight: null,
           pyramid_rest: null,
+          circuit: null,
+          circuit_mode: null,
+          circuit_rounds: null,
+          circuit_gap: null,
+          circuit_rest: null,
+          circuit_every: null,
+          circuit_count: null,
+          circuit_cap: null,
           parameters: null,
         },
       ],
@@ -178,6 +196,14 @@ describe('WorkoutBuilder (F08 — prescription openGym)', () => {
           pyramid: null,
           pyramid_weight: null,
           pyramid_rest: null,
+          circuit: null,
+          circuit_mode: null,
+          circuit_rounds: null,
+          circuit_gap: null,
+          circuit_rest: null,
+          circuit_every: null,
+          circuit_count: null,
+          circuit_cap: null,
         },
       ]),
     )
@@ -218,6 +244,14 @@ describe('WorkoutBuilder (F08 — prescription openGym)', () => {
           pyramid: null,
           pyramid_weight: null,
           pyramid_rest: null,
+          circuit: null,
+          circuit_mode: null,
+          circuit_rounds: null,
+          circuit_gap: null,
+          circuit_rest: null,
+          circuit_every: null,
+          circuit_count: null,
+          circuit_cap: null,
         },
       ]),
     )
@@ -239,6 +273,14 @@ describe('WorkoutBuilder (F08 — prescription openGym)', () => {
           pyramid: null,
           pyramid_weight: null,
           pyramid_rest: null,
+          circuit: null,
+          circuit_mode: null,
+          circuit_rounds: null,
+          circuit_gap: null,
+          circuit_rest: null,
+          circuit_every: null,
+          circuit_count: null,
+          circuit_cap: null,
           parameters: null,
         },
       ],
@@ -271,6 +313,14 @@ describe('WorkoutBuilder (F08 — prescription openGym)', () => {
           pyramid: null,
           pyramid_weight: null,
           pyramid_rest: null,
+          circuit: null,
+          circuit_mode: null,
+          circuit_rounds: null,
+          circuit_gap: null,
+          circuit_rest: null,
+          circuit_every: null,
+          circuit_count: null,
+          circuit_cap: null,
         },
       ]),
     )
@@ -301,6 +351,14 @@ describe('WorkoutBuilder (F08 — prescription openGym)', () => {
           pyramid: null,
           pyramid_weight: null,
           pyramid_rest: null,
+          circuit: null,
+          circuit_mode: null,
+          circuit_rounds: null,
+          circuit_gap: null,
+          circuit_rest: null,
+          circuit_every: null,
+          circuit_count: null,
+          circuit_cap: null,
         },
       ]),
     )
@@ -386,6 +444,14 @@ describe('WorkoutBuilder (F08 — prescription openGym)', () => {
           pyramid: null,
           pyramid_weight: null,
           pyramid_rest: null,
+          circuit: null,
+          circuit_mode: null,
+          circuit_rounds: null,
+          circuit_gap: null,
+          circuit_rest: null,
+          circuit_every: null,
+          circuit_count: null,
+          circuit_cap: null,
           parameters: null,
         },
       ],
@@ -538,6 +604,14 @@ describe('WorkoutBuilder (F08 — « pyramid sets » openGym)', () => {
           pyramid: [12, 8, 8, 8],
           pyramid_weight: [60, 0, 0, 0],
           pyramid_rest: [120, 0, 0, 0],
+          circuit: null,
+          circuit_mode: null,
+          circuit_rounds: null,
+          circuit_gap: null,
+          circuit_rest: null,
+          circuit_every: null,
+          circuit_count: null,
+          circuit_cap: null,
         },
       ]),
     )
@@ -625,6 +699,14 @@ describe('WorkoutBuilder (F08 — « pyramid sets » openGym)', () => {
           pyramid: [12, 8],
           pyramid_weight: null,
           pyramid_rest: null,
+          circuit: null,
+          circuit_mode: null,
+          circuit_rounds: null,
+          circuit_gap: null,
+          circuit_rest: null,
+          circuit_every: null,
+          circuit_count: null,
+          circuit_cap: null,
         },
       ]),
     )
@@ -725,6 +807,14 @@ describe('WorkoutBuilder (F08 — « pyramid sets » openGym)', () => {
           pyramid: [12, 10, 8, 6],
           pyramid_weight: [60, 55, 50, 0],
           pyramid_rest: [120, 90, 60, 0],
+          circuit: null,
+          circuit_mode: null,
+          circuit_rounds: null,
+          circuit_gap: null,
+          circuit_rest: null,
+          circuit_every: null,
+          circuit_count: null,
+          circuit_cap: null,
           parameters: null,
         },
       ],
@@ -760,4 +850,333 @@ describe('WorkoutBuilder (F08 — « pyramid sets » openGym)', () => {
     expect(save).toBeEnabled()
     expect(screen.getByText('Modifications non enregistrées')).toBeInTheDocument()
   })
+})
+
+describe('WorkoutBuilder (F08 — « circuits » openGym)', () => {
+  const EX2 = {
+    id: 'ex-0002',
+    name: 'Rowing',
+    movement_type: 'isolation' as const,
+    image_url: null,
+    animation_url: null,
+  }
+  const EX3 = {
+    id: 'ex-0003',
+    name: 'Squat barre',
+    movement_type: 'compound' as const,
+    image_url: null,
+    animation_url: null,
+  }
+
+  /** Ligne de plan complète (8 clés circuit toujours présentes — contrat de lecture). */
+  function circuitLine(
+    id: string,
+    order: number,
+    exercise: WorkoutExercise['exercise'],
+    overrides: Partial<WorkoutExercise> = {},
+  ): WorkoutExercise {
+    return {
+      id,
+      exercise,
+      order,
+      target_sets: 3,
+      target_reps: 10,
+      target_seconds: null,
+      target_weight: null,
+      rest_seconds: 90,
+      pyramid: null,
+      pyramid_weight: null,
+      pyramid_rest: null,
+      circuit: null,
+      circuit_mode: null,
+      circuit_rounds: null,
+      circuit_gap: null,
+      circuit_rest: null,
+      circuit_every: null,
+      circuit_count: null,
+      circuit_cap: null,
+      parameters: null,
+      ...overrides,
+    }
+  }
+
+  /** Configuration partagée d'un circuit 2 lignes (mode circuit, 3 tours, enchaînement, repos 90 s). */
+  const CIRCUIT_CONFIG = {
+    circuit: 'circ-1',
+    circuit_mode: 'circuit' as const,
+    circuit_rounds: 3,
+    circuit_gap: 0,
+    circuit_rest: 90,
+  }
+
+  /** Plan à 3 lignes, hors circuit (sélection, création, réparation). */
+  const WORKOUT_3: Workout = {
+    id: WORKOUT_ID,
+    name: 'Circuits — test',
+    athlete: null,
+    notes: '',
+    exercises: [
+      circuitLine('line-1', 1, EX1),
+      circuitLine('line-2', 2, EX2),
+      circuitLine('line-3', 3, EX3),
+    ],
+    editable: true,
+    created_at: '2026-11-16T08:00:00Z',
+    updated_at: '2026-11-16T09:00:00Z',
+  }
+
+  /** Plan à 2 lignes déjà en circuit. */
+  const WORKOUT_CIRCUIT: Workout = {
+    ...WORKOUT_3,
+    exercises: [
+      circuitLine('line-1', 1, EX1, CIRCUIT_CONFIG),
+      circuitLine('line-2', 2, EX2, CIRCUIT_CONFIG),
+    ],
+  }
+
+  /** Plan à 3 lignes dans le même circuit. */
+  const WORKOUT_CIRCUIT_3: Workout = {
+    ...WORKOUT_3,
+    exercises: [
+      circuitLine('line-1', 1, EX1, CIRCUIT_CONFIG),
+      circuitLine('line-2', 2, EX2, CIRCUIT_CONFIG),
+      circuitLine('line-3', 3, EX3, CIRCUIT_CONFIG),
+    ],
+  }
+
+  /** Circuit BRISÉ : lignes 1 et 3 partagent le jeton (non consécutives). */
+  const WORKOUT_BROKEN: Workout = {
+    ...WORKOUT_3,
+    exercises: [
+      circuitLine('line-1', 1, EX1, CIRCUIT_CONFIG),
+      circuitLine('line-2', 2, EX2),
+      circuitLine('line-3', 3, EX3, CIRCUIT_CONFIG),
+    ],
+  }
+
+  /** Rendu du constructeur sur un plan donné, avec capture du PUT de lignes. */
+  function renderCircuit(workout: Workout, onReplaced: (exercises: unknown[]) => void) {
+    server.use(
+      http.get(`${O}/api/v1/athletes/`, () =>
+        HttpResponse.json({ count: 0, next: null, previous: null, results: [] }),
+      ),
+      http.patch(`${O}/api/v1/workouts/:id/`, () => HttpResponse.json(workout)),
+      http.put(`${O}/api/v1/workouts/:id/exercises/`, async ({ request }) => {
+        const body = (await request.json()) as { exercises: unknown[] }
+        onReplaced(body.exercises)
+        return HttpResponse.json(workout.exercises)
+      }),
+    )
+    // <Toaster /> monté avec le composant (convention des tests sonner, cf.
+    // SessionCreateDialog.test.tsx) : les messages toast sont alors rendus.
+    renderWithProviders([
+      {
+        path: '*',
+        element: (
+          <>
+            <WorkoutBuilder workout={workout} onBack={vi.fn()} />
+            <Toaster />
+          </>
+        ),
+      },
+    ])
+  }
+
+  const selectCheckbox = (exercise: string) =>
+    screen.getByRole('checkbox', { name: `Sélectionner ${exercise} pour un circuit` })
+
+  it('création : deux lignes consécutives sélectionnées → dialogue → groupe et payload envoyés', async () => {
+    let rows: Array<Record<string, unknown>> = []
+    renderCircuit(WORKOUT_3, (exercises) => {
+      rows = exercises as Array<Record<string, unknown>>
+    })
+    await builderTitle()
+    const user = userEvent.setup()
+
+    // La barre de sélection apparaît dès qu'une ligne est cochée ; le bouton
+    // de création exige 2 lignes minimum.
+    await user.click(selectCheckbox('Développé couché'))
+    expect(screen.getByText('1 exercice(s) sélectionné(s)')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Créer un circuit' })).toBeDisabled()
+
+    await user.click(selectCheckbox('Rowing'))
+    expect(screen.getByText('2 exercice(s) sélectionné(s)')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Créer un circuit' }))
+
+    // Dialogue de création : défauts openGym (circuit, 3 tours, enchaînement, repos 90 s).
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('Créer un circuit')).toBeInTheDocument()
+    const rounds = within(dialog).getByLabelText('Tours')
+    await user.clear(rounds)
+    await user.type(rounds, '5')
+    await user.click(within(dialog).getByRole('button', { name: 'Créer le circuit' }))
+
+    // Badge sur les DEUX lignes + résumé lisible ; la sélection est effacée.
+    expect(screen.getAllByText('Circuit')).toHaveLength(2)
+    expect(screen.getAllByText('5 tour(s) · enchaînement · 90 s entre tours')).toHaveLength(2)
+    expect(screen.queryByText('2 exercice(s) sélectionné(s)')).not.toBeInTheDocument()
+
+    // Saving : jeton partagé par les 2 lignes, config recopiée ; la 3e ligne
+    // reste hors circuit (champs à `null`).
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(rows).not.toHaveLength(0))
+    const [first, second, third] = rows
+    expect(first.exercise).toBe(EX1.id)
+    expect(typeof first.circuit).toBe('string')
+    expect(first.circuit).toBe(second.circuit)
+    expect(first.circuit_mode).toBe('circuit')
+    expect(first.circuit_rounds).toBe(5)
+    expect(first.circuit_gap).toBe(0)
+    expect(first.circuit_rest).toBe(90)
+    expect(third.circuit).toBeNull()
+    expect(third.circuit_mode).toBeNull()
+    // Parcours complet (sélection → dialogue → saisie → saving) : la marge
+    // évite un timeout sous forte charge (précédent : SetupCreateDialog.test).
+  }, 15000)
+
+  it('création : sélection non contiguë → message explicite, pas de dialogue', async () => {
+    renderCircuit(WORKOUT_3, () => {})
+    await builderTitle()
+    const user = userEvent.setup()
+
+    await user.click(selectCheckbox('Développé couché'))
+    await user.click(selectCheckbox('Squat barre'))
+    await user.click(screen.getByRole('button', { name: 'Créer un circuit' }))
+
+    expect(
+      await screen.findByText(
+        'Un circuit regroupe des exercices consécutifs — sélectionnez des lignes voisines.',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('édition : la configuration s’applique à tous les membres du groupe (AMRAP)', async () => {
+    let rows: Array<Record<string, unknown>> = []
+    renderCircuit(WORKOUT_CIRCUIT, (exercises) => {
+      rows = exercises as Array<Record<string, unknown>>
+    })
+    await builderTitle()
+    const user = userEvent.setup()
+
+    expect(screen.getAllByText('Circuit')).toHaveLength(2)
+    expect(screen.getAllByText('3 tour(s) · enchaînement · 90 s entre tours')).toHaveLength(2)
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Modifier la configuration du circuit — Développé couché',
+      }),
+    )
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('Modifier le circuit')).toBeInTheDocument()
+
+    // Bascule AMRAP : les champs « circuit » laissent place au temps imparti.
+    await user.click(within(dialog).getByRole('radio', { name: 'AMRAP' }))
+    expect(within(dialog).queryByLabelText('Tours')).not.toBeInTheDocument()
+    const cap = within(dialog).getByLabelText('Temps imparti (s)')
+    await user.type(cap, '600')
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }))
+
+    expect(screen.getAllByText('AMRAP')).toHaveLength(2)
+    expect(screen.getAllByText('600 s')).toHaveLength(2)
+
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(rows).not.toHaveLength(0))
+    const [first, second] = rows
+    expect(first.circuit_mode).toBe('amrap')
+    expect(first.circuit_cap).toBe(600)
+    // Les champs d'un autre mode sont remis à `null` (contrat backend).
+    expect(first.circuit_rounds).toBeNull()
+    expect(second.circuit).toBe(first.circuit)
+    expect(second.circuit_mode).toBe('amrap')
+  }, 15000)
+
+  it('retrait du circuit : tous les membres perdent jeton et configuration', async () => {
+    let rows: Array<Record<string, unknown>> = []
+    renderCircuit(WORKOUT_CIRCUIT, (exercises) => {
+      rows = exercises as Array<Record<string, unknown>>
+    })
+    await builderTitle()
+    const user = userEvent.setup()
+
+    await user.click(screen.getByRole('button', { name: 'Retirer Développé couché du circuit' }))
+
+    expect(screen.queryByText('Circuit')).not.toBeInTheDocument()
+    expect(
+      screen.queryByText('3 tour(s) · enchaînement · 90 s entre tours'),
+    ).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(rows).not.toHaveLength(0))
+    const [first, second] = rows
+    expect(first.circuit).toBeNull()
+    expect(first.circuit_mode).toBeNull()
+    expect(second.circuit).toBeNull()
+  })
+
+  it('suppression : le groupe survit tant qu’il garde ≥ 2 lignes consécutives, sinon il est défait', async () => {
+    renderCircuit(WORKOUT_CIRCUIT_3, () => {})
+    await builderTitle()
+    const user = userEvent.setup()
+
+    // Retrait de la ligne du milieu : les lignes 1 et 3 redeviennent
+    // consécutives — le circuit reste (2 membres).
+    await user.click(screen.getByRole('button', { name: 'Retirer Rowing du plan' }))
+    expect(screen.getAllByText('Circuit')).toHaveLength(2)
+
+    // Retrait d'un des deux : le membre restant perd son jeton (pas de
+    // circuit orphelin — le backend exigerait ≥ 2 lignes).
+    await user.click(screen.getByRole('button', { name: 'Retirer Développé couché du plan' }))
+    expect(screen.queryByText('Circuit')).not.toBeInTheDocument()
+  })
+
+  it('saving : circuit brisé (groupe non consécutif) refusé avec un message explicite', async () => {
+    let replaced: unknown[] | null = null
+    renderCircuit(WORKOUT_BROKEN, (exercises) => (replaced = exercises))
+    await builderTitle()
+    const user = userEvent.setup()
+
+    // Rendre le plan dirty (sinon le saving est désactivé) : séries de la ligne 1.
+    const sets = screen.getByLabelText('Séries cibles de Développé couché')
+    await user.clear(sets)
+    await user.type(sets, '4')
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Un circuit doit regrouper au moins 2 exercices consécutifs',
+    )
+    expect(replaced).toBeNull()
+  })
+
+  it('dialogue : validation locale des plages propres à chaque mode', async () => {
+    renderCircuit(WORKOUT_3, () => {})
+    await builderTitle()
+    const user = userEvent.setup()
+
+    await user.click(selectCheckbox('Développé couché'))
+    await user.click(selectCheckbox('Rowing'))
+    await user.click(screen.getByRole('button', { name: 'Créer un circuit' }))
+    const dialog = await screen.findByRole('dialog')
+
+    // Mode circuit : les tours sont requis (entier 1–50).
+    const rounds = within(dialog).getByLabelText('Tours')
+    await user.clear(rounds)
+    await user.click(within(dialog).getByRole('button', { name: 'Créer le circuit' }))
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(
+      'Le nombre de tours doit être un entier entre 1 et 50.',
+    )
+
+    // Mode EMOM : marque de temps (10–600 s) et minutes (1–99), toutes deux requises.
+    await user.click(within(dialog).getByRole('radio', { name: 'EMOM' }))
+    expect(within(dialog).getByLabelText('Marque de temps (s)')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Créer le circuit' }))
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(
+      'La marque de temps doit être un entier entre 10 et 600 secondes.',
+    )
+
+    // Annuler : rien n'est appliqué (pas de badge, pas de dialogue).
+    await user.click(within(dialog).getByRole('button', { name: 'Annuler' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByText('Circuit')).not.toBeInTheDocument()
+  }, 15000)
 })

@@ -1,3 +1,4 @@
+import { Repeat } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { PageHeader } from '@/components/PageHeader'
@@ -7,6 +8,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { ExerciseBodyMap } from '@/features/exercises/ExerciseBodyMap'
 import { ExerciseThumbnail } from '@/features/exercises/ExerciseThumbnail'
 
+import { circuitModeLabel, circuitSummary } from './circuitDisplay'
 import type { Workout, WorkoutExercise } from './workoutApi'
 import { formatDateTime, formatKg } from './workoutFormat'
 
@@ -67,6 +69,36 @@ export function WorkoutDetailPage({ workout, onBack, onEdit }: WorkoutDetailPage
   /** Ligne de prescription : segments non nuls joints par « · ». */
   const prescription = (segments: Array<string | null>): string =>
     segments.filter((segment): segment is string => segment !== null).join(' · ')
+
+  /**
+   * Badge circuit (openGym) : mode + configuration du groupe, affiché sur
+   * CHAQUE membre (la configuration est identique pour tous — modèle
+   * `sgCircuit`). `null` = hors circuit.
+   */
+  const renderCircuit = (line: WorkoutExercise) => {
+    if (line.circuit === null || line.circuit_mode === null) return null
+    const summary = circuitSummary(
+      {
+        mode: line.circuit_mode,
+        rounds: line.circuit_rounds,
+        gap: line.circuit_gap,
+        rest: line.circuit_rest,
+        every: line.circuit_every,
+        count: line.circuit_count,
+        cap: line.circuit_cap,
+      },
+      t,
+    )
+    return (
+      <span className="flex flex-wrap items-center gap-1.5">
+        <Badge variant="outline" className="w-fit gap-1">
+          <Repeat className="size-3" aria-hidden />
+          {circuitModeLabel(line.circuit_mode, t)}
+        </Badge>
+        {summary ? <span className="text-xs text-muted-foreground">{summary}</span> : null}
+      </span>
+    )
+  }
 
   /** Prescription d'une ligne : pyramide (une ligne par série) ou plat. */
   const renderPrescription = (line: WorkoutExercise) => {
@@ -168,7 +200,8 @@ export function WorkoutDetailPage({ workout, onBack, onEdit }: WorkoutDetailPage
                   <div className="flex min-w-0 items-center justify-center border-b border-border/60 bg-muted/40 p-3 sm:border-b-0 sm:border-r">
                     <ExerciseBodyMap exerciseId={line.exercise.id} />
                   </div>
-                  {/* Box 3 — le détail : nom, type de mouvement, prescription. */}
+                  {/* Box 3 — le détail : nom, type de mouvement, circuit
+                      éventuel (badge mode + configuration), prescription. */}
                   <div className="flex min-w-0 flex-col justify-center gap-2 p-4 sm:p-5">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <p className="min-w-0 text-base font-medium">{line.exercise.name}</p>
@@ -178,6 +211,7 @@ export function WorkoutDetailPage({ workout, onBack, onEdit }: WorkoutDetailPage
                         </Badge>
                       ) : null}
                     </div>
+                    {renderCircuit(line)}
                     {renderPrescription(line)}
                   </div>
                 </li>

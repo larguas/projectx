@@ -103,6 +103,14 @@ const WORKOUT = {
       pyramid: null,
       pyramid_weight: null,
       pyramid_rest: null,
+      circuit: null,
+      circuit_mode: null,
+      circuit_rounds: null,
+      circuit_gap: null,
+      circuit_rest: null,
+      circuit_every: null,
+      circuit_count: null,
+      circuit_cap: null,
       parameters: null,
     },
     {
@@ -117,6 +125,14 @@ const WORKOUT = {
       pyramid: null,
       pyramid_weight: null,
       pyramid_rest: null,
+      circuit: null,
+      circuit_mode: null,
+      circuit_rounds: null,
+      circuit_gap: null,
+      circuit_rest: null,
+      circuit_every: null,
+      circuit_count: null,
+      circuit_cap: null,
       parameters: null,
     },
   ],
@@ -148,12 +164,82 @@ const WORKOUT_PYRAMID = {
       pyramid: [12, 10, 'max'],
       pyramid_weight: [60, 0, 40],
       pyramid_rest: [120, 0, 0],
+      circuit: null,
+      circuit_mode: null,
+      circuit_rounds: null,
+      circuit_gap: null,
+      circuit_rest: null,
+      circuit_every: null,
+      circuit_count: null,
+      circuit_cap: null,
       parameters: null,
     },
   ],
   editable: true,
   created_at: '2026-11-16T08:00:00Z',
   updated_at: '2026-11-16T09:30:00Z',
+}
+
+/**
+ * Plan avec un CIRCUIT (openGym) : deux lignes consécutives partageant le
+ * même jeton et la même configuration (mode circuit, 3 tours, enchaînement
+ * sans pause entre exercices, repos 90 s entre tours) — affichées dans le
+ * détail en lecture seule.
+ */
+const WORKOUT_CIRCUIT = {
+  id: 'cccccccc-dddd-4eee-8fff-00000000000c',
+  name: 'Full body — circuit',
+  athlete: null,
+  notes: '',
+  exercises: [
+    {
+      id: 'line-c1',
+      exercise: EX1,
+      order: 1,
+      target_sets: 3,
+      target_reps: 10,
+      target_seconds: null,
+      target_weight: null,
+      rest_seconds: null,
+      pyramid: null,
+      pyramid_weight: null,
+      pyramid_rest: null,
+      circuit: 'circ-1',
+      circuit_mode: 'circuit',
+      circuit_rounds: 3,
+      circuit_gap: 0,
+      circuit_rest: 90,
+      circuit_every: null,
+      circuit_count: null,
+      circuit_cap: null,
+      parameters: null,
+    },
+    {
+      id: 'line-c2',
+      exercise: EX2,
+      order: 2,
+      target_sets: 3,
+      target_reps: 12,
+      target_seconds: null,
+      target_weight: null,
+      rest_seconds: null,
+      pyramid: null,
+      pyramid_weight: null,
+      pyramid_rest: null,
+      circuit: 'circ-1',
+      circuit_mode: 'circuit',
+      circuit_rounds: 3,
+      circuit_gap: 0,
+      circuit_rest: 90,
+      circuit_every: null,
+      circuit_count: null,
+      circuit_cap: null,
+      parameters: null,
+    },
+  ],
+  editable: true,
+  created_at: '2026-11-16T08:00:00Z',
+  updated_at: '2026-11-16T09:45:00Z',
 }
 
 function paginated(results: object[]) {
@@ -288,6 +374,14 @@ describe('WorkoutsPanel (F08)', () => {
         pyramid: null,
         pyramid_weight: null,
         pyramid_rest: null,
+        circuit: null,
+        circuit_mode: null,
+        circuit_rounds: null,
+        circuit_gap: null,
+        circuit_rest: null,
+        circuit_every: null,
+        circuit_count: null,
+        circuit_cap: null,
       },
       {
         exercise: EX2.id,
@@ -299,6 +393,14 @@ describe('WorkoutsPanel (F08)', () => {
         pyramid: null,
         pyramid_weight: null,
         pyramid_rest: null,
+        circuit: null,
+        circuit_mode: null,
+        circuit_rounds: null,
+        circuit_gap: null,
+        circuit_rest: null,
+        circuit_every: null,
+        circuit_count: null,
+        circuit_cap: null,
       },
     ])
     // L'invalidation recharge la liste : le compte d'exercices est à jour.
@@ -407,5 +509,28 @@ describe('WorkoutsPanel (F08)', () => {
     // Sans `stopPropagation`, la page détail s'ouvrirait en même temps que le
     // constructeur et réapparaîtrait au retour à la liste.
     expect(screen.queryByRole('heading', { name: 'Push — semaine 3' })).not.toBeInTheDocument()
+  })
+
+  it('détail : circuit — badge du mode et configuration sur chaque membre', async () => {
+    server.use(
+      http.get(`${O}/api/v1/workouts/`, () => HttpResponse.json(paginated([WORKOUT_CIRCUIT]))),
+      // Le schéma des muscles sollicités requiert le détail de chaque exercice.
+      exerciseDetailHandler(),
+    )
+    const user = userEvent.setup()
+    renderPanel()
+
+    await screen.findByText('Full body — circuit')
+    await user.click(screen.getByRole('button', { name: 'Full body — circuit' }))
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Full body — circuit' }),
+    ).toBeInTheDocument()
+    // Badge sur les DEUX membres (configuration identique — modèle du groupe)
+    // + résumé lisible : 3 tours, enchaînement (gap 0), repos 90 s entre tours.
+    expect(screen.getAllByText('Circuit')).toHaveLength(2)
+    expect(screen.getAllByText('3 tour(s) · enchaînement · 90 s entre tours')).toHaveLength(2)
+    // Lecture seule : aucun champ éditable sur la page.
+    expect(document.querySelector('input, select, textarea')).toBeNull()
   })
 })

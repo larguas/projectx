@@ -22,6 +22,13 @@ export type WorkoutExercise = components['schemas']['WorkoutExercise']
 /** Plan en lecture, avec ses lignes ordonnées (schéma généré). */
 export type Workout = components['schemas']['Workout']
 
+/**
+ * Mode d'un circuit openGym (schéma généré) : `circuit` (tours par stations,
+ * repos optionnel entre stations et entre tours), `emom` (une station par
+ * marque de temps) ou `amrap` (maximum jusqu'au temps imparti).
+ */
+export type CircuitMode = components['schemas']['CircuitModeEnum']
+
 /** Corps de création de plan (`CreateWorkoutRequest`, documenté dans le schéma généré) : `athlete` est optionnel (PK d'un profil sportif). */
 export type CreateWorkoutInput = components['schemas']['CreateWorkoutRequest']
 
@@ -91,7 +98,10 @@ export function deleteWorkout(id: string): Promise<void> {
  * liste ordonnée complète, sans doublon. Chaque ligne porte la prescription
  * openGym : séries (1–10, requis), répétitions (1–100) OU durée (5–3600 s) —
  * XOR garanti côté UI, poids (kg, 0–9999.99) et repos (s, 0–3600, `null` =
- * défaut plateforme 90 s) — tous optionnels (`null`). Le backend renvoie un
+ * défaut plateforme 90 s) — tous optionnels (`null`). Les « circuits »
+ * openGym (`circuit`, `circuit_mode` + configuration par mode) suivent le
+ * modèle du groupe : des lignes CONSÉCUTIVES (≥ 2) partagent le même jeton
+ * et la même configuration. Le backend renvoie un
  * tableau PLAIN de lignes réindexées (contrat déclaré dans le schéma).
  * Erreurs stables : `validation` (400), `forbidden` (403, exercice invisible ou
  * plan non modifiable), `not_found` (404).

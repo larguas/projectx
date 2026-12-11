@@ -1988,6 +1988,22 @@ export const en: { translation: Translation } = {
       created: 'Workout created.',
       saving: 'Saving…',
       saved: 'Workout saved.',
+      // Circuits (openGym) : résumé lisible partagé entre le badge du
+      // constructeur et la page détail — une seule formulation pour les deux
+      // écrans (voir `circuitDisplay.ts`).
+      circuit: {
+        mode: {
+          circuit: 'Circuit',
+          emom: 'EMOM',
+          amrap: 'AMRAP',
+        },
+        rounds: '{{count}} round(s)',
+        betweenStations: '{{seconds}} s between exercises',
+        chained: 'chained',
+        betweenRounds: '{{seconds}} s between rounds',
+        secondsValue: '{{seconds}} s',
+        minutes: '{{count}} min',
+      },
       builder: {
         title: 'Workout builder',
         back: 'Back to the list',
@@ -2036,6 +2052,41 @@ export const en: { translation: Translation } = {
         invalidPyramid: 'Each pyramid set must target between 1 and 100 reps — or "Max".',
         invalidPyramidWeight: 'Set weight must be between 0 and 9,999.99 kg — or left empty.',
         invalidPyramidRest: 'Set rest must be between 0 and 3600 seconds — or left empty.',
+        // Circuits (openGym) : sélection des lignes, dialogue de configuration,
+        // validation au saving. Plages identiques au contrat backend.
+        circuit: {
+          selectLine: 'Select {{exercise}} for a circuit',
+          selectedCount: '{{count}} exercise(s) selected',
+          create: 'Create a circuit',
+          clearSelection: 'Clear selection',
+          nonContiguous: 'A circuit groups consecutive exercises — select adjacent rows.',
+          editConfig: 'Edit the circuit configuration — {{exercise}}',
+          ungroup: 'Remove {{exercise}} from the circuit',
+          dialogCreateTitle: 'Create a circuit',
+          dialogCreateDescription:
+            'The selected exercises run round after round: every round goes through all the circuit exercises, in plan order.',
+          dialogEditTitle: 'Edit the circuit',
+          dialogEditDescription: 'The configuration applies to every exercise in the circuit.',
+          modeLabel: 'Mode',
+          rounds: 'Rounds',
+          betweenStations: 'Rest between exercises (s)',
+          betweenRounds: 'Rest between rounds (s)',
+          chainedHint: '0 or empty = chained, no break',
+          every: 'Time mark (s)',
+          count: 'Total minutes',
+          cap: 'Time cap (s)',
+          confirmCreate: 'Create circuit',
+          invalidRounds: 'Rounds must be a whole number between 1 and 50.',
+          invalidGap:
+            'Rest between exercises must be a whole number between 0 and 300 seconds — or left empty.',
+          invalidRest:
+            'Rest between rounds must be a whole number between 0 and 600 seconds — or left empty.',
+          invalidEvery: 'The time mark must be a whole number between 10 and 600 seconds.',
+          invalidCount: 'The total duration must be a whole number between 1 and 99 minutes.',
+          invalidCap: 'The time cap must be a whole number between 60 and 3600 seconds.',
+          invalidGroup:
+            'A circuit must group at least 2 consecutive exercises — reorder the rows or remove the circuit.',
+        },
       },
       picker: {
         title: 'Add an exercise',
