@@ -35,6 +35,16 @@ export function last14Dates(): string[] {
   return Array.from({ length: 14 }, (_, i) => dateOnly(13 - i))
 }
 
+/** Les 365 dates UTC du bloc `heatmap` (de l'ancienne à la récente). */
+export function last365Dates(): string[] {
+  return Array.from({ length: 365 }, (_, i) => dateOnly(364 - i))
+}
+
+/** Motif de 28 jours de la heatmap annuelle de démo (~2 séances/semaine, pics à 3). */
+const HEATMAP_PATTERN = [
+  1, 0, 0, 2, 1, 0, 0, 0, 1, 1, 0, 3, 0, 0, 1, 0, 2, 0, 0, 1, 0, 0, 2, 1, 0, 0, 1, 0,
+] as const
+
 /** Ligne de liste avec valeurs connues : terminée, exercice déclaré, 42 min. */
 export function sessionRow(overrides: Partial<SessionListRow> = {}): SessionListRow {
   const startedAt = daysAgo(2)
@@ -87,6 +97,9 @@ export function athleteSummary(overrides: Partial<AthleteSummary> = {}): Athlete
     daily_activity: {
       days: last14Dates().map((date) => ({ date, session_count: 0, duration_s: 0 })),
     },
+    heatmap: {
+      days: last365Dates().map((date) => ({ date, session_count: 0, duration_s: 0 })),
+    },
     trend: { period_days: 30, metric: 'rms', points: [], caveats: [], zone: null },
     muscles: { period_days: 30, metric: 'rms', groups: [], muscles: [], caveats: [] },
     ...overrides,
@@ -121,6 +134,13 @@ export function athleteSummaryWithMuscles(overrides: Partial<AthleteSummary> = {
         session_count: count,
         duration_s: count * 55 * 60,
       })),
+    },
+    // Grille annuelle vivante : motif de 28 jours répété (55 min par séance).
+    heatmap: {
+      days: last365Dates().map((date, index) => {
+        const count = HEATMAP_PATTERN[index % HEATMAP_PATTERN.length] ?? 0
+        return { date, session_count: count, duration_s: count * 55 * 60 }
+      }),
     },
     trend: {
       period_days: 30,

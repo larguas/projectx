@@ -6,8 +6,8 @@ import { describe, expect, it } from 'vitest'
 
 import type { components } from '@/api/schema'
 
-import { toMuscleGroups, toMuscles, topBalanceMuscles } from './summary-mapping'
-import type { DashboardMuscle } from './types'
+import { toHeatmapWeeks, toMuscleGroups, toMuscles, topBalanceMuscles } from './summary-mapping'
+import type { DashboardMuscle, HeatmapDay } from './types'
 
 type Schemas = components['schemas']
 
@@ -139,5 +139,43 @@ describe('topBalanceMuscles', () => {
     ]
     expect(topBalanceMuscles(muscles, 2).map((m) => m.code)).toEqual(['c', 'b'])
     expect(topBalanceMuscles([])).toEqual([])
+  })
+})
+
+describe('toHeatmapWeeks', () => {
+  function day(date: string, sessionCount = 0): HeatmapDay {
+    return { date, session_count: sessionCount, duration_s: sessionCount * 3300 }
+  }
+
+  it('renvoie une liste vide sur une entrée vide', () => {
+    expect(toHeatmapWeeks([])).toEqual([])
+  })
+
+  it('aligne sur le lundi : première colonne complétée jusqu’au lundi, dernière jusqu’au dimanche', () => {
+    // 2026-01-07 est un mercredi : deux cases vides (lundi, mardi) avant lui.
+    const days = Array.from({ length: 10 }, (_, i) =>
+      day(new Date(Date.UTC(2026, 0, 7 + i)).toISOString().slice(0, 10), i % 3),
+    )
+    const weeks = toHeatmapWeeks(days)
+    expect(weeks).toHaveLength(2)
+    expect(weeks[0]?.slice(0, 2)).toEqual([null, null])
+    expect(weeks[0]?.[2]?.date).toBe('2026-01-07') // mercredi
+    expect(weeks[0]?.[6]?.date).toBe('2026-01-11') // dimanche
+    expect(weeks[1]?.[0]?.date).toBe('2026-01-12') // lundi
+    expect(weeks[1]?.[4]?.date).toBe('2026-01-16') // vendredi (10e jour)
+    expect(weeks[1]?.[5]).toBeNull()
+    expect(weeks[1]?.[6]).toBeNull()
+  })
+
+  it('365 jours → 52 ou 53 colonnes selon le jour de départ, tous les jours dans l’ordre', () => {
+    const days = Array.from({ length: 365 }, (_, i) =>
+      day(new Date(Date.UTC(2026, 0, 1) + i * 86_400_000).toISOString().slice(0, 10)),
+    )
+    const weeks = toHeatmapWeeks(days)
+    expect(weeks.length === 52 || weeks.length === 53).toBe(true)
+    for (const week of weeks) expect(week).toHaveLength(7) // lignes alignées sur les jours
+    const real = weeks.flat().filter((cell) => cell !== null)
+    expect(real).toHaveLength(365)
+    expect(real.map((cell) => cell?.date)).toEqual(days.map((entry) => entry.date))
   })
 })

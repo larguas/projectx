@@ -64,3 +64,16 @@ export interface DashboardMuscle {
   /** |L−R|/max(L,R)×100, 1 décimale ; `null` si un côté est manquant. */
   asymmetry_pct: number | null
 }
+
+/** Un jour de la heatmap annuelle (bloc `heatmap.days[]`, 365 entrées UTC). */
+export interface HeatmapDay {
+  date: string // 'YYYY-MM-DD' (UTC)
+  session_count: number
+  duration_s: number
+}
+
+/** Case de la grille heatmap ; `null` = rembourrage hors fenêtre (avant lundi / après dimanche). */
+export type HeatmapCell = HeatmapDay | null
+
+/** Colonne de la heatmap : une semaine, lundi en tête, 7 cases. */
+export type HeatmapWeek = HeatmapCell[]

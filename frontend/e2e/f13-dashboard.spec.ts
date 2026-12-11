@@ -137,9 +137,24 @@ async function apiFetch(
 /** Chargement commun : en-tête de page rendu et squelettes disparus. */
 async function gotoDashboard(page: Page): Promise<void> {
   await page.goto('/app')
+  // Modale de consentement (compte neuf — convention F07/F08/F20) : la porte la
+  // bloque tant qu'elle n'est pas fermée (« Plus tard », sans enregistrement).
+  // On attend l'apparition de l'un ou l'autre — la modale (puis on la ferme) ou
+  // le h1 ; un compte consentant ne voit jamais la modale. Les deux promesses
+  // sont capturées : celle qui perd après la course ne rejette jamais.
+  const modal = page.getByRole('dialog').first()
+  const heading = page.getByRole('heading', { level: 1 }).first()
+  await Promise.race([
+    modal.waitFor({ state: 'visible', timeout: 30_000 }).catch(() => null),
+    heading.waitFor({ state: 'visible', timeout: 30_000 }).catch(() => null),
+  ])
+  if (await modal.isVisible()) {
+    await modal.getByRole('button', { name: 'Plus tard' }).click()
+    await expect(modal).toBeHidden()
+  }
   // Timeout allongé : au premier chargement sur un serveur Vite frais, l'optimisation
   // dépendance (Recharts) force un rechargement complet en cours de navigation.
-  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 30_000 })
+  await expect(heading).toBeVisible({ timeout: 30_000 })
   await expect(page.locator('[data-skeleton]')).toHaveCount(0, { timeout: 30_000 })
 }
 
@@ -201,6 +216,12 @@ test.describe('F13 : tableau de bord (vrai backend)', () => {
     await expect(page.getByRole('heading', { name: 'Tendance' })).toBeVisible()
     await expect(page.getByRole('combobox', { name: 'Indicateur' })).toBeVisible()
 
+    // Heatmap annuelle (façon openGym « stats ») : titre + échelle des niveaux,
+    // grille rendue (le compte de démonstration a des séances sur l'année).
+    await expect(page.getByRole('heading', { name: 'Activité annuelle' })).toBeVisible()
+    await expect(page.getByText('Moins', { exact: true })).toBeVisible()
+    await expect(page.getByText('Plus', { exact: true })).toBeVisible()
+
     // Dernières séances : clic sur un lien de détail → navigation.
     const sessionLink = page.locator('a[href*="/app/sessions/"]').first()
     await expect(sessionLink).toBeVisible()
@@ -230,6 +251,8 @@ test.describe('F13 : tableau de bord (vrai backend)', () => {
     // États vides (pas de squelettes infinis : la requête est désactivée, pas en attente).
     await expect(page.getByText('Pas encore de tendance')).toBeVisible()
     await expect(page.getByText('Aucune séance pour le moment')).toBeVisible()
+    // Heatmap annuelle : état vide soigné (aucune séance sur l'année).
+    await expect(page.getByText('Pas encore d’activité annuelle')).toBeVisible()
 
     await harvestRefresh(page, FRESH_USER)
   })

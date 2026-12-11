@@ -6,6 +6,7 @@ import { CaveatList } from '@/components/CaveatList'
 import { Card, CardContent } from '@/components/ui/card'
 import { useAuth } from '@/features/authentication/useAuth'
 import { useAuthorizedAthletes } from '@/features/athletes/useAuthorizedAthletes'
+import { ActivityHeatmapCard } from '@/features/dashboard/ActivityHeatmapCard'
 import { AttentionList } from '@/features/dashboard/AttentionList'
 import { BalanceCard } from '@/features/dashboard/BalanceCard'
 import { BodyMap } from '@/features/dashboard/BodyMap'
@@ -165,6 +166,16 @@ export function DashboardPage() {
           <MuscleActivityCard groups={muscleGroups} loading={summaryPending} />
         </div>
       </div>
+
+      {/* Heatmap annuelle (façon openGym « stats ») : pleine largeur — une
+          colonne par semaine sur 365 jours, défilement horizontal sur mobile. */}
+      <ActivityHeatmapCard
+        days={summaryQuery.data?.heatmap.days ?? []}
+        loading={summaryPending}
+        isError={summaryQuery.isError}
+        onRetry={() => void summaryQuery.refetch()}
+        onCreateSession={openCreateSession}
+      />
 
       {/* Sections existantes, inchangées. */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">

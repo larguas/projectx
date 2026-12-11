@@ -10,7 +10,7 @@
 
 import type { components } from '@/api/schema'
 
-import type { DashboardMuscle, DashboardMuscleGroup } from './types'
+import type { DashboardMuscle, DashboardMuscleGroup, HeatmapDay, HeatmapWeek } from './types'
 
 type Schemas = components['schemas']
 
@@ -62,4 +62,39 @@ export function topBalanceMuscles(
       return b.value - a.value
     })
     .slice(0, limit)
+}
+
+/** Date UTC d'un `'YYYY-MM-DD'` (`T00:00:00Z` — pas de décalage local). */
+function utcDateOnly(iso: string): Date {
+  return new Date(`${iso}T00:00:00Z`)
+}
+
+/**
+ * Heatmap annuelle : jours (du plus ancien au plus récent) → colonnes de
+ * semaines, lundi en tête, 7 cases par colonne. La première colonne est
+ * complétée par des `null` jusqu'au lundi, la dernière jusqu'au dimanche —
+ * les lignes de la grille restent alignées sur les jours de semaine.
+ *
+ * agencement pur : aucune agrégation n'est recalculée, les valeurs sont
+ * copiées telles quelles du backend (même principe que les mappings muscles).
+ */
+export function toHeatmapWeeks(days: readonly HeatmapDay[]): HeatmapWeek[] {
+  if (days.length === 0) return []
+  const first = days[0]
+  // Lundi = 0 … dimanche = 6 (`getUTCDay` : dimanche = 0).
+  const lead = first === undefined ? 0 : (utcDateOnly(first.date).getUTCDay() + 6) % 7
+  const weeks: HeatmapWeek[] = []
+  let week: HeatmapWeek = Array.from({ length: lead }, () => null)
+  for (const day of days) {
+    week.push(day)
+    if (week.length === 7) {
+      weeks.push(week)
+      week = []
+    }
+  }
+  if (week.length > 0) {
+    while (week.length < 7) week.push(null)
+    weeks.push(week)
+  }
+  return weeks
 }

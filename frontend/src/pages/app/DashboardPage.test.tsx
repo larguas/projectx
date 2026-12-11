@@ -230,6 +230,12 @@ describe('DashboardPage (F13)', () => {
     // Activité quotidienne : les 14 jours de la synthèse.
     expect(await screen.findByText('Activité quotidienne')).toBeInTheDocument()
 
+    // Heatmap annuelle (bloc `heatmap` de la synthèse) : titre + échelle des
+    // niveaux rendus (365 jours → grille pleine, pas d'état vide).
+    expect(await screen.findByText('Activité annuelle')).toBeInTheDocument()
+    expect(screen.getByText('Moins')).toBeInTheDocument()
+    expect(screen.getByText('Plus')).toBeInTheDocument()
+
     // Activité musculaire : groupes backend triés par value (Cuisse en tête).
     expect(await screen.findByText('Activité musculaire')).toBeInTheDocument()
 
@@ -258,7 +264,9 @@ describe('DashboardPage (F13)', () => {
     await waitFor(() => {
       expect(screen.queryByText('Zone ciblée : Cuisse')).not.toBeInTheDocument()
     })
-  })
+    // Page complète (7 cartes à graphes + heatmap 365 cases + 2 bascules de
+    // zone avec refetch) : la marge évite un timeout sous forte charge.
+  }, 15000)
 
   it('sans données : états vides soignés et « Créer une séance » ouvre le dialogue', async () => {
     server.use(
@@ -391,10 +399,10 @@ describe('DashboardPage (F13)', () => {
     )
     renderDashboard()
 
-    // Les sept cartes, la tendance et l'activité quotidienne montrent leur état
-    // erreur (même requête de synthèse)…
+    // Les sept cartes, la tendance, l'activité quotidienne et la heatmap montrent
+    // leur état erreur (même requête de synthèse)…
     expect(await screen.findAllByText('Données indisponibles')).toHaveLength(7)
-    expect(screen.getAllByText('Une erreur est survenue')).toHaveLength(2)
+    expect(screen.getAllByText('Une erreur est survenue')).toHaveLength(3)
 
     // …mais le reste de la page reste utilisable : la liste compacte est une
     // requête indépendante et se charge, comme l'onboarding et les actions.
