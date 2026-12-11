@@ -100,7 +100,8 @@ export function WorkoutDetailPage({ workout, onBack, onEdit }: WorkoutDetailPage
     )
   }
 
-  /** Prescription d'une ligne : pyramide (une ligne par série) ou plat. */
+  /** Prescription d'une ligne : pyramide (une ligne par série), circuit
+   * (cible PAR tour) ou plat. */
   const renderPrescription = (line: WorkoutExercise) => {
     if (line.pyramid !== null) {
       return (
@@ -120,6 +121,21 @@ export function WorkoutDetailPage({ workout, onBack, onEdit }: WorkoutDetailPage
           ))}
         </ul>
       )
+    }
+    // Ligne circuit : séries et repos vivent AU NIVEAU DU CIRCUIT (les tours
+    // portent le nombre de passages, le repos entre tours la pause — cf. le
+    // badge au-dessus). La ligne n'affiche donc que sa cible PAR TOUR (reps
+    // ou durée) et son poids ; les valeurs stockées legacy (séries > 1, repos
+    // prescrit) sont masquées.
+    if (line.circuit !== null && line.circuit_mode !== null) {
+      const target =
+        line.target_reps !== null
+          ? t('workouts.detail.reps', { reps: line.target_reps })
+          : line.target_seconds !== null
+            ? t('workouts.detail.secondsValue', { seconds: line.target_seconds })
+            : null
+      const text = prescription([target, weightSegment(line.target_weight)])
+      return text ? <p className="mt-1 text-sm text-muted-foreground">{text}</p> : null
     }
     const target =
       line.target_reps !== null

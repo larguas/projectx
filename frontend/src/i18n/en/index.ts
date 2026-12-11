@@ -2064,21 +2064,19 @@ export const en: { translation: Translation } = {
           ungroup: 'Remove {{exercise}} from the circuit',
           dialogCreateTitle: 'Create a circuit',
           dialogCreateDescription:
-            'The selected exercises run round after round: every round goes through all the circuit exercises, in plan order.',
+            'The selected exercises run round after round: every round goes through all the circuit exercises, in plan order. The number of passes is carried by the rounds; the break is set between rounds (no break between exercises — a circuit chains).',
           dialogEditTitle: 'Edit the circuit',
           dialogEditDescription: 'The configuration applies to every exercise in the circuit.',
           modeLabel: 'Mode',
           rounds: 'Rounds',
-          betweenStations: 'Rest between exercises (s)',
+          // No "rest between exercises": the gap is forced to 0 (a circuit
+          // chains) — see CircuitDialog's `cleanDraft`.
           betweenRounds: 'Rest between rounds (s)',
-          chainedHint: '0 or empty = chained, no break',
           every: 'Time mark (s)',
           count: 'Total minutes',
           cap: 'Time cap (s)',
           confirmCreate: 'Create circuit',
           invalidRounds: 'Rounds must be a whole number between 1 and 50.',
-          invalidGap:
-            'Rest between exercises must be a whole number between 0 and 300 seconds — or left empty.',
           invalidRest:
             'Rest between rounds must be a whole number between 0 and 600 seconds — or left empty.',
           invalidEvery: 'The time mark must be a whole number between 10 and 600 seconds.',
@@ -2118,6 +2116,8 @@ export const en: { translation: Translation } = {
         setsSeconds: '{{sets}} sets × {{seconds}} s',
         setLabel: 'Set {{n}}',
         reps: '{{reps}} reps',
+        // Per-round target of a circuit line (sets/rest carried by the circuit).
+        secondsValue: '{{seconds}} s',
         maxReps: 'Max',
         weightKg: '{{weight}} kg',
         bodyweight: 'bodyweight',

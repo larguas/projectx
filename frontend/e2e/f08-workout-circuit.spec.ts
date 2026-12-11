@@ -9,9 +9,11 @@ import { join } from 'node:path'
 // pour le dialogue du constructeur). Captures obligatoires (AGENTS.md :
 // desktop 1440 px / mobile 390 px, thème clair et sombre) — matrice complète
 // détail + constructeur × 2 viewports × 2 thèmes = 8 captures pleine page
-// (détail : badges sur chaque membre ; constructeur : puces circuit + barre
-// de sélection) + 1 capture viewport du dialogue de configuration (desktop
-// clair — un `fullPage` avec élément `fixed` artefacte la couture).
+// (détail : badges sur chaque membre + cible PAR TOUR uniquement — séries /
+// repos portés par le circuit ; constructeur : puces circuit + barre de
+// sélection, contrôles séries/repos masqués sur les lignes circuit) + 1
+// capture viewport du dialogue de configuration (desktop clair — un
+// `fullPage` avec élément `fixed` artefacte la couture).
 const OUT_DIR = join('.dev', 'screenshots')
 const API = 'http://127.0.0.1:8000'
 
@@ -111,7 +113,9 @@ test.beforeAll(async () => {
 
   // Plan de capture : 2 lignes consécutives partagent le jeton et la même
   // configuration (règle backend : ≥ 2 lignes, config identique) ; les 2
-  // dernières restent hors circuit (champs omis → `null`).
+  // dernières restent hors circuit (champs omis → `null`). Séries = 3 sur
+  // les lignes circuit : donnée LEGACY tolérée — l'affichage masque séries /
+  // repos sur les membres circuit (le constructeur force 1 série / repos 0).
   const created = await api<{ id: string }>('/api/v1/workouts/', {
     method: 'POST',
     body: JSON.stringify({ name: WORKOUT_NAME }),
@@ -218,12 +222,22 @@ async function waitForVideos(page: Page): Promise<void> {
   await page.waitForTimeout(500)
 }
 
-/** Le détail affiche le circuit sur CHAQUE membre (badge mode + résumé). */
+/**
+ * Le détail affiche le circuit sur CHAQUE membre (badge mode + résumé) et,
+ * pour chaque membre, uniquement sa cible PAR TOUR : séries et repos sont
+ * portés par le circuit (tours, repos entre tours) et masqués — y compris
+ * sur les données legacy (le plan de capture porte séries = 3 sur les lignes
+ * circuit, toléré : le constructeur force 1 série / repos 0 au saving).
+ */
 async function expectCircuitBadges(page: Page) {
   await expect(page.getByText('Circuit', { exact: true })).toHaveCount(2)
   await expect(
     page.getByText('3 tour(s) · enchaînement · 90 s entre tours', { exact: true }),
   ).toHaveCount(2)
+  // Cible par tour (reps des 2 membres du circuit) — et plus « X séries ».
+  await expect(page.getByText('10 reps', { exact: true })).toBeVisible()
+  await expect(page.getByText('12 reps', { exact: true })).toBeVisible()
+  await expect(page.getByText('3 séries × 10 reps', { exact: true })).toHaveCount(0)
 }
 
 test('circuits : badges sur le détail, puces + dialogue dans le constructeur (captures)', async ({
@@ -298,6 +312,9 @@ test('circuits : badges sur le détail, puces + dialogue dans le constructeur (c
   // `exact` : sans quoi « Tours » matcherait aussi « Repos entre tours (s) »
   // (Playwright cherche par sous-chaîne, contrairement à RTL).
   await expect(dialog.getByLabel('Tours', { exact: true })).toBeVisible()
+  // Pas de « repos entre exercices » : un circuit s'enchaîne (gap forcé à 0
+  // au saving) — la pause se règle entre les tours.
+  await expect(dialog.getByLabel('Repos entre exercices (s)', { exact: true })).toHaveCount(0)
   await page.waitForTimeout(800)
   await page.screenshot({
     path: join(OUT_DIR, 'f08-workout-circuit-builder-desktop-light-dialog.png'),

@@ -2103,21 +2103,19 @@ export const fr = {
           ungroup: 'Retirer {{exercise}} du circuit',
           dialogCreateTitle: 'Créer un circuit',
           dialogCreateDescription:
-            'Les exercices sélectionnés s’enchaînent tour après tour : chaque tour parcourt tous les exercices du circuit, dans l’ordre du plan.',
+            'Les exercices sélectionnés s’enchaînent tour après tour : chaque tour parcourt tous les exercices du circuit, dans l’ordre du plan. Le nombre de passages est porté par les tours ; la pause se règle entre les tours (pas de pause entre les exercices — un circuit s’enchaîne).',
           dialogEditTitle: 'Modifier le circuit',
           dialogEditDescription: 'La configuration s’applique à tous les exercices du circuit.',
           modeLabel: 'Mode',
           rounds: 'Tours',
-          betweenStations: 'Repos entre exercices (s)',
+          // Pas de « repos entre exercices » : le gap est forcé à 0 (un
+          // circuit s'enchaîne) — cf. `cleanDraft` de CircuitDialog.
           betweenRounds: 'Repos entre tours (s)',
-          chainedHint: '0 ou vide = enchaînement sans pause',
           every: 'Marque de temps (s)',
           count: 'Minutes totales',
           cap: 'Temps imparti (s)',
           confirmCreate: 'Créer le circuit',
           invalidRounds: 'Le nombre de tours doit être un entier entre 1 et 50.',
-          invalidGap:
-            'Le repos entre exercices doit être un entier entre 0 et 300 secondes — ou laissé vide.',
           invalidRest:
             'Le repos entre tours doit être un entier entre 0 et 600 secondes — ou laissé vide.',
           invalidEvery: 'La marque de temps doit être un entier entre 10 et 600 secondes.',
@@ -2157,6 +2155,8 @@ export const fr = {
         setsSeconds: '{{sets}} séries × {{seconds}} s',
         setLabel: 'Série {{n}}',
         reps: '{{reps}} reps',
+        // Cible PAR tour d'une ligne circuit (séries/repos portés par le circuit).
+        secondsValue: '{{seconds}} s',
         maxReps: 'Max',
         weightKg: '{{weight}} kg',
         bodyweight: 'poids du corps',

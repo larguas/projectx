@@ -20,11 +20,13 @@ import type { CircuitMode } from './workoutApi'
 
 /**
  * Dialogue de configuration d'un circuit openGym (F08) : mode (Circuit /
- * EMOM / AMRAP) puis les champs PROPRES au mode — tours + repos entre
- * stations / entre tours (« circuit »), marque de temps + minutes (« emom »),
- * temps imparti (« amrap »). Plages identiques au contrat backend (les
- * `LIMITS` d'openGym) : la validation locale évite un 400 au saving, le
- * backend reste l'autorité.
+ * EMOM / AMRAP) puis les champs PROPRES au mode — tours + repos entre tours
+ * (« circuit »), marque de temps + minutes (« emom »), temps imparti (« amrap »).
+ * Plages identiques au contrat backend (les `LIMITS` d'openGym) : la
+ * validation locale évite un 400 au saving, le backend reste l'autorité.
+ *
+ * Pas de champ « repos entre exercices » : un circuit S'ENCHAÎNE (gap forcé
+ * à 0 au saving), la pause se règle entre les tours.
  *
  * Deux variantes : « create » (regroupe les lignes sélectionnées du
  * constructeur) et « edit » (redresse la configuration d'un groupe existant —
@@ -36,6 +38,11 @@ import type { CircuitMode } from './workoutApi'
 export interface CircuitConfigDraft {
   mode: CircuitMode
   rounds: number | null
+  /**
+   * Repos ENTRE stations : NON édité dans le dialogue (un circuit s'enchaîne)
+   * — forcé à 0 au saving en mode circuit, remis à `null` dans les autres
+   * modes (le contrat backend n'accepte pas le champ hors mode).
+   */
   gap: number | null
   rest: number | null
   every: number | null
@@ -64,7 +71,11 @@ function isInt(value: number | null, min: number, max: number): boolean {
  * backend refuse les champs d'un autre mode — « n'accepte pas » par mode).
  */
 function cleanDraft(draft: CircuitConfigDraft): CircuitConfigDraft {
-  if (draft.mode === 'circuit') return { ...draft, every: null, count: null, cap: null }
+  // Mode circuit : gap FORCÉ à 0 — l'enchaînement entre stations est la
+  // définition même du circuit (la pause se règle entre les tours).
+  if (draft.mode === 'circuit') {
+    return { ...draft, every: null, count: null, cap: null, gap: 0 }
+  }
   if (draft.mode === 'emom') return { ...draft, rounds: null, gap: null, rest: null, cap: null }
   return { ...draft, rounds: null, gap: null, rest: null, every: null, count: null }
 }
@@ -107,9 +118,6 @@ export function CircuitDialog({
   const validateDraft = (current: CircuitConfigDraft): string | null => {
     if (current.mode === 'circuit') {
       if (!isInt(current.rounds, 1, 50)) return t('workouts.builder.circuit.invalidRounds')
-      if (current.gap !== null && !isInt(current.gap, 0, 300)) {
-        return t('workouts.builder.circuit.invalidGap')
-      }
       if (current.rest !== null && !isInt(current.rest, 0, 600)) {
         return t('workouts.builder.circuit.invalidRest')
       }
@@ -165,7 +173,9 @@ export function CircuitDialog({
           </div>
 
           {draft.mode === 'circuit' ? (
-            <div className="grid gap-4 sm:grid-cols-3">
+            // Pas de champ « repos entre exercices » : le gap est forcé à 0
+            // (enchaînement) — cf. `cleanDraft`.
+            <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="circuit-rounds">{t('workouts.builder.circuit.rounds')}</Label>
                 <Input
@@ -177,21 +187,6 @@ export function CircuitDialog({
                   onChange={(event) => patch({ rounds: parseNullableNumber(event.target.value) })}
                   className="text-center"
                 />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="circuit-gap">{t('workouts.builder.circuit.betweenStations')}</Label>
-                <Input
-                  id="circuit-gap"
-                  type="number"
-                  min={0}
-                  max={300}
-                  value={draft.gap ?? ''}
-                  onChange={(event) => patch({ gap: parseNullableNumber(event.target.value) })}
-                  className="text-center"
-                />
-                <p className="text-xs text-muted-foreground">
-                  {t('workouts.builder.circuit.chainedHint')}
-                </p>
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="circuit-rest">{t('workouts.builder.circuit.betweenRounds')}</Label>

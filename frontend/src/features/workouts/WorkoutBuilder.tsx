@@ -85,7 +85,8 @@ interface BuilderLine {
   exerciseId: string
   exerciseName: string
   movementType?: MovementType
-  /** Séries cibles (1–10, requis). */
+  /** Séries cibles (1–10, requis) — forcé à 1 au payload d'une ligne circuit
+   * (les TOURS portent le nombre de passages). */
   targetSets: number
   /** Mode actif : détermine quel champ (reps ou durée) est saisi. */
   targetMode: TargetMode
@@ -95,7 +96,8 @@ interface BuilderLine {
   targetSeconds: number | null
   /** Poids cible en kg (0–9999.99) — `null` si non prescrit (0 = poids du corps). */
   targetWeight: number | null
-  /** Repos entre séries en secondes (0–3600) — `null` = défaut plateforme 90 s. */
+  /** Repos entre séries en secondes (0–3600) — `null` = défaut plateforme 90 s.
+   * Forcé à 0 au payload d'une ligne circuit (la pause vit entre les tours). */
   restSeconds: number | null
   /**
    * « Pyramid sets » openGym : cibles de reps PAR série (une cellule par
@@ -605,7 +607,11 @@ export function WorkoutBuilder({ workout, onBack }: { workout: Workout; onBack: 
   // --- Circuits openGym -----------------------------------------------------
   // Modèle du groupe (`sgCircuit` d'openGym) : des lignes CONSÉCUTIVES (≥ 2)
   // partagent un jeton + une configuration identiques. La sélection de lignes
-  // (cases à cocher) regroupe ; le dialogue configure le mode.
+  // (cases à cocher) regroupe ; le dialogue configure le mode. Sur une ligne
+  // circuit, séries / repos / pyramide sont masqués et forcés au payload
+  // (1 série par tour, repos 0, pyramide `null`) : le nombre de passages vit
+  // dans les TOURS, la pause dans le repos ENTRE tours (pas de pause entre
+  // exercices — un circuit s'enchaîne).
 
   /** Bascule la sélection d'une ligne (création de circuit). */
   const toggleSelect = (key: string, checked: boolean) => {
@@ -794,24 +800,37 @@ export function WorkoutBuilder({ workout, onBack }: { workout: Workout; onBack: 
       if (linesChanged) {
         await replaceWorkoutExercises(
           workout.id,
-          lines.map((line) => ({
-            exercise: line.exerciseId,
-            target_sets: line.targetSets,
-            target_reps: line.targetReps,
-            target_seconds: line.targetSeconds,
-            target_weight: line.targetWeight,
-            rest_seconds: line.restSeconds,
-            // « pyramid sets » openGym : la pyramide n'est envoyée que si le
-            // toggle est actif (la validation ci-dessus garantit des cellules
-            // saisies) ; poids/repos par série normalisés (« tout à zéro →
-            // null », cellule vide → 0 = repli), indépendants du toggle.
-            pyramid: line.pyramid === null ? null : line.pyramid.filter(isPyramidCell),
-            pyramid_weight: perSetPayload(line.pyramidWeight, line.targetSets),
-            pyramid_rest: perSetPayload(line.pyramidRest, line.targetSets),
-            // « circuits » openGym : jeton + mode + configuration (toujours
-            // présents — `null` hors circuit, comme la pyramide).
-            ...circuitPayload(line),
-          })),
+          lines.map((line) => {
+            // Ligne circuit : séries, repos et pyramide sont PORTÉS PAR LE
+            // CIRCUIT (les tours portent le nombre de passages, le repos
+            // entre tours la pause, l'enchaînement interdit la pyramide) —
+            // le payload force donc 1 série par tour, repos 0 et pyramide
+            // `null`. L'état local est préservé : au retrait du circuit, les
+            // valeurs redeviennent éditables et repartent telles quelles.
+            const inCircuit = line.circuit !== null && line.circuitMode !== null
+            return {
+              exercise: line.exerciseId,
+              target_sets: inCircuit ? 1 : line.targetSets,
+              target_reps: line.targetReps,
+              target_seconds: line.targetSeconds,
+              target_weight: line.targetWeight,
+              rest_seconds: inCircuit ? 0 : line.restSeconds,
+              // « pyramid sets » openGym : la pyramide n'est envoyée que si le
+              // toggle est actif (la validation ci-dessus garantit des cellules
+              // saisies) ; poids/repos par série normalisés (« tout à zéro →
+              // null », cellule vide → 0 = repli), indépendants du toggle.
+              pyramid: inCircuit
+                ? null
+                : line.pyramid === null
+                  ? null
+                  : line.pyramid.filter(isPyramidCell),
+              pyramid_weight: inCircuit ? null : perSetPayload(line.pyramidWeight, line.targetSets),
+              pyramid_rest: inCircuit ? null : perSetPayload(line.pyramidRest, line.targetSets),
+              // « circuits » openGym : jeton + mode + configuration (toujours
+              // présents — `null` hors circuit, comme la pyramide).
+              ...circuitPayload(line),
+            }
+          }),
         )
       }
       toast(t('workouts.saved'))
@@ -1013,7 +1032,8 @@ export function WorkoutBuilder({ workout, onBack }: { workout: Workout; onBack: 
  * l'exercice, nom + badge, puis la prescription openGym — séries (1–10),
  * bascule de mode « Répétitions » / « Temps » (XOR), poids (kg) et repos (s,
  * défaut plateforme 90 s), et table « Pyramide » (cibles par série) en mode
- * reps.
+ * reps. Sur une ligne MEMBRE d'un circuit, séries / repos / pyramide sont
+ * masqués (portés par le circuit) — seule la cible PAR TOUR reste éditable.
  */
 function SortableLine({
   line,
@@ -1066,12 +1086,17 @@ function SortableLine({
   // réordonnancement clavier (on voit où l'exercice atterrira).
   const isDropTarget = Boolean(active && over && over.id !== active.id && over.id === line.key)
 
+  // Ligne MEMBRE d'un circuit : séries, repos et pyramide sont MASQUÉS — le
+  // nombre de passages est porté par les TOURS du circuit, la pause par le
+  // repos ENTRE tours, l'enchaînement interdit la pyramide. L'état local est
+  // conservé (les contrôles réapparaissent au retrait du circuit) ; le
+  // payload de sauvegarde force 1 série / repos 0 / pyramide `null` (cf.
+  // `onSave`).
+  const inCircuit = line.circuit !== null && line.circuitMode !== null
+
   // Résumé lisible du circuit (mode + configuration) — affiché à côté du
   // badge, même formulation que la page détail (`circuitDisplay`).
-  const circuitSummaryText =
-    line.circuit !== null && line.circuitMode !== null
-      ? circuitSummary(circuitValues(line), t)
-      : null
+  const circuitSummaryText = inCircuit ? circuitSummary(circuitValues(line), t) : null
 
   return (
     <li
@@ -1181,18 +1206,22 @@ function SortableLine({
 
       {/* Prescription openGym : séries, mode reps/temps (XOR), poids, repos. */}
       <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-2 pl-11">
-        <label className="flex items-center gap-1.5 text-sm text-muted-foreground">
-          {t('workouts.builder.targetSets')}
-          <Input
-            type="number"
-            min={1}
-            max={10}
-            value={line.targetSets}
-            onChange={(event) => onSetsChange(Number(event.target.value) || 0)}
-            className="h-8 w-16 text-center"
-            aria-label={t('workouts.builder.targetSetsLabel', { exercise: line.exerciseName })}
-          />
-        </label>
+        {/* Séries masquées sur une ligne circuit : le nombre de passages est
+            porté par les TOURS du circuit (cf. commentaire `inCircuit`). */}
+        {inCircuit ? null : (
+          <label className="flex items-center gap-1.5 text-sm text-muted-foreground">
+            {t('workouts.builder.targetSets')}
+            <Input
+              type="number"
+              min={1}
+              max={10}
+              value={line.targetSets}
+              onChange={(event) => onSetsChange(Number(event.target.value) || 0)}
+              className="h-8 w-16 text-center"
+              aria-label={t('workouts.builder.targetSetsLabel', { exercise: line.exerciseName })}
+            />
+          </label>
+        )}
 
         <SegmentedControl
           value={line.targetMode}
@@ -1207,7 +1236,9 @@ function SortableLine({
 
         {/* « Pyramide » openGym : cibles par série (mode reps uniquement —
             la pyramide est interdite en mode temps, contrat API). */}
-        {line.targetMode === 'reps' ? (
+        {/* Pyramide masquée sur une ligne circuit (l'enchaînement l'interdit ;
+            le payload la force à `null`). */}
+        {line.targetMode === 'reps' && !inCircuit ? (
           <div className="flex items-center gap-1.5">
             <span className="text-sm text-muted-foreground">{t('workouts.builder.pyramid')}</span>
             <Switch
@@ -1270,26 +1301,32 @@ function SortableLine({
           />
         </label>
 
-        <label className="flex items-center gap-1.5 text-sm text-muted-foreground">
-          {t('workouts.builder.restSeconds')}
-          <Input
-            type="number"
-            min={0}
-            max={3600}
-            value={line.restSeconds ?? ''}
-            onChange={(event) => onChange({ restSeconds: parseNullableNumber(event.target.value) })}
-            placeholder={t('workouts.builder.restDefault')}
-            className="h-8 w-32 text-center"
-            aria-label={t('workouts.builder.restSecondsLabel', { exercise: line.exerciseName })}
-          />
-        </label>
+        {/* Repos masqué sur une ligne circuit : la pause vit au niveau du
+            circuit (repos ENTRE tours) ; le payload force 0. */}
+        {inCircuit ? null : (
+          <label className="flex items-center gap-1.5 text-sm text-muted-foreground">
+            {t('workouts.builder.restSeconds')}
+            <Input
+              type="number"
+              min={0}
+              max={3600}
+              value={line.restSeconds ?? ''}
+              onChange={(event) =>
+                onChange({ restSeconds: parseNullableNumber(event.target.value) })
+              }
+              placeholder={t('workouts.builder.restDefault')}
+              className="h-8 w-32 text-center"
+              aria-label={t('workouts.builder.restSecondsLabel', { exercise: line.exerciseName })}
+            />
+          </label>
+        )}
       </div>
 
       {/* Table « Pyramide » openGym : une sous-ligne par série (reps ou
           « Max », poids, repos) — visible en mode reps quand le toggle est
           actif. Les poids/repos par série restent éditables via la table ;
           une cellule vide retombe sur la valeur uniforme de la ligne. */}
-      {line.targetMode === 'reps' && line.pyramid !== null ? (
+      {line.targetMode === 'reps' && !inCircuit && line.pyramid !== null ? (
         <PyramidSetEditor
           line={line}
           exerciseName={line.exerciseName}

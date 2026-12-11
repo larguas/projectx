@@ -184,7 +184,9 @@ const WORKOUT_PYRAMID = {
  * Plan avec un CIRCUIT (openGym) : deux lignes consécutives partageant le
  * même jeton et la même configuration (mode circuit, 3 tours, enchaînement
  * sans pause entre exercices, repos 90 s entre tours) — affichées dans le
- * détail en lecture seule.
+ * détail en lecture seule. Séries et repos sont PORTÉS par le circuit : le
+ * détail n'affiche que la cible PAR TOUR (reps) ; les valeurs stockées
+ * (séries 3 ici, donnée legacy tolérée) sont masquées.
  */
 const WORKOUT_CIRCUIT = {
   id: 'cccccccc-dddd-4eee-8fff-00000000000c',
@@ -530,6 +532,12 @@ describe('WorkoutsPanel (F08)', () => {
     // + résumé lisible : 3 tours, enchaînement (gap 0), repos 90 s entre tours.
     expect(screen.getAllByText('Circuit')).toHaveLength(2)
     expect(screen.getAllByText('3 tour(s) · enchaînement · 90 s entre tours')).toHaveLength(2)
+    // Prescription PAR TOUR uniquement : séries et repos vivent au niveau du
+    // circuit — masqués même si la donnée legacy les porte (séries 3, repos).
+    expect(screen.getAllByText('10 reps')).toHaveLength(1)
+    expect(screen.getAllByText('12 reps')).toHaveLength(1)
+    expect(screen.queryByText('3 séries × 10 reps')).not.toBeInTheDocument()
+    expect(screen.queryByText(/repos/)).not.toBeInTheDocument()
     // Lecture seule : aucun champ éditable sur la page.
     expect(document.querySelector('input, select, textarea')).toBeNull()
   })

@@ -1028,10 +1028,51 @@ describe('WorkoutBuilder (F08 — « circuits » openGym)', () => {
     expect(first.circuit_rounds).toBe(5)
     expect(first.circuit_gap).toBe(0)
     expect(first.circuit_rest).toBe(90)
+    // Ligne circuit : payload FORCÉ — 1 série par tour, repos 0 (séries/repos
+    // portés par le circuit ; l'état local 3/90 est préservé mais pas envoyé).
+    expect(first.target_sets).toBe(1)
+    expect(first.rest_seconds).toBe(0)
     expect(third.circuit).toBeNull()
     expect(third.circuit_mode).toBeNull()
+    // Ligne hors circuit : valeurs saisies telles quelles.
+    expect(third.target_sets).toBe(3)
+    expect(third.rest_seconds).toBe(90)
     // Parcours complet (sélection → dialogue → saisie → saving) : la marge
     // évite un timeout sous forte charge (précédent : SetupCreateDialog.test).
+  }, 15000)
+
+  it('lignes circuit : séries, repos et pyramide masqués — payload forcé (1 série, repos 0)', async () => {
+    let rows: Array<Record<string, unknown>> = []
+    renderCircuit(WORKOUT_CIRCUIT, (exercises) => {
+      rows = exercises as Array<Record<string, unknown>>
+    })
+    await builderTitle()
+    const user = userEvent.setup()
+
+    // Les DEUX lignes sont membres : aucun contrôle séries / repos / pyramide
+    // (le nombre de passages est porté par les tours, la pause entre les tours).
+    expect(screen.queryByLabelText('Séries cibles de Développé couché')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Repos (secondes) de Développé couché')).not.toBeInTheDocument()
+    expect(
+      screen.queryByLabelText('Prescrire les répétitions série par série — Développé couché'),
+    ).not.toBeInTheDocument()
+    // La cible PAR TOUR et le poids restent éditables.
+    expect(screen.getByLabelText('Répétitions cibles de Développé couché')).toBeInTheDocument()
+    expect(screen.getByLabelText('Poids cible (kg) de Développé couché')).toBeInTheDocument()
+
+    // Dirty (sinon le saving est désactivé) : la cible par tour est éditable.
+    const reps = screen.getByLabelText('Répétitions cibles de Développé couché')
+    await user.clear(reps)
+    await user.type(reps, '12')
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(rows).not.toHaveLength(0))
+
+    const [first, second] = rows as Array<Record<string, unknown>>
+    expect(first.target_sets).toBe(1)
+    expect(first.rest_seconds).toBe(0)
+    expect(first.pyramid).toBeNull()
+    expect(second.target_sets).toBe(1)
+    expect(second.rest_seconds).toBe(0)
   }, 15000)
 
   it('création : sélection non contiguë → message explicite, pas de dialogue', async () => {
@@ -1085,8 +1126,13 @@ describe('WorkoutBuilder (F08 — « circuits » openGym)', () => {
     const [first, second] = rows
     expect(first.circuit_mode).toBe('amrap')
     expect(first.circuit_cap).toBe(600)
-    // Les champs d'un autre mode sont remis à `null` (contrat backend).
+    // Les champs d'un autre mode sont remis à `null` (contrat backend) ; le
+    // gap du mode circuit (0, enchaînement) ne vit plus qu'en circuit.
     expect(first.circuit_rounds).toBeNull()
+    expect(first.circuit_gap).toBeNull()
+    // Lignes circuit : payload forcé (1 série par tour, repos 0).
+    expect(first.target_sets).toBe(1)
+    expect(first.rest_seconds).toBe(0)
     expect(second.circuit).toBe(first.circuit)
     expect(second.circuit_mode).toBe('amrap')
   }, 15000)
@@ -1105,6 +1151,10 @@ describe('WorkoutBuilder (F08 — « circuits » openGym)', () => {
     expect(
       screen.queryByText('3 tour(s) · enchaînement · 90 s entre tours'),
     ).not.toBeInTheDocument()
+    // Les contrôles séries / repos REAPPARAISSENT : l'état local a été
+    // préservé pendant que la ligne était membre (3 séries, repos 90).
+    expect(screen.getByLabelText('Séries cibles de Développé couché')).toBeInTheDocument()
+    expect(screen.getByLabelText('Repos (secondes) de Développé couché')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
     await waitFor(() => expect(rows).not.toHaveLength(0))
@@ -1112,6 +1162,10 @@ describe('WorkoutBuilder (F08 — « circuits » openGym)', () => {
     expect(first.circuit).toBeNull()
     expect(first.circuit_mode).toBeNull()
     expect(second.circuit).toBeNull()
+    // Hors circuit : les valeurs locales repartent telles quelles (plus de
+    // forçage 1 série / repos 0).
+    expect(first.target_sets).toBe(3)
+    expect(first.rest_seconds).toBe(90)
   })
 
   it('suppression : le groupe survit tant qu’il garde ≥ 2 lignes consécutives, sinon il est défait', async () => {
@@ -1136,8 +1190,10 @@ describe('WorkoutBuilder (F08 — « circuits » openGym)', () => {
     await builderTitle()
     const user = userEvent.setup()
 
-    // Rendre le plan dirty (sinon le saving est désactivé) : séries de la ligne 1.
-    const sets = screen.getByLabelText('Séries cibles de Développé couché')
+    // Rendre le plan dirty (sinon le saving est désactivé) : séries de la
+    // ligne 2 — HORS circuit (les lignes circuit ne portent plus de contrôle
+    // séries, masqué par le regroupement).
+    const sets = screen.getByLabelText('Séries cibles de Rowing')
     await user.clear(sets)
     await user.type(sets, '4')
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
@@ -1157,6 +1213,11 @@ describe('WorkoutBuilder (F08 — « circuits » openGym)', () => {
     await user.click(selectCheckbox('Rowing'))
     await user.click(screen.getByRole('button', { name: 'Créer un circuit' }))
     const dialog = await screen.findByRole('dialog')
+
+    // Pas de champ « repos entre exercices » : un circuit s'enchaîne (gap
+    // forcé à 0) — la pause se règle entre les tours.
+    expect(within(dialog).queryByLabelText('Repos entre exercices (s)')).not.toBeInTheDocument()
+    expect(within(dialog).getByLabelText('Repos entre tours (s)')).toBeInTheDocument()
 
     // Mode circuit : les tours sont requis (entier 1–50).
     const rounds = within(dialog).getByLabelText('Tours')
