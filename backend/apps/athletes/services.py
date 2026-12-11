@@ -98,6 +98,11 @@ MUSCLE_METRIC = "rms"
 #: (jours vides inclus, à zéro).
 DAILY_ACTIVITY_DAYS = 14
 
+#: Bloc ``heatmap`` : fenêtre FIXE — jours UTC les plus récents de la grille
+#: annuelle du tableau de bord (jours vides inclus, à zéro) ; indépendante de
+#: ``period_days`` / ``metric`` (même principe que le bloc muscles).
+HEATMAP_DAYS = 365
+
 
 def _session_duration_s(session: Session) -> float | None:
     """Durée d'une séance en secondes (frontend ``durationS``).
@@ -198,6 +203,10 @@ def get_dashboard_summary(
     - ``daily_activity`` : TOUJOURS 14 jours UTC les plus récents (du plus ancien
       au plus récent, jours vides à zéro) — séances terminées démarrées ce jour-là
       et somme de leurs durées (0.0 si aucune) ;
+    - ``heatmap`` : fenêtre FIXE de 365 jours UTC les plus récents (du plus
+      ancien au plus récent, jours vides à zéro) — mêmes sémantiques que
+      ``daily_activity`` ; grille annuelle d'activité du tableau de bord,
+      indépendante de ``period_days`` / ``metric`` ;
     - ``trend`` : un point par séance TERMINÉE de la fenêtre (``created_at >=
       now - period_days``) ayant un run réussi ET une valeur calculable — moyenne
       des résultats de portée ``window`` pour l'indicateur demandé, sur les canaux
@@ -263,24 +272,37 @@ def get_dashboard_summary(
 
     completed_count = sum(1 for s in sessions if s.status == Session.Status.COMPLETED)
 
-    # --- Activité quotidienne : 14 jours UTC les plus récents, du plus ancien au
-    # plus récent (jours vides à zéro).
+    # --- Activité quotidienne (14 jours) + heatmap annuelle (365 jours) : du plus
+    # ancien au plus récent, jours vides à zéro ; mêmes sémantiques (séances
+    # terminées démarrées ce jour-là UTC + somme des durées mesurables). Une seule
+    # passe sur les séances : la journée UTC de ``started_at`` fait foi dans les
+    # deux blocs (``created_at`` ne pilote que les fenêtres glissantes).
     today = now.astimezone(UTC).date()
     daily: list[dict] = [
         {"date": today - timedelta(days=offset), "session_count": 0, "duration_s": 0.0}
         for offset in range(DAILY_ACTIVITY_DAYS - 1, -1, -1)
     ]
     day_index = {entry["date"]: i for i, entry in enumerate(daily)}
+    heatmap: list[dict] = [
+        {"date": today - timedelta(days=offset), "session_count": 0, "duration_s": 0.0}
+        for offset in range(HEATMAP_DAYS - 1, -1, -1)
+    ]
+    heatmap_index = {entry["date"]: i for i, entry in enumerate(heatmap)}
     for s in sessions:
         if s.status != Session.Status.COMPLETED or s.started_at is None:
             continue
-        index = day_index.get(s.started_at.astimezone(UTC).date())
-        if index is None:
-            continue  # hors des 14 jours affichés
-        daily[index]["session_count"] += 1
+        started_day = s.started_at.astimezone(UTC).date()
         duration = _session_duration_s(s)
-        if duration is not None:
-            daily[index]["duration_s"] += duration
+        index = day_index.get(started_day)
+        if index is not None:
+            daily[index]["session_count"] += 1
+            if duration is not None:
+                daily[index]["duration_s"] += duration
+        heatmap_idx = heatmap_index.get(started_day)
+        if heatmap_idx is not None:
+            heatmap[heatmap_idx]["session_count"] += 1
+            if duration is not None:
+                heatmap[heatmap_idx]["duration_s"] += duration
 
     # --- Tendance + muscles : séances terminées de leurs fenêtres et runs courants.
     trend_since = now - timedelta(days=period_days)
@@ -486,6 +508,7 @@ def get_dashboard_summary(
             "previous_30d_count": _previous_count(30),
         },
         "daily_activity": {"days": daily},
+        "heatmap": {"days": heatmap},
         "trend": {
             "period_days": period_days,
             "metric": metric,

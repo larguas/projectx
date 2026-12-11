@@ -176,6 +176,30 @@ class AthleteSummaryDailyActivitySerializer(serializers.Serializer):
     days = AthleteSummaryDailyActivityDaySerializer(many=True)
 
 
+class AthleteSummaryHeatmapDaySerializer(serializers.Serializer):
+    """Un jour de la heatmap annuelle : séances terminées démarrées ce jour-là (UTC).
+
+    Même forme que ``daily_activity.days[]`` — même sémantique, fenêtre de
+    365 jours (grille annuelle du tableau de bord).
+    """
+
+    date = serializers.DateField()
+    session_count = serializers.IntegerField()
+    duration_s = serializers.FloatField()
+
+
+class AthleteSummaryHeatmapSerializer(serializers.Serializer):
+    """Bloc ``heatmap`` : 365 jours UTC les plus récents (grille annuelle).
+
+    Toujours 365 entrées, du plus ancien au plus récent (jours vides à zéro) ;
+    fenêtre FIXE indépendante de ``period`` / ``metric`` (comme ``daily_activity``
+    et ``muscles``). ``duration_s`` : somme des durées mesurables du jour
+    (0.0 si aucune).
+    """
+
+    days = AthleteSummaryHeatmapDaySerializer(many=True)
+
+
 class AthleteSummaryMuscleGroupSerializer(serializers.Serializer):
     """Agrégat d'un groupe musculaire sur la fenêtre fixe du bloc muscles.
 
@@ -242,12 +266,14 @@ class AthleteSummarySerializer(serializers.Serializer):
     Agrégations calculées côté serveur, sémantique identique à l'agrégation
     frontend (``aggregate.ts``) : compteurs 7/30/90 jours (+ fenêtres
     précédentes), durée cumulée, dernière séance, séances à examiner, activité
-    quotidienne sur 14 jours, tendance par séance sur la fenêtre et agrégats
-    par muscle/zone corporelle (fenêtre fixe 30 j / rms).
+    quotidienne sur 14 jours, heatmap annuelle sur 365 jours, tendance par
+    séance sur la fenêtre et agrégats par muscle/zone corporelle (fenêtre
+    fixe 30 j / rms).
     """
 
     athlete = SessionsAthleteReferenceSerializer()
     sessions = AthleteSummarySessionsSerializer()
     daily_activity = AthleteSummaryDailyActivitySerializer()
+    heatmap = AthleteSummaryHeatmapSerializer()
     trend = AthleteSummaryTrendSerializer()
     muscles = AthleteSummaryMusclesSerializer()

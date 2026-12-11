@@ -9,7 +9,7 @@ ou avec avertissements) et tendance par séance terminée de la fenêtre — un 
 par séance ayant un run réussi ET une valeur calculable, sans point à 0 ni null.
 """
 
-from datetime import UTC, timedelta
+from datetime import UTC, datetime, timedelta
 
 from django.utils import timezone
 
@@ -174,6 +174,17 @@ class TestSummaryEmptyProfile:
                         "duration_s": 0.0,
                     }
                     for offset in range(13, -1, -1)
+                ]
+            },
+            # 365 jours UTC les plus récents (grille annuelle), jours vides à zéro.
+            "heatmap": {
+                "days": [
+                    {
+                        "date": (today - timedelta(days=offset)).isoformat(),
+                        "session_count": 0,
+                        "duration_s": 0.0,
+                    }
+                    for offset in range(364, -1, -1)
                 ]
             },
             # défauts : month (30 j) / rms / pas de filtre de zone
@@ -511,6 +522,86 @@ class TestSummaryDailyActivity:
         response = client.get(_summary_url(profile), **auth_headers(owner))
         days = response.json()["daily_activity"]["days"]
         # hors des 14 jours affichés : tout reste à zéro
+        assert all(day["session_count"] == 0 and day["duration_s"] == 0.0 for day in days)
+
+
+class TestSummaryHeatmap:
+    """Bloc ``heatmap`` : 365 jours UTC les plus récents, sémantique ``daily_activity``."""
+
+    def test_365_days_with_zeros_ascending(self, client):
+        owner = UserFactory()
+        profile = AthleteProfileFactory(user=owner)
+        now = timezone.now()
+        started = now - timedelta(days=3)
+        _session(
+            profile,
+            days_ago=3,
+            started_at=started,
+            ended_at=started + timedelta(hours=1),  # 3600 s
+        )
+        # séance ÉCHOUÉE démarrée le même jour : non comptée
+        _session(profile, days_ago=3, status=Session.Status.FAILED, started_at=started)
+
+        response = client.get(_summary_url(profile), **auth_headers(owner))
+        days = response.json()["heatmap"]["days"]
+        assert len(days) == 365
+        dates = [day["date"] for day in days]
+        assert dates == sorted(dates)  # du plus ancien au plus récent
+        today = timezone.now().astimezone(UTC).date()
+        assert dates[-1] == today.isoformat()
+        assert dates[0] == (today - timedelta(days=364)).isoformat()
+
+        by_date = {day["date"]: day for day in days}
+        started_day = (today - timedelta(days=3)).isoformat()
+        assert by_date[started_day] == {
+            "date": started_day,
+            "session_count": 1,
+            "duration_s": 3600.0,
+        }
+        for date, day in by_date.items():
+            if date != started_day:
+                assert day["session_count"] == 0 and day["duration_s"] == 0.0
+
+    def test_started_at_utc_day_decides(self, client):
+        """La journée UTC de ``started_at`` fait foi — pas ``created_at``.
+
+        Séance démarrée à 22 h UTC la veille (fin le jour même) : comptée sur
+        la veille, avec la durée complète.
+        """
+        owner = UserFactory()
+        profile = AthleteProfileFactory(user=owner)
+        yesterday_utc = timezone.now().astimezone(UTC).date() - timedelta(days=1)
+        started = datetime(
+            yesterday_utc.year,
+            yesterday_utc.month,
+            yesterday_utc.day,
+            22,
+            0,
+            tzinfo=UTC,
+        )
+        _session(
+            profile,
+            days_ago=1,
+            started_at=started,
+            ended_at=started + timedelta(hours=3),  # 10800 s
+        )
+
+        response = client.get(_summary_url(profile), **auth_headers(owner))
+        days = response.json()["heatmap"]["days"]
+        by_date = {day["date"]: day for day in days}
+        assert by_date[yesterday_utc.isoformat()]["session_count"] == 1
+        assert by_date[yesterday_utc.isoformat()]["duration_s"] == 10800.0
+
+    def test_session_outside_window_ignored(self, client):
+        owner = UserFactory()
+        profile = AthleteProfileFactory(user=owner)
+        now = timezone.now()
+        started = now - timedelta(days=400)
+        _session(profile, days_ago=400, started_at=started, ended_at=started + timedelta(hours=1))
+
+        response = client.get(_summary_url(profile), **auth_headers(owner))
+        days = response.json()["heatmap"]["days"]
+        # hors des 365 jours affichés : tout reste à zéro
         assert all(day["session_count"] == 0 and day["duration_s"] == 0.0 for day in days)
 
 

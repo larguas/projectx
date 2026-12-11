@@ -128,8 +128,9 @@ class AthleteSummaryView(generics.GenericAPIView):
 
     Lecture seule : compteurs des fenêtres glissantes 7/30/90 jours (+ fenêtres
     précédentes), durée cumulée, dernière séance, séances à examiner (échouées
-    ou avec avertissements), activité quotidienne sur 14 jours, tendance par
-    séance sur la fenêtre demandée et agrégats par muscle/zone — même sémantique
+    ou avec avertissements), activité quotidienne sur 14 jours, heatmap
+    annuelle sur 365 jours, tendance par séance sur la fenêtre demandée et
+    agrégats par muscle/zone — même sémantique
     que l'agrégation frontend (``aggregate.ts``), calculée côté serveur.
     ``period`` : week (7 j) / month (30 j, défaut) / quarter (90 j) ;
     ``metric`` : un des indicateurs d'analyse (défaut ``rms``) ; ``zone`` : code
@@ -151,8 +152,10 @@ class AthleteSummaryView(generics.GenericAPIView):
         description=(
             "Agrégations calculées côté serveur, sémantique identique à l'agrégation "
             "frontend : compteurs des fenêtres glissantes 7/30/90 jours, durée cumulée, "
-            "dernière séance, séances à examiner (échouées ou avec avertissements) et "
-            "tendance par séance terminée de la fenêtre (moyenne des canaux du run "
+            "dernière séance, séances à examiner (échouées ou avec avertissements), "
+            "activité quotidienne (14 jours) et heatmap annuelle (365 jours UTC, "
+            "séances terminées démarrées chaque jour + durée), et tendance par séance "
+            "terminée de la fenêtre (moyenne des canaux du run "
             "courant pour l'indicateur demandé ; les séances sans valeur calculable "
             "n'apparaissent pas)."
         ),

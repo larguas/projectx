@@ -1439,10 +1439,11 @@ paths:
       operationId: athletes_summary
       description: 'Agrégations calculées côté serveur, sémantique identique à l''agrégation
         frontend : compteurs des fenêtres glissantes 7/30/90 jours, durée cumulée,
-        dernière séance, séances à examiner (échouées ou avec avertissements) et tendance
-        par séance terminée de la fenêtre (moyenne des canaux du run courant pour
-        l''indicateur demandé ; les séances sans valeur calculable n''apparaissent
-        pas).'
+        dernière séance, séances à examiner (échouées ou avec avertissements), activité
+        quotidienne (14 jours) et heatmap annuelle (365 jours UTC, séances terminées
+        démarrées chaque jour + durée), et tendance par séance terminée de la fenêtre
+        (moyenne des canaux du run courant pour l''indicateur demandé ; les séances
+        sans valeur calculable n''apparaissent pas).'
       summary: Synthèse du tableau de bord d'un sportif (F13).
       parameters:
       - in: path
@@ -11031,8 +11032,9 @@ components:
         Agrégations calculées côté serveur, sémantique identique à l'agrégation
         frontend (``aggregate.ts``) : compteurs 7/30/90 jours (+ fenêtres
         précédentes), durée cumulée, dernière séance, séances à examiner, activité
-        quotidienne sur 14 jours, tendance par séance sur la fenêtre et agrégats
-        par muscle/zone corporelle (fenêtre fixe 30 j / rms).
+        quotidienne sur 14 jours, heatmap annuelle sur 365 jours, tendance par
+        séance sur la fenêtre et agrégats par muscle/zone corporelle (fenêtre
+        fixe 30 j / rms).
       properties:
         athlete:
           $ref: '#/components/schemas/SessionsAthleteReference'
@@ -11040,6 +11042,8 @@ components:
           $ref: '#/components/schemas/AthleteSummarySessions'
         daily_activity:
           $ref: '#/components/schemas/AthleteSummaryDailyActivity'
+        heatmap:
+          $ref: '#/components/schemas/AthleteSummaryHeatmap'
         trend:
           $ref: '#/components/schemas/AthleteSummaryTrend'
         muscles:
@@ -11047,6 +11051,7 @@ components:
       required:
       - athlete
       - daily_activity
+      - heatmap
       - muscles
       - sessions
       - trend
@@ -11067,6 +11072,42 @@ components:
     AthleteSummaryDailyActivityDay:
       type: object
       description: 'Un jour d''activité : séances terminées démarrées ce jour-là (UTC).'
+      properties:
+        date:
+          type: string
+          format: date
+        session_count:
+          type: integer
+        duration_s:
+          type: number
+          format: double
+      required:
+      - date
+      - duration_s
+      - session_count
+    AthleteSummaryHeatmap:
+      type: object
+      description: |-
+        Bloc ``heatmap`` : 365 jours UTC les plus récents (grille annuelle).
+
+        Toujours 365 entrées, du plus ancien au plus récent (jours vides à zéro) ;
+        fenêtre FIXE indépendante de ``period`` / ``metric`` (comme ``daily_activity``
+        et ``muscles``). ``duration_s`` : somme des durées mesurables du jour
+        (0.0 si aucune).
+      properties:
+        days:
+          type: array
+          items:
+            $ref: '#/components/schemas/AthleteSummaryHeatmapDay'
+      required:
+      - days
+    AthleteSummaryHeatmapDay:
+      type: object
+      description: |-
+        Un jour de la heatmap annuelle : séances terminées démarrées ce jour-là (UTC).
+
+        Même forme que ``daily_activity.days[]`` — même sémantique, fenêtre de
+        365 jours (grille annuelle du tableau de bord).
       properties:
         date:
           type: string
