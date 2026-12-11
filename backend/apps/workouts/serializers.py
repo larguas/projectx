@@ -28,7 +28,11 @@ Règles d'exposition :
   les plages vivent au sérialiseur pour rester visibles dans OpenAPI. Les
   « pyramid sets » (``pyramid``, ``pyramid_weight``, ``pyramid_rest``)
   prescription PAR série y sont validés avec leurs règles d'interaction
-  (mode reps, longueurs, « tout à zéro = NULL »).
+  (mode reps, longueurs, « tout à zéro = NULL »). Les « circuits » openGym
+  (``circuit`` + ``circuit_mode`` et champs de configuration) sont validés
+  par ligne (jeton ET mode, champs exigés/interdits du mode) puis en groupe
+  (``ReplaceWorkoutExercisesSerializer`` : lignes consécutives, ≥ 2,
+  configuration identique).
 """
 
 import decimal
@@ -39,10 +43,39 @@ from rest_framework import serializers
 from apps.athletes.models import AthleteProfile
 from apps.exercises.models import Exercise
 from apps.exercises.serializers import ExerciseMediaURLMixin
-from apps.workouts.models import Workout, WorkoutExercise
+from apps.workouts.models import CIRCUIT_MODES, Workout, WorkoutExercise
 
 #: Valeur ouverte d'une cible de pyramide (« autant que possible », ``PYRAMID_MAX`` d'openGym).
 PYRAMID_MAX = "max"
+
+#: Champs de configuration d'un circuit (tous les modes confondus).
+CIRCUIT_CONFIG_FIELDS = (
+    "circuit_rounds",
+    "circuit_gap",
+    "circuit_rest",
+    "circuit_every",
+    "circuit_count",
+    "circuit_cap",
+)
+
+#: Mode → (champs EXIGÉS, champs INTERDITS). Les plages vivent sur les champs
+#: eux-mêmes (visibles OpenAPI) ; ``circuit_gap`` / ``circuit_rest`` sont
+#: optionnels en mode « circuit » (NULL = 0 : enchaînement / pas de repos
+#: entre tours, défauts d'openGym ``clampInt``).
+CIRCUIT_MODE_FIELDS = {
+    "circuit": (
+        ("circuit_rounds",),
+        ("circuit_every", "circuit_count", "circuit_cap"),
+    ),
+    "emom": (
+        ("circuit_every", "circuit_count"),
+        ("circuit_rounds", "circuit_gap", "circuit_rest", "circuit_cap"),
+    ),
+    "amrap": (
+        ("circuit_cap",),
+        ("circuit_rounds", "circuit_gap", "circuit_rest", "circuit_every", "circuit_count"),
+    ),
+}
 
 
 class AthleteReferenceSerializer(serializers.ModelSerializer):
@@ -133,7 +166,9 @@ class WorkoutExerciseSerializer(serializers.ModelSerializer):
     Prescription openGym : ``target_reps``, ``target_seconds``,
     ``target_weight`` et ``rest_seconds`` sont nullable (une ligne sans
     saisie renvoie ``null`` — le défaut d'affichage, ex. repos 90 s, est
-    porté par l'interface).
+    porté par l'interface). Les 8 champs de circuit (``circuit``,
+    ``circuit_mode`` et les configurations par mode) suivent la même
+    convention : toujours présents, ``null`` = hors circuit / hors mode.
 
     ``target_weight`` est déclaré explicitement avec ``coerce_to_string=False``
     : le ``DecimalField`` DRF par défaut (``COERCE_DECIMAL_TO_STRING``) émet
@@ -201,6 +236,14 @@ class WorkoutExerciseSerializer(serializers.ModelSerializer):
             "pyramid",
             "pyramid_weight",
             "pyramid_rest",
+            "circuit",
+            "circuit_mode",
+            "circuit_rounds",
+            "circuit_gap",
+            "circuit_rest",
+            "circuit_every",
+            "circuit_count",
+            "circuit_cap",
             "parameters",
         )
         read_only_fields = fields
@@ -350,6 +393,34 @@ class WorkoutExerciseInputSerializer(serializers.Serializer):
         allow_null=True,
         default=None,
     )
+    # Circuits openGym : ``circuit`` est le jeton de groupe partagé par les
+    # lignes consécutives d'un même circuit ; ``circuit_mode`` déclenche les
+    # champs de configuration propres au mode (plages = ``LIMITS``
+    # d'openGym ``lib/circuit.js``). Les règles DE GROUPE (continuité, ≥ 2
+    # lignes, configuration identique) sont croisées dans
+    # ``ReplaceWorkoutExercisesSerializer.validate_exercises``.
+    circuit = serializers.CharField(max_length=40, required=False, allow_null=True, default=None)
+    circuit_mode = serializers.ChoiceField(
+        choices=CIRCUIT_MODES, required=False, allow_null=True, default=None
+    )
+    circuit_rounds = serializers.IntegerField(
+        min_value=1, max_value=50, required=False, allow_null=True, default=None
+    )
+    circuit_gap = serializers.IntegerField(
+        min_value=0, max_value=300, required=False, allow_null=True, default=None
+    )
+    circuit_rest = serializers.IntegerField(
+        min_value=0, max_value=600, required=False, allow_null=True, default=None
+    )
+    circuit_every = serializers.IntegerField(
+        min_value=10, max_value=600, required=False, allow_null=True, default=None
+    )
+    circuit_count = serializers.IntegerField(
+        min_value=1, max_value=99, required=False, allow_null=True, default=None
+    )
+    circuit_cap = serializers.IntegerField(
+        min_value=60, max_value=3600, required=False, allow_null=True, default=None
+    )
     parameters = serializers.JSONField(required=False, default=dict)
 
     def validate(self, data):
@@ -393,6 +464,40 @@ class WorkoutExerciseInputSerializer(serializers.Serializer):
                 # Le ``child`` émet des ``Decimal`` : on stocke des NOMBRES
                 # JSON (l'encodeur Django serializerait les Decimal en chaînes).
                 data[field] = [float(value) for value in values]
+        # Circuits (openGym ``sgCircuit``) : le jeton de groupe et le mode
+        # vont ENSEMBLE (les deux ou aucun) ; hors circuit, aucune
+        # configuration. Chaque mode n'accepte que SES champs : les champs
+        # exigés/manquants et interdits/fournis sont refusés ici ; la
+        # cohérence DU GROUPE (continuité, ≥ 2 lignes, config identique) est
+        # croisée dans ``ReplaceWorkoutExercisesSerializer``.
+        token = data.get("circuit")
+        mode = data.get("circuit_mode")
+        config = {name: data.get(name) for name in CIRCUIT_CONFIG_FIELDS}
+        if token is None and mode is None:
+            stray = [name for name, value in config.items() if value is not None]
+            if stray:
+                raise serializers.ValidationError(
+                    "Configuration de circuit sans circuit : « circuit » (jeton "
+                    f"de groupe) et « circuit_mode » sont requis (reçus : "
+                    f"{', '.join(stray)})."
+                )
+        elif token is None or mode is None:
+            raise serializers.ValidationError(
+                "Un circuit porte un jeton de groupe (« circuit ») et un mode "
+                "(« circuit_mode ») — les deux ou aucun."
+            )
+        else:
+            required, forbidden = CIRCUIT_MODE_FIELDS[mode]
+            missing = [name for name in required if config[name] is None]
+            if missing:
+                raise serializers.ValidationError(
+                    f"Le mode « {mode} » exige : {', '.join(missing)}."
+                )
+            extra = [name for name in forbidden if config[name] is not None]
+            if extra:
+                raise serializers.ValidationError(
+                    f"Le mode « {mode} » n'accepte pas : {', '.join(extra)}."
+                )
         return data
 
 
@@ -409,6 +514,43 @@ def _validate_exercise_entries(value: list) -> list:
     return value
 
 
+def _circuit_signature(entry: dict) -> tuple:
+    """Signature de la configuration d'une ligne (cohérence du groupe)."""
+    return tuple(entry.get(name) for name in CIRCUIT_CONFIG_FIELDS)
+
+
+def _validate_circuit_groups(entries: list) -> None:
+    """Règles DE GROUPE d'un circuit (openGym ``sgCircuit``).
+
+    Un circuit = des lignes CONSÉCUTIVES au même jeton, au moins 2 (la
+    définition : des exercices ENCHAÎNÉS — écart assumé avec openGym qui
+    permet un groupe d'une seule ligne pour l'EMOM), et tous les membres
+    portent la MÊME configuration (le jeton et la config vivent sur chaque
+    membre, comme le ``sgCircuit``/``sgRest`` d'openGym).
+    """
+    positions: dict[str, list[int]] = {}
+    for index, entry in enumerate(entries):
+        token = entry.get("circuit")
+        if token is not None:
+            positions.setdefault(token, []).append(index)
+    for token, indexes in positions.items():
+        if len(indexes) < 2:
+            raise serializers.ValidationError(
+                f"Le circuit « {token} » ne compte qu'une ligne : un circuit "
+                "enchaîne au moins deux exercices."
+            )
+        if indexes[-1] - indexes[0] + 1 != len(indexes):
+            raise serializers.ValidationError(
+                f"Les lignes du circuit « {token} » doivent être consécutives dans la liste."
+            )
+        signature = _circuit_signature(entries[indexes[0]])
+        if any(_circuit_signature(entries[index]) != signature for index in indexes[1:]):
+            raise serializers.ValidationError(
+                f"Toutes les lignes du circuit « {token} » doivent porter la "
+                "même configuration (mode, tours, repos…)."
+            )
+
+
 class ReplaceWorkoutExercisesSerializer(serializers.Serializer):
     """Remplacement de la liste ordonnée d'un plan (``PUT .../exercises/``).
 
@@ -420,4 +562,6 @@ class ReplaceWorkoutExercisesSerializer(serializers.Serializer):
     exercises = WorkoutExerciseInputSerializer(many=True, required=False, default=list)
 
     def validate_exercises(self, value: list) -> list:
-        return _validate_exercise_entries(value)
+        _validate_exercise_entries(value)
+        _validate_circuit_groups(value)
+        return value

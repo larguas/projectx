@@ -112,7 +112,8 @@ def replace_workout_exercises(user, workout: Workout, entries: list) -> list:
     """Remplace ATOMIQUEMENT la liste ordonnée d'exercices d'un plan.
 
     ``entries`` est la liste complète validée par
-    ``ReplaceWorkoutExercisesSerializer`` (doublons déjà refusés) : les lignes
+    ``ReplaceWorkoutExercisesSerializer`` (doublons et règles de groupe de
+    circuit déjà refusés) : les lignes
     existantes sont supprimées puis recréées avec ``order`` 1..N dans une
     transaction — un échec intermédiaire ne laisse jamais un plan partiel.
 
@@ -158,6 +159,17 @@ def replace_workout_exercises(user, workout: Workout, entries: list) -> list:
                 pyramid=entry.get("pyramid"),
                 pyramid_weight=entry.get("pyramid_weight"),
                 pyramid_rest=entry.get("pyramid_rest"),
+                # Circuit openGym : jeton de groupe + configuration (lignes
+                # consécutives au même jeton, ≥ 2, config identique — règles
+                # croisées validées au sérialiseur ; ``None`` = hors circuit).
+                circuit=entry.get("circuit"),
+                circuit_mode=entry.get("circuit_mode"),
+                circuit_rounds=entry.get("circuit_rounds"),
+                circuit_gap=entry.get("circuit_gap"),
+                circuit_rest=entry.get("circuit_rest"),
+                circuit_every=entry.get("circuit_every"),
+                circuit_count=entry.get("circuit_count"),
+                circuit_cap=entry.get("circuit_cap"),
                 parameters=entry.get("parameters") or {},
             )
             for index, entry in enumerate(entries, start=1)

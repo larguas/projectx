@@ -41,7 +41,10 @@ class WorkoutExerciseAdmin(admin.ModelAdmin):
     ``NULL`` = non prescrit (le défaut d'affichage, ex. repos 90 s, est porté
     par l'interface, pas par la donnée). Les « pyramid sets » (cibles par
     série : ``pyramid``, ``pyramid_weight``, ``pyramid_rest``) s'affichent
-    tels que stockés (JSON brut — la validation vit au sérialiseur).
+    tels que stockés (JSON brut — la validation vit au sérialiseur). Les
+    colonnes « circuit » montrent le jeton de groupe, le mode et la
+    configuration (tours/repos, EMOM, AMRAP) — la cohérence du groupe est
+    validée au sérialiseur, pas en admin.
     """
 
     list_display = (
@@ -57,6 +60,14 @@ class WorkoutExerciseAdmin(admin.ModelAdmin):
         "pyramid",
         "pyramid_weight",
         "pyramid_rest",
+        "circuit",
+        "circuit_mode",
+        "circuit_rounds",
+        "circuit_gap",
+        "circuit_rest",
+        "circuit_every",
+        "circuit_count",
+        "circuit_cap",
     )
     search_fields = ("workout__name", "exercise__name")
     readonly_fields = ("id", "created_at", "updated_at")

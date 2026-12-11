@@ -18,6 +18,13 @@ from django.db import models
 
 from core.models import TimestampedModel, UUIDModel
 
+#: Modes de circuit (openGym ``lib/circuit.js`` — « intervals »/Tabata non repris).
+CIRCUIT_MODES = (
+    ("circuit", "Circuit — tours par stations"),
+    ("emom", "EMOM — une station par marque de temps"),
+    ("amrap", "AMRAP — maximum jusqu'au temps imparti"),
+)
+
 
 class Workout(TimestampedModel, UUIDModel):
     """Plan d'entraînement.
@@ -88,6 +95,13 @@ class WorkoutExercise(TimestampedModel, UUIDModel):
     jamais de valeur inventée (cf. ``pyramidWeightAt`` d'openGym). La
     validation (longueurs, XOR avec le mode temps, normalisation « tout à
     zéro = NULL ») vit au sérialiseur.
+
+    Circuits (openGym ``sgCircuit``) : ``circuit`` (jeton de groupe) +
+    ``circuit_mode`` et les champs de configuration propres à chaque mode
+    (tours/repos pour « circuit », marque de temps/minutes pour « emom »,
+    temps imparti pour « amrap »). Un circuit = des lignes CONSÉCUTIVES (≥ 2)
+    au jeton partagé portant la même configuration — règles croisées validées
+    au sérialiseur, comme l'ordre (réindexation) et les doublons.
     """
 
     workout = models.ForeignKey(
@@ -159,6 +173,89 @@ class WorkoutExercise(TimestampedModel, UUIDModel):
             "Repos prévus par série (secondes) alignés sur les séries ; 0 = « le repos "
             "de l'exercice » → repli sur rest_seconds. Liste vide ou tout à zéro "
             "normalisé NULL (convention openGym)."
+        ),
+    )
+    # Circuits / EMOM / AMRAP (openGym ``sgCircuit``) : un circuit est un
+    # GROUPE de lignes consécutives d'un plan qui s'enchaînent tour après
+    # tour au lieu d'être jouées série par série. Pas d'entité séparée
+    # (modèle openGym) : chaque membre du groupe porte le MÊME jeton
+    # ``circuit`` et la MÊME configuration ; continuité, taille (≥ 2) et
+    # cohérence du groupe sont validées au sérialiseur (règles croisées).
+    # ``null=True`` volontaire sur les deux champs texte (DJ001 recommande la
+    # chaîne vide) : « hors circuit » est une ABSENCE de prescription (NULL),
+    # pas une valeur — même convention que les champs optionnels ci-dessus et
+    # que ``Exercise.source_id`` / ``latin_name``.
+    circuit = models.CharField(  # noqa: DJ001
+        "circuit (jeton de groupe)",
+        max_length=40,
+        null=True,
+        blank=True,
+        help_text=(
+            "Jeton partagé par les lignes consécutives d'un même circuit "
+            "(openGym). NULL = ligne hors circuit. Un groupe compte au moins "
+            "2 lignes et tous ses membres portent la même configuration."
+        ),
+    )
+    circuit_mode = models.CharField(  # noqa: DJ001
+        "mode du circuit",
+        max_length=10,
+        choices=CIRCUIT_MODES,
+        null=True,
+        blank=True,
+        help_text=(
+            "« circuit » (tours par stations), « emom » (une station par "
+            "marque de temps) ou « amrap » (maximum jusqu'au temps imparti). "
+            "NULL = hors circuit."
+        ),
+    )
+    circuit_rounds = models.PositiveSmallIntegerField(
+        "tours (circuit)",
+        null=True,
+        blank=True,
+        help_text=(
+            "Mode « circuit » : nombre de tours complets par les stations "
+            "(1–50, openGym LIMITS.rounds). NULL = hors mode."
+        ),
+    )
+    circuit_gap = models.PositiveIntegerField(
+        "repos entre stations (s)",
+        null=True,
+        blank=True,
+        help_text=(
+            "Mode « circuit » : secondes de repos ENTRE deux stations ; 0 (ou "
+            "NULL) = enchaînement sans pause. Plage 0–300 (openGym LIMITS.gap)."
+        ),
+    )
+    circuit_rest = models.PositiveIntegerField(
+        "repos entre tours (s)",
+        null=True,
+        blank=True,
+        help_text=(
+            "Mode « circuit » : secondes de repos entre deux tours "
+            "(0–600 ; NULL = 0, comme le ``sgRest`` d'openGym)."
+        ),
+    )
+    circuit_every = models.PositiveIntegerField(
+        "marque de temps (s, EMOM)",
+        null=True,
+        blank=True,
+        help_text=(
+            "Mode « emom » : secondes séparant le départ de chaque station "
+            "(10–600, openGym LIMITS.every)."
+        ),
+    )
+    circuit_count = models.PositiveSmallIntegerField(
+        "minutes (EMOM)",
+        null=True,
+        blank=True,
+        help_text="Mode « emom » : durée totale en minutes (1–99, openGym LIMITS.count).",
+    )
+    circuit_cap = models.PositiveIntegerField(
+        "temps imparti (s, AMRAP)",
+        null=True,
+        blank=True,
+        help_text=(
+            "Mode « amrap » : secondes maximales de la séance (60–3600, openGym LIMITS.cap)."
         ),
     )
     parameters = models.JSONField(

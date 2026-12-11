@@ -11532,6 +11532,16 @@ components:
       required:
       - checkout_url
       - provider
+    CircuitModeEnum:
+      enum:
+      - circuit
+      - emom
+      - amrap
+      type: string
+      description: |-
+        * `circuit` - Circuit — tours par stations
+        * `emom` - EMOM — une station par marque de temps
+        * `amrap` - AMRAP — maximum jusqu'au temps imparti
     ClientTypeEnum:
       enum:
       - pc_agent
@@ -16543,7 +16553,9 @@ components:
         Prescription openGym : ``target_reps``, ``target_seconds``,
         ``target_weight`` et ``rest_seconds`` sont nullable (une ligne sans
         saisie renvoie ``null`` — le défaut d'affichage, ex. repos 90 s, est
-        porté par l'interface).
+        porté par l'interface). Les 8 champs de circuit (``circuit``,
+        ``circuit_mode`` et les configurations par mode) suivent la même
+        convention : toujours présents, ``null`` = hors circuit / hors mode.
 
         ``target_weight`` est déclaré explicitement avec ``coerce_to_string=False``
         : le ``DecimalField`` DRF par défaut (``COERCE_DECIMAL_TO_STRING``) émet
@@ -16627,11 +16639,81 @@ components:
             minimum: 0
           readOnly: true
           nullable: true
+        circuit:
+          type: string
+          readOnly: true
+          nullable: true
+          title: Circuit (jeton de groupe)
+          description: Jeton partagé par les lignes consécutives d'un même circuit
+            (openGym). NULL = ligne hors circuit. Un groupe compte au moins 2 lignes
+            et tous ses membres portent la même configuration.
+        circuit_mode:
+          readOnly: true
+          nullable: true
+          title: Mode du circuit
+          description: |-
+            « circuit » (tours par stations), « emom » (une station par marque de temps) ou « amrap » (maximum jusqu'au temps imparti). NULL = hors circuit.
+
+            * `circuit` - Circuit — tours par stations
+            * `emom` - EMOM — une station par marque de temps
+            * `amrap` - AMRAP — maximum jusqu'au temps imparti
+          oneOf:
+          - $ref: '#/components/schemas/CircuitModeEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        circuit_rounds:
+          type: integer
+          readOnly: true
+          nullable: true
+          title: Tours (circuit)
+          description: 'Mode « circuit » : nombre de tours complets par les stations
+            (1–50, openGym LIMITS.rounds). NULL = hors mode.'
+        circuit_gap:
+          type: integer
+          readOnly: true
+          nullable: true
+          title: Repos entre stations (s)
+          description: 'Mode « circuit » : secondes de repos ENTRE deux stations ;
+            0 (ou NULL) = enchaînement sans pause. Plage 0–300 (openGym LIMITS.gap).'
+        circuit_rest:
+          type: integer
+          readOnly: true
+          nullable: true
+          title: Repos entre tours (s)
+          description: 'Mode « circuit » : secondes de repos entre deux tours (0–600
+            ; NULL = 0, comme le ``sgRest`` d''openGym).'
+        circuit_every:
+          type: integer
+          readOnly: true
+          nullable: true
+          title: Marque de temps (s, EMOM)
+          description: 'Mode « emom » : secondes séparant le départ de chaque station
+            (10–600, openGym LIMITS.every).'
+        circuit_count:
+          type: integer
+          readOnly: true
+          nullable: true
+          title: Minutes (EMOM)
+          description: 'Mode « emom » : durée totale en minutes (1–99, openGym LIMITS.count).'
+        circuit_cap:
+          type: integer
+          readOnly: true
+          nullable: true
+          title: Temps imparti (s, AMRAP)
+          description: 'Mode « amrap » : secondes maximales de la séance (60–3600,
+            openGym LIMITS.cap).'
         parameters:
           readOnly: true
           title: Paramètres
           description: 'JSON : tempo, repos, notes par exercice… (ex. {"tempo": "3-1-2"}).'
       required:
+      - circuit
+      - circuit_cap
+      - circuit_count
+      - circuit_every
+      - circuit_gap
+      - circuit_mode
+      - circuit_rest
+      - circuit_rounds
       - exercise
       - id
       - order
@@ -16720,6 +16802,46 @@ components:
             type: integer
             maximum: 3600
             minimum: 0
+          nullable: true
+        circuit:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 40
+        circuit_mode:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/CircuitModeEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        circuit_rounds:
+          type: integer
+          maximum: 50
+          minimum: 1
+          nullable: true
+        circuit_gap:
+          type: integer
+          maximum: 300
+          minimum: 0
+          nullable: true
+        circuit_rest:
+          type: integer
+          maximum: 600
+          minimum: 0
+          nullable: true
+        circuit_every:
+          type: integer
+          maximum: 600
+          minimum: 10
+          nullable: true
+        circuit_count:
+          type: integer
+          maximum: 99
+          minimum: 1
+          nullable: true
+        circuit_cap:
+          type: integer
+          maximum: 3600
+          minimum: 60
           nullable: true
         parameters: {}
       required:
