@@ -88,6 +88,9 @@ urlpatterns = [
         analytics_views.AssistantQueryView.as_view(),
         name="assistant_query",
     ),
+    # Feature 16 : Coach IA génératif (LLM local — derrière AI_COACH_ENABLED,
+    # 404 si désactivé ; conversations/travaux/propositions côté serveur).
+    path("api/v1/coach-ai/", include("apps.coach_ai.urls")),
     # Contrat OpenAPI versionné dans le repo (décision n°14) : `make schema`.
     path(
         "api/schema/",

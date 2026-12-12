@@ -60,6 +60,8 @@ INSTALLED_APPS = [
     "apps.subscriptions",
     # Feature 15 : suivi du poids de corps (pesées, objectif, rappels).
     "apps.bodyweight",
+    # Feature 16 : Coach IA génératif (LLM local — conversations, travaux, propositions).
+    "apps.coach_ai",
 ]
 
 # Utilisateur personnalisé : email comme identifiant (feature 02).
@@ -273,6 +275,30 @@ RAW_SEGMENT_MAX_BYTES = env.int("RAW_SEGMENT_MAX_BYTES", default=8_388_608)  # 8
 # développement (config/settings/development.py).
 AI_ASSISTANT_ENABLED = env.bool("AI_ASSISTANT_ENABLED", default=False)
 
+# --- Feature 16 : Coach IA génératif (LLM local de l'instance) -----------------------
+# Un seul fournisseur : API OpenAI-compatible (ex. serveur Unsloth/llama.cpp avec
+# Qwen4). L'utilisateur final ne configure RIEN : tout vient de l'environnement
+# (règle AGENT.md « aucun secret dans le code »). Désactivé par défaut — les
+# routes ``/api/v1/coach-ai/`` renvoient alors 404 (motif feature 12).
+# Voir ``backend/docs/16-coach-ai.md`` pour le contrat complet.
+AI_COACH_ENABLED = env.bool("AI_COACH_ENABLED", default=False)
+AI_COACH_BASE_URL = env("AI_COACH_BASE_URL", default="")
+AI_COACH_API_KEY = env("AI_COACH_API_KEY", default="")
+AI_COACH_MODEL = env("AI_COACH_MODEL", default="")
+# Température 0 par défaut (détermination — motif adaptateur « compatible »
+# d'OpenGym) ; les modèles de raisonnement comptent leurs tokens de réflexion
+# dans ``max_tokens`` → budget généreux par défaut.
+AI_COACH_TEMPERATURE = env.float("AI_COACH_TEMPERATURE", default=0.0)
+AI_COACH_MAX_OUTPUT_TOKENS = env.int("AI_COACH_MAX_OUTPUT_TOKENS", default=8192)
+AI_COACH_TIMEOUT_SECONDS = env.int("AI_COACH_TIMEOUT_SECONDS", default=300)
+AI_COACH_JOB_TIMEOUT_SECONDS = env.int("AI_COACH_JOB_TIMEOUT_SECONDS", default=600)
+AI_COACH_MAX_MESSAGE_CHARS = env.int("AI_COACH_MAX_MESSAGE_CHARS", default=2000)
+AI_COACH_DAILY_CAP_PER_USER = env.int("AI_COACH_DAILY_CAP_PER_USER", default=30)
+AI_COACH_DAILY_CAP_INSTANCE = env.int("AI_COACH_DAILY_CAP_INSTANCE", default=0)
+AI_COACH_HISTORY_MESSAGES = env.int("AI_COACH_HISTORY_MESSAGES", default=20)
+# Mode fixture : réponses déterministes (démo/tests sans LLM) — jamais en prod.
+AI_COACH_FIXTURE = env.bool("AI_COACH_FIXTURE", default=False)
+
 # Taille maximale du corps de requête : le pire cas valide (blocs max × taille
 # max + marge JSON). Au-delà → 413 avant même le parsing.
 DATA_UPLOAD_MAX_MEMORY_SIZE = INGEST_MAX_BLOCKS_PER_REQUEST * (INGEST_MAX_BLOCK_BYTES + 4096) + 4096
@@ -323,6 +349,9 @@ REST_FRAMEWORK = {
         # requête porte jusqu'à ``INGEST_MAX_BLOCKS_PER_REQUEST`` blocs, donc
         # quelques dizaines de req/s par utilisateur couvrent l'acquisition.
         "ingest": env("THROTTLE_INGEST", default="600/min"),
+        # Coach IA (feature 16) : mises en file bornées (le LLM local est
+        # lent — un seul travail actif par utilisateur de toute façon).
+        "ai_chat": env("THROTTLE_AI_CHAT", default="30/min"),
     },
 }
 
