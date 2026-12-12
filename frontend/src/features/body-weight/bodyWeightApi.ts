@@ -25,7 +25,7 @@ export type PaginatedWeightEntries = Schemas['PaginatedWeightEntryList']
 export type WeightPlan = Schemas['WeightPlan']
 /** Mise à jour du plan (PUT, champs optionnels appliqués si présents). */
 export type WeightPlanInput = Schemas['WeightPlanInputRequest']
-/** Fréquence de logging (`weekly` / `biweekly` / `monthly` / `custom`). */
+/** Fréquence de pesée (`daily` / `weekly` / `biweekly` / `monthly` / `custom`). */
 export type WeightFrequency = Schemas['WeightFrequencyEnum']
 /** Synthèse de progression (calculée côté serveur). */
 export type BodyWeightProgress = Schemas['BodyWeightProgress']

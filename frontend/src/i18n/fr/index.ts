@@ -2986,7 +2986,7 @@ export const fr = {
       },
       checkIn: {
         title: 'C’est l’heure de se peser',
-        dueMessage: 'Votre pesée est due selon votre fréquence de suivi.',
+        dueMessage: 'Votre pesée est due selon votre fréquence de pesée.',
         overdueMessage_one: 'Pesée due depuis {{count}} jour.',
         overdueMessage_other: 'Pesée due depuis {{count}} jours.',
         action: 'Enregistrer ma pesée',
@@ -3017,16 +3017,17 @@ export const fr = {
       plan: {
         title: 'Plan de suivi',
         description:
-          'Objectif visé, fréquence de logging et invitations à peser. Le suivi reste personnel : personne d’autre n’y accède.',
+          'Objectif visé, fréquence de pesée et invitations à peser. Le suivi reste personnel : personne d’autre n’y accède.',
         targetLabel: 'Objectif de poids',
         targetPlaceholder: 'Sans objectif',
         targetHint: 'Laissez vide pour suivre votre poids sans objectif.',
-        frequencyLabel: 'Fréquence de logging',
+        frequencyLabel: 'Fréquence de pesée',
         frequencies: {
+          daily: 'Quotidien',
           weekly: 'Hebdomadaire',
           biweekly: 'Bimensuelle',
           monthly: 'Mensuelle',
-          custom: 'Perso.',
+          custom: 'Personnalisée',
         },
         intervalLabel: 'Intervalle entre deux pesées',
         intervalUnit: 'jours',

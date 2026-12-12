@@ -2,7 +2,7 @@
 
 ## Objectif
 Suivre son poids dans la durée, à la openGym : pesées horodatées, objectif
-atteignable et invitations périodiques à peser selon une fréquence de logging
+atteignable et invitations périodiques à peser selon une fréquence de pesée
 configurable. Strictement **personnel** : l'API est propriétaire uniquement
 (404 sur le profil d'un autre utilisateur, sans révéler son existence).
 
@@ -35,15 +35,15 @@ Composition corporelle (masse grasse…), suivi du poids d'un autre sportif
   ligne de référence pointillée ; le domaine de l'axe Y inclut l'objectif ;
   mention « indicateur indicatif, sans interprétation médicale ».
 - **Plan de suivi** (carte résumé + dialogue) : objectif optionnel
-  (20–400 kg), fréquence (hebdomadaire / bimensuelle / mensuelle /
-  personnalisée via `SegmentedControl`), intervalle personnalisé (2–180 jours,
-  requis pour « personnalisée » — règle croisée validée localement ET côté
-  serveur), invitations activables (`Switch`). PUT tolérant : le formulaire
-  envoie toujours le jeu complet ; champ vide = `null` (effacement).
-  Les quatre libellés français dépassent la largeur mobile : le contrôle
-  prend le prop opt-in `wrap` (hauteur de contenu, `flex-wrap`, rayon
-  ajusté) et se distribue sur deux lignes en 390 px — le rendu une ligne
-  existant (hauteur fixe 40 px) reste le défaut pour les autres usages.
+  (20–400 kg), fréquence de pesée — **liste verticale** (radio sémantique,
+  `RadioGroup`) des cinq choix : quotidien / hebdomadaire / bimensuelle /
+  mensuelle / personnalisée —, intervalle personnalisé (1–180 jours, requis
+  pour « personnalisée » — règle croisée validée localement ET côté serveur),
+  invitations activables (`Switch`). PUT tolérant : le formulaire envoie
+  toujours le jeu complet ; champ vide = `null` (effacement). La liste évite
+  tout problème de wrapping des libellés français (une ligne par choix,
+  même en 390 px). Le résumé de la carte omet la parenthèse d'intervalle
+  quand celui-ci vaut un jour (« Quotidien » suffit).
 - **Dialogue de pesée** (`LogWeightDialog`, création + édition) : date
   (jamais future), masse bornée 20–400 kg (`valueAsNumber` + zod v4 : champ
   vide → « requis »), notes optionnelles (500 caractères). Doublon de jour :
@@ -73,7 +73,12 @@ Composition corporelle (masse grasse…), suivi du poids d'un autre sportif
 - [x] Vérification visuelle Playwright (desktop 1440 / mobile 390, clair et
   sombre) contre le vrai backend avec les données de démonstration.
 - [x] E2E `f22-body-weight.spec.ts` (+ axe) — 17/17 (3 parcours, 12 captures,
-  2 axe).
+  2 axe) ; le parcours plan couvre personnalisée → quotidienne → restauration
+  hebdomadaire.
+- [x] Rework UX des fréquences (retour utilisateur) : libellé « Fréquence de
+  pesée » (l'ancien « Fréquence de logging » ne disait rien), choix en liste
+  verticale, ajout de « Quotidien », « Personnalisée » au lieu de « Perso. » ;
+  backend 15 aligné (enum `daily`, intervalle personnalisé 1–180 jours).
 - [x] Démo : pesées seedées pour les sportifs de démonstration (Awa « perd
   vers 71 kg » hebdomadaire — invitation due ; Lucas « prend vers 86 kg »
   bimensuelle — à jour).
@@ -85,7 +90,8 @@ Composition corporelle (masse grasse…), suivi du poids d'un autre sportif
   invitation masquée si non due, état vide sans profil, création (POST +
   fermeture), suppression (confirmation + DELETE).
 - **E2E** : connexion démo → navigation « Poids » → pesée visible → saisie
-  d'une pesée → plan modifiable ; captures desktop/mobile × clair/sombre ; axe.
+  d'une pesée → plan modifiable (personnalisée 10 j → quotidienne →
+  hebdomadaire) ; captures desktop/mobile × clair/sombre ; axe.
 
 ## Critères d'acceptation
 - Le propriétaire voit SON suivi ; l'isolation (404) n'est jamais contournée
@@ -104,8 +110,11 @@ Composition corporelle (masse grasse…), suivi du poids d'un autre sportif
   hors `reduce`, comportement inchangé. **Dette préexistante** : le même motif
   subsiste dans `popover`, `dropdown-menu`, `select`, `sheet`, `tooltip`
   (hors périmètre F22 — à traiter dans une session dédiée).
-- `ui/segmented-control.tsx` : prop opt-in `wrap` (voir « Contenu ») — le
-  contrôle à quatre libellés français dépassait la largeur mobile 390 px.
+- `ui/segmented-control.tsx` : la prop opt-in `wrap` (ajoutée pour le plan de
+  suivi) a été **retirée** lors du rework UX des fréquences — le dialogue
+  utilise désormais une liste `RadioGroup` (composant existant, une ligne par
+  choix). Le contrôle segmenté reste le rendu une ligne d'origine pour ses
+  autres usages.
 
 ## Bugs corrigés en chemin (script de démo, hors périmètre fonctionnel)
 - **Jeton expiré pendant le simulate** : `make demo-data` régénère les

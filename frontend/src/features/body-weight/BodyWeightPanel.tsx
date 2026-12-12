@@ -136,10 +136,14 @@ export function BodyWeightPanel() {
                       })
                     : t('bodyWeight.plan.summaryNoTarget')}
                   {' — '}
-                  {t('bodyWeight.plan.summaryFrequency', {
-                    frequency: t(`bodyWeight.plan.frequencies.${plan.frequency}`),
-                    days: plan.interval_days,
-                  })}
+                  {/* Intervalle d'un jour : le libellé seul suffit (« Quotidien »),
+                      la parenthèse « (tous les 1 jour) » n'apporte rien. */}
+                  {plan.interval_days === 1
+                    ? t(`bodyWeight.plan.frequencies.${plan.frequency}`)
+                    : t('bodyWeight.plan.summaryFrequency', {
+                        frequency: t(`bodyWeight.plan.frequencies.${plan.frequency}`),
+                        days: plan.interval_days,
+                      })}
                   {plan.reminders_enabled ? '' : ` — ${t('bodyWeight.plan.summaryRemindersOff')}`}
                 </p>
               ) : (

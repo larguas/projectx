@@ -6108,31 +6108,32 @@ export interface components {
             weight_kg: number;
         };
         /**
-         * @description * `weekly` - Hebdomadaire
+         * @description * `daily` - Quotidien
+         *     * `weekly` - Hebdomadaire
          *     * `biweekly` - Bimensuel
          *     * `monthly` - Mensuel
          *     * `custom` - Personnalisée
          * @enum {string}
          */
-        WeightFrequencyEnum: "weekly" | "biweekly" | "monthly" | "custom";
+        WeightFrequencyEnum: "daily" | "weekly" | "biweekly" | "monthly" | "custom";
         /** @description Plan de suivi tel qu'exposé (``interval_days`` : valeur calculée). */
         WeightPlan: {
             /** Format: double */
             target_weight_kg: number | null;
-            /** Fréquence de logging */
+            /** Fréquence de pesée */
             readonly frequency: components["schemas"]["WeightFrequencyEnum"];
             /**
              * Intervalle personnalisé (jours)
-             * @description Requis si (et seulement si) la fréquence est « custom » (2 à 180 jours).
+             * @description Requis si (et seulement si) la fréquence est « custom » (1 à 180 jours).
              */
             readonly custom_interval_days: number | null;
             /** Rappels activés */
             readonly reminders_enabled: boolean;
             /**
-             * @description Intervalle de logging en jours (fréquence prédéfinie ou personnalisée).
+             * @description Intervalle de pesée en jours (fréquence prédéfinie ou personnalisée).
              *
              *     ``monthly`` ≈ 30 jours (approximation documentée — pas de calendrier
-             *     civil ici) ; ``custom`` : valeur du champ dédié (validée 2–180 au
+             *     civil ici) ; ``custom`` : valeur du champ dédié (validée 1–180 au
              *     sérialiseur ; un plan legacy incohérent retombe sur 7 jours).
              */
             readonly interval_days: number;
@@ -6141,7 +6142,7 @@ export interface components {
          * @description Mise à jour du plan (PUT) : champs optionnels, appliqués si présents.
          *
          *     Validation croisée : ``custom_interval_days`` est REQUIS pour la
-         *     fréquence ``custom`` (2 à 180 jours) et ignoré (remis à ``None``) pour
+         *     fréquence ``custom`` (1 à 180 jours) et ignoré (remis à ``None``) pour
          *     les fréquences prédéfinies — le frontend envoie toujours le formulaire
          *     complet, la normalisation ici protège aussi les API clients directes.
          */

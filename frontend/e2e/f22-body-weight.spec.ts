@@ -290,9 +290,13 @@ test.describe('F22 : suivi du poids de corps (vrai backend)', () => {
     await cleanTodayEntries()
   })
 
-  test('configurer le plan : fréquence personnalisée puis restauration hebdomadaire', async ({
+  test('configurer le plan : fréquence personnalisée, quotidienne puis restauration hebdomadaire', async ({
     page,
   }) => {
+    // Trois cycles complets (ouverture → saisie → PUT → fermeture) + login et
+    // chargement : le budget par défaut (30 s) est trop juste sur une machine
+    // lente — même motif que les tests axe/capture de cette spec.
+    test.setTimeout(180_000)
     await seedSession(page, DEMO_USER)
     await gotoBodyWeight(page)
 
@@ -300,11 +304,20 @@ test.describe('F22 : suivi du poids de corps (vrai backend)', () => {
     await page.getByRole('button', { name: 'Configurer' }).click()
     const dialog = page.getByRole('dialog')
     await expect(dialog).toBeVisible({ timeout: 30_000 })
-    await dialog.getByRole('radio', { name: 'Perso.' }).click()
+    await dialog.getByRole('radio', { name: 'Personnalisée' }).click()
     await dialog.getByLabel('Intervalle entre deux pesées').fill('10')
     await dialog.getByRole('button', { name: 'Enregistrer le plan' }).click()
     await expect(dialog).toBeHidden({ timeout: 30_000 })
-    await expect(page.getByText(/Perso\. \(tous les 10 jours\)/)).toBeVisible()
+    await expect(page.getByText(/Personnalisée \(tous les 10 jours\)/)).toBeVisible()
+
+    // Fréquence « quotidien » (liste complète : Quotidien, Hebdomadaire,
+    // Bimensuelle, Mensuelle, Personnalisée) — résumé sans parenthèse.
+    await page.getByRole('button', { name: 'Configurer' }).click()
+    await expect(dialog).toBeVisible({ timeout: 30_000 })
+    await dialog.getByRole('radio', { name: 'Quotidien' }).click()
+    await dialog.getByRole('button', { name: 'Enregistrer le plan' }).click()
+    await expect(dialog).toBeHidden({ timeout: 30_000 })
+    await expect(page.getByText(/Objectif 71 kg — Quotidien/)).toBeVisible()
 
     // Restauration de l'état de démo (hebdomadaire) — la spec ne laisse pas de
     // plan modifié derrière elle.
@@ -351,7 +364,7 @@ test.describe('F22 : suivi du poids de corps (vrai backend)', () => {
         await page.getByRole('button', { name: 'Configurer' }).click()
         const dialog = page.getByRole('dialog')
         await expect(dialog).toBeVisible()
-        await dialog.getByRole('radio', { name: 'Perso.' }).click()
+        await dialog.getByRole('radio', { name: 'Personnalisée' }).click()
         await expect(dialog.getByText('Intervalle entre deux pesées')).toBeVisible()
       },
     },

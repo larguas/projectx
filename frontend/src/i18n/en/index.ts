@@ -2939,7 +2939,7 @@ export const en: { translation: Translation } = {
       },
       checkIn: {
         title: 'Time to weigh in',
-        dueMessage: 'Your weigh-in is due according to your logging frequency.',
+        dueMessage: 'Your weigh-in is due according to your tracking frequency.',
         overdueMessage_one: 'Weigh-in due {{count}} day ago.',
         overdueMessage_other: 'Weigh-in due {{count}} days ago.',
         action: 'Log my weigh-in',
@@ -2970,12 +2970,13 @@ export const en: { translation: Translation } = {
       plan: {
         title: 'Tracking plan',
         description:
-          'Target weight, logging frequency and weigh-in prompts. Tracking stays private: nobody else can access it.',
+          'Target weight, weigh-in frequency and weigh-in prompts. Tracking stays private: nobody else can access it.',
         targetLabel: 'Target weight',
         targetPlaceholder: 'No goal',
         targetHint: 'Leave empty to track your weight without a goal.',
-        frequencyLabel: 'Logging frequency',
+        frequencyLabel: 'Weigh-in frequency',
         frequencies: {
+          daily: 'Daily',
           weekly: 'Weekly',
           biweekly: 'Biweekly',
           monthly: 'Monthly',

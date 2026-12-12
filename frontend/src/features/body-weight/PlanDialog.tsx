@@ -1,11 +1,12 @@
 /**
  * F22 — Dialogue de configuration du plan de suivi pondéral.
  *
- * Objectif (optionnel), fréquence de logging (hebdomadaire / bimensuelle /
- * mensuelle / personnalisée), intervalle personnalisé (2–180 jours, requis
- * pour « personnalisée ») et rappels. Le PUT backend est tolérant (champs
- * optionnels) mais le formulaire envoie toujours le jeu complet — la règle
- * croisée `custom ↔ intervalle` est validée localement ET côté serveur.
+ * Objectif (optionnel), fréquence de pesée (quotidienne / hebdomadaire /
+ * bimensuelle / mensuelle / personnalisée — présentée en liste), intervalle
+ * personnalisé (1–180 jours, requis pour « personnalisée ») et rappels. Le PUT
+ * backend est tolérant (champs optionnels) mais le formulaire envoie toujours
+ * le jeu complet — la règle croisée `custom ↔ intervalle` est validée localement
+ * ET côté serveur.
  *
  * Les deux masses/jours optionnels sont portés en chaînes : un champ vide
  * signifie « effacer » (null), jamais « valeur invalide ».
@@ -31,9 +32,10 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { SegmentedControl } from '@/components/ui/segmented-control'
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Switch } from '@/components/ui/switch'
 import { attachFieldErrors, authErrorMessage } from '@/features/authentication/authErrors'
+import { cn } from '@/lib/utils'
 
 import { useUpdateWeightPlan } from './hooks'
 import type { WeightFrequency, WeightPlan } from './bodyWeightApi'
@@ -41,11 +43,11 @@ import type { WeightFrequency, WeightPlan } from './bodyWeightApi'
 /** Bornes du backend (`WEIGHT_MIN_KG` / `WEIGHT_MAX_KG`). */
 const WEIGHT_MIN_KG = 20
 const WEIGHT_MAX_KG = 400
-/** Bornes de l'intervalle personnalisé (backend : 2–180 jours). */
-const INTERVAL_MIN_DAYS = 2
+/** Bornes de l'intervalle personnalisé (backend : 1–180 jours). */
+const INTERVAL_MIN_DAYS = 1
 const INTERVAL_MAX_DAYS = 180
 
-const FREQUENCIES: readonly WeightFrequency[] = ['weekly', 'biweekly', 'monthly', 'custom']
+const FREQUENCIES: readonly WeightFrequency[] = ['daily', 'weekly', 'biweekly', 'monthly', 'custom']
 
 interface PlanFormValues {
   /** Chaîne vide = pas d'objectif. */
@@ -82,7 +84,7 @@ function buildSchema(t: TFunction) {
     })
     .superRefine((values, ctx) => {
       // Règle croisée du backend : l'intervalle est requis pour « personnalisée »
-      // (et borné 2–180). Les autres fréquences ignorent le champ.
+      // (et borné 1–180). Les autres fréquences ignorent le champ.
       if (values.frequency !== 'custom') return
       const addIssue = (message: string) =>
         ctx.addIssue({ code: 'custom', path: ['custom_interval_days'], message })
@@ -248,16 +250,35 @@ function PlanBody({
 
         <div className="space-y-1.5">
           <Label id="plan-frequency-label">{t('bodyWeight.plan.frequencyLabel')}</Label>
-          <SegmentedControl
+          {/* Liste verticale (radio sémantique) : les cinq fréquences d'un coup
+              d'œil, sans wrapping ni hauteur de pilules à composer. */}
+          <RadioGroup
             aria-labelledby="plan-frequency-label"
-            wrap
-            options={FREQUENCIES.map((value) => ({
-              value,
-              label: t(`bodyWeight.plan.frequencies.${value}`),
-            }))}
             value={frequency}
-            onValueChange={(value) => form.setValue('frequency', value, { shouldDirty: true })}
-          />
+            onValueChange={(value) =>
+              form.setValue('frequency', value as WeightFrequency, { shouldDirty: true })
+            }
+            className="gap-0 overflow-hidden rounded-lg border border-border"
+          >
+            {FREQUENCIES.map((value, index) => (
+              <div
+                key={value}
+                className={cn(
+                  'flex items-center gap-3 px-3 py-2.5 transition-colors duration-(--duration-fast)',
+                  index > 0 && 'border-t border-border',
+                  'has-[[data-state=checked]]:bg-muted/60',
+                )}
+              >
+                <RadioGroupItem value={value} id={`plan-frequency-${value}`} />
+                <label
+                  htmlFor={`plan-frequency-${value}`}
+                  className="flex-1 cursor-pointer text-sm"
+                >
+                  {t(`bodyWeight.plan.frequencies.${value}`)}
+                </label>
+              </div>
+            ))}
+          </RadioGroup>
         </div>
 
         {frequency === 'custom' ? (

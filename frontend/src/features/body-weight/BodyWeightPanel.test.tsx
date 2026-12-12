@@ -3,7 +3,8 @@
  *
  * Couvre : résolution du profil « soi », affichage (bandeau d'invitation,
  * synthèse, historique), état vide sans profil sportif, création de pesée
- * (dialogue + POST) et suppression (confirmation en deux temps + DELETE).
+ * (dialogue + POST), suppression (confirmation en deux temps + DELETE) et
+ * configuration du plan (liste des fréquences + PUT complet).
  */
 
 import { http, HttpResponse } from 'msw'
@@ -89,9 +90,10 @@ interface MockOptions {
   athletes?: object[]
   entries?: object[]
   progressData?: Record<string, unknown>
-  /** Intercepte les créations / suppressions pour assertion. */
+  /** Intercepte les créations / suppressions / mises à jour du plan. */
   onCreate?: (body: unknown) => void
   onDelete?: () => void
+  onUpdatePlan?: (body: unknown) => void
 }
 
 function mockBodyWeight({
@@ -100,6 +102,7 @@ function mockBodyWeight({
   progressData = {},
   onCreate,
   onDelete,
+  onUpdatePlan,
 }: MockOptions = {}) {
   server.use(
     http.get(`${O}/api/v1/athletes/`, () =>
@@ -115,6 +118,10 @@ function mockBodyWeight({
     http.post(`${O}/api/v1/athletes/${ATHLETE_ID}/body-weight/`, async ({ request }) => {
       onCreate?.(await request.json())
       return HttpResponse.json(ENTRY, { status: 201 })
+    }),
+    http.put(`${O}/api/v1/athletes/${ATHLETE_ID}/body-weight/plan/`, async ({ request }) => {
+      onUpdatePlan?.(await request.json())
+      return HttpResponse.json(PLAN)
     }),
     http.delete(`${O}/api/v1/athletes/${ATHLETE_ID}/body-weight/${ENTRY_ID}/`, () => {
       onDelete?.()
@@ -201,6 +208,49 @@ describe('BodyWeightPanel (F22)', () => {
     expect(createdBody).toMatchObject({ weight_kg: 79.2, notes: '' })
     // La date par défaut est celle du jour (format ISO local).
     expect((createdBody as { measured_on: string }).measured_on).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+  })
+
+  it('configure le plan : liste des fréquences, intervalle réservé à « personnalisée »', async () => {
+    let updatedBody: unknown = null
+    mockBodyWeight({ onUpdatePlan: (body) => (updatedBody = body) })
+    const user = userEvent.setup()
+    renderPanel()
+
+    await user.click(await screen.findByRole('button', { name: 'Configurer' }))
+
+    const dialog = await screen.findByRole('dialog')
+    // Les cinq fréquences sont listées (radio sémantique), « quotidien » compris.
+    for (const label of [
+      'Quotidien',
+      'Hebdomadaire',
+      'Bimensuelle',
+      'Mensuelle',
+      'Personnalisée',
+    ]) {
+      expect(within(dialog).getByRole('radio', { name: label })).toBeInTheDocument()
+    }
+    // Le plan effectif (hebdomadaire) est pré-sélectionné.
+    expect(within(dialog).getByRole('radio', { name: 'Hebdomadaire' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    )
+
+    // « Personnalisée » exige un intervalle ; les autres fréquences non.
+    await user.click(within(dialog).getByRole('radio', { name: 'Personnalisée' }))
+    expect(within(dialog).getByLabelText('Intervalle entre deux pesées')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('radio', { name: 'Quotidien' }))
+    expect(within(dialog).queryByLabelText('Intervalle entre deux pesées')).not.toBeInTheDocument()
+
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer le plan' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    // PUT tolérant : le formulaire envoie toujours le jeu complet.
+    expect(updatedBody).toMatchObject({
+      target_weight_kg: 75,
+      frequency: 'daily',
+      custom_interval_days: null,
+      reminders_enabled: true,
+    })
   })
 
   it('supprime une pesée après confirmation explicite (DELETE)', async () => {
