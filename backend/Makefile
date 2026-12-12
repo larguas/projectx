@@ -7,7 +7,7 @@ SIMDIR := ../scripts/data_simulator
 RUNS ?= 4
 DURATION ?= 30
 
-.PHONY: help install run migrate makemigrations worker test test-cov lint format \
+.PHONY: help install run migrate makemigrations worker beat test test-cov lint format \
         check shell superuser seed schema schema-check simulate loadtest reprocess \
         up down library-images
 
@@ -28,6 +28,9 @@ makemigrations: ## Crée des migrations (option : make makemigrations APP=accoun
 
 worker: ## Démarre un worker Celery
 	$(UV) run celery -A config worker --loglevel=info
+
+beat: ## Démarre celery-beat (tâches périodiques — feature 15 : rappels de pesée)
+	$(UV) run celery -A config beat --loglevel=info
 
 test: ## Lance la suite de tests (pytest)
 	$(UV) run pytest

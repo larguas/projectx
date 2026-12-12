@@ -1011,6 +1011,628 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/athletes/{athlete_pk}/body-weight/:
+    get:
+      operationId: bodyweight_entries_list
+      description: Liste paginée des pesées d'un sportif + création d'une pesée.
+      summary: Liste paginée des pesées d'un sportif (feature 15).
+      parameters:
+      - in: path
+        name: athlete_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: from
+        schema:
+          type: string
+          format: date
+        description: Première date de pesée incluse (ISO AAAA-MM-JJ).
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: to
+        schema:
+          type: string
+          format: date
+        description: Dernière date de pesée incluse (ISO AAAA-MM-JJ).
+      tags:
+      - athletes
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedWeightEntryList'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      operationId: bodyweight_entries_create
+      description: Liste paginée des pesées d'un sportif + création d'une pesée.
+      summary: Enregistre une pesée (feature 15).
+      parameters:
+      - in: path
+        name: athlete_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - athletes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WeightEntryCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/WeightEntryCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/WeightEntryCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeightEntry'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/athletes/{athlete_pk}/body-weight/{id}/:
+    get:
+      operationId: athletes_body_weight_retrieve
+      description: Détail / modification / suppression d'une pesée du sportif.
+      parameters:
+      - in: path
+        name: athlete_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - athletes
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeightEntry'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      operationId: athletes_body_weight_update
+      description: Détail / modification / suppression d'une pesée du sportif.
+      parameters:
+      - in: path
+        name: athlete_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - athletes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WeightEntryRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/WeightEntryRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/WeightEntryRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeightEntry'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    patch:
+      operationId: bodyweight_entry_update
+      description: Détail / modification / suppression d'une pesée du sportif.
+      summary: Modifie une pesée (feature 15).
+      parameters:
+      - in: path
+        name: athlete_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - athletes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedWeightEntryUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedWeightEntryUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedWeightEntryUpdateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeightEntry'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      operationId: bodyweight_entry_delete
+      description: Détail / modification / suppression d'une pesée du sportif.
+      summary: Supprime une pesée (feature 15).
+      parameters:
+      - in: path
+        name: athlete_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - athletes
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/athletes/{athlete_pk}/body-weight/plan/:
+    get:
+      operationId: bodyweight_plan_get
+      description: 'Plan effectif du sportif : défauts si jamais personnalisé (hebdomadaire,
+        sans objectif, rappels activés). ``interval_days`` est la valeur calculée
+        de la fréquence (en jours).'
+      summary: Plan de suivi pondéral d'un sportif (feature 15).
+      parameters:
+      - in: path
+        name: athlete_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - athletes
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeightPlan'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      operationId: bodyweight_plan_update
+      description: 'Applique les champs fournis (PUT tolérant : champs optionnels).
+        ``custom_interval_days`` est requis pour la fréquence « custom » (2 à 180
+        jours) et remis à ``None`` pour les fréquences prédéfinies.'
+      summary: Met à jour le plan de suivi pondéral (feature 15).
+      parameters:
+      - in: path
+        name: athlete_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - athletes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WeightPlanInputRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/WeightPlanInputRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/WeightPlanInputRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeightPlan'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/athletes/{athlete_pk}/body-weight/progress/:
+    get:
+      operationId: bodyweight_progress
+      description: 'Poids courant, objectif et écart (``distance_to_goal_kg`` = courant
+        − objectif ; ``direction`` : lose / gain / maintain), tendance hebdomadaire
+        par régression linéaire (kg et % par semaine, ``None`` sous deux pesées),
+        série complète des points et état du check-in (pesée due selon la fréquence
+        du plan).'
+      summary: Progression du poids d'un sportif (feature 15).
+      parameters:
+      - in: path
+        name: athlete_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - athletes
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BodyWeightProgress'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v1/athletes/{athlete_pk}/calibrations/:
     get:
       operationId: athletes_calibrations_list
@@ -11441,6 +12063,75 @@ components:
       description: |-
         * `front` - Face avant
         * `back` - Face arrière
+    BodyWeightProgress:
+      type: object
+      description: Synthèse de progression (réponse de ``GET .../body-weight/progress/``).
+      properties:
+        current_weight_kg:
+          type: number
+          format: double
+          maximum: 1000
+          minimum: -1000
+          exclusiveMaximum: true
+          exclusiveMinimum: true
+          nullable: true
+        target_weight_kg:
+          type: number
+          format: double
+          maximum: 1000
+          minimum: -1000
+          exclusiveMaximum: true
+          exclusiveMinimum: true
+          nullable: true
+        distance_to_goal_kg:
+          type: number
+          format: double
+          maximum: 1000
+          minimum: -1000
+          exclusiveMaximum: true
+          exclusiveMinimum: true
+          nullable: true
+        direction:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/DirectionEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        trend_kg_per_week:
+          type: number
+          format: double
+          nullable: true
+        trend_percent_per_week:
+          type: number
+          format: double
+          nullable: true
+        entry_count:
+          type: integer
+        first_logged_on:
+          type: string
+          format: date
+          nullable: true
+        last_logged_on:
+          type: string
+          format: date
+          nullable: true
+        points:
+          type: array
+          items:
+            $ref: '#/components/schemas/WeightPoint'
+        check_in:
+          $ref: '#/components/schemas/CheckInStatus'
+      required:
+      - check_in
+      - current_weight_kg
+      - direction
+      - distance_to_goal_kg
+      - entry_count
+      - first_logged_on
+      - last_logged_on
+      - points
+      - target_weight_kg
+      - trend_kg_per_week
+      - trend_percent_per_week
     Calibration:
       type: object
       description: |-
@@ -11534,6 +12225,27 @@ components:
       description: |-
         * `mvc` - Contraction maximale volontaire
         * `rest_baseline` - Baseline au repos
+    CheckInStatus:
+      type: object
+      description: État du check-in pondéral (invité à peser ou non).
+      properties:
+        due:
+          type: boolean
+        next_due_on:
+          type: string
+          format: date
+        days_overdue:
+          type: integer
+        interval_days:
+          type: integer
+        reminders_enabled:
+          type: boolean
+      required:
+      - days_overdue
+      - due
+      - interval_days
+      - next_due_on
+      - reminders_enabled
     CheckStatus:
       type: object
       properties:
@@ -12273,6 +12985,16 @@ components:
           minLength: 1
       required:
       - device_code
+    DirectionEnum:
+      enum:
+      - lose
+      - gain
+      - maintain
+      type: string
+      description: |-
+        * `lose` - Perdre
+        * `gain` - Prendre
+        * `maintain` - Maintenir
     DocumentEnum:
       enum:
       - terms
@@ -13100,7 +13822,7 @@ components:
           readOnly: true
         type:
           allOf:
-          - $ref: '#/components/schemas/Type3d1Enum'
+          - $ref: '#/components/schemas/TypeE97Enum'
           readOnly: true
         title:
           type: string
@@ -13271,7 +13993,7 @@ components:
           readOnly: true
         type:
           allOf:
-          - $ref: '#/components/schemas/Type3d1Enum'
+          - $ref: '#/components/schemas/TypeE97Enum'
           readOnly: true
         title:
           type: string
@@ -13317,10 +14039,12 @@ components:
       enum:
       - session
       - grant
+      - bodyweight
       type: string
       description: |-
         * `session` - Séance
         * `grant` - Partage
+        * `bodyweight` - Suivi pondéral
     PaginatedAccessGrantList:
       type: object
       required:
@@ -13758,6 +14482,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/TeamMembership'
+    PaginatedWeightEntryList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/WeightEntry'
     PaginatedWorkoutList:
       type: object
       required:
@@ -14021,6 +14768,21 @@ components:
           minLength: 1
           title: Fuseau horaire (IANA)
           maxLength: 60
+    PatchedWeightEntryUpdateRequest:
+      type: object
+      description: Mise à jour partielle d'une pesée (tous les champs optionnels).
+      properties:
+        measured_on:
+          type: string
+          format: date
+        weight_kg:
+          type: number
+          format: double
+          maximum: 400
+          minimum: 20
+        notes:
+          type: string
+          maxLength: 500
     PlacementGuide:
       type: object
       description: |-
@@ -16440,14 +17202,16 @@ components:
       description: |-
         * `auto` - Automatique (fin de séance)
         * `user` - Manuel (API / retraitement en masse)
-    Type3d1Enum:
+    TypeE97Enum:
       enum:
       - analysis
       - grant
+      - weight_checkin
       type: string
       description: |-
         * `analysis` - Analyse
         * `grant` - Partage
+        * `weight_checkin` - Pesée
     UnreadCount:
       type: object
       description: Compteur de notifications non lues.
@@ -16537,6 +17301,158 @@ components:
       required:
       - display_name
       - id
+    WeightEntry:
+      type: object
+      description: Pesée telle qu'exposée (liste et détail).
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        measured_on:
+          type: string
+          format: date
+          readOnly: true
+          title: Date de pesée
+        weight_kg:
+          type: number
+          format: double
+          maximum: 400
+          minimum: 20
+        notes:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - measured_on
+      - notes
+      - weight_kg
+    WeightEntryCreateRequest:
+      type: object
+      description: 'Création d''une pesée : ``measured_on`` optionnel (défaut : aujourd''hui).'
+      properties:
+        measured_on:
+          type: string
+          format: date
+        weight_kg:
+          type: number
+          format: double
+          maximum: 400
+          minimum: 20
+        notes:
+          type: string
+          maxLength: 500
+      required:
+      - weight_kg
+    WeightEntryRequest:
+      type: object
+      description: Pesée telle qu'exposée (liste et détail).
+      properties:
+        weight_kg:
+          type: number
+          format: double
+          maximum: 400
+          minimum: 20
+      required:
+      - weight_kg
+    WeightFrequencyEnum:
+      enum:
+      - weekly
+      - biweekly
+      - monthly
+      - custom
+      type: string
+      description: |-
+        * `weekly` - Hebdomadaire
+        * `biweekly` - Bimensuel
+        * `monthly` - Mensuel
+        * `custom` - Personnalisée
+    WeightPlan:
+      type: object
+      description: 'Plan de suivi tel qu''exposé (``interval_days`` : valeur calculée).'
+      properties:
+        target_weight_kg:
+          type: number
+          format: double
+          maximum: 400
+          minimum: 20
+          nullable: true
+        frequency:
+          allOf:
+          - $ref: '#/components/schemas/WeightFrequencyEnum'
+          readOnly: true
+          title: Fréquence de logging
+        custom_interval_days:
+          type: integer
+          readOnly: true
+          nullable: true
+          title: Intervalle personnalisé (jours)
+          description: Requis si (et seulement si) la fréquence est « custom » (2
+            à 180 jours).
+        reminders_enabled:
+          type: boolean
+          readOnly: true
+          title: Rappels activés
+        interval_days:
+          type: integer
+          description: |-
+            Intervalle de logging en jours (fréquence prédéfinie ou personnalisée).
+
+            ``monthly`` ≈ 30 jours (approximation documentée — pas de calendrier
+            civil ici) ; ``custom`` : valeur du champ dédié (validée 2–180 au
+            sérialiseur ; un plan legacy incohérent retombe sur 7 jours).
+          readOnly: true
+      required:
+      - custom_interval_days
+      - frequency
+      - interval_days
+      - reminders_enabled
+      - target_weight_kg
+    WeightPlanInputRequest:
+      type: object
+      description: |-
+        Mise à jour du plan (PUT) : champs optionnels, appliqués si présents.
+
+        Validation croisée : ``custom_interval_days`` est REQUIS pour la
+        fréquence ``custom`` (2 à 180 jours) et ignoré (remis à ``None``) pour
+        les fréquences prédéfinies — le frontend envoie toujours le formulaire
+        complet, la normalisation ici protège aussi les API clients directes.
+      properties:
+        target_weight_kg:
+          type: number
+          format: double
+          maximum: 400
+          minimum: 20
+          nullable: true
+        frequency:
+          $ref: '#/components/schemas/WeightFrequencyEnum'
+        custom_interval_days:
+          type: integer
+          maximum: 180
+          minimum: 2
+          nullable: true
+        reminders_enabled:
+          type: boolean
+    WeightPoint:
+      type: object
+      description: Point de la série de progression (date + masse).
+      properties:
+        date:
+          type: string
+          format: date
+        weight_kg:
+          type: number
+          format: double
+          maximum: 400
+          minimum: 20
+      required:
+      - date
+      - weight_kg
     Workout:
       type: object
       description: |-

@@ -20,6 +20,7 @@ Chaque feature = une session opencode. Ordre à respecter (dépendances indiqué
 | 12 | `12-ai-engine.md` | Analyses avancées, ML, assistant structuré | 09 | L |
 | 13 | `13-subscriptions.md` | Abonnements et droits | 02 | M |
 | 14 | `14-audit-security-prod.md` | Audit complet, RGPD, durcissement, déploiement | toutes | M |
+| 15 | `15-body-weight.md` | Suivi du poids de corps : pesées, objectif, fréquence de logging, rappels | 03, 10, 14 | M |
 
 Parallélisme possible :
 - 06b (spike) peut se faire dès la 01, en parallèle de 02 à 06. Il **doit** être fini avant 07.

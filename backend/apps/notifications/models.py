@@ -1,8 +1,9 @@
 """Modèle de la feature 10 (app ``notifications`` : centre de notifications).
 
 Une ``Notification`` est une ligne du centre de notifications de l'utilisateur :
-texte court, type sémantique (``analysis`` / ``grant``) et une référence
-optionnelle vers l'objet concerné (``session`` / ``grant`` + ``object_id``).
+texte court, type sémantique (``analysis`` / ``grant`` / ``weight_checkin``) et
+une référence optionnelle vers l'objet concerné (``session`` / ``grant`` /
+``bodyweight`` + ``object_id``).
 Les objets pointés vivent dans les apps « hôtes » (``sessions`` / ``teams``) —
 jamais de donnée de fichier ni de signal ici. ``read_at`` est ``NULL`` tant que
 la notification est non lue.
@@ -20,10 +21,14 @@ class Notification(TimestampedModel, UUIDModel):
     class Type(models.TextChoices):
         ANALYSIS = "analysis", "Analyse"
         GRANT = "grant", "Partage"
+        # Feature 15 : pesée attendue selon le plan de suivi pondéral.
+        WEIGHT_CHECKIN = "weight_checkin", "Pesée"
 
     class ObjectType(models.TextChoices):
         SESSION = "session", "Séance"
         GRANT = "grant", "Partage"
+        # Feature 15 : suivi du poids de corps (``object_id`` = profil sportif).
+        BODYWEIGHT = "bodyweight", "Suivi pondéral"
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -31,7 +36,7 @@ class Notification(TimestampedModel, UUIDModel):
         on_delete=models.CASCADE,
         related_name="notifications",
     )
-    type = models.CharField("type", max_length=12, choices=Type.choices)
+    type = models.CharField("type", max_length=16, choices=Type.choices)
     title = models.CharField("titre", max_length=200)
     message = models.TextField("message", blank=True)
     object_type = models.CharField(

@@ -414,6 +414,7 @@ def build_export_zip(user, *, include_audit=False) -> bytes:
 
     Entrées : ``manifest.json`` (métadonnées + compteurs), ``profile.json``,
     ``athlete_profiles.json``, ``sessions.json`` (métadonnées seulement),
+    ``body_weight.json`` (plans de suivi + pesées — feature 15),
     ``grants.json`` (partages accordés par l'utilisateur OU vers son profil
     coach), ``consents.json`` et ``audit.json`` (si ``include_audit``).
     Les notifications sont volontairement absentes (peu de données — cf. spec).
@@ -429,6 +430,15 @@ def build_export_zip(user, *, include_audit=False) -> bytes:
     from apps.sessions.models import Session
 
     sessions = list(Session.objects.filter(athlete_id__in=athlete_ids).order_by("-created_at"))
+
+    from apps.bodyweight.models import WeightEntry, WeightPlan
+
+    weight_plans = list(
+        WeightPlan.objects.filter(athlete_id__in=athlete_ids).order_by("athlete_id")
+    )
+    weight_entries = list(
+        WeightEntry.objects.filter(athlete_id__in=athlete_ids).order_by("measured_on", "created_at")
+    )
 
     from django.db.models import Q
 
@@ -451,6 +461,7 @@ def build_export_zip(user, *, include_audit=False) -> bytes:
         "counts": {
             "athlete_profiles": len(athletes),
             "sessions": len(sessions),
+            "body_weight_entries": len(weight_entries),
             "grants": len(grants),
             "consents": len(consents),
             "audit_events": len(audit_events) if include_audit else None,
@@ -474,6 +485,30 @@ def build_export_zip(user, *, include_audit=False) -> bytes:
         "profile.json": profile,
         "athlete_profiles.json": [_profile_payload(a) for a in athletes],
         "sessions.json": [_session_payload(s) for s in sessions],
+        "body_weight.json": {
+            "plans": [
+                {
+                    "athlete_id": str(plan.athlete_id),
+                    "target_weight_kg": (
+                        float(plan.target_weight_kg) if plan.target_weight_kg is not None else None
+                    ),
+                    "frequency": plan.frequency,
+                    "custom_interval_days": plan.custom_interval_days,
+                    "reminders_enabled": plan.reminders_enabled,
+                }
+                for plan in weight_plans
+            ],
+            "entries": [
+                {
+                    "athlete_id": str(entry.athlete_id),
+                    "measured_on": entry.measured_on.isoformat(),
+                    "weight_kg": float(entry.weight_kg),
+                    "notes": entry.notes,
+                    "created_at": entry.created_at.isoformat(),
+                }
+                for entry in weight_entries
+            ],
+        },
         "grants.json": [_grant_payload(g) for g in grants],
         "consents.json": [_consent_payload(c) for c in consents],
     }
@@ -501,7 +536,9 @@ def delete_account(user, *, password, confirmation, request=None):
        ``status → revoked`` + ``revoked_at → now``, historique conservé.
        Les grants déjà terminaux (``revoked`` / ``denied`` / ``expired``) ne
        sont PAS touchés (historique honnête) ;
-    2. suppression des consentements et notifications de ``user`` (CASCADE) ;
+    2. suppression des consentements, notifications ET du suivi pondéral
+       (pesées + plans) de ``user`` — données personnelles sans conservation
+       légale (feature 15) ;
     3. désactivation + anonymisation de la ligne ``User`` : ``is_active=False``,
        ``email_verified_at=None``, ``email → deleted-<uuid>@deleted.invalid``
        (unique, ASCII), ``first_name``/``last_name`` → "", ``locale → fr``,
@@ -536,6 +573,14 @@ def delete_account(user, *, password, confirmation, request=None):
 
         Consent.objects.filter(user=user).delete()
         Notification.objects.filter(user=user).delete()
+
+        # Feature 15 : le suivi pondéral est une donnée sensible sans
+        # conservation légale — suppression sèche (le profil sportif est
+        # conservé anonymisé à l'étape 4, pas supprimé).
+        from apps.bodyweight.models import WeightEntry, WeightPlan
+
+        WeightPlan.objects.filter(athlete__user=user).delete()
+        WeightEntry.objects.filter(athlete__user=user).delete()
 
         user.is_active = False
         user.email_verified_at = None

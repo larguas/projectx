@@ -10,6 +10,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import environ
+from celery.schedules import crontab
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
@@ -57,6 +58,8 @@ INSTALLED_APPS = [
     "apps.notifications",
     # Feature 13 : abonnements et droits.
     "apps.subscriptions",
+    # Feature 15 : suivi du poids de corps (pesées, objectif, rappels).
+    "apps.bodyweight",
 ]
 
 # Utilisateur personnalisé : email comme identifiant (feature 02).
@@ -178,6 +181,18 @@ CELERY_WORKER_PREFETCH_MULTIPLIER = 1
 # Timeouts de tâche (les runs d'analyse peuvent être longs sur de gros signaux).
 CELERY_TASK_TIME_LIMIT = env.int("CELERY_TASK_TIME_LIMIT", default=600)
 CELERY_TASK_SOFT_TIME_LIMIT = env.int("CELERY_TASK_SOFT_TIME_LIMIT", default=540)
+
+# Feature 15 : première introduction de celery-beat dans la plateforme.
+# Une passe quotidienne (08:00 UTC) : les plans de suivi pondéral dont la
+# pesée est due reçoivent une notification (idempotence : ``last_reminder_at``
+# borne la fréquence par sportif). Nécessite un processus
+# ``celery -A config beat`` (``make beat``, démarré par la pile de dev).
+CELERY_BEAT_SCHEDULE = {
+    "bodyweight-checkin-reminders": {
+        "task": "bodyweight.send_checkin_reminders",
+        "schedule": crontab(hour=8, minute=0),
+    },
+}
 
 # --- Observabilité --------------------------------------------------------------
 LOG_LEVEL = env("LOG_LEVEL", default="INFO")
@@ -369,6 +384,8 @@ SPECTACULAR_SETTINGS = {
         # + fichier brut npz/parquet) : le nom net « FormatEnum » n'est plus
         # attribuable, on fixe explicitement celui du fichier brut.
         "RawFileFormatEnum": "apps.measurements.models.RawFile.Format",
+        # Feature 15 : fréquence de logging du suivi pondéral (plan + entrée).
+        "WeightFrequencyEnum": "apps.bodyweight.models.WeightPlan.Frequency",
     },
 }
 

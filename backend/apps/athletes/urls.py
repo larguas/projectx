@@ -9,6 +9,7 @@ from django.urls import path
 
 from apps.analytics import views as analytics_views
 from apps.athletes import views
+from apps.bodyweight import views as bodyweight_views
 from apps.sessions import views as sessions_views
 from apps.setups import views as setups_views
 
@@ -52,5 +53,26 @@ urlpatterns = [
         "<uuid:athlete_pk>/balance/",
         analytics_views.AthleteBalanceView.as_view(),
         name="athletes_balance",
+    ),
+    # Feature 15 : suivi du poids de corps (vues de l'app ``bodyweight``).
+    path(
+        "<uuid:athlete_pk>/body-weight/",
+        bodyweight_views.BodyWeightEntryListView.as_view(),
+        name="bodyweight_entries",
+    ),
+    path(
+        "<uuid:athlete_pk>/body-weight/plan/",
+        bodyweight_views.BodyWeightPlanView.as_view(),
+        name="bodyweight_plan",
+    ),
+    path(
+        "<uuid:athlete_pk>/body-weight/progress/",
+        bodyweight_views.BodyWeightProgressView.as_view(),
+        name="bodyweight_progress",
+    ),
+    path(
+        "<uuid:athlete_pk>/body-weight/<uuid:pk>/",
+        bodyweight_views.BodyWeightEntryDetailView.as_view(),
+        name="bodyweight_entry_detail",
     ),
 ]
