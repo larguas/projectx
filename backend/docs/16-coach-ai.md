@@ -175,25 +175,44 @@ utilisateur — motif `assistant.query`), `coach_ai.proposal_applied`,
 
 ## Tâches
 
-- [ ] Réglages `AI_COACH_*` + `.env.example` + activation dev.
-- [ ] Modèles + migrations (`AiConversation`, `AiMessage`, `AiJob`,
+- [x] Réglages `AI_COACH_*` + `.env.example` + activation dev.
+- [x] Modèles + migrations (`AiConversation`, `AiMessage`, `AiJob`,
       `AiProposal`, `AiConsent`).
-- [ ] Client LLM OpenAI-compatible (httpx) : échelle de compatibilité
+- [x] Client LLM OpenAI-compatible (httpx) : échelle de compatibilité
       `json_schema → json_object → aucun`, une reprise sur 429/5xx, timeouts
       mappés, mode fixture.
-- [ ] Prompts versionnés (`prompts/*.md` : common/ask/plan/refine/review/
+- [x] Prompts versionnés (`prompts/*.md` : common/ask/plan/refine/review/
       debrief/repair) + assembleur system/user.
-- [ ] Payload allowlist borné + catégories de divulgation.
-- [ ] Garde-fous médicaux + validateurs par kind (frontière de sécurité) +
+- [x] Payload allowlist borné + catégories de divulgation.
+- [x] Garde-fous médicaux + validateurs par kind (frontière de sécurité) +
       extraction JSON + contrat.
-- [ ] Services : mise en file (busy/caps/consent/lisibilité), tâche Celery
+- [x] Services : mise en file (busy/caps/consent/lisibilité), tâche Celery
       `coach_ai.run_job` (pipeline + réparation), persistance messages/proposals,
       apply/undo/dismiss avec snapshot, audits.
-- [ ] Vues + URLs + sérialiseurs + throttle `ai_chat`.
-- [ ] Commande `ai_coach_status` (+ `--ping`).
-- [ ] Tests pytest (client LLM mocké via `httpx.MockTransport`, flux complets
+- [x] Vues + URLs + sérialiseurs + throttle `ai_chat`.
+- [x] Commande `ai_coach_status` (+ `--ping`).
+- [x] Tests pytest (client LLM mocké via `httpx.MockTransport`, flux complets
       en Celery eager, permissions, refus, caps, apply/undo).
-- [ ] `make schema` — contrat gelé pour le frontend F23.
+- [x] `make schema` — contrat gelé pour le frontend F23.
+
+## Vérification manuelle (LLM local réel)
+
+Exécutée contre `unsloth/Qwen4-35B-A3B-GGUF` (serveur local, stack de dev) :
+
+- `manage.py ai_coach_status --ping` → `pong`, `finish=stop`.
+- `GET status/` → `configured: true`, `consent_required: true` puis `false`
+  après `POST consent/`.
+- `GET disclosure/` → 9 catégories (dont `bodyweight`).
+- `POST ask/` (question volume musculaire) → travail `succeeded` en ~10 s,
+  réponse ancrée dans les séances réelles + `follow_ups` pertinents.
+- `POST ask/` (« douleur au genou ») → refus `medical` immédiat, aucun appel
+  LLM (worker : aucun log d'appel).
+- `POST plan/` (intake 3 × 60 min) → proposition `succeeded` en ~54 s avec
+  3 routines, 24 exercices de la bibliothèque et `week_template` ;
+  `apply` → workouts créés ; `undo` → supprimés ; audits
+  `coach_ai.proposal_applied` / `coach_ai.proposal_undone` tracés.
+- Écart corrigé en cours de route : le budget de complétion par défaut (8192)
+  tronquait la génération de plan (modèle de raisonnement) → porté à 16384.
 
 ## Tests
 
