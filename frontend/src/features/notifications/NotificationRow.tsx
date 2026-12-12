@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
-import { Activity, Share2, CircleDot } from 'lucide-react'
+import { Activity, Scale, Share2, CircleDot } from 'lucide-react'
 
 import { cn } from '@/lib/utils'
 import { formatDateTime } from '@/features/sessions/format'
@@ -12,6 +12,7 @@ import { notificationHref } from './link'
 const TYPE_ICONS: Record<string, typeof Activity> = {
   analysis: Activity,
   grant: Share2,
+  weight_checkin: Scale,
 }
 
 interface NotificationRowProps {

@@ -18,5 +18,9 @@ export function notificationHref(notification: Notification): string | null {
     // détail de grant dans l'UI, on mène vers la page des partages.
     return '/app/account/sharing'
   }
+  if (notification.object_type === 'bodyweight') {
+    // Invitation à peser (F22) : mène vers le suivi pondéral personnel.
+    return '/app/body-weight'
+  }
   return null
 }

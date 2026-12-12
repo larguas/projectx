@@ -159,6 +159,29 @@ export const queryKeys = {
     /** Compteur de notifications non lues (`GET /notifications/unread-count/`). */
     unreadCount: () => [...queryKeys.notifications.all, 'unread-count'] as const,
   },
+  bodyWeight: {
+    all: ['body-weight'] as const,
+    /**
+     * Pesées d'un sportif (`GET /athletes/{id}/body-weight/`), liste paginée
+     * avec filtres de période (clé stable JSON). Le suivi pondéral reste
+     * court : une page courte suffit à l'historique.
+     */
+    list: (athleteId: string, page: number, filters?: BodyWeightListFilters) =>
+      [
+        ...queryKeys.bodyWeight.all,
+        'list',
+        athleteId,
+        page,
+        JSON.stringify(filters ?? {}),
+      ] as const,
+    /** Plan de suivi d'un sportif (`GET /athletes/{id}/body-weight/plan/`). */
+    plan: (athleteId: string) => [...queryKeys.bodyWeight.all, 'plan', athleteId] as const,
+    /**
+     * Progression pondérale d'un sportif (`GET /athletes/{id}/body-weight/progress/`) :
+     * points, tendance, écart à l'objectif et état du check-in, calculés côté serveur.
+     */
+    progress: (athleteId: string) => [...queryKeys.bodyWeight.all, 'progress', athleteId] as const,
+  },
   sessions: {
     ingestion: (id: string) => ['sessions', 'ingestion', id] as const,
     all: ['sessions'] as const,
@@ -352,6 +375,14 @@ export interface ComparisonBalanceFilters {
   /** Borne basse de période (date ISO). */
   from?: string
   /** Borne haute de période (date ISO). */
+  to?: string
+}
+
+/** Filtres de la liste des pesées (paramètres réels de `GET /athletes/{id}/body-weight/`). */
+export interface BodyWeightListFilters {
+  /** Première date de pesée incluse (ISO AAAA-MM-JJ). */
+  from?: string
+  /** Dernière date de pesée incluse (ISO AAAA-MM-JJ). */
   to?: string
 }
 

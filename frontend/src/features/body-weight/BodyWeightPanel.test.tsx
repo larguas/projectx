@@ -1,0 +1,224 @@
+/**
+ * Tests du panneau de suivi pondéral (F22) — MSW typé sur le schéma généré.
+ *
+ * Couvre : résolution du profil « soi », affichage (bandeau d'invitation,
+ * synthèse, historique), état vide sans profil sportif, création de pesée
+ * (dialogue + POST) et suppression (confirmation en deux temps + DELETE).
+ */
+
+import { http, HttpResponse } from 'msw'
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+
+import { TEST_API_ORIGIN } from '@/test/api-origin'
+import { renderWithProviders } from '@/test/render'
+import { server } from '@/test/server'
+
+vi.stubEnv('VITE_API_BASE_URL', TEST_API_ORIGIN)
+
+// Import dynamique APRÈS le stub : le client d'API résout l'origine au chargement du module.
+const { BodyWeightPanel } = await import('./BodyWeightPanel')
+
+const O = TEST_API_ORIGIN
+const ATHLETE_ID = '11111111-2222-4333-8444-555555555555'
+const ENTRY_ID = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'
+
+/** Profil « soi » : `email` renseigné (marqueur de propriété côté backend). */
+const OWN = {
+  id: ATHLETE_ID,
+  email: 'athlete@demo.local',
+  display_name: 'Awa Demo',
+  photo: null,
+  date_of_birth: '1995-04-12',
+  sex: 'female',
+  height_cm: 168,
+  weight_kg: 78,
+  dominant_side: 'right',
+  sport: 'Rugby',
+  notes: null,
+  created_at: '2026-01-01T00:00:00Z',
+  updated_at: '2026-12-01T00:00:00Z',
+}
+
+/** Pesée telle que renvoyée par le backend (masse en NOMBRE JSON). */
+const ENTRY = {
+  id: ENTRY_ID,
+  measured_on: '2026-12-01',
+  weight_kg: 78.4,
+  notes: 'Matin, à jeun',
+  created_at: '2026-12-01T07:30:00Z',
+}
+
+const PLAN = {
+  target_weight_kg: 75.0,
+  frequency: 'weekly',
+  custom_interval_days: null,
+  reminders_enabled: true,
+  interval_days: 7,
+}
+
+function progress(overrides: Record<string, unknown> = {}) {
+  return {
+    current_weight_kg: 78.4,
+    target_weight_kg: 75.0,
+    distance_to_goal_kg: 3.4,
+    direction: 'lose',
+    trend_kg_per_week: -0.3,
+    trend_percent_per_week: -0.4,
+    entry_count: 3,
+    first_logged_on: '2026-11-17',
+    last_logged_on: '2026-12-01',
+    points: [
+      { date: '2026-11-17', weight_kg: 79.0 },
+      { date: '2026-11-24', weight_kg: 78.7 },
+      { date: '2026-12-01', weight_kg: 78.4 },
+    ],
+    check_in: {
+      due: true,
+      next_due_on: '2026-12-08',
+      days_overdue: 2,
+      interval_days: 7,
+      reminders_enabled: true,
+    },
+    ...overrides,
+  }
+}
+
+interface MockOptions {
+  athletes?: object[]
+  entries?: object[]
+  progressData?: Record<string, unknown>
+  /** Intercepte les créations / suppressions pour assertion. */
+  onCreate?: (body: unknown) => void
+  onDelete?: () => void
+}
+
+function mockBodyWeight({
+  athletes = [OWN],
+  entries = [ENTRY],
+  progressData = {},
+  onCreate,
+  onDelete,
+}: MockOptions = {}) {
+  server.use(
+    http.get(`${O}/api/v1/athletes/`, () =>
+      HttpResponse.json({ count: athletes.length, next: null, previous: null, results: athletes }),
+    ),
+    http.get(`${O}/api/v1/athletes/${ATHLETE_ID}/body-weight/progress/`, () =>
+      HttpResponse.json(progress(progressData)),
+    ),
+    http.get(`${O}/api/v1/athletes/${ATHLETE_ID}/body-weight/plan/`, () => HttpResponse.json(PLAN)),
+    http.get(`${O}/api/v1/athletes/${ATHLETE_ID}/body-weight/`, () =>
+      HttpResponse.json({ count: entries.length, next: null, previous: null, results: entries }),
+    ),
+    http.post(`${O}/api/v1/athletes/${ATHLETE_ID}/body-weight/`, async ({ request }) => {
+      onCreate?.(await request.json())
+      return HttpResponse.json(ENTRY, { status: 201 })
+    }),
+    http.delete(`${O}/api/v1/athletes/${ATHLETE_ID}/body-weight/${ENTRY_ID}/`, () => {
+      onDelete?.()
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+}
+
+function renderPanel() {
+  return renderWithProviders([{ path: '/app/body-weight', element: <BodyWeightPanel /> }], {
+    initialEntries: ['/app/body-weight'],
+  })
+}
+
+describe('BodyWeightPanel (F22)', () => {
+  it('affiche le suivi du profil « soi » : invitation, synthèse, plan et historique', async () => {
+    mockBodyWeight()
+    renderPanel()
+
+    // Bandeau d'invitation (check-in dû, 2 jours de retard).
+    expect(await screen.findByText('C’est l’heure de se peser')).toBeInTheDocument()
+    expect(screen.getByText('Pesée due depuis 2 jours.')).toBeInTheDocument()
+
+    // Synthèse (valeurs calculées côté backend, affichées telles quelles) :
+    // écart à l'objectif formaté en français (« 3,4 kg à perdre »).
+    expect(screen.getByText('Poids actuel')).toBeInTheDocument()
+    expect(screen.getByText('Tendance')).toBeInTheDocument()
+    expect(screen.getByText('3,4 kg à perdre')).toBeInTheDocument()
+    expect(screen.getByText('Progression du poids')).toBeInTheDocument()
+
+    // Plan effectif : objectif + fréquence (texte composed dans un seul <p>).
+    expect(screen.getByText(/Objectif 75 kg/)).toBeInTheDocument()
+    expect(screen.getByText(/Hebdomadaire \(tous les 7 jours\)/)).toBeInTheDocument()
+
+    // Historique : la pesée du jour (poids formaté en français).
+    expect(screen.getByText('Historique des pesées')).toBeInTheDocument()
+    expect(screen.getByText('78,4 kg')).toBeInTheDocument()
+    expect(screen.getByText(/Matin, à jeun/)).toBeInTheDocument()
+  })
+
+  it('masque le bandeau quand la pesée n’est pas due', async () => {
+    mockBodyWeight({
+      progressData: {
+        check_in: {
+          due: false,
+          next_due_on: '2026-12-15',
+          days_overdue: 0,
+          interval_days: 7,
+          reminders_enabled: true,
+        },
+      },
+    })
+    renderPanel()
+
+    expect(await screen.findByText('Historique des pesées')).toBeInTheDocument()
+    expect(screen.queryByText('C’est l’heure de se peser')).not.toBeInTheDocument()
+  })
+
+  it('invite à créer un profil sportif quand l’utilisateur n’en a aucun', async () => {
+    mockBodyWeight({ athletes: [] })
+    renderPanel()
+
+    expect(await screen.findByText('Aucun profil sportif')).toBeInTheDocument()
+    const link = screen.getByRole('link', { name: 'Créer mon profil sportif' })
+    expect(link).toHaveAttribute('href', '/app/account/sport')
+  })
+
+  it('crée une pesée depuis le dialogue (POST puis fermeture)', async () => {
+    let createdBody: unknown = null
+    mockBodyWeight({ onCreate: (body) => (createdBody = body) })
+    const user = userEvent.setup()
+    renderPanel()
+
+    // Action d'en-tête (le bandeau a un libellé différent : « … ma pesée »).
+    await user.click(await screen.findByRole('button', { name: 'Enregistrer une pesée' }))
+
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('Enregistrer une pesée')).toBeInTheDocument()
+
+    await user.type(within(dialog).getByLabelText('Poids'), '79.2')
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(createdBody).toMatchObject({ weight_kg: 79.2, notes: '' })
+    // La date par défaut est celle du jour (format ISO local).
+    expect((createdBody as { measured_on: string }).measured_on).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+  })
+
+  it('supprime une pesée après confirmation explicite (DELETE)', async () => {
+    let deleted = false
+    mockBodyWeight({ onDelete: () => (deleted = true) })
+    const user = userEvent.setup()
+    renderPanel()
+
+    await user.click(await screen.findByRole('button', { name: /Supprimer la pesée du/ }))
+
+    // Confirmation en dialogue : la pesée est décrite, l'action est irréversible.
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('Supprimer cette pesée ?')).toBeInTheDocument()
+    expect(within(dialog).getByText(/irréversible/)).toBeInTheDocument()
+
+    await user.click(within(dialog).getByRole('button', { name: 'Supprimer' }))
+
+    await waitFor(() => expect(deleted).toBe(true))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+})

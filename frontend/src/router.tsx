@@ -140,6 +140,9 @@ const SessionsDetailPage = lazy(() =>
 const ComparisonsPage = lazy(() =>
   import('@/pages/app/ComparisonsPage').then((m) => ({ default: m.ComparisonsPage })),
 )
+const BodyWeightPage = lazy(() =>
+  import('@/pages/app/BodyWeightPage').then((m) => ({ default: m.BodyWeightPage })),
+)
 const NotificationsPage = lazy(() =>
   import('@/pages/app/NotificationsPage').then((m) => ({ default: m.NotificationsPage })),
 )
@@ -273,6 +276,8 @@ const appRoutes: RouteObject[] = [
       { path: 'sessions/:id', element: <SessionsDetailPage /> },
       // Comparaison, progression et équilibre G/D (F14).
       { path: 'comparisons', element: <ComparisonsPage /> },
+      // Suivi du poids de corps (F22) : personnel, propriétaire uniquement.
+      { path: 'body-weight', element: <BodyWeightPage /> },
       // Espace coach (F16) : garde de rôle + coque partagée + sections en différé.
       {
         path: 'coach',

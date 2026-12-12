@@ -1,6 +1,6 @@
 # Frontend web — Découpage en features
 
-Chaque feature = une session opencode. Ordre à respecter (dépendances indiquées). Fichiers nommés `F01` à `F21`.
+Chaque feature = une session opencode. Ordre à respecter (dépendances indiquées). Fichiers nommés `F01` à `F22`.
 
 Parcours voulu : on arrive sur un **site vitrine** élégant, puis on se connecte à **l'application** (séances, graphiques, mesures…). Même application React : routes publiques (`/`, pages légales) et routes protégées (`/app/*`).
 
@@ -27,6 +27,7 @@ Parcours voulu : on arrive sur un **site vitrine** élégant, puis on se connect
 | F19 | `F19-subscriptions.md` | Abonnements, tarifs, droits | F06, backend 13 | M |
 | F20 | `F20-privacy-audit.md` | Confidentialité, historique d'accès, RGPD | F07, backend 14 | M |
 | F21 | `F21-hardening-deploy.md` | Performance, accessibilité, SEO, sécurité, déploiement | toutes | M |
+| F22 | `F22-body-weight.md` | Suivi du poids de corps (périodicité, objectif, invitations) | F07, backend 15 | M |
 
 ## Parcours le plus court « voir un graphique »
 
@@ -52,6 +53,7 @@ La vitrine **F04** est indépendante du backend : elle peut se faire en parallè
 | F18 | 10 (WebSocket, notifications) |
 | F19 | 13 (abonnements) |
 | F20 | 14 (audit, export, suppression, consentements) |
+| F22 | 15 (poids de corps, plan, rappels) |
 
 Le backend est avancé à ton rythme : la page `/_dev/status` (F02) montre quelles fonctions sont disponibles. Quand une fonction manque, voir la règle des mocks dans `AGENTS.md`.
 
@@ -77,7 +79,7 @@ Le backend est avancé à ton rythme : la page `/_dev/status` (F02) montre quell
 - **Jetons d'authentification** : le backend les renvoie dans le corps JSON ; un cookie `httpOnly` pour le refresh serait plus sûr (à envisager en feature 14).
 - **Tarifs publics** : `GET /api/v1/plans/` doit être accessible sans authentification pour la vitrine (feature 13).
 - **Agrégats du tableau de bord (résolu)** : `GET /api/v1/athletes/{id}/summary/` fournit les agrégations côté serveur ; le frontend ne recalcule plus rien (F13).
-- **Suivi des objectifs** (spec §11.2) : aucun modèle côté backend aujourd'hui ; à décider avant de l'ajouter à l'interface.
+- **Suivi des objectifs (résolu)** : le suivi pondéral existe (backend 15, F22). Un modèle d'objectifs plus large (performances, volumes) reste à décider avant de l'ajouter à l'interface.
 - **WebSocket** : méthode d'authentification par JWT (paramètre d'URL ou sous-protocole) à documenter dans la feature 10.
 - **Séance créée sur le web** : le module PC (P08) crée ses propres séances ; une séance « planifiée » sur le web ne pourrait pas être reprise par lui. Hors périmètre pour l'instant.
 

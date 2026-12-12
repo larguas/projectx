@@ -261,6 +261,100 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/athletes/{athlete_pk}/body-weight/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Liste paginée des pesées d'un sportif (feature 15).
+         * @description Liste paginée des pesées d'un sportif + création d'une pesée.
+         */
+        get: operations["bodyweight_entries_list"];
+        put?: never;
+        /**
+         * Enregistre une pesée (feature 15).
+         * @description Liste paginée des pesées d'un sportif + création d'une pesée.
+         */
+        post: operations["bodyweight_entries_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/athletes/{athlete_pk}/body-weight/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Détail / modification / suppression d'une pesée du sportif. */
+        get: operations["athletes_body_weight_retrieve"];
+        /** @description Détail / modification / suppression d'une pesée du sportif. */
+        put: operations["athletes_body_weight_update"];
+        post?: never;
+        /**
+         * Supprime une pesée (feature 15).
+         * @description Détail / modification / suppression d'une pesée du sportif.
+         */
+        delete: operations["bodyweight_entry_delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Modifie une pesée (feature 15).
+         * @description Détail / modification / suppression d'une pesée du sportif.
+         */
+        patch: operations["bodyweight_entry_update"];
+        trace?: never;
+    };
+    "/api/v1/athletes/{athlete_pk}/body-weight/plan/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Plan de suivi pondéral d'un sportif (feature 15).
+         * @description Plan effectif du sportif : défauts si jamais personnalisé (hebdomadaire, sans objectif, rappels activés). ``interval_days`` est la valeur calculée de la fréquence (en jours).
+         */
+        get: operations["bodyweight_plan_get"];
+        /**
+         * Met à jour le plan de suivi pondéral (feature 15).
+         * @description Applique les champs fournis (PUT tolérant : champs optionnels). ``custom_interval_days`` est requis pour la fréquence « custom » (2 à 180 jours) et remis à ``None`` pour les fréquences prédéfinies.
+         */
+        put: operations["bodyweight_plan_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/athletes/{athlete_pk}/body-weight/progress/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Progression du poids d'un sportif (feature 15).
+         * @description Poids courant, objectif et écart (``distance_to_goal_kg`` = courant − objectif ; ``direction`` : lose / gain / maintain), tendance hebdomadaire par régression linéaire (kg et % par semaine, ``None`` sous deux pesées), série complète des points et état du check-in (pesée due selon la fréquence du plan).
+         */
+        get: operations["bodyweight_progress"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/athletes/{athlete_pk}/calibrations/": {
         parameters: {
             query?: never;
@@ -3187,6 +3281,27 @@ export interface components {
          * @enum {string}
          */
         BodyViewEnum: "front" | "back";
+        /** @description Synthèse de progression (réponse de ``GET .../body-weight/progress/``). */
+        BodyWeightProgress: {
+            /** Format: double */
+            current_weight_kg: number | null;
+            /** Format: double */
+            target_weight_kg: number | null;
+            /** Format: double */
+            distance_to_goal_kg: number | null;
+            direction: (components["schemas"]["DirectionEnum"] | components["schemas"]["NullEnum"]) | null;
+            /** Format: double */
+            trend_kg_per_week: number | null;
+            /** Format: double */
+            trend_percent_per_week: number | null;
+            entry_count: number;
+            /** Format: date */
+            first_logged_on: string | null;
+            /** Format: date */
+            last_logged_on: string | null;
+            points: components["schemas"]["WeightPoint"][];
+            check_in: components["schemas"]["CheckInStatus"];
+        };
         /**
          * @description Calibration (lecture) ; ``applicable`` est calculé pour le moment courant.
          *
@@ -3237,6 +3352,15 @@ export interface components {
          * @enum {string}
          */
         CalibrationTypeEnum: "mvc" | "rest_baseline";
+        /** @description État du check-in pondéral (invité à peser ou non). */
+        CheckInStatus: {
+            due: boolean;
+            /** Format: date */
+            next_due_on: string;
+            days_overdue: number;
+            interval_days: number;
+            reminders_enabled: boolean;
+        };
         CheckStatus: {
             app: components["schemas"]["HealthCheckState"];
             database: components["schemas"]["HealthCheckState"];
@@ -3629,6 +3753,13 @@ export interface components {
         DeviceTokenRequestRequest: {
             device_code: string;
         };
+        /**
+         * @description * `lose` - Perdre
+         *     * `gain` - Prendre
+         *     * `maintain` - Maintenir
+         * @enum {string}
+         */
+        DirectionEnum: "lose" | "gain" | "maintain";
         /**
          * @description * `terms` - Conditions d'utilisation
          *     * `privacy` - Politique de confidentialité
@@ -4052,7 +4183,7 @@ export interface components {
         MarkRead: {
             /** Format: uuid */
             readonly id: string;
-            readonly type: components["schemas"]["Type3d1Enum"];
+            readonly type: components["schemas"]["TypeE97Enum"];
             /** Titre */
             readonly title: string;
             readonly message: string;
@@ -4140,7 +4271,7 @@ export interface components {
         Notification: {
             /** Format: uuid */
             readonly id: string;
-            readonly type: components["schemas"]["Type3d1Enum"];
+            readonly type: components["schemas"]["TypeE97Enum"];
             /** Titre */
             readonly title: string;
             readonly message: string;
@@ -4164,9 +4295,10 @@ export interface components {
         /**
          * @description * `session` - Séance
          *     * `grant` - Partage
+         *     * `bodyweight` - Suivi pondéral
          * @enum {string}
          */
-        ObjectTypeEnum: "session" | "grant";
+        ObjectTypeEnum: "session" | "grant" | "bodyweight";
         PaginatedAccessGrantList: {
             /** @example 123 */
             count: number;
@@ -4452,6 +4584,21 @@ export interface components {
             previous?: string | null;
             results: components["schemas"]["TeamMembership"][];
         };
+        PaginatedWeightEntryList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["WeightEntry"][];
+        };
         PaginatedWorkoutList: {
             /** @example 123 */
             count: number;
@@ -4617,6 +4764,14 @@ export interface components {
             locale?: string;
             /** Fuseau horaire (IANA) */
             timezone?: string;
+        };
+        /** @description Mise à jour partielle d'une pesée (tous les champs optionnels). */
+        PatchedWeightEntryUpdateRequest: {
+            /** Format: date */
+            measured_on?: string;
+            /** Format: double */
+            weight_kg?: number;
+            notes?: string;
         };
         /**
          * @description Guide de placement d'un muscle (lecture) ; l'image est servie en URL
@@ -5866,9 +6021,10 @@ export interface components {
         /**
          * @description * `analysis` - Analyse
          *     * `grant` - Partage
+         *     * `weight_checkin` - Pesée
          * @enum {string}
          */
-        Type3d1Enum: "analysis" | "grant";
+        TypeE97Enum: "analysis" | "grant" | "weight_checkin";
         /** @description Compteur de notifications non lues. */
         UnreadCount: {
             count: number;
@@ -5922,6 +6078,86 @@ export interface components {
             readonly id: string;
             /** @description « Prénom Nom » (espaces réduits) ; ``None`` si les deux sont vides. */
             readonly display_name: string | null;
+        };
+        /** @description Pesée telle qu'exposée (liste et détail). */
+        WeightEntry: {
+            /** Format: uuid */
+            readonly id: string;
+            /**
+             * Date de pesée
+             * Format: date
+             */
+            readonly measured_on: string;
+            /** Format: double */
+            weight_kg: number;
+            readonly notes: string;
+            /** Format: date-time */
+            readonly created_at: string;
+        };
+        /** @description Création d'une pesée : ``measured_on`` optionnel (défaut : aujourd'hui). */
+        WeightEntryCreateRequest: {
+            /** Format: date */
+            measured_on?: string;
+            /** Format: double */
+            weight_kg: number;
+            notes?: string;
+        };
+        /** @description Pesée telle qu'exposée (liste et détail). */
+        WeightEntryRequest: {
+            /** Format: double */
+            weight_kg: number;
+        };
+        /**
+         * @description * `weekly` - Hebdomadaire
+         *     * `biweekly` - Bimensuel
+         *     * `monthly` - Mensuel
+         *     * `custom` - Personnalisée
+         * @enum {string}
+         */
+        WeightFrequencyEnum: "weekly" | "biweekly" | "monthly" | "custom";
+        /** @description Plan de suivi tel qu'exposé (``interval_days`` : valeur calculée). */
+        WeightPlan: {
+            /** Format: double */
+            target_weight_kg: number | null;
+            /** Fréquence de logging */
+            readonly frequency: components["schemas"]["WeightFrequencyEnum"];
+            /**
+             * Intervalle personnalisé (jours)
+             * @description Requis si (et seulement si) la fréquence est « custom » (2 à 180 jours).
+             */
+            readonly custom_interval_days: number | null;
+            /** Rappels activés */
+            readonly reminders_enabled: boolean;
+            /**
+             * @description Intervalle de logging en jours (fréquence prédéfinie ou personnalisée).
+             *
+             *     ``monthly`` ≈ 30 jours (approximation documentée — pas de calendrier
+             *     civil ici) ; ``custom`` : valeur du champ dédié (validée 2–180 au
+             *     sérialiseur ; un plan legacy incohérent retombe sur 7 jours).
+             */
+            readonly interval_days: number;
+        };
+        /**
+         * @description Mise à jour du plan (PUT) : champs optionnels, appliqués si présents.
+         *
+         *     Validation croisée : ``custom_interval_days`` est REQUIS pour la
+         *     fréquence ``custom`` (2 à 180 jours) et ignoré (remis à ``None``) pour
+         *     les fréquences prédéfinies — le frontend envoie toujours le formulaire
+         *     complet, la normalisation ici protège aussi les API clients directes.
+         */
+        WeightPlanInputRequest: {
+            /** Format: double */
+            target_weight_kg?: number | null;
+            frequency?: components["schemas"]["WeightFrequencyEnum"];
+            custom_interval_days?: number | null;
+            reminders_enabled?: boolean;
+        };
+        /** @description Point de la série de progression (date + masse). */
+        WeightPoint: {
+            /** Format: date */
+            date: string;
+            /** Format: double */
+            weight_kg: number;
         };
         /**
          * @description Plan d'entraînement (lecture) ; ``editable`` est calculé pour le courant.
@@ -7145,6 +7381,717 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AthleteBalance"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    bodyweight_entries_list: {
+        parameters: {
+            query?: {
+                /** @description Première date de pesée incluse (ISO AAAA-MM-JJ). */
+                from?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description Dernière date de pesée incluse (ISO AAAA-MM-JJ). */
+                to?: string;
+            };
+            header?: never;
+            path: {
+                athlete_pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedWeightEntryList"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    bodyweight_entries_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                athlete_pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WeightEntryCreateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["WeightEntryCreateRequest"];
+                "multipart/form-data": components["schemas"]["WeightEntryCreateRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeightEntry"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    athletes_body_weight_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                athlete_pk: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeightEntry"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    athletes_body_weight_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                athlete_pk: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WeightEntryRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["WeightEntryRequest"];
+                "multipart/form-data": components["schemas"]["WeightEntryRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeightEntry"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    bodyweight_entry_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                athlete_pk: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    bodyweight_entry_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                athlete_pk: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedWeightEntryUpdateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedWeightEntryUpdateRequest"];
+                "multipart/form-data": components["schemas"]["PatchedWeightEntryUpdateRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeightEntry"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    bodyweight_plan_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                athlete_pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeightPlan"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    bodyweight_plan_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                athlete_pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["WeightPlanInputRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["WeightPlanInputRequest"];
+                "multipart/form-data": components["schemas"]["WeightPlanInputRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeightPlan"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    bodyweight_progress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                athlete_pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyWeightProgress"];
                 };
             };
             /** @description Erreur de validation. */

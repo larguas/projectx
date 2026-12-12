@@ -7,6 +7,7 @@ import {
   FileText,
   LayoutDashboard,
   Plug2,
+  Scale,
   ShieldCheck,
   Stethoscope,
   Upload,
@@ -46,6 +47,14 @@ export const NAV_ITEMS: readonly NavItem[] = [
     labelKey: 'appShell.nav.comparisons',
     path: '/app/comparisons',
     icon: ArrowLeftRight,
+  },
+  // Suivi du poids de corps (F22) : personnel — le sélecteur d'athlète actif
+  // ne s'y applique pas (API propriétaire uniquement).
+  {
+    id: 'bodyWeight',
+    labelKey: 'appShell.nav.bodyWeight',
+    path: '/app/body-weight',
+    icon: Scale,
   },
   // Espace coach (F16) : visible uniquement avec un profil coach activé.
   {
