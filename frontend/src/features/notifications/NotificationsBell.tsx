@@ -39,10 +39,15 @@ export function NotificationsBell() {
           variant="ghost"
           size="icon"
           className="relative"
+          // Le badge est tronqué à « 99+ » : le nom accessible doit contenir le
+          // texte visible (axe label-content-name-mismatch) — au-delà de 99, on
+          // réutilise donc l'affichage tronqué plutôt que le compte brut.
           aria-label={
-            count > 0
-              ? t('notifications.title') + ' — ' + t('notifications.unreadCount', { count })
-              : t('notifications.title')
+            count > 99
+              ? t('notifications.title') + ' — 99+'
+              : count > 0
+                ? t('notifications.title') + ' — ' + t('notifications.unreadCount', { count })
+                : t('notifications.title')
           }
           title={t('notifications.title')}
         >

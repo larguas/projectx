@@ -73,6 +73,18 @@ describe('NotificationsBell (F18)', () => {
     expect(await screen.findByText('2')).toBeInTheDocument()
   })
 
+  it('tronque le badge à « 99+ » et aligne le nom accessible sur le texte visible', async () => {
+    server.use(
+      http.get(`${O}/api/v1/notifications/unread-count/`, () => HttpResponse.json({ count: 108 })),
+    )
+    renderBell()
+
+    // Règle axe label-content-name-mismatch : le texte visible (« 99+ ») doit
+    // faire partie du nom accessible — jamais le compte brut (108).
+    expect(await screen.findByText('99+')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Notifications — 99+' })).toBeInTheDocument()
+  })
+
   it('ouvre le panneau déroulant et liste les notifications', async () => {
     renderBell()
 
