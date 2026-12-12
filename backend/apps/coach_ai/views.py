@@ -9,7 +9,8 @@ Ordre des contrôles côté service : configuration → consentement → sportif
 lisible → travail actif unique → quotas → bornes → pré-vérifications kind.
 """
 
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import permissions, status
 from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
@@ -90,6 +91,15 @@ class CoachAiConversationListView(_CoachAiBaseView):
 
     @extend_schema(
         operation_id="coach_ai_conversation_list",
+        parameters=[
+            OpenApiParameter(
+                "athlete",
+                OpenApiTypes.UUID,
+                description="Filtre : conversations d'un sportif donné (sinon : toutes les "
+                "conversations de l'utilisateur).",
+                required=False,
+            ),
+        ],
         responses={status.HTTP_200_OK: serializers.CoachAiConversationSerializer(many=True)},
     )
     def get(self, request):

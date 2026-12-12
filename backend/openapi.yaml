@@ -3502,6 +3502,14 @@ paths:
     get:
       operationId: coach_ai_conversation_list
       description: Liste des conversations (filtre ``?athlete=``) + création vide.
+      parameters:
+      - in: query
+        name: athlete
+        schema:
+          type: string
+          format: uuid
+        description: 'Filtre : conversations d''un sportif donné (sinon : toutes les
+          conversations de l''utilisateur).'
       tags:
       - coach-ai
       security:
