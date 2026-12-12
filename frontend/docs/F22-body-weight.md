@@ -14,7 +14,9 @@ plan, progression, rappels celery-beat).
 `/app/body-weight` : page de suivi personnelle, entrée de navigation,
 notification d'invitation à peser. Synchronisation du champ « Poids » du
 profil sportif (F07, `/app/account/sport`) avec ce suivi : une saisie du
-profil devient la pesée du jour (pas de double saisie).
+profil devient la pesée du jour (pas de double saisie). Carte « Poids » du
+tableau de bord (F13) : courbe miniature + poids courant, sur le profil
+propio uniquement.
 
 ## Hors périmètre
 Composition corporelle (masse grasse…), suivi du poids d'un autre sportif
@@ -51,9 +53,20 @@ Composition corporelle (masse grasse…), suivi du poids d'un autre sportif
   vide → « requis »), notes optionnelles (500 caractères). Doublon de jour :
   409 `entry_exists` → message dédié ; erreurs de champs DRF rattachées aux
   champs (`attachFieldErrors`).
-- **Historique** (`EntryList`) : liste paginée antéchronologique, édition,
-  suppression avec confirmation en dialogue (irréversible — pas de composant
-  `AlertDialog` au repo, motif du dialogue de confirmation assumé).
+- **Historique** (`EntryList`) : liste antéchronologique **compacte** — cinq
+  pesées, un « Tout afficher (N) » déplie la page courante (« Replier » pour
+  replier) ; la pagination serveur (Précédent/Suivant) ne subsiste que si la
+  page déborde. Édition, suppression avec confirmation en dialogue
+  (irréversible — pas de composant `AlertDialog` au repo, motif du dialogue de
+  confirmation assumé).
+- **Carte « Poids » du tableau de bord** (`StatCardsRow` + `WeightArea`) :
+  même motif que la carte « Durée cumulée » (aire SVG minimale, chip au survol
+  avec date + masse, dernière pesée au focus). Valeurs servies par
+  `GET /athletes/{id}/body-weight/progress/` (requête dédiée, `useDashboardWeight`) :
+  poids courant, « Dernière pesée : date ». Carte **masquée sur un profil
+  partagé** (l'API est propriétaire — 404 sans révéler l'existence) ; teinte
+  neutre (`chart-8`) assumée, comme la tendance. État vide : « — » +
+  « Aucune pesée enregistrée », pas de graphique.
 - **Sans profil sportif** : état vide + lien « Créer mon profil sportif »
   (`/app/account/sport`).
 - **Notifications** : type `weight_checkin` (icône `Scale`) → lien vers la
@@ -93,16 +106,30 @@ Composition corporelle (masse grasse…), suivi du poids d'un autre sportif
   (`bodyweight.services.record_profile_weight`, branché sur la création et
   la mise à jour du profil ; aucune pesée si poids inchangé/vide/hors bornes
   20–400 kg).
+- [x] Carte « Poids » du tableau de bord : courbe miniature (`WeightArea`,
+  aire SVG + chip au survol, comme « Durée cumulée »), requête de progression
+  dédiée masquée sur les profils partagés (API propriétaire), état vide et
+  erreur isolés (« Réessayer » propre à la carte).
+- [x] Historique compact : cinq pesées + « Tout afficher (N) » / « Replier »
+  (`aria-expanded`/`aria-controls`) ; pagination serveur conservée uniquement
+  quand la page déborde.
 
 ## Tests
 - API : liste (filtres `from`/`to`, pagination), création 201, doublon 409,
   PATCH, suppression 204, 404 d'isolation, plan (GET/PUT), progression.
 - Panneau : rendu complet (invitation + synthèse + plan + historique),
   invitation masquée si non due, état vide sans profil, création (POST +
-  fermeture), suppression (confirmation + DELETE).
+  fermeture), suppression (confirmation + DELETE), historique compact
+  (5 + déplier/replier, pagination serveur si débordement).
+- Tableau de bord : carte « Poids » (profil propio — valeurs, courbe ; masquée
+  sur profil partagé sans requête ; erreur isolée avec « Réessayer » ; état
+  vide sans pesée), `WeightArea` (aire, chip au survol/focus, pesée unique,
+  série vide).
 - **E2E** : connexion démo → navigation « Poids » → pesée visible → saisie
   d'une pesée → plan modifiable (personnalisée 10 j → quotidienne →
-  hebdomadaire) ; captures desktop/mobile × clair/sombre ; axe.
+  hebdomadaire) ; historique compact (5 → « Tout afficher » → « Replier ») ;
+  carte « Poids » du tableau de bord démo ; captures desktop/mobile ×
+  clair/sombre ; axe.
 
 ## Critères d'acceptation
 - Le propriétaire voit SON suivi ; l'isolation (404) n'est jamais contournée
