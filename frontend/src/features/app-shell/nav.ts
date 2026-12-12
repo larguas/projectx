@@ -9,6 +9,7 @@ import {
   Plug2,
   Scale,
   ShieldCheck,
+  Sparkles,
   Stethoscope,
   Upload,
   type LucideIcon,
@@ -55,6 +56,13 @@ export const NAV_ITEMS: readonly NavItem[] = [
     labelKey: 'appShell.nav.bodyWeight',
     path: '/app/body-weight',
     icon: Scale,
+  },
+  {
+    // Coach IA génératif (F23 / feature backend 16) : chat avec un LLM local.
+    id: 'coachAi',
+    labelKey: 'appShell.nav.coachAi',
+    path: '/app/coach-ai',
+    icon: Sparkles,
   },
   // Espace coach (F16) : visible uniquement avec un profil coach activé.
   {

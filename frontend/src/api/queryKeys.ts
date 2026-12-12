@@ -308,6 +308,30 @@ export const queryKeys = {
      */
     status: () => [...queryKeys.assistant.all, 'status'] as const,
   },
+  coachAi: {
+    all: ['coach-ai'] as const,
+    /** Statut du Coach IA (`GET /coach-ai/status/`) : configuré, consentement, caps. */
+    status: () => [...queryKeys.coachAi.all, 'status'] as const,
+    /** Écran de divulgation versionné (`GET /coach-ai/disclosure/`). */
+    disclosure: () => [...queryKeys.coachAi.all, 'disclosure'] as const,
+    /**
+     * Conversations d'un sportif (`GET /coach-ai/conversations/?athlete=`).
+     * `null` = aucune cible résolue (requête désactivée).
+     */
+    conversations: (athleteId: string | null) =>
+      [...queryKeys.coachAi.all, 'conversations', athleteId ?? 'none'] as const,
+    /** Messages d'une conversation (`GET /coach-ai/conversations/{id}/`). */
+    conversation: (conversationId: string | null) =>
+      [...queryKeys.coachAi.all, 'conversation', conversationId ?? 'none'] as const,
+    /**
+     * Polling d'un travail (`GET /coach-ai/jobs/{id}/`) : le hook ne rafraîchit
+     * que tant que l'état est `queued`/`running` (voir `hooks.ts`).
+     */
+    job: (jobId: string | null) => [...queryKeys.coachAi.all, 'job', jobId ?? 'none'] as const,
+    /** Détail d'une proposition (`GET /coach-ai/proposals/{id}/`). */
+    proposal: (proposalId: string | null) =>
+      [...queryKeys.coachAi.all, 'proposal', proposalId ?? 'none'] as const,
+  },
   dashboard: {
     all: ['dashboard'] as const,
     /**

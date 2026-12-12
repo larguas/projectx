@@ -143,6 +143,9 @@ const ComparisonsPage = lazy(() =>
 const BodyWeightPage = lazy(() =>
   import('@/pages/app/BodyWeightPage').then((m) => ({ default: m.BodyWeightPage })),
 )
+const CoachAiPage = lazy(() =>
+  import('@/pages/app/CoachAiPage').then((m) => ({ default: m.CoachAiPage })),
+)
 const NotificationsPage = lazy(() =>
   import('@/pages/app/NotificationsPage').then((m) => ({ default: m.NotificationsPage })),
 )
@@ -278,6 +281,8 @@ const appRoutes: RouteObject[] = [
       { path: 'comparisons', element: <ComparisonsPage /> },
       // Suivi du poids de corps (F22) : personnel, propriétaire uniquement.
       { path: 'body-weight', element: <BodyWeightPage /> },
+      // Coach IA génératif (F23 / feature backend 16) : chat + propositions.
+      { path: 'coach-ai', element: <CoachAiPage /> },
       // Espace coach (F16) : garde de rôle + coque partagée + sections en différé.
       {
         path: 'coach',
