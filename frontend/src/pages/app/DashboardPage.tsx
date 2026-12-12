@@ -21,6 +21,7 @@ import {
   useActiveAthleteId,
   useAthleteSummary,
   useDashboardRecentSessions,
+  useDashboardWeight,
   useOnboardingSignals,
 } from '@/features/dashboard/hooks'
 import { toMuscleGroups, topBalanceMuscles, toMuscles } from '@/features/dashboard/summary-mapping'
@@ -54,6 +55,8 @@ export function DashboardPage() {
   const authorizedAthletesQuery = useAuthorizedAthletes()
   const recentSessionsQuery = useDashboardRecentSessions()
   const onboarding = useOnboardingSignals()
+  // Carte « Poids » : progression du profil propio uniquement (API propriétaire).
+  const weightCard = useDashboardWeight()
 
   const [isCreateOpen, setCreateOpen] = useState(false)
   const openCreateSession = () => setCreateOpen(true)
@@ -116,6 +119,15 @@ export function DashboardPage() {
         sessions={summaryQuery.data?.sessions}
         muscles={summaryQuery.data?.muscles}
         days={summaryQuery.data?.daily_activity.days}
+        weight={
+          weightCard.visible
+            ? {
+                state: weightCard.state,
+                progress: weightCard.progress,
+                onRetry: weightCard.onRetry,
+              }
+            : undefined
+        }
         onRetry={() => void summaryQuery.refetch()}
       />
 

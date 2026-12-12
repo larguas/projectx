@@ -17,6 +17,8 @@ import { BACKEND_METRIC_ID_BY_ID } from '@/features/analytics/mapping'
 import type { MetricId } from '@/features/analytics/types'
 import { findOwnProfile, getAthleteSummary } from '@/features/athletes/athleteApi'
 import { useAuthorizedAthletes } from '@/features/athletes/useAuthorizedAthletes'
+import type { BodyWeightProgress } from '@/features/body-weight/bodyWeightApi'
+import { useBodyWeightProgress } from '@/features/body-weight/hooks'
 import { listDevices } from '@/features/devices/deviceApi'
 import { listSessions } from '@/features/sessions/sessionApi'
 import { useActiveAthleteStore } from '@/stores/activeAthleteStore'
@@ -82,6 +84,43 @@ export function useDashboardRecentSessions() {
     queryFn: () => listSessions(1, filters),
     enabled: athleteId !== null,
   })
+}
+
+/** État de chargement d'une carte du tableau de bord (motif `DashboardStatCard`). */
+export type DashboardCardState = 'loading' | 'error' | 'ready'
+
+/** Résultat de `useDashboardWeight` (consommé par la carte « Poids »). */
+export interface DashboardWeightCard {
+  visible: boolean
+  state: DashboardCardState
+  progress: BodyWeightProgress | undefined
+  onRetry: () => void
+}
+
+/**
+ * Progression pondérale de la carte « Poids » du tableau de bord : uniquement
+ * sur le PROPRE profil — l'API de suivi pondéral est propriétaire (404 sur un
+ * profil partagé, sans révéler son existence). `visible` reste vrai tant que la
+ * liste des sportifs se résout (squelette plutôt qu'un saut de mise en page) ;
+ * la carte se masque ensuite dès que l'athlète consulté n'est pas propio.
+ */
+export function useDashboardWeight(): DashboardWeightCard {
+  const athleteId = useActiveAthleteId()
+  const athletesQuery = useAuthorizedAthletes()
+  const ownId = findOwnProfile(athletesQuery.data ?? [])?.id ?? null
+  const isOwn = athleteId !== null && ownId !== null && athleteId === ownId
+  const visible = isOwn || (athleteId === null && athletesQuery.isPending)
+  const query = useBodyWeightProgress(isOwn ? ownId : null)
+  const state: DashboardCardState =
+    !isOwn || query.isPending ? 'loading' : query.isError ? 'error' : 'ready'
+  return {
+    visible,
+    state,
+    progress: query.data,
+    onRetry: () => {
+      void query.refetch()
+    },
+  }
 }
 
 /**

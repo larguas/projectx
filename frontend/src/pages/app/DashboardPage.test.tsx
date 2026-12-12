@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { AthleteSummary } from '@/features/athletes/athleteApi'
+import type { BodyWeightProgress } from '@/features/body-weight/bodyWeightApi'
 import { useSessionStore, type SessionUser } from '@/features/authentication/sessionStore'
 import {
   OWN_ATHLETE_ID,
@@ -13,6 +14,7 @@ import {
   athleteProfile,
   athleteSummary,
   athleteSummaryWithMuscles,
+  bodyWeightProgress,
   daysAgo,
   paginated,
   sessionRow,
@@ -56,10 +58,15 @@ interface DashboardHandlersOptions {
   clients?: object[]
   /** Réponse de `GET /athletes/{id}/summary/`. */
   summary?: AthleteSummary
+  /** Réponse de `GET /athletes/{id}/body-weight/progress/` (carte « Poids »). */
+  progressData?: Partial<BodyWeightProgress>
   onSessionsRequest?: (url: URL) => void
   onSummaryRequest?: (url: URL) => void
+  onProgressRequest?: (url: URL) => void
   /** La première requête de synthèse échoue (500), les suivantes réussissent. */
   summaryFailFirst?: boolean
+  /** La première requête de progression pondérale échoue (500), les suivantes réussissent. */
+  progressFailFirst?: boolean
 }
 
 /** Handlers MSW des dépendances du tableau de bord (endpoints réels). */
@@ -70,12 +77,16 @@ function dashboardHandlers(options: DashboardHandlersOptions = {}) {
     devices = [],
     clients = [],
     summary = athleteSummary(),
+    progressData,
     onSessionsRequest,
     onSummaryRequest,
+    onProgressRequest,
     summaryFailFirst = false,
+    progressFailFirst = false,
   } = options
 
   let summaryCalls = 0
+  let progressCalls = 0
 
   return [
     http.get(`${O}/api/v1/athletes/`, () => HttpResponse.json(paginated(athletes))),
@@ -97,6 +108,18 @@ function dashboardHandlers(options: DashboardHandlersOptions = {}) {
         )
       }
       return HttpResponse.json(summary)
+    }),
+    // Suivi pondéral (carte « Poids ») : endpoint propriétaire, appelé uniquement
+    // pour le profil propio (l'isolation est testée plus bas).
+    http.get(`${O}/api/v1/athletes/:athletePk/body-weight/progress/`, ({ request }) => {
+      onProgressRequest?.(new URL(request.url))
+      if (progressFailFirst && ++progressCalls === 1) {
+        return HttpResponse.json(
+          { error: { code: 'internal', message: 'Erreur interne.' } },
+          { status: 500 },
+        )
+      }
+      return HttpResponse.json(bodyWeightProgress(progressData))
     }),
   ]
 }
@@ -417,5 +440,87 @@ describe('DashboardPage (F13)', () => {
     await waitFor(() => expect(screen.queryAllByText('Données indisponibles')).toHaveLength(0))
     expect(within(statCard('Séances · 7 derniers jours')).getByText('1')).toBeInTheDocument()
     expect(screen.queryAllByRole('alert')).toHaveLength(0)
+  })
+
+  it('carte « Poids » : profil propio → poids courant, dernière pesée et courbe', async () => {
+    server.use(...dashboardHandlers())
+    renderDashboard()
+
+    // Le libellé n'apparaît qu'une fois la requête de progression résolue.
+    await screen.findByText('Poids')
+    const card = statCard('Poids')
+    // Valeurs servies par le backend (formatage français : virgule décimale).
+    expect(within(card).getByText('72,5')).toBeInTheDocument()
+    expect(within(card).getByText('kg')).toBeInTheDocument()
+    expect(within(card).getByText(/Dernière pesée :/)).toBeInTheDocument()
+    // Courbe : bouton focalisable (chip au survol) + aire SVG.
+    expect(within(card).queryByRole('button')).not.toBeNull()
+    expect(card.querySelector('svg')).not.toBeNull()
+  })
+
+  it('carte « Poids » : masquée sur un profil partagé (API propriétaire)', async () => {
+    const progressRequested: string[] = []
+    server.use(
+      ...dashboardHandlers({
+        athletes: [
+          athleteProfile(),
+          athleteProfile({ id: SHARED_ATHLETE_ID, email: null, display_name: 'Athlète partagé' }),
+        ],
+        onProgressRequest: (url) => {
+          const match = url.pathname.match(
+            /^\/api\/v1\/athletes\/([^/]+)\/body-weight\/progress\/$/,
+          )
+          if (match?.[1]) progressRequested.push(match[1])
+        },
+      }),
+    )
+    renderDashboard()
+
+    // Profil propio : carte rendue, progression interrogée pour ce profil.
+    await screen.findByText('Poids')
+    await waitFor(() => expect(progressRequested).toContain(OWN_ATHLETE_ID))
+
+    // Bascule sur un athlète partagé : la carte disparaît et aucune requête
+    // n'est émise vers le profil d'un autre (le backend répondrait 404).
+    act(() => useActiveAthleteStore.setState({ activeAthleteId: SHARED_ATHLETE_ID }))
+    await waitFor(() => expect(screen.queryByText('Poids')).not.toBeInTheDocument())
+    expect(progressRequested).not.toContain(SHARED_ATHLETE_ID)
+  })
+
+  it('carte « Poids » : la panne de progression est isolée, « Réessayer » la récupère', async () => {
+    server.use(...dashboardHandlers({ progressFailFirst: true }))
+    const user = userEvent.setup()
+    renderDashboard()
+
+    // La carte poids tombe en erreur (requête propre) ; le reste de la rangée
+    // (synthèse saine) reste intact.
+    expect(await screen.findByText('Données indisponibles')).toBeInTheDocument()
+    expect(screen.getByText('Séances · 7 derniers jours')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(screen.queryByText('Données indisponibles')).not.toBeInTheDocument())
+    expect(screen.getByText('72,5')).toBeInTheDocument()
+  })
+
+  it('carte « Poids » : état vide sans pesée (valeur « — », message dédié)', async () => {
+    server.use(
+      ...dashboardHandlers({
+        progressData: {
+          current_weight_kg: null,
+          entry_count: 0,
+          first_logged_on: null,
+          last_logged_on: null,
+          points: [],
+        },
+      }),
+    )
+    renderDashboard()
+
+    await screen.findByText('Poids')
+    const card = statCard('Poids')
+    expect(within(card).getByText('—')).toBeInTheDocument()
+    expect(within(card).getByText('Aucune pesée enregistrée')).toBeInTheDocument()
+    // Pas de graphique interactif sans pesée.
+    expect(within(card).queryByRole('button')).toBeNull()
   })
 })

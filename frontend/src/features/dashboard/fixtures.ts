@@ -296,3 +296,37 @@ export function athleteProfile(
 export function paginated<T>(results: readonly T[], extra: Record<string, unknown> = {}) {
   return { count: results.length, next: null, previous: null, results, ...extra }
 }
+
+/**
+ * Progression pondérale (`GET /athletes/{id}/body-weight/progress/`) — carte
+ * « Poids » du tableau de bord. Points chronologiques (du plus ancien au plus
+ * récent), comme le backend.
+ */
+export function bodyWeightProgress(
+  overrides: Partial<Schemas['BodyWeightProgress']> = {},
+): Schemas['BodyWeightProgress'] {
+  return {
+    current_weight_kg: 72.5,
+    target_weight_kg: 71,
+    distance_to_goal_kg: 1.5,
+    direction: 'lose',
+    trend_kg_per_week: -0.2,
+    trend_percent_per_week: -0.3,
+    entry_count: 3,
+    first_logged_on: dateOnly(18),
+    last_logged_on: dateOnly(0),
+    points: [
+      { date: dateOnly(18), weight_kg: 73.1 },
+      { date: dateOnly(9), weight_kg: 72.8 },
+      { date: dateOnly(0), weight_kg: 72.5 },
+    ],
+    check_in: {
+      due: true,
+      next_due_on: dateOnly(-7),
+      days_overdue: 0,
+      interval_days: 7,
+      reminders_enabled: true,
+    },
+    ...overrides,
+  }
+}

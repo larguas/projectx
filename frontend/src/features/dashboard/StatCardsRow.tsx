@@ -1,9 +1,11 @@
 /**
  * F13 — Cartes statistiques du tableau de bord (style « Apple Santé »).
  *
- * Les sept cartes affichent les agrégations calculées côté serveur (blocs
+ * Les cartes affichent les agrégations calculées côté serveur (blocs
  * `sessions` et `muscles` de `GET /athletes/{id}/summary/`) : le frontend ne
- * recalcule rien (décision d'architecture n°6). Chaque carte est « graph-first » :
+ * recalcule rien (décision d'architecture n°6). La carte « Poids » (F22) suit
+ * sa propre requête (endpoint de progression, profil propio uniquement).
+ * Chaque carte est « graph-first » :
  * un graphe léger en roue d'affichage (Bars / Aire / Anneau / Histogramme de
  * groupe) situe le chiffre dedans — le libellé reste brut et lisible.
  * Chaque carte rend son propre état chargement / erreur, pour qu'une
@@ -22,6 +24,7 @@ import {
   Dumbbell,
   Flame,
   History,
+  Scale,
   Timer,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -30,8 +33,10 @@ import { StatCard } from '@/components/StatCard'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import type { AthleteSummary } from '@/features/athletes/athleteApi'
+import type { BodyWeightProgress } from '@/features/body-weight/bodyWeightApi'
 import { formatTotalSeconds } from '@/features/sessions/format'
 
+import type { DashboardCardState } from './hooks'
 import {
   DayBars,
   DurationArea,
@@ -39,6 +44,7 @@ import {
   MiniSparkline,
   RingProgress,
   SessionDuration,
+  WeightArea,
   WindowComparison,
 } from './statVisuals'
 
@@ -140,6 +146,19 @@ function formatSignedPct(pct: number, language: string): string {
   return pct > 0 ? `+${formatted}` : pct < 0 ? `−${formatted}` : '0'
 }
 
+/** Masse (kg) localisée, une décimale — comme la synthèse du suivi pondéral. */
+function formatKg(value: number, language: string): string {
+  return new Intl.NumberFormat(language, { maximumFractionDigits: 1 }).format(value)
+}
+
+/** Données de la carte « Poids » (suivi pondéral F22, profil propio uniquement). */
+interface WeightCardData {
+  state: DashboardCardState
+  /** Progression (points, poids courant, dernière pesée) ; `undefined` pendant le chargement. */
+  progress: BodyWeightProgress | undefined
+  onRetry: () => void
+}
+
 interface StatCardsRowProps {
   isPending: boolean
   isError: boolean
@@ -149,10 +168,17 @@ interface StatCardsRowProps {
   muscles: SummaryMuscles | undefined
   /** 14 jours d'activité UTC (pour les graphes des cartes 7 j / durée). */
   days?: readonly SummaryDay[]
+  /**
+   * Carte « Poids » : progression pondérale du profil « soi » (endpoint de
+   * progression séparé). `undefined` quand l'athlète consulté n'est pas le
+   * profil propio — le suivi pondéral est propriétaire côté API, la carte est
+   * alors masquée.
+   */
+  weight?: WeightCardData
   onRetry: () => void
 }
 
-/** Rangée de cartes graph-first : séances 7/30 j (+ delta), durée, dernière séance,
+/** Rangée de cartes graph-first : séances 7/30 j (+ delta), durée, poids, dernière séance,
  * à examiner, groupes musculaires actifs et zone la plus sollicitée. */
 export function StatCardsRow({
   isPending,
@@ -160,6 +186,7 @@ export function StatCardsRow({
   sessions,
   muscles,
   days,
+  weight,
   onRetry,
 }: StatCardsRowProps) {
   const { t, i18n } = useTranslation()
@@ -217,6 +244,16 @@ export function StatCardsRow({
   const topGroups = (muscles?.groups ?? []).slice(0, 3)
   const topZoneTrend = topZone?.trend ?? []
 
+  // Carte « Poids » : valeurs servies par l'endpoint de progression (rien n'est
+  // recalculé ici). `weight` absent → carte masquée (athlète non propio).
+  const weightProgress = weight?.progress
+  const currentWeight = weightProgress?.current_weight_kg ?? null
+  const lastWeighIn = weightProgress?.last_logged_on
+    ? new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' }).format(
+        new Date(weightProgress.last_logged_on),
+      )
+    : null
+
   const totalSessions30d = sessions?.count_30d ?? 0
   const attentionFraction =
     totalSessions30d > 0 ? (sessions?.attention_count ?? 0) / totalSessions30d : 0
@@ -265,6 +302,23 @@ export function StatCardsRow({
         visual={<DurationArea days={days ?? []} />}
         onRetry={onRetry}
       />
+      {weight ? (
+        <DashboardStatCard
+          state={weight.state}
+          label={t('appDashboard.stats.bodyWeight')}
+          value={currentWeight !== null ? formatKg(currentWeight, i18n.language) : '—'}
+          unit={currentWeight !== null ? 'kg' : undefined}
+          sub={
+            lastWeighIn !== null
+              ? t('appDashboard.stats.lastWeighIn', { date: lastWeighIn })
+              : t('bodyWeight.summary.noEntry')
+          }
+          icon={<Scale aria-hidden="true" className="size-4" />}
+          iconClassName="bg-chart-8/15 text-chart-8"
+          visual={<WeightArea points={weightProgress?.points ?? []} />}
+          onRetry={weight.onRetry}
+        />
+      ) : null}
       <DashboardStatCard
         state={state}
         label={t('appDashboard.stats.lastSession')}

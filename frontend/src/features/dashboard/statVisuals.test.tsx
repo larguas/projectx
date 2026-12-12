@@ -16,6 +16,7 @@ import {
   MiniSparkline,
   RingProgress,
   SessionDuration,
+  WeightArea,
   WindowComparison,
 } from './statVisuals'
 
@@ -85,6 +86,12 @@ describe('DurationArea', () => {
       />,
     )
     expect(container.querySelector('path[fill^="url"]')).toBeInTheDocument()
+  })
+
+  it('ne rend ni bouton ni SVG quand aucune donnée n’existe', () => {
+    const { container } = render(<DurationArea days={[]} />)
+    expect(container.querySelector('button')).toBeNull()
+    expect(container.querySelector('svg')).toBeNull()
   })
 })
 
@@ -193,5 +200,49 @@ describe('SessionDuration', () => {
     const button = container.querySelector('button') as HTMLButtonElement
     expect(button.textContent).toContain('Durée inconnue')
     expect(container.querySelector('[style*="width"]')).toBeNull()
+  })
+})
+
+describe('WeightArea', () => {
+  const point = (date: string, weight_kg: number) => ({ date, weight_kg })
+
+  it('trace une aire et résume la série dans le label accessible', () => {
+    const { container } = render(
+      <WeightArea
+        points={[point('2026-11-17', 79.0), point('2026-11-24', 78.7), point('2026-12-01', 78.4)]}
+      />,
+    )
+    expect(container.querySelectorAll('button')).toHaveLength(1)
+    expect(container.querySelector('path[fill^="url"]')).toBeInTheDocument()
+    // Résumé sans survol : nombre de pesées + dernière valeur (série chronologique).
+    const button = container.querySelector('button') as HTMLButtonElement
+    expect(button.getAttribute('aria-label')).toContain('3 pesées')
+    expect(button.getAttribute('aria-label')).toContain('78,4 kg')
+  })
+
+  it('affiche date et masse au survol (chip), la dernière pesée au focus', () => {
+    const { container } = render(
+      <WeightArea points={[point('2026-11-24', 78.7), point('2026-12-01', 78.4)]} />,
+    )
+    const button = container.querySelector('button') as HTMLButtonElement
+    // Chip indisponible au repos…
+    expect(container.querySelector('.pointer-events-none')).toBeNull()
+    // …et disponible à la tabulation (le focus vise la pesée la plus récente).
+    fireEvent.focus(button)
+    const chip = container.querySelector('.pointer-events-none') as HTMLElement
+    expect(chip.textContent).toContain('78,4 kg')
+    expect(chip.textContent).toContain('1 déc. 2026')
+  })
+
+  it('trace une pesée unique en ligne pleine largeur', () => {
+    const { container } = render(<WeightArea points={[point('2026-12-01', 78.4)]} />)
+    expect(container.querySelector('svg')).toBeInTheDocument()
+    expect(container.querySelector('path[fill^="url"]')).toBeInTheDocument()
+  })
+
+  it('ne rend rien quand la série est vide', () => {
+    const { container } = render(<WeightArea points={[]} />)
+    expect(container.querySelector('button')).toBeNull()
+    expect(container.querySelector('svg')).toBeNull()
   })
 })

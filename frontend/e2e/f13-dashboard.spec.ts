@@ -210,6 +210,11 @@ test.describe('F13 : tableau de bord (vrai backend)', () => {
     ]) {
       await expect(page.getByText(label)).toBeVisible()
     }
+    // Carte « Poids » (F22) : profil propio → libellé, dernière pesée et courbe.
+    // « Poids » matche aussi l'entrée de navigation : on cible le libellé de carte
+    // (un <p>), pas le lien.
+    await expect(page.locator('p', { hasText: /^Poids$/ })).toBeVisible()
+    await expect(page.getByText(/Dernière pesée :/)).toBeVisible()
     // « À examiner » : le compte de démonstration porte des avertissements backend —
     // la section d'alerte est rendue (le libellé de carte porte le même texte).
     await expect(page.getByRole('heading', { name: 'À examiner' })).toBeVisible()

@@ -253,6 +253,11 @@ export function DurationArea({
   const wrapperRef = useRef<HTMLButtonElement>(null)
   const [hover, setHover] = useState<number | null>(null)
 
+  // Aucune donnée (ex. tableau de bord d'un coach sans profil sportif) : pas de
+  // bouton interactif — un <button> sans nom accessible échoue la règle axe
+  // « button-name ». Espace réservé non interactif, comme DayBars/WeightArea.
+  if (days.length === 0) return <div className={`h-12 ${className ?? ''}`} />
+
   const values = days.map((day) => day.duration_s)
   const maxCount = Math.max(0, ...values)
   const allEmpty = maxCount === 0
@@ -282,14 +287,11 @@ export function DurationArea({
     Math.min(72, Math.max(28, (points[index].x / AREA_WIDTH) * 100))
   const hoveredDay = hover !== null ? days[hover] : null
 
-  const summary =
-    days.length > 0
-      ? t('appDashboard.stats.areaSummary', {
-          days: days.length,
-          date: dateLabel(days[maxIndex].date, i18n.language),
-          value: formatTotalSeconds(values[maxIndex], t),
-        })
-      : ''
+  const summary = t('appDashboard.stats.areaSummary', {
+    days: days.length,
+    date: dateLabel(days[maxIndex].date, i18n.language),
+    value: formatTotalSeconds(values[maxIndex], t),
+  })
 
   return (
     <button
@@ -631,6 +633,155 @@ export function MiniSparkline({
           </span>
           <span className={`${CHIP_TEXT} text-muted-foreground`}>
             {formatValue(hoveredPoint.value, i18n.language)} µV
+          </span>
+        </span>
+      )}
+    </button>
+  )
+}
+
+/** Un point de la série pondérale (`body-weight/progress/` → `points`). */
+type WeightPointSeries = { date: string; weight_kg: number }
+
+/**
+ * Aire miniature de l'évolution du poids (suivi pondéral, F22) — points de
+ * progression dans l'ordre chronologique (du plus ancien au plus récent).
+ *
+ * L'échelle Y est min-max (et non « depuis zéro ») : le poids vit dans une
+ * bande étroite, une échelle absolue aplatirait la courbe. Une série plate
+ * (ou un point seul) tracé en ligne médiane ; la chip affiche date + masse.
+ */
+export function WeightArea({
+  points,
+  className,
+}: {
+  points: readonly WeightPointSeries[]
+  className?: string
+}) {
+  const theme = useChartTheme()
+  const { t, i18n } = useTranslation()
+  const id = useId()
+  const accent = theme.categorical[0] ?? '#a3e635'
+  const wrapperRef = useRef<HTMLButtonElement>(null)
+  const [hover, setHover] = useState<number | null>(null)
+
+  if (points.length === 0) return <div className={`h-12 ${className ?? ''}`} />
+
+  const values = points.map((point) => point.weight_kg)
+  const min = Math.min(...values)
+  const max = Math.max(...values)
+  const span = max - min
+  // Série plate : ligne médiane (une échelle min-max dégénérerait en 0/0).
+  const yFor = (value: number) =>
+    span > 0 ? AREA_HEIGHT - 3 - ((value - min) / span) * (AREA_HEIGHT - 6) : AREA_HEIGHT / 2
+
+  const step = points.length > 1 ? AREA_WIDTH / (points.length - 1) : 0
+  const pts = points.map((point, index) => ({
+    x: points.length > 1 ? index * step : AREA_WIDTH / 2,
+    y: yFor(point.weight_kg),
+    date: point.date,
+    value: point.weight_kg,
+  }))
+  // Point seul : ligne horizontale pleine largeur (pas de segment dégénéré).
+  const linePath =
+    pts.length === 1
+      ? `M0,${pts[0].y.toFixed(2)} L ${AREA_WIDTH},${pts[0].y.toFixed(2)}`
+      : `M${pts.map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' L ')}`
+  // Fermeture de l'aire : le dernier point est toujours à AREA_WIDTH (pas de
+  // segment dégénéré ni d'arête diagonale pour la pesée unique).
+  const areaPath = `${linePath} L ${AREA_WIDTH},${AREA_HEIGHT} L 0,${AREA_HEIGHT} Z`
+
+  const handleMove = (
+    e: React.MouseEvent<HTMLButtonElement> | React.PointerEvent<HTMLButtonElement>,
+  ) => {
+    const rect = wrapperRef.current?.getBoundingClientRect()
+    if (!rect || pts.length === 0) return
+    const x = ((e.clientX - rect.left) / rect.width) * AREA_WIDTH
+    setHover(nearestPointIndex(pts, x))
+  }
+
+  const clampPct = (index: number) => Math.min(72, Math.max(28, (pts[index].x / AREA_WIDTH) * 100))
+  const hoveredPoint = hover !== null ? pts[hover] : null
+  // Dernière pesée (série chronologique) : résumé accessible sans survol.
+  const last = points[points.length - 1]
+  const summary = t('appDashboard.stats.weightSummary', {
+    count: points.length,
+    value: formatValue(last.weight_kg, i18n.language),
+    date: dateLabel(last.date, i18n.language),
+  })
+
+  return (
+    <button
+      type="button"
+      ref={wrapperRef}
+      aria-label={
+        hoveredPoint
+          ? `${dateLabel(hoveredPoint.date, i18n.language)} — ${formatValue(hoveredPoint.value, i18n.language)} kg`
+          : summary
+      }
+      onMouseMove={handleMove}
+      onPointerDown={handleMove}
+      onFocus={() => setHover(points.length - 1)}
+      onBlur={() => setHover(null)}
+      onClick={handleMove}
+      className={`relative block w-full cursor-crosshair rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${className ?? ''}`}
+    >
+      <svg
+        aria-hidden="true"
+        viewBox={`0 0 ${AREA_WIDTH} ${AREA_HEIGHT}`}
+        preserveAspectRatio="none"
+        className="h-12 w-full"
+      >
+        <defs>
+          <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={accent} stopOpacity={0.4} />
+            <stop offset="100%" stopColor={accent} stopOpacity={0.04} />
+          </linearGradient>
+        </defs>
+        <path d={areaPath} fill={`url(#${id})`} />
+        {hover !== null && (
+          <line
+            x1={pts[hover].x}
+            x2={pts[hover].x}
+            y1={0}
+            y2={AREA_HEIGHT}
+            stroke={withAlpha(theme.mutedForeground, 0.55)}
+            strokeWidth={1}
+            vectorEffect="non-scaling-stroke"
+          />
+        )}
+        <path
+          d={linePath}
+          fill="none"
+          stroke={accent}
+          strokeWidth={2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          vectorEffect="non-scaling-stroke"
+        />
+        {hover !== null && (
+          <circle
+            cx={pts[hover].x}
+            cy={pts[hover].y}
+            r={3.5}
+            fill={withAlpha(theme.mutedForeground, 0.2)}
+            stroke={accent}
+            strokeWidth={2}
+            vectorEffect="non-scaling-stroke"
+          />
+        )}
+      </svg>
+      {hoveredPoint && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-2 z-10 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-md border border-border bg-card px-2 py-1 leading-tight text-foreground shadow-sm"
+          style={{ left: `${clampPct(hover ?? 0)}%` }}
+        >
+          <span className={`${CHIP_TEXT} font-medium`}>
+            {dateLabel(hoveredPoint.date, i18n.language)}
+          </span>
+          <span className={`${CHIP_TEXT} text-muted-foreground`}>
+            {formatValue(hoveredPoint.value, i18n.language)} kg
           </span>
         </span>
       )}
