@@ -12,7 +12,9 @@ plan, progression, rappels celery-beat).
 
 ## Périmètre
 `/app/body-weight` : page de suivi personnelle, entrée de navigation,
-notification d'invitation à peser.
+notification d'invitation à peser. Synchronisation du champ « Poids » du
+profil sportif (F07, `/app/account/sport`) avec ce suivi : une saisie du
+profil devient la pesée du jour (pas de double saisie).
 
 ## Hors périmètre
 Composition corporelle (masse grasse…), suivi du poids d'un autre sportif
@@ -81,7 +83,16 @@ Composition corporelle (masse grasse…), suivi du poids d'un autre sportif
   backend 15 aligné (enum `daily`, intervalle personnalisé 1–180 jours).
 - [x] Démo : pesées seedées pour les sportifs de démonstration (Awa « perd
   vers 71 kg » hebdomadaire — invitation due ; Lucas « prend vers 86 kg »
-  bimensuelle — à jour).
+  bimensuelle — à jour). Le seed ne renseigne plus `weight_kg` au profil :
+  il est synchronisé depuis les pesées (sinon la sync créerait une pesée du
+  jour et ferait disparaître le check-in dû).
+- [x] Sync champ poids du profil ↔ pesées : le champ « Poids » du profil
+  (F07) est expliqué par un indice (« s'enregistre comme pesée du jour —
+  pas besoin de le ressaisir ») et la sauvegarde du profil invalide le
+  domaine `queryKeys.bodyWeight`. La logique vit côté backend
+  (`bodyweight.services.record_profile_weight`, branché sur la création et
+  la mise à jour du profil ; aucune pesée si poids inchangé/vide/hors bornes
+  20–400 kg).
 
 ## Tests
 - API : liste (filtres `from`/`to`, pagination), création 201, doublon 409,

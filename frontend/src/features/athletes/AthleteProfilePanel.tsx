@@ -16,6 +16,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -132,6 +133,9 @@ function AthleteProfileForm({ profile }: { profile: AthleteProfile | null }) {
       }
       // Le sélecteur d'athlète actif et les listes partagent ce domaine.
       await queryClient.invalidateQueries({ queryKey: queryKeys.athletes.all })
+      // Le poids du profil alimente le suivi pondéral (le backend en fait la
+      // pesée du jour) : ce domaine partage la même donnée.
+      await queryClient.invalidateQueries({ queryKey: queryKeys.bodyWeight.all })
     } catch (error) {
       if (
         error instanceof ApiError &&
@@ -255,6 +259,7 @@ function AthleteProfileForm({ profile }: { profile: AthleteProfile | null }) {
                         {...field}
                       />
                     </FormControl>
+                    <FormDescription>{t('athleteProfile.form.weightKgHint')}</FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}

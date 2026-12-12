@@ -121,6 +121,9 @@ describe('profil sportif (F07)', () => {
     expect(screen.getByLabelText('Taille (cm)')).toHaveValue(180)
     expect(screen.getByLabelText('Poids (kg)')).toHaveValue(80)
     expect(screen.getByLabelText('Sport principal')).toHaveValue('Rugby')
+    // Indice : le poids du profil alimente le suivi pondéral (pas de double
+    // saisie — backend `record_profile_weight`).
+    expect(screen.getByText(/s’enregistre comme pesée du jour/)).toBeTruthy()
 
     await user.clear(screen.getByLabelText('Sport principal'))
     await user.type(screen.getByLabelText('Sport principal'), 'Aviron')

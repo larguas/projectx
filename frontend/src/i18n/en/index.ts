@@ -1361,6 +1361,8 @@ export const en: { translation: Translation } = {
         sexNonBinary: 'Non-binary',
         heightCmLabel: 'Height (cm)',
         weightKgLabel: 'Weight (kg)',
+        weightKgHint:
+          'This weight is recorded as today’s weigh-in in the weight tracking — no need to enter it twice.',
         dominantSideLabel: 'Dominant side',
         sideUnspecified: 'Not specified',
         sideLeft: 'Left',

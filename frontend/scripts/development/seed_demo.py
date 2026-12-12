@@ -86,7 +86,9 @@ DEMO_ATHLETES: list[dict] = [
             "date_of_birth": "1992-05-14",
             "sex": "male",
             "height_cm": 178,
-            "weight_kg": 72,
+            # Pas de weight_kg ici : le poids du profil est synchronisé depuis
+            # les pesées (bloc « weight » ci-dessous) — une saisie du profil
+            # créerait une pesée du jour et ferait disparaître le check-in dû.
             "dominant_side": "right",
             "sport": "cyclisme",
         },
@@ -140,7 +142,7 @@ DEMO_ATHLETES: list[dict] = [
             "date_of_birth": "1988-03-27",
             "sex": "male",
             "height_cm": 183,
-            "weight_kg": 84,
+            # Pas de weight_kg ici : synchronisé depuis les pesées (cf. Awa).
             "dominant_side": "left",
             "sport": "haltérophilie",
         },

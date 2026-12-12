@@ -1380,6 +1380,8 @@ export const fr = {
         sexNonBinary: 'Non binaire',
         heightCmLabel: 'Taille (cm)',
         weightKgLabel: 'Poids (kg)',
+        weightKgHint:
+          'Ce poids s’enregistre comme pesée du jour dans le suivi « Poids » — pas besoin de le ressaisir.',
         dominantSideLabel: 'Côté dominant',
         sideUnspecified: 'Non précisé',
         sideLeft: 'Gauche',
