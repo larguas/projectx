@@ -86,7 +86,7 @@ class TestPlanUpdate:
 
     def test_custom_interval_range(self, client):
         profile = AthleteProfileFactory()
-        for value in ("1", "200"):
+        for value in ("0", "200"):
             response = client.put(
                 _plan_url(profile),
                 data=f'{{"frequency": "custom", "custom_interval_days": {value}}}',
@@ -94,6 +94,32 @@ class TestPlanUpdate:
                 **auth_headers(profile.user),
             )
             assert response.status_code == 400, value
+
+    def test_custom_interval_one_day_accepted(self, client):
+        # La borne basse suit « quotidien » : un intervalle d'un jour est légitime.
+        profile = AthleteProfileFactory()
+        response = client.put(
+            _plan_url(profile),
+            data='{"frequency": "custom", "custom_interval_days": 1}',
+            content_type="application/json",
+            **auth_headers(profile.user),
+        )
+        assert response.status_code == 200
+        assert response.json()["interval_days"] == 1
+
+    def test_daily_frequency_roundtrip(self, client):
+        # Fréquence « quotidien » : 1 jour, sans intervalle personnalisé.
+        profile = AthleteProfileFactory()
+        response = client.put(
+            _plan_url(profile),
+            data='{"frequency": "daily"}',
+            content_type="application/json",
+            **auth_headers(profile.user),
+        )
+        assert response.status_code == 200
+        body = response.json()
+        assert body["frequency"] == "daily"
+        assert body["interval_days"] == 1
 
     def test_custom_plan_roundtrip(self, client):
         profile = AthleteProfileFactory()

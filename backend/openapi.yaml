@@ -17362,12 +17362,14 @@ components:
       - weight_kg
     WeightFrequencyEnum:
       enum:
+      - daily
       - weekly
       - biweekly
       - monthly
       - custom
       type: string
       description: |-
+        * `daily` - Quotidien
         * `weekly` - Hebdomadaire
         * `biweekly` - Bimensuel
         * `monthly` - Mensuel
@@ -17386,13 +17388,13 @@ components:
           allOf:
           - $ref: '#/components/schemas/WeightFrequencyEnum'
           readOnly: true
-          title: Fréquence de logging
+          title: Fréquence de pesée
         custom_interval_days:
           type: integer
           readOnly: true
           nullable: true
           title: Intervalle personnalisé (jours)
-          description: Requis si (et seulement si) la fréquence est « custom » (2
+          description: Requis si (et seulement si) la fréquence est « custom » (1
             à 180 jours).
         reminders_enabled:
           type: boolean
@@ -17401,10 +17403,10 @@ components:
         interval_days:
           type: integer
           description: |-
-            Intervalle de logging en jours (fréquence prédéfinie ou personnalisée).
+            Intervalle de pesée en jours (fréquence prédéfinie ou personnalisée).
 
             ``monthly`` ≈ 30 jours (approximation documentée — pas de calendrier
-            civil ici) ; ``custom`` : valeur du champ dédié (validée 2–180 au
+            civil ici) ; ``custom`` : valeur du champ dédié (validée 1–180 au
             sérialiseur ; un plan legacy incohérent retombe sur 7 jours).
           readOnly: true
       required:
@@ -17419,7 +17421,7 @@ components:
         Mise à jour du plan (PUT) : champs optionnels, appliqués si présents.
 
         Validation croisée : ``custom_interval_days`` est REQUIS pour la
-        fréquence ``custom`` (2 à 180 jours) et ignoré (remis à ``None``) pour
+        fréquence ``custom`` (1 à 180 jours) et ignoré (remis à ``None``) pour
         les fréquences prédéfinies — le frontend envoie toujours le formulaire
         complet, la normalisation ici protège aussi les API clients directes.
       properties:
@@ -17434,7 +17436,7 @@ components:
         custom_interval_days:
           type: integer
           maximum: 180
-          minimum: 2
+          minimum: 1
           nullable: true
         reminders_enabled:
           type: boolean

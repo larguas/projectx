@@ -8,7 +8,7 @@ Routes imbriquées sous le sportif, montées dans ``apps/athletes/urls.py``
 - ``GET/PATCH/DELETE /api/v1/athletes/{athlete_pk}/body-weight/{pk}/`` :
   détail / modification / suppression d'une pesée ;
 - ``GET/PUT /api/v1/athletes/{athlete_pk}/body-weight/plan/`` : plan de suivi
-  (objectif, fréquence de logging, rappels) ;
+  (objectif, fréquence de pesée, rappels) ;
 - ``GET /api/v1/athletes/{athlete_pk}/body-weight/progress/`` : synthèse de
   progression (poids courant, écart à l'objectif, tendance hebdomadaire,
   série de points, état du check-in).
@@ -188,7 +188,7 @@ class BodyWeightEntryDetailView(generics.RetrieveUpdateDestroyAPIView):
 
 
 class BodyWeightPlanView(APIView):
-    """Plan de suivi pondéral (objectif, fréquence de logging, rappels)."""
+    """Plan de suivi pondéral (objectif, fréquence de pesée, rappels)."""
 
     permission_classes = [permissions.IsAuthenticated]
 

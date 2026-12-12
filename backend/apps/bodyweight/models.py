@@ -6,9 +6,10 @@ Deux modèles :
   Une seule pesée par jour (contrainte d'unicité) — la journée la plus récente
   fait foi ; une correction se fait par modification, pas par doublon.
 - ``WeightPlan`` : le plan de suivi personnel du sportif (un seul par profil) :
-  objectif de poids, fréquence de logging (hebdomadaire / bimensuelle /
-  mensuelle / personnalisée) et activation des rappels. ``last_reminder_at``
-  borne la fréquence des rappels générés par la tâche périodique (idempotence).
+  objectif de poids, fréquence de pesée (quotidienne / hebdomadaire /
+  bimensuelle / mensuelle / personnalisée) et activation des rappels.
+  ``last_reminder_at`` borne la fréquence des rappels générés par la tâche
+  périodique (idempotence).
 
 Le poids est une donnée SENSIBLE : accès réservé au propriétaire du profil
 (voir le docstring du package). La synchronisation de ``AthleteProfile.weight_kg``
@@ -28,8 +29,8 @@ from core.models import TimestampedModel, UUIDModel
 WEIGHT_MIN_KG = Decimal("20")
 WEIGHT_MAX_KG = Decimal("400")
 
-# Fréquences de logging prédéfinies, en jours (``custom`` : champ dédié).
-FREQUENCY_DAYS = {"weekly": 7, "biweekly": 14, "monthly": 30}
+# Fréquences de pesée prédéfinies, en jours (``custom`` : champ dédié).
+FREQUENCY_DAYS = {"daily": 1, "weekly": 7, "biweekly": 14, "monthly": 30}
 
 
 class WeightEntry(TimestampedModel, UUIDModel):
@@ -75,6 +76,7 @@ class WeightPlan(TimestampedModel, UUIDModel):
     """Plan de suivi pondéral personnel d'un sportif (un par profil)."""
 
     class Frequency(models.TextChoices):
+        DAILY = "daily", "Quotidien"
         WEEKLY = "weekly", "Hebdomadaire"
         BIWEEKLY = "biweekly", "Bimensuel"
         MONTHLY = "monthly", "Mensuel"
@@ -98,7 +100,7 @@ class WeightPlan(TimestampedModel, UUIDModel):
         ],
     )
     frequency = models.CharField(
-        "fréquence de logging",
+        "fréquence de pesée",
         max_length=16,
         choices=Frequency.choices,
         default=Frequency.WEEKLY,
@@ -107,7 +109,7 @@ class WeightPlan(TimestampedModel, UUIDModel):
         "intervalle personnalisé (jours)",
         null=True,
         blank=True,
-        help_text="Requis si (et seulement si) la fréquence est « custom » (2 à 180 jours).",
+        help_text="Requis si (et seulement si) la fréquence est « custom » (1 à 180 jours).",
     )
     reminders_enabled = models.BooleanField("rappels activés", default=True)
     last_reminder_at = models.DateTimeField(
@@ -127,10 +129,10 @@ class WeightPlan(TimestampedModel, UUIDModel):
 
     @property
     def interval_days(self) -> int:
-        """Intervalle de logging en jours (fréquence prédéfinie ou personnalisée).
+        """Intervalle de pesée en jours (fréquence prédéfinie ou personnalisée).
 
         ``monthly`` ≈ 30 jours (approximation documentée — pas de calendrier
-        civil ici) ; ``custom`` : valeur du champ dédié (validée 2–180 au
+        civil ici) ; ``custom`` : valeur du champ dédié (validée 1–180 au
         sérialiseur ; un plan legacy incohérent retombe sur 7 jours).
         """
         if self.frequency == self.Frequency.CUSTOM:

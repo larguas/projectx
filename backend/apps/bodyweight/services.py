@@ -288,9 +288,10 @@ def send_due_checkin_reminders(*, now=None) -> int:
         interval = timedelta(days=plan.interval_days)
         if plan.last_reminder_at is not None and now - plan.last_reminder_at < interval:
             continue
+        days = plan.interval_days
         message = (
-            "Selon votre fréquence de logging "
-            f"({plan.interval_days} jours), une pesée est attendue. "
+            "Selon votre fréquence de pesée "
+            f"({days} jour{'' if days == 1 else 's'}), une pesée est attendue. "
             "Enregistrez-la pour maintenir le suivi de votre progression."
         )
         if plan.target_weight_kg is not None:

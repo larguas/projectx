@@ -3,10 +3,10 @@
 ## Objectif
 Permettre à chaque sportif de suivre son poids de corps dans la durée, à la
 manière d'openGym (« Body weight, with a goal line ») : pesées horodatées,
-**objectif** atteignable, **fréquence de logging** choisie (hebdomadaire /
-bimensuelle / mensuelle / personnalisée) et **invitations périodiques** à peser
-quand une pesée est due. Le poids est une donnée sensible : accès strictement
-réservé au propriétaire du profil.
+**objectif** atteignable, **fréquence de pesée** choisie (quotidienne /
+hebdomadaire / bimensuelle / mensuelle / personnalisée) et **invitations
+périodiques** à peser quand une pesée est due. Le poids est une donnée
+sensible : accès strictement réservé au propriétaire du profil.
 
 ## Périmètre
 - App `apps/bodyweight` : modèles `WeightEntry` (pesée) et `WeightPlan` (plan
@@ -46,8 +46,9 @@ réservé au propriétaire du profil.
 3. **Pas de date future** (400 `validation_error`) — le poids se mesure, il
    ne se projette pas.
 4. **`monthly` ≈ 30 jours** : approximation assumée (pas de calendrier civil
-   dans les intervalles). Fréquences : `weekly` 7 j, `biweekly` 14 j,
-   `monthly` 30 j, `custom` 2–180 j (champ dédié).
+   dans les intervalles). Fréquences : `daily` 1 j, `weekly` 7 j, `biweekly`
+   14 j, `monthly` 30 j, `custom` 1–180 j (champ dédié — la borne basse suit
+   `daily`).
 5. **Check-in « dû »** dès `dernière_pesée + intervalle` ; sans aucune
    pesée, le premier enregistrement est immédiatement dû (pas de pénalité
    pour un nouveau suivi). L'état est calculé par le serveur et exposé dans
@@ -72,7 +73,7 @@ réservé au propriétaire du profil.
   Indice `(athlete, -measured_on)`, unicité `(athlete, measured_on)`.
 - `WeightPlan` — `athlete` (OneToOne, CASCADE, `related_name="weight_plan"`),
   `target_weight_kg` (Decimal nullable, mêmes bornes), `frequency`
-  (`weekly`/`biweekly`/`monthly`/`custom`, défaut `weekly`),
+  (`daily`/`weekly`/`biweekly`/`monthly`/`custom`, défaut `weekly`),
   `custom_interval_days` (nullable, requis si `custom`),
   `reminders_enabled` (défaut `True`), `last_reminder_at` (nullable).
   Propriété `interval_days` (valeur calculée de la fréquence).
@@ -87,7 +88,7 @@ réservé au propriétaire du profil.
 - `GET/PUT /api/v1/athletes/{athlete_pk}/body-weight/plan/` — plan effectif
   (défauts si jamais personnalisé) ; PUT tolérant (champs optionnels,
   appliqués si présents) ; `custom_interval_days` requis pour `custom`
-  (2–180) et remis à `None` pour les fréquences prédéfinies.
+  (1–180) et remis à `None` pour les fréquences prédéfinies.
 - `GET /api/v1/athletes/{athlete_pk}/body-weight/progress/` —
   `current_weight_kg`, `target_weight_kg`, `distance_to_goal_kg`
   (courant − objectif), `direction` (`lose`/`gain`/`maintain`/null),
@@ -121,7 +122,7 @@ Toutes les masses sont émises en **nombres JSON**
 - [x] Notifications : type `weight_checkin` + objet `bodyweight` (+ migration).
 - [x] Beat : cible `make beat` + processus dans la pile de dev.
 - [x] Intégrations RGPD (suppression de compte + export).
-- [x] Tests (API pesées/plan/progression, rappels, RGPD) — 56 tests.
+- [x] Tests (API pesées/plan/progression, rappels, RGPD) — 58 tests.
 - [x] Schéma OpenAPI régénéré (`make schema`).
 
 ## Tests

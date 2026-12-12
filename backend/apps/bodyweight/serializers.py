@@ -91,7 +91,7 @@ class WeightPlanInputSerializer(serializers.Serializer):
     """Mise à jour du plan (PUT) : champs optionnels, appliqués si présents.
 
     Validation croisée : ``custom_interval_days`` est REQUIS pour la
-    fréquence ``custom`` (2 à 180 jours) et ignoré (remis à ``None``) pour
+    fréquence ``custom`` (1 à 180 jours) et ignoré (remis à ``None``) pour
     les fréquences prédéfinies — le frontend envoie toujours le formulaire
     complet, la normalisation ici protège aussi les API clients directes.
     """
@@ -107,7 +107,7 @@ class WeightPlanInputSerializer(serializers.Serializer):
     )
     frequency = serializers.ChoiceField(choices=WeightPlan.Frequency.choices, required=False)
     custom_interval_days = serializers.IntegerField(
-        required=False, allow_null=True, min_value=2, max_value=180
+        required=False, allow_null=True, min_value=1, max_value=180
     )
     reminders_enabled = serializers.BooleanField(required=False)
 

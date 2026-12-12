@@ -384,7 +384,7 @@ SPECTACULAR_SETTINGS = {
         # + fichier brut npz/parquet) : le nom net « FormatEnum » n'est plus
         # attribuable, on fixe explicitement celui du fichier brut.
         "RawFileFormatEnum": "apps.measurements.models.RawFile.Format",
-        # Feature 15 : fréquence de logging du suivi pondéral (plan + entrée).
+        # Feature 15 : fréquence de pesée du suivi pondéral (plan + entrée).
         "WeightFrequencyEnum": "apps.bodyweight.models.WeightPlan.Frequency",
     },
 }

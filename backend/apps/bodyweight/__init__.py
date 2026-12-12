@@ -1,7 +1,7 @@
 """App ``bodyweight`` — feature 15 : suivi du poids de corps.
 
 Pesées horodatées d'un sportif (``WeightEntry``), plan de suivi personnel
-(``WeightPlan`` : objectif + fréquence de logging + rappels) et analyses de
+(``WeightPlan`` : objectif + fréquence de pesée + rappels) et analyses de
 progression (tendance, écart à l'objectif, état du « check-in »). Référence
 produit : openGym (« Body weight, with a goal line »).
 
