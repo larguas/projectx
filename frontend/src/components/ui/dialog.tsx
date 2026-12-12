@@ -22,7 +22,12 @@ const DialogOverlay = React.forwardRef<
     ref={ref}
     className={cn(
       'fixed inset-0 z-(--z-overlay) bg-overlay backdrop-blur-sm',
-      'data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
+      // Sortie animée seulement hors « mouvement réduit » : sous `reduce`, la
+      // durée globale tombée à ~0 ms peut perdre l'`animationend` attendue par
+      // le `Presence` de Radix (course d'images) — le voile fermerait sans se
+      // démonter. Sans animation en sortie, Presence démonte immédiatement.
+      'data-[state=open]:animate-in data-[state=open]:fade-in-0',
+      'motion-safe:data-[state=closed]:animate-out motion-safe:data-[state=closed]:fade-out-0',
       className,
     )}
     {...props}
@@ -45,7 +50,10 @@ const DialogContent = React.forwardRef<
           // Contenu plus haut que l'écran : le dialogue défile en interne pour
           // que le pied (boutons d'action) reste toujours atteignable.
           'max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain',
-          'data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95',
+          // Voir le commentaire de DialogOverlay : pas d'animation de sortie
+          // sous « mouvement réduit » (démonstration immédiate par Presence).
+          'data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95',
+          'motion-safe:data-[state=closed]:animate-out motion-safe:data-[state=closed]:fade-out-0 motion-safe:data-[state=closed]:zoom-out-95',
           className,
         )}
         {...props}
