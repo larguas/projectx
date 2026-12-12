@@ -595,13 +595,16 @@ def _purge_demo_sessions(athlete_id: str, notes: str) -> int:
     second temps : ``DELETE /api/v1/analytics/{run_id}/`` sur chaque run, puis
     celle de la séance. Le nettoyage passe toutefois par ``manage.py shell``
     (dev uniquement, comme la vérification des e-mails), avec la même sémantique
-    que la suppression API : runs d'analyse d'abord (leurs résultats suivent en
-    CASCADE), signaux bruts du store, métadonnées de mesure (blocs puis
-    segments, car ``DataBlock.segment`` est PROTECT), séances en cascade,
-    puis défige du placement si plus AUCUNE séance ne le référence.
+    que la suppression API : rapports de séance d'abord (``SessionReport.session``
+    est PROTECT et l'API n'offre aucune suppression de rapport), runs d'analyse
+    ensuite (leurs résultats suivent en CASCADE), signaux bruts du store,
+    métadonnées de mesure (blocs puis segments, car ``DataBlock.segment`` est
+    PROTECT), séances en cascade, puis défige du placement si plus AUCUNE séance
+    ne le référence.
     """
     code = (
         "from apps.analytics.models import AnalysisRun\n"
+        "from apps.imports.models import SessionReport\n"
         "from apps.measurements.models import DataBlock, RawSegment\n"
         "from apps.sessions.models import Session\n"
         "from apps.setups.models import SensorSetup\n"
@@ -611,6 +614,15 @@ def _purge_demo_sessions(athlete_id: str, notes: str) -> int:
         "sessions = list(Session.objects.filter(athlete_id=athlete_id, notes=notes))\n"
         "if sessions:\n"
         "    pks = [s.pk for s in sessions]\n"
+        # Rapports de séance : FK PROTECT vers la séance, fichiers à effacer
+        # aussi (l'API ne supprime jamais un rapport — nettoyage dev only).
+        "    for report in SessionReport.objects.filter(session_id__in=pks):\n"
+        "        if report.file and report.file.name:\n"
+        "            try:\n"
+        "                report.file.delete(save=False)\n"
+        "            except OSError:\n"
+        "                pass\n"
+        "    SessionReport.objects.filter(session_id__in=pks).delete()\n"
         "    AnalysisRun.objects.filter(session_id__in=pks).delete()\n"
         "    store = get_raw_store()\n"
         "    for pk in pks:\n"
@@ -675,19 +687,37 @@ def step_simulator_sessions(athlete_token: str, athlete_id: str, setup_id: str, 
     info(f"{len(sessions)} séances démo terminées et analysées générées.")
 
 
-def ensure_body_weight(token: str, athlete_id: str, spec: dict) -> None:
+def ensure_body_weight(athlete: dict, athlete_id: str, spec: dict, token: str) -> None:
     """Suivi du poids de corps de la démo (feature 15) : plan + pesées.
 
     Idempotence : le plan est un PUT (remplacement, toujours le même) ; les
     pesées sont créées une par une pour des dates relatives à aujourd'hui —
     un 409 (pesée déjà présente pour ce jour) est ignoré : relancer le seed
     remplace le plan et complète le lot, ne le duplique pas.
+
+    Le jeton d'accès peut avoir expiré pendant la génération longue des
+    séances démo (``simulate`` ≈ 6 s par séance) : reconnexion unique en
+    cas de 401, plutôt que d'échouer le seed en fin de parcours.
     """
-    status, body = http(
+    session = {"token": token}
+
+    def authed(method: str, path: str, body: dict) -> tuple[int, object]:
+        status, resp = http(method, path, token=session["token"], body=body)
+        if status != 401:
+            return status, resp
+        fresh = login(athlete["email"], athlete["password"])
+        if fresh is None:
+            raise SeedError(
+                f"jeton expiré et reconnexion refusée pour {athlete['email']} "
+                "(throttle de login ? — réessayer dans une minute)."
+            )
+        session["token"] = fresh
+        return http(method, path, token=session["token"], body=body)
+
+    status, body = authed(
         "PUT",
         f"/api/v1/athletes/{athlete_id}/body-weight/plan/",
-        token=token,
-        body=spec["plan"],
+        spec["plan"],
     )
     if status == 404:
         raise SeedError("routes /body-weight/ absentes — backend à mettre à jour")
@@ -697,11 +727,10 @@ def ensure_body_weight(token: str, athlete_id: str, spec: dict) -> None:
     created = 0
     for days_ago, weight, notes in spec["entries"]:
         measured_on = (today - timedelta(days=days_ago)).isoformat()
-        status, body = http(
+        status, body = authed(
             "POST",
             f"/api/v1/athletes/{athlete_id}/body-weight/",
-            token=token,
-            body={"measured_on": measured_on, "weight_kg": weight, "notes": notes},
+            {"measured_on": measured_on, "weight_kg": weight, "notes": notes},
         )
         if status == 409:
             continue  # pesée déjà présente (idempotence)
@@ -747,7 +776,7 @@ def main() -> None:
             token, athlete_id, device, athlete["setup_name"], athlete["channels"]
         )
         step_simulator_sessions(token, athlete_id, str(setup["id"]), athlete["sim"])
-        ensure_body_weight(token, athlete_id, athlete["weight"])
+        ensure_body_weight(athlete, athlete_id, athlete["weight"], token)
         accounts.append((label, athlete["password"]))
 
     print(
