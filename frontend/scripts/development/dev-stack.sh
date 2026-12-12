@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Pile de développement F02 : orchestre Postgres/Redis (compose), l'API Django,
-# le worker Celery et Vite — en arrière-plan, avec PID et logs dans `.dev/`.
+# le worker Celery, celery-beat et Vite — en arrière-plan, avec PID et logs
+# dans `.dev/`.
 #
 # Usage (via la Makefile du frontend) :
 #   make dev-bg      -> dev-stack.sh start
@@ -110,6 +111,13 @@ run_worker() {
   cd "$BACKEND_DIR" && exec uv run celery -A config worker --loglevel=info
 }
 
+run_beat() {
+  # Feature 15 : celery-beat (rappels de pesée périodiques). Un seul beat ne
+  # doit jamais tourner à la fois (doublons d'ordonnancement) — la pile de dev
+  # en tient exactement un.
+  cd "$BACKEND_DIR" && exec uv run celery -A config beat --loglevel=info
+}
+
 run_vite() {
   cd "$FRONTEND_DIR" && exec pnpm dev
 }
@@ -198,6 +206,10 @@ start_worker() {
   start_service worker 0 run_worker
 }
 
+start_beat() {
+  start_service beat 0 run_beat
+}
+
 start_vite() {
   start_service vite "$VITE_PORT" run_vite
 }
@@ -249,6 +261,7 @@ cmd_start() {
   make -C "$BACKEND_DIR" migrate
   start_api
   start_worker
+  start_beat
   start_vite
   wait_for_health
   print_summary
@@ -258,6 +271,7 @@ cmd_stop() {
   local with_containers="${1:-}"
   stop_service api
   stop_service worker
+  stop_service beat
   stop_service vite
   if [[ "$with_containers" == "all" ]]; then
     pick_docker
@@ -278,7 +292,7 @@ cmd_status() {
     log "Conteneurs : aucun service emg-* démarré."
   fi
   local name
-  for name in api worker vite; do
+  for name in api worker beat vite; do
     if is_running "$name"; then
       log "$name : démarré (PID $(cat "$PID_DIR/$name.pid"))."
     else
@@ -298,7 +312,7 @@ cmd_logs() {
   require_dirs
   local logs=()
   local f
-  for f in api worker vite; do
+  for f in api worker beat vite; do
     [[ -f "$LOG_DIR/$f.log" ]] && logs+=("$LOG_DIR/$f.log")
   done
   if [[ ${#logs[@]} -eq 0 ]]; then
@@ -311,7 +325,7 @@ usage() {
   cat <<EOF
 Usage : dev-stack.sh <start|stop [all]|status|logs>
   start       démarre la pile (idempotent) et attend la santé de l'API
-  stop        arrête API, worker et Vite (les conteneurs restent)
+  stop        arrête API, worker, beat et Vite (les conteneurs restent)
   stop all    idem + conteneurs compose
   status      état des services
   logs        suivi des logs (Ctrl-C pour quitter)

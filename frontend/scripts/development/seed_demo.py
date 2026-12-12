@@ -17,7 +17,11 @@ backend), un environnement de démo minimal et réaliste :
   droite ; haltérophilie : 4 canaux biceps / triceps gauche + droite) ;
 - des séances terminées ET analysées (route dev-only du simulateur), notées
   « Séance de démonstration » / « Séance de démonstration 2 » avec rotation
-  des exercices propres à chaque sport.
+  des exercices propres à chaque sport ;
+- pour chaque sportif, le suivi du poids de corps (feature 15) : plan
+  (objectif + fréquence) et pesées hebdomadaires/bimensuelles réalistes —
+  Awa « perd vers 71 kg » (dernière pesée il y a 7 jours → check-in DÛ),
+  Lucas « prend vers 86 kg » (dernière pesée il y a 2 jours → à jour).
 
 Garanties :
 - **idempotent** : relancer ne duplique rien (recherche par e-mail, nom
@@ -44,6 +48,7 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+from datetime import date, timedelta
 from pathlib import Path
 
 # --- Constantes de démo --------------------------------------------------------
@@ -105,6 +110,24 @@ DEMO_ATHLETES: list[dict] = [
             "notes": "Séance de démonstration",
             "exercise_names": ["Cycling Endurance", "Cycling Sprint", "Hill Climb"],
         },
+        # Suivi pondéral (feature 15) : perte vers l'objectif 71 kg, pesée
+        # hebdomadaire — la dernière remonte à 7 jours : le check-in est DÛ
+        # (état « invitation à peser » visible sur la démo).
+        "weight": {
+            "plan": {"target_weight_kg": "71.00", "frequency": "weekly"},
+            "entries": [
+                (70, "74.2", ""),
+                (63, "74.0", ""),
+                (56, "73.6", ""),
+                (49, "73.8", "Rétention post-voyage"),
+                (42, "73.1", ""),
+                (35, "72.9", ""),
+                (28, "72.6", ""),
+                (21, "72.8", ""),
+                (14, "72.3", ""),
+                (7, "72.0", "Matin, à jeun"),
+            ],
+        },
     },
     {
         # F16 : deuxième sportif du même coach — sport et muscles différents
@@ -136,6 +159,19 @@ DEMO_ATHLETES: list[dict] = [
             "span_days": 60,
             "notes": "Séance de démonstration 2",
             "exercise_names": ["Squat", "Bench Press", "Deadlift"],
+        },
+        # Suivi pondéral (feature 15) : prise vers l'objectif 86 kg, pesée
+        # bimensuelle — la dernière remonte à 2 jours : le check-in est À JOUR
+        # (contre-état de la démo Awa).
+        "weight": {
+            "plan": {"target_weight_kg": "86.00", "frequency": "biweekly"},
+            "entries": [
+                (56, "82.5", ""),
+                (42, "83.0", ""),
+                (28, "83.6", ""),
+                (14, "84.0", ""),
+                (2, "84.3", ""),
+            ],
         },
     },
 ]
@@ -639,6 +675,43 @@ def step_simulator_sessions(athlete_token: str, athlete_id: str, setup_id: str, 
     info(f"{len(sessions)} séances démo terminées et analysées générées.")
 
 
+def ensure_body_weight(token: str, athlete_id: str, spec: dict) -> None:
+    """Suivi du poids de corps de la démo (feature 15) : plan + pesées.
+
+    Idempotence : le plan est un PUT (remplacement, toujours le même) ; les
+    pesées sont créées une par une pour des dates relatives à aujourd'hui —
+    un 409 (pesée déjà présente pour ce jour) est ignoré : relancer le seed
+    remplace le plan et complète le lot, ne le duplique pas.
+    """
+    status, body = http(
+        "PUT",
+        f"/api/v1/athletes/{athlete_id}/body-weight/plan/",
+        token=token,
+        body=spec["plan"],
+    )
+    if status == 404:
+        raise SeedError("routes /body-weight/ absentes — backend à mettre à jour")
+    expect(status, body, "plan de suivi pondéral démo (PUT /body-weight/plan/)")
+
+    today = date.today()
+    created = 0
+    for days_ago, weight, notes in spec["entries"]:
+        measured_on = (today - timedelta(days=days_ago)).isoformat()
+        status, body = http(
+            "POST",
+            f"/api/v1/athletes/{athlete_id}/body-weight/",
+            token=token,
+            body={"measured_on": measured_on, "weight_kg": weight, "notes": notes},
+        )
+        if status == 409:
+            continue  # pesée déjà présente (idempotence)
+        expect(
+            status, body, f"pesée démo du {measured_on} (POST /body-weight/)"
+        )
+        created += 1
+    info(f"suivi pondéral : plan mis à jour, {created} pesée(s) ajoutée(s).")
+
+
 # --- Orchestration ---------------------------------------------------------------------
 
 def main() -> None:
@@ -674,6 +747,7 @@ def main() -> None:
             token, athlete_id, device, athlete["setup_name"], athlete["channels"]
         )
         step_simulator_sessions(token, athlete_id, str(setup["id"]), athlete["sim"])
+        ensure_body_weight(token, athlete_id, athlete["weight"])
         accounts.append((label, athlete["password"]))
 
     print(
