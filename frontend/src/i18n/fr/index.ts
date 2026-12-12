@@ -3069,6 +3069,8 @@ export const fr = {
         editAria: 'Modifier la pesée du {{date}}',
         deleteAria: 'Supprimer la pesée du {{date}}',
         pageInfo: 'Page {{page}}',
+        expand: 'Tout afficher ({{count}})',
+        collapse: 'Replier',
         deleteTitle: 'Supprimer cette pesée ?',
         deleteDescription:
           'La pesée du {{date}} ({{weight}}) sera définitivement supprimée. Cette action est irréversible.',

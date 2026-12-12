@@ -3021,6 +3021,8 @@ export const en: { translation: Translation } = {
         editAria: 'Edit the weigh-in of {{date}}',
         deleteAria: 'Delete the weigh-in of {{date}}',
         pageInfo: 'Page {{page}}',
+        expand: 'Show all ({{count}})',
+        collapse: 'Collapse',
         deleteTitle: 'Delete this weigh-in?',
         deleteDescription:
           'The weigh-in of {{date}} ({{weight}}) will be permanently deleted. This action cannot be undone.',

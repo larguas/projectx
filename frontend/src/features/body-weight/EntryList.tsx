@@ -1,13 +1,17 @@
 /**
  * F22 — Historique des pesées.
  *
- * Liste paginée (ordre antéchronologique fourni par le backend) avec
- * modification et suppression. La suppression est confirmée dans un dialogue
- * (irréversible côté backend, resynchronisation du profil après coup).
+ * Liste antéchronologique (ordre fourni par le backend) avec modification et
+ * suppression. La suppression est confirmée dans un dialogue (irréversible
+ * côté backend, resynchronisation du profil après coup).
+ *
+ * Compacte par défaut : cinq pesées, un « Tout afficher » déplie la page
+ * courante (retour utilisateur). La pagination serveur ne subsiste que si la
+ * page déborde (au-delà de la page par défaut du backend).
  */
 
-import { useState } from 'react'
-import { Pencil, Scale, Trash2 } from 'lucide-react'
+import { useId, useState } from 'react'
+import { ChevronDown, ChevronUp, Pencil, Scale, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
 
@@ -29,6 +33,9 @@ import { authErrorMessage } from '@/features/authentication/authErrors'
 
 import { useDeleteWeightEntry } from './hooks'
 import type { WeightEntry } from './bodyWeightApi'
+
+/** Nombre de pesées affichées avant dépliage (liste compacte, retour utilisateur). */
+export const COLLAPSED_COUNT = 5
 
 interface EntryListProps {
   athleteId: string
@@ -61,6 +68,9 @@ export function EntryList({
 }: EntryListProps) {
   const { t, i18n } = useTranslation()
   const [deleteTarget, setDeleteTarget] = useState<WeightEntry | null>(null)
+  // Liste compacte par défaut : « Tout afficher » déplie la page courante.
+  const [expanded, setExpanded] = useState(false)
+  const listId = useId()
 
   const deleteEntry = useDeleteWeightEntry(athleteId)
 
@@ -110,8 +120,12 @@ export function EntryList({
           />
         ) : (
           <>
-            <ul className="flex flex-col divide-y divide-border/60">
-              {entries.map((entry) => (
+            <ul
+              id={listId}
+              aria-label={t('bodyWeight.history.title')}
+              className="flex flex-col divide-y divide-border/60"
+            >
+              {(expanded ? entries : entries.slice(0, COLLAPSED_COUNT)).map((entry) => (
                 <li
                   key={entry.id}
                   className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0"
@@ -150,26 +164,49 @@ export function EntryList({
               ))}
             </ul>
 
-            <div className="mt-4 flex items-center justify-between">
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={!hasPrevious}
-                onClick={() => onPageChange(page - 1)}
-              >
-                {t('dataTable.previous')}
-              </Button>
-              <span className="text-sm text-muted-foreground" aria-live="polite">
-                {t('bodyWeight.history.pageInfo', { page })}
-              </span>
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={!hasNext}
-                onClick={() => onPageChange(page + 1)}
-              >
-                {t('dataTable.next')}
-              </Button>
+            <div className="mt-4 flex flex-col gap-2">
+              {entries.length > COLLAPSED_COUNT && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-expanded={expanded}
+                  aria-controls={listId}
+                  onClick={() => setExpanded((current) => !current)}
+                  className="self-center"
+                >
+                  {expanded
+                    ? t('bodyWeight.history.collapse')
+                    : t('bodyWeight.history.expand', { count: entries.length })}
+                  {expanded ? (
+                    <ChevronUp aria-hidden className="size-4" />
+                  ) : (
+                    <ChevronDown aria-hidden className="size-4" />
+                  )}
+                </Button>
+              )}
+              {(hasNext || hasPrevious) && (
+                <div className="flex items-center justify-between">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={!hasPrevious}
+                    onClick={() => onPageChange(page - 1)}
+                  >
+                    {t('dataTable.previous')}
+                  </Button>
+                  <span className="text-sm text-muted-foreground" aria-live="polite">
+                    {t('bodyWeight.history.pageInfo', { page })}
+                  </span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={!hasNext}
+                    onClick={() => onPageChange(page + 1)}
+                  >
+                    {t('dataTable.next')}
+                  </Button>
+                </div>
+              )}
             </div>
           </>
         )}

@@ -90,6 +90,8 @@ interface MockOptions {
   athletes?: object[]
   entries?: object[]
   progressData?: Record<string, unknown>
+  /** URL « suivant » de la liste (page courante qui déborde). */
+  next?: string | null
   /** Intercepte les créations / suppressions / mises à jour du plan. */
   onCreate?: (body: unknown) => void
   onDelete?: () => void
@@ -100,6 +102,7 @@ function mockBodyWeight({
   athletes = [OWN],
   entries = [ENTRY],
   progressData = {},
+  next = null,
   onCreate,
   onDelete,
   onUpdatePlan,
@@ -113,7 +116,7 @@ function mockBodyWeight({
     ),
     http.get(`${O}/api/v1/athletes/${ATHLETE_ID}/body-weight/plan/`, () => HttpResponse.json(PLAN)),
     http.get(`${O}/api/v1/athletes/${ATHLETE_ID}/body-weight/`, () =>
-      HttpResponse.json({ count: entries.length, next: null, previous: null, results: entries }),
+      HttpResponse.json({ count: entries.length, next, previous: null, results: entries }),
     ),
     http.post(`${O}/api/v1/athletes/${ATHLETE_ID}/body-weight/`, async ({ request }) => {
       onCreate?.(await request.json())
@@ -270,5 +273,76 @@ describe('BodyWeightPanel (F22)', () => {
 
     await waitFor(() => expect(deleted).toBe(true))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('historique compact : 5 pesées, « Tout afficher » déplie la page courante', async () => {
+    const entries = Array.from({ length: 7 }, (_, index) => ({
+      ...ENTRY,
+      id: `entry-${index}`,
+      measured_on: `2026-11-${17 + index}`,
+      weight_kg: 78 + index / 10,
+    }))
+    mockBodyWeight({ entries })
+    const user = userEvent.setup()
+    renderPanel()
+
+    // Cinq pesées affichées (les suivantes masquées) ; pas de pagination serveur
+    // tant que la page courante tient dans la liste dépliée.
+    await screen.findByText('Historique des pesées')
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole('list', { name: 'Historique des pesées' })).getAllByRole(
+          'listitem',
+        ),
+      ).toHaveLength(5),
+    )
+    expect(screen.getByText('78,4 kg')).toBeInTheDocument()
+    expect(screen.queryByText('78,6 kg')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Précédent' })).not.toBeInTheDocument()
+
+    // Dépliage : les 7 pesées de la page, puis repli sur les cinq récentes.
+    await user.click(screen.getByRole('button', { name: 'Tout afficher (7)' }))
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole('list', { name: 'Historique des pesées' })).getAllByRole(
+          'listitem',
+        ),
+      ).toHaveLength(7),
+    )
+    expect(screen.getByText('78,6 kg')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Replier' }))
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole('list', { name: 'Historique des pesées' })).getAllByRole(
+          'listitem',
+        ),
+      ).toHaveLength(5),
+    )
+  })
+
+  it('pagination serveur conservée quand la page déborde (next renseigné)', async () => {
+    const entries = Array.from({ length: 7 }, (_, index) => ({
+      ...ENTRY,
+      id: `entry-${index}`,
+      measured_on: `2026-11-${17 + index}`,
+    }))
+    mockBodyWeight({
+      entries,
+      next: `${O}/api/v1/athletes/${ATHLETE_ID}/body-weight/?page=2`,
+    })
+    renderPanel()
+
+    await screen.findByText('Historique des pesées')
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole('list', { name: 'Historique des pesées' })).getAllByRole(
+          'listitem',
+        ),
+      ).toHaveLength(5),
+    )
+    // Précédent désactivé (première page), Suivant actif : la démo a plus d'une page.
+    expect(screen.getByRole('button', { name: 'Précédent' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Suivant' })).toBeEnabled()
   })
 })

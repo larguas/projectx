@@ -258,6 +258,16 @@ test.describe('F22 : suivi du poids de corps (vrai backend)', () => {
     await expect(page.getByText('Historique des pesées')).toBeVisible()
     await expect(page.getByText(/Matin, à jeun/)).toBeVisible()
 
+    // Historique compact : cinq pesées affichées, « Tout afficher » déplie la page
+    // courante (la démo Awa porte 10 pesées → le bouton apparaît).
+    const historyList = page.getByRole('list', { name: 'Historique des pesées' })
+    await expect(historyList.locator('li')).toHaveCount(5)
+    const expandButton = page.getByRole('button', { name: /Tout afficher/ })
+    await expect(expandButton).toBeVisible()
+    await expandButton.click()
+    await expect(page.getByRole('button', { name: 'Replier' })).toBeVisible()
+    expect(await historyList.locator('li').count()).toBeGreaterThan(5)
+
     await expect(page.locator('[data-skeleton]')).toHaveCount(0)
     await harvestRefresh(page, DEMO_USER)
   })
