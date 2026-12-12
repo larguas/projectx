@@ -6,7 +6,8 @@ import { join } from 'node:path'
 // F07 : profils sportif/coach, partages par autorisations, équipes et sélecteur
 // d'athlète actif — cycle de vie complet du partage contre le VRAI backend avec
 // les comptes de démonstration (sportif + coach) : révocation immédiate → le
-// sélecteur du coach se vide → recréation du partage → acceptation de
+// sportif révoqué quitte le sélecteur du coach (le second sportif démo, ancre
+// stable jamais révoquée, reste listé) → recréation du partage → acceptation de
 // l'invitation → bascule sur les données du sportif partagé. L'état est
 // restauré en fin de cycle (le partage repasse « actif »). Captures desktop
 // 1440 px / mobile 390 px, thème clair et sombre, fichiers dans `.dev/screenshots/`.
@@ -22,9 +23,13 @@ const VIEWPORTS = [
 const DEMO_ATHLETE = { email: 'athlete@demo.local', password: 'Demo-Sportif-2026' }
 const DEMO_COACH = { email: 'coach@demo.local', password: 'Demo-Coach-2026' }
 
-// Libellés d'affichage réels (le profil sportif démo n'a pas de champ nom —
-// écart backend signalé : le nom retombe sur le sport, « cyclisme »).
-const ATHLETE_DISPLAY = 'cyclisme'
+// Libellés d'affichage réels : le backend renseigne `display_name` (« Prénom Nom »)
+// pour tous les profils visibles — plus de repli sur le sport. Lucas (athlete2@demo.local)
+// est le second sportif démo, partagé avec le coach depuis F16 : ancre stable jamais
+// révoquée par une spec (cf. coach-f16.spec.ts), alors que le cycle F07 révoque et
+// recrée le partage du premier sportif.
+const ATHLETE_DISPLAY = 'Awa Sportive'
+const ATHLETE2_DISPLAY = 'Lucas Haltérophile'
 const COACH_ORGANIZATION = 'Cabinet Démo EMG'
 
 type DemoAccount = { email: string; password: string }
@@ -84,19 +89,53 @@ async function harvestRefresh(page: Page, account: DemoAccount): Promise<void> {
 
 /**
  * Ferme la modale de consentement si elle apparaît (compte encore non
- * consentant — ex. le coach démo fraîchement restauré : le parcours F07 ne
- * couvre pas les consentements). Fermeture sans enregistrement.
+ * consentant — ex. le coach démo : le parcours F07 ne couvre pas les
+ * consentements). Fermeture sans enregistrement.
+ *
+ * La modale (F20) se décide à la réception de GET /privacy/consents/ : si des
+ * documents requis manquent, elle s'ouvre — et masque alors tout le reste de
+ * la page aux sélecteurs par rôle (le contenu passe en aria-hidden). Sur la
+ * pile de dev, cette réponse n'arrive qu'en fin de démarrage (plusieurs
+ * secondes après le goto) : une fenêtre fixe — l'ancienne était de 2 s — est
+ * donc une course perdue d'avance. On attend la réponse elle-même (bornée),
+ * puis on ferme la modale si elle est ouverte.
  */
 async function dismissConsentModal(page: Page): Promise<void> {
   const modal = page.getByRole('dialog').first()
+  await page
+    .waitForResponse((response) => response.url().includes('/api/v1/privacy/consents'), {
+      timeout: 20_000,
+    })
+    .catch(() => {
+      // Réponse déjà reçue avant l'attente ou endpoint absent : la vérification
+      // ci-dessous tranche dans les deux cas.
+    })
   try {
-    await expect(modal).toBeVisible({ timeout: 2_000 })
+    await expect(modal).toBeVisible({ timeout: 3_000 })
   } catch {
-    // Aucune modale : tout est accepté.
+    // Aucun document requis manquant : pas de modale.
     return
   }
   await modal.getByRole('button', { name: 'Plus tard' }).click()
   await expect(modal).toBeHidden()
+}
+
+/**
+ * Le goto se résout sur l'événement « load » — avant le démarrage de React :
+ * au premier instant, le DOM est vide et le repli Suspense pas encore monté.
+ * La coque charge ensuite ses routes en différé : sur la pile de dev, le chunk
+ * de la route est transformé à la demande par Vite et la première peinture peut
+ * demander plusieurs secondes — le repli « Chargement de l'application… » reste
+ * alors affiché dans <main>, et toute assertion immédiate échoue dans la
+ * fenêtre par défaut de 5 s. On attend donc : (1) l'apparition de la coque
+ * (démarrage React), puis (2) la disparition du repli (chunk résolu — déjà
+ * résolu à l'étape 1 dans le cas le plus rapide, l'attente est alors immédiate).
+ */
+async function waitRouteLoaded(page: Page): Promise<void> {
+  await expect(page.locator('main')).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText('Chargement de l’application…').first()).toBeHidden({
+    timeout: 20_000,
+  })
 }
 
 // --- Cycle de vie du partage (vrai backend, état restauré en fin de cycle) ----
@@ -104,6 +143,7 @@ test.describe('cycle de vie d’un partage sportif → coach (vrai backend)', ()
   test('sportif : révocation immédiate d’un partage actif', async ({ page }) => {
     await seedSession(page, DEMO_ATHLETE)
     await page.goto('/app/account/sharing')
+    await waitRouteLoaded(page)
 
     // Le partage démo (coach « Cabinet Démo EMG ») est actif ; seul ce rangée porte le bouton.
     const activeRow = page.getByRole('row').filter({ hasText: 'Actif' }).first()
@@ -122,16 +162,29 @@ test.describe('cycle de vie d’un partage sportif → coach (vrai backend)', ()
     await harvestRefresh(page, DEMO_ATHLETE)
   })
 
-  test('coach : le sélecteur ne liste plus aucun athlète après révocation', async ({ page }) => {
+  test('coach : la révocation retire le sportif du sélecteur (ancre stable intacte)', async ({
+    page,
+  }) => {
     await seedSession(page, DEMO_COACH)
     await page.goto('/app')
     await dismissConsentModal(page)
+    await waitRouteLoaded(page)
 
-    // Le coach n’a pas de propre profil sportif : sans partage actif, le
-    // déclencheur est désactivé (liste vide), pas un item « Moi » fantôme.
+    // Le coach n’a pas de propre profil sportif : le sélecteur liste les sportifs
+    // qui lui ont accordé un partage actif — donc jamais vide tant qu’il en subsiste
+    // un (déclencheur actif, pas d’item « Moi » fantôme). La révocation du test
+    // précédent a retiré le premier sportif ; le second (ancre stable du démo,
+    // jamais révoquée par une spec — cf. F16) reste listé, seul.
     const trigger = page.getByRole('button', { name: /Athlète actif/ })
     await expect(trigger).toBeVisible()
-    await expect(trigger).toBeDisabled()
+    await expect(trigger).toBeEnabled()
+
+    await trigger.click()
+    const menu = page.getByRole('menu')
+    await expect(menu).toBeVisible()
+    await expect(menu.getByRole('menuitemradio', { name: ATHLETE2_DISPLAY })).toBeVisible()
+    await expect(menu.getByRole('menuitemradio', { name: ATHLETE_DISPLAY })).toHaveCount(0)
+    await page.keyboard.press('Escape')
 
     await harvestRefresh(page, DEMO_COACH)
   })
@@ -141,6 +194,7 @@ test.describe('cycle de vie d’un partage sportif → coach (vrai backend)', ()
   }) => {
     await seedSession(page, DEMO_ATHLETE)
     await page.goto('/app/account/sharing')
+    await waitRouteLoaded(page)
 
     await page.getByRole('button', { name: 'Nouveau partage' }).click()
     const dialog = page.getByRole('dialog')
@@ -171,6 +225,7 @@ test.describe('cycle de vie d’un partage sportif → coach (vrai backend)', ()
     // encore non consentant (le coach démo n'en a jamais enregistré) : on le
     // ferme sans enregistrer — le parcours F07 ne couvre pas les consentements.
     await dismissConsentModal(page)
+    await waitRouteLoaded(page)
 
     // L’invitation ne peut pas nommer le sportif (écart backend : pas de profil
     // imbriqué sur le grant) : la carte liste scopes/expiration et le bouton.
@@ -194,6 +249,7 @@ test.describe('cycle de vie d’un partage sportif → coach (vrai backend)', ()
     await seedSession(page, DEMO_COACH)
     await page.goto('/app/coach/my-athletes')
     await dismissConsentModal(page)
+    await waitRouteLoaded(page)
 
     // Le sportif partagé apparaît avec son niveau d’accès (lecture seule).
     // (Liste en cartes <ul>/<li>, pas un tableau.)
@@ -251,6 +307,7 @@ async function captureRoute(
   await seedSession(page, account)
   await page.goto(route.path)
   if (account.email === DEMO_COACH.email) await dismissConsentModal(page)
+  await waitRouteLoaded(page)
   // Chaque écran a un h1 (PageHeader de la coque, ou du tableau de bord).
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
 
@@ -328,6 +385,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       for (const route of routes) {
         await page.goto(route.path)
         if (account.email === DEMO_COACH.email) await dismissConsentModal(page)
+        await waitRouteLoaded(page)
         await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
         const violations = await axeViolations(page, colorScheme === 'dark')
         expect(violations, `axe ${account.email} / ${route.name} (${colorScheme})`).toEqual([])
