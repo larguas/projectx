@@ -6,6 +6,9 @@ Toute la logique métier vit ici (vues fines) :
   une pesée par jour (409 ``entry_exists``), jamais de date future ; chaque
   mutation resynchronise ``AthleteProfile.weight_kg`` (scalar hérité de la
   feature 03) depuis la pesée la plus récente ;
+- synchronisation inverse (``record_profile_weight``) : une saisie du champ
+  poids du profil devient la pesée du jour (créée ou mise à jour) — les deux
+  sens laissent le profil à jour, sans double saisie ;
 - plan de suivi (``get_plan`` / ``update_plan``) : objectif + fréquence +
   rappels, un plan par profil (défauts : hebdomadaire, rappels activés) ;
 - lecture : ``check_in_status`` (une pesée est-elle « due » selon la
@@ -28,7 +31,7 @@ from datetime import timedelta
 import structlog
 from django.utils import timezone
 
-from apps.bodyweight.models import WeightEntry, WeightPlan
+from apps.bodyweight.models import WEIGHT_MAX_KG, WEIGHT_MIN_KG, WeightEntry, WeightPlan
 
 logger = structlog.get_logger(__name__)
 
@@ -97,6 +100,43 @@ def _sync_profile_weight(profile) -> None:
         return
     profile.weight_kg = int(latest.weight_kg.to_integral_value(rounding="ROUND_HALF_UP"))
     profile.save(update_fields=["weight_kg", "updated_at"])
+
+
+def record_profile_weight(profile, *, previous_weight_kg) -> None:
+    """Propage une saisie du champ poids du PROFIL vers les pesées.
+
+    Le champ « poids » du profil sportif (feature 03) et le suivi pondéral
+    (feature 15) portent la même donnée : une saisie du profil devient la
+    pesée du jour — première saisie : création (la section « Poids » se
+    remplit sans double saisie) ; saisie modifiée : mise à jour de la pesée
+    du jour si elle existe, sinon création.
+
+    Aucune pesée n'est créée si :
+
+    - la valeur est identique à celle déjà portée par le profil — une
+      sauvegarde de formulaire sans changement de poids n'est pas une
+      nouvelle pesée (le formulaire envoie toujours le jeu complet) ;
+    - la valeur est vide (le profil peut rester sans poids) ;
+    - la valeur est hors bornes physiologiquement plausibles (20–400 kg :
+      la pesée ne peut pas la porter — le profil la conserve, comme une
+      saisie manuelle historique).
+
+    La synchronisation inverse (pesée → profil) est faite par
+    ``_sync_profile_weight`` à chaque mutation de pesée ; les deux sens
+    laissent donc le profil à jour sans double saisie.
+    """
+    weight = profile.weight_kg
+    if weight is None or weight == previous_weight_kg:
+        return
+    if not WEIGHT_MIN_KG <= weight <= WEIGHT_MAX_KG:
+        return
+    today = timezone.localdate()
+    entry = WeightEntry.objects.filter(athlete=profile, measured_on=today).first()
+    if entry is None:
+        WeightEntry.objects.create(athlete=profile, measured_on=today, weight_kg=weight)
+    elif entry.weight_kg != weight:
+        entry.weight_kg = weight
+        entry.save(update_fields=["weight_kg", "updated_at"])
 
 
 def create_entry(profile, *, measured_on=None, weight_kg, notes: str = ""):

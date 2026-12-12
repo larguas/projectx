@@ -5,6 +5,11 @@ Le profil sportif est créé À LA DEMANDE (pas à l'inscription) :
 jour reste réservée au propriétaire du profil — les grants n'autorisent que la
 lecture des données métier, pas la modification du profil.
 
+Le champ ``weight_kg`` du profil et le suivi pondéral (feature 15) partagent
+la même donnée : une saisie du profil devient la pesée du jour
+(``bodyweight.services.record_profile_weight``), et chaque pesée resynchronise
+le profil — les deux sens laissent le profil à jour, sans double saisie.
+
 Les erreurs lèvent ``AthletesServiceError`` avec un code stable mappé en HTTP
 par les vues (``conflict`` -> 409, ``forbidden`` -> 403).
 
@@ -46,21 +51,39 @@ def get_own_profile(user):
 
 
 def create_own_profile(user, data: dict):
-    """Crée le profil sportif de ``user`` ; ``conflict`` s'il existe déjà."""
+    """Crée le profil sportif de ``user`` ; ``conflict`` s'il existe déjà.
+
+    Un poids renseigné à la création alimente le suivi pondéral : la pesée
+    du jour est créée automatiquement (cf. ``record_profile_weight``) — la
+    section « Poids » se remplit sans double saisie.
+    """
     from apps.athletes.models import AthleteProfile
+    from apps.bodyweight.services import record_profile_weight
 
     if AthleteProfile.objects.filter(user=user).exists():
         raise AthletesServiceError("conflict", "Vous avez déjà un profil sportif.")
-    return AthleteProfile.objects.create(user=user, **data)
+    profile = AthleteProfile.objects.create(user=user, **data)
+    record_profile_weight(profile, previous_weight_kg=None)
+    return profile
 
 
 def update_own_profile(user, profile, data: dict):
-    """Met à jour le profil ; seul le propriétaire peut le faire."""
+    """Met à jour le profil ; seul le propriétaire peut le faire.
+
+    Une modification du champ poids se répercute sur les pesées : la pesée
+    du jour est créée ou mise à jour (cf. ``record_profile_weight``) ; une
+    sauvegarde sans changement de poids n'en crée aucune.
+    """
+    from apps.bodyweight.services import record_profile_weight
+
     if profile.user_id != user.pk:
         raise AthletesServiceError("forbidden", "Seul le propriétaire peut modifier ce profil.")
+    previous_weight_kg = profile.weight_kg
     for field, value in data.items():
         setattr(profile, field, value)
     profile.save()
+    if "weight_kg" in data:
+        record_profile_weight(profile, previous_weight_kg=previous_weight_kg)
     return profile
 
 

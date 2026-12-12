@@ -15,7 +15,8 @@ sensible : accès strictement réservé au propriétaire du profil.
   direction, tendance hebdomadaire, série de points, état du check-in) — le
   frontend affiche, il ne recalcule pas.
 - Synchronisation de `AthleteProfile.weight_kg` (scalar de la feature 03)
-  depuis la dernière pesée.
+  depuis la dernière pesée, **et inversement** : une saisie du champ poids du
+  profil devient la pesée du jour (pas de double saisie).
 - Rappels périodiques : première introduction de **celery-beat** dans la
   plateforme (une passe quotidienne à 08:00 UTC) + type de notification
   `weight_checkin` (feature 10).
@@ -56,7 +57,12 @@ sensible : accès strictement réservé au propriétaire du profil.
 6. **`AthleteProfile.weight_kg` synchronisé** depuis la dernière pesée
    (arrondi-half-up vers l'entier, champ `PositiveIntegerField` existant).
    Sans pesée, la valeur du profil est conservée (saisie manuelle historique
-   éventuelle — on n'efface jamais une donnée par omission).
+   éventuelle — on n'efface jamais une donnée par omission). **Sens
+   inverse** : une saisie du champ poids du profil (création ou mise à jour)
+   devient la pesée du jour via `bodyweight.services.record_profile_weight`
+   — pesée du jour créée si absente, mise à jour si présente ; aucune pesée
+   si le poids est inchangé, vide ou hors bornes (20–400 kg). Les deux sens
+   laissent le profil à jour sans double saisie (cf. feature 03).
 7. **Idempotence des rappels** : `WeightPlan.last_reminder_at` borne la
    fréquence (jamais deux rappels en dessous de l'intervalle du plan, même
    si la tâche beat tourne plusieurs fois). Les comptes désactivés et les
@@ -133,7 +139,9 @@ croisée `custom`, bornes), `test_progress_api.py` (état vide, valeurs +
 tendance + check-in, directions lose/gain/maintain, intervalle personnalisé),
 `test_reminders.py` (notification due, message + objectif, idempotence,
 exclusions, wrapper de tâche, schedule beat), `test_privacy.py`
-(suppression de compte, export).
+(suppression de compte, export). La synchronisation inversée champ poids du
+profil → pesée du jour est testée dans `apps/athletes/tests/test_weight_sync.py`
+(création/mise à jour du profil avec poids, inchangé/vide/hors bornes).
 
 ## Critères d'acceptation
 - Un sportif peut enregistrer, modifier et supprimer ses pesées ; seul le
@@ -143,7 +151,9 @@ exclusions, wrapper de tâche, schedule beat), `test_privacy.py`
   croisées (`custom` ↔ intervalle) sont appliquées côté serveur.
 - La progression expose poids courant, écart à l'objectif, direction,
   tendance hebdomadaire et état du check-in — calculés côté serveur.
-- `AthleteProfile.weight_kg` reflète la dernière pesée.
+- `AthleteProfile.weight_kg` reflète la dernière pesée, et une saisie du
+  champ poids du profil alimente le suivi pondéral (pesée du jour) — sans
+  double saisie, dans les deux sens.
 - Une passe beat quotidienne notifie les sportifs dont la pesée est due,
   sans doublon en dessous de l'intervalle du plan.
 - La suppression de compte efface pesées et plans ; l'export personnel les
