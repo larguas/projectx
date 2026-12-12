@@ -289,7 +289,7 @@ AI_COACH_MODEL = env("AI_COACH_MODEL", default="")
 # d'OpenGym) ; les modèles de raisonnement comptent leurs tokens de réflexion
 # dans ``max_tokens`` → budget généreux par défaut.
 AI_COACH_TEMPERATURE = env.float("AI_COACH_TEMPERATURE", default=0.0)
-AI_COACH_MAX_OUTPUT_TOKENS = env.int("AI_COACH_MAX_OUTPUT_TOKENS", default=8192)
+AI_COACH_MAX_OUTPUT_TOKENS = env.int("AI_COACH_MAX_OUTPUT_TOKENS", default=16384)
 AI_COACH_TIMEOUT_SECONDS = env.int("AI_COACH_TIMEOUT_SECONDS", default=300)
 AI_COACH_JOB_TIMEOUT_SECONDS = env.int("AI_COACH_JOB_TIMEOUT_SECONDS", default=600)
 AI_COACH_MAX_MESSAGE_CHARS = env.int("AI_COACH_MAX_MESSAGE_CHARS", default=2000)

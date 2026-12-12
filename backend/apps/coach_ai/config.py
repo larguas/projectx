@@ -49,7 +49,7 @@ def get_config() -> CoachAiConfig:
         api_key=str(getattr(settings, "AI_COACH_API_KEY", "") or ""),
         model=str(getattr(settings, "AI_COACH_MODEL", "") or ""),
         temperature=float(getattr(settings, "AI_COACH_TEMPERATURE", 0.0)),
-        max_output_tokens=int(getattr(settings, "AI_COACH_MAX_OUTPUT_TOKENS", 8192)),
+        max_output_tokens=int(getattr(settings, "AI_COACH_MAX_OUTPUT_TOKENS", 16384)),
         timeout_seconds=int(getattr(settings, "AI_COACH_TIMEOUT_SECONDS", 300)),
         job_timeout_seconds=int(getattr(settings, "AI_COACH_JOB_TIMEOUT_SECONDS", 600)),
         max_message_chars=int(getattr(settings, "AI_COACH_MAX_MESSAGE_CHARS", 2000)),

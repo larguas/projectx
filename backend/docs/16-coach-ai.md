@@ -63,7 +63,7 @@ comme le « test » du tableau de bord admin OpenGym), tests, schéma OpenAPI.
 | `AI_COACH_API_KEY` | `""` | jeton Bearer (jamais loggé, jamais exposé par l'API) |
 | `AI_COACH_MODEL` | `""` | identifiant du modèle (ex. `unsloth/Qwen4-35B-A3B-GGUF`) |
 | `AI_COACH_TEMPERATURE` | `0.0` | détermination (motif adaptateur « compatible » d'OpenGym) |
-| `AI_COACH_MAX_OUTPUT_TOKENS` | `8192` | plafond de complétion (le modèle de raisonnement compte ses tokens de réflexion dedans) |
+| `AI_COACH_MAX_OUTPUT_TOKENS` | `16384` | plafond de complétion (le modèle de raisonnement compte ses tokens de réflexion dedans) |
 | `AI_COACH_TIMEOUT_SECONDS` | `300` | timeout HTTP par appel LLM |
 | `AI_COACH_JOB_TIMEOUT_SECONDS` | `600` | timeout soft Celery par travail |
 | `AI_COACH_MAX_MESSAGE_CHARS` | `2000` | longueur max d'un texte utilisateur (ask/refine/note) |
