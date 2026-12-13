@@ -1011,6 +1011,548 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/athletes/{athlete_pk}/body-measurements/:
+    get:
+      operationId: bodymeasurements_entries_list
+      description: Liste paginée des séances de mensurations + création d'une séance.
+      summary: Liste paginée des séances de mensurations (feature 17).
+      parameters:
+      - in: path
+        name: athlete_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: from
+        schema:
+          type: string
+          format: date
+        description: Première date incluse (ISO AAAA-MM-JJ).
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: to
+        schema:
+          type: string
+          format: date
+        description: Dernière date incluse (ISO AAAA-MM-JJ).
+      tags:
+      - athletes
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedMeasurementEntryList'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      operationId: bodymeasurements_entries_create
+      description: Liste paginée des séances de mensurations + création d'une séance.
+      summary: Enregistre une séance de mensurations (feature 17).
+      parameters:
+      - in: path
+        name: athlete_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - athletes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MeasurementEntryCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MeasurementEntryCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MeasurementEntryCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeasurementEntry'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/athletes/{athlete_pk}/body-measurements/{id}/:
+    get:
+      operationId: athletes_body_measurements_retrieve
+      description: Détail / modification / suppression d'une séance de mensurations.
+      parameters:
+      - in: path
+        name: athlete_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - athletes
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeasurementEntry'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      operationId: athletes_body_measurements_update
+      description: Détail / modification / suppression d'une séance de mensurations.
+      parameters:
+      - in: path
+        name: athlete_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - athletes
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeasurementEntry'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    patch:
+      operationId: bodymeasurements_entry_update
+      description: Champs optionnels. ``values`` présent = REMPLACEMENT COMPLET des
+        valeurs de la séance (pas de fusion).
+      summary: Modifie une séance de mensurations (feature 17).
+      parameters:
+      - in: path
+        name: athlete_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - athletes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedMeasurementEntryUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedMeasurementEntryUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedMeasurementEntryUpdateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeasurementEntry'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      operationId: bodymeasurements_entry_delete
+      description: Détail / modification / suppression d'une séance de mensurations.
+      summary: Supprime une séance de mensurations (feature 17).
+      parameters:
+      - in: path
+        name: athlete_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - athletes
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/athletes/{athlete_pk}/body-measurements/progress/:
+    get:
+      operationId: bodymeasurements_progress
+      description: 'Séries par point (uniquement les points avec données, ordre du
+        catalogue) : points (date + cm), dernière valeur et date, écart vs séance
+        précédente (``delta_cm``, ``None`` sous deux séances) et nombre de séances
+        — plus la portée globale (``session_count``, ``last_measured_on``). Calculs
+        serveur : le frontend affiche.'
+      summary: Suivi des mensurations d'un sportif (feature 17).
+      parameters:
+      - in: path
+        name: athlete_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - athletes
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeasurementProgress'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/athletes/{athlete_pk}/body-measurements/sites/:
+    get:
+      operationId: bodymeasurements_sites_list
+      description: 'Catalogue des points de mesure : code stable, libellés et repères
+        fr/en, vue du mannequin (face/dos), bornes physiologiquement plausibles en
+        cm et ordre d''affichage.'
+      summary: Points de mensuration disponibles (feature 17).
+      parameters:
+      - in: path
+        name: athlete_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - athletes
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MeasurementSite'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v1/athletes/{athlete_pk}/body-weight/:
     get:
       operationId: bodyweight_entries_list
@@ -15171,6 +15713,196 @@ components:
       - read_at
       - title
       - type
+    MeasurementEntry:
+      type: object
+      description: Séance de mensurations telle qu'exposée (valeurs triées par catalogue).
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        measured_on:
+          type: string
+          format: date
+          readOnly: true
+          title: Date des mensurations
+        notes:
+          type: string
+          readOnly: true
+        values:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+          description: Valeurs de la séance, dans l'ordre du catalogue (affichages
+            stables).
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - measured_on
+      - notes
+      - values
+    MeasurementEntryCreateRequest:
+      type: object
+      description: 'Création d''une séance : ``measured_on`` optionnel (défaut : aujourd''hui).'
+      properties:
+        measured_on:
+          type: string
+          format: date
+        notes:
+          type: string
+          maxLength: 500
+        values:
+          type: array
+          items:
+            $ref: '#/components/schemas/MeasurementValueInputRequest'
+      required:
+      - values
+    MeasurementPoint:
+      type: object
+      description: Point d'une série de suivi (date + valeur cm).
+      properties:
+        date:
+          type: string
+          format: date
+        value_cm:
+          type: number
+          format: double
+          maximum: 10000
+          minimum: -10000
+          exclusiveMaximum: true
+          exclusiveMinimum: true
+      required:
+      - date
+      - value_cm
+    MeasurementProgress:
+      type: object
+      description: |-
+        Synthèse de suivi (réponse de ``GET .../body-measurements/progress/``).
+
+        Tous les calculs (dernière valeur, écart, compteur) sont SERVEUR : le
+        frontend affiche, il ne recalcule rien.
+      properties:
+        session_count:
+          type: integer
+        last_measured_on:
+          type: string
+          format: date
+          nullable: true
+        sites:
+          type: array
+          items:
+            $ref: '#/components/schemas/MeasurementSiteSeries'
+      required:
+      - last_measured_on
+      - session_count
+      - sites
+    MeasurementSite:
+      type: object
+      description: |-
+        Point du catalogue tel qu'exposé (``GET .../body-measurements/sites/``).
+
+        Les libellés/repères sont des DONNÉES (comme les noms d'exercices) : le
+        frontend choisit ``label_fr``/``label_en`` et ``hint_fr``/``hint_en`` selon
+        la langue. Les coordonnées de rendu sur le mannequin sont la responsabilité
+        du frontend (il ne porte aucune coordonnée ici).
+      properties:
+        code:
+          type: string
+        label_fr:
+          type: string
+        label_en:
+          type: string
+        hint_fr:
+          type: string
+        hint_en:
+          type: string
+        view:
+          $ref: '#/components/schemas/ViewEnum'
+        min_cm:
+          type: number
+          format: double
+          maximum: 10000
+          minimum: -10000
+          exclusiveMaximum: true
+          exclusiveMinimum: true
+        max_cm:
+          type: number
+          format: double
+          maximum: 10000
+          minimum: -10000
+          exclusiveMaximum: true
+          exclusiveMinimum: true
+        order:
+          type: integer
+      required:
+      - code
+      - hint_en
+      - hint_fr
+      - label_en
+      - label_fr
+      - max_cm
+      - min_cm
+      - order
+      - view
+    MeasurementSiteSeries:
+      type: object
+      description: Série de suivi d'un point (uniquement les points avec données).
+      properties:
+        site_code:
+          type: string
+        points:
+          type: array
+          items:
+            $ref: '#/components/schemas/MeasurementPoint'
+        latest_cm:
+          type: number
+          format: double
+          maximum: 10000
+          minimum: -10000
+          exclusiveMaximum: true
+          exclusiveMinimum: true
+        latest_on:
+          type: string
+          format: date
+        delta_cm:
+          type: number
+          format: double
+          maximum: 10000
+          minimum: -10000
+          exclusiveMaximum: true
+          exclusiveMinimum: true
+          nullable: true
+        sessions:
+          type: integer
+      required:
+      - delta_cm
+      - latest_cm
+      - latest_on
+      - points
+      - sessions
+      - site_code
+    MeasurementValueInputRequest:
+      type: object
+      description: 'Une valeur de séance : point du catalogue + tour de mètre (cm).'
+      properties:
+        site_code:
+          $ref: '#/components/schemas/SiteCodeEnum'
+        value_cm:
+          type: number
+          format: double
+          maximum: 10000
+          minimum: -10000
+          exclusiveMaximum: true
+          exclusiveMinimum: true
+      required:
+      - site_code
+      - value_cm
     MessageResponse:
       type: object
       description: Réponse générique à un seul message (ne révèle jamais l'existence
@@ -15562,6 +16294,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Exercise'
+    PaginatedMeasurementEntryList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/MeasurementEntry'
     PaginatedMuscleGroupList:
       type: object
       required:
@@ -15968,6 +16723,25 @@ components:
           maxLength: 50
         calibration_defaults:
           title: Défauts de calibration
+    PatchedMeasurementEntryUpdateRequest:
+      type: object
+      description: |-
+        Mise à jour partielle (tous les champs optionnels).
+
+        ``values`` présent = REMPLACEMENT COMPLET des valeurs de la séance
+        (simple et prévisible — pas de fusion) ; la même validation que la
+        création s'applique (non vide, codes uniques, bornes par point).
+      properties:
+        measured_on:
+          type: string
+          format: date
+        notes:
+          type: string
+          maxLength: 500
+        values:
+          type: array
+          items:
+            $ref: '#/components/schemas/MeasurementValueInputRequest'
     PatchedSessionUpdateRequest:
       type: object
       description: |-
@@ -18232,6 +19006,28 @@ components:
         * `left` - Gauche
         * `right` - Droite
         * `na` - Non applicable
+    SiteCodeEnum:
+      enum:
+      - neck
+      - chest
+      - waist
+      - biceps
+      - forearm
+      - thigh
+      - wrist
+      - hip
+      - calf
+      type: string
+      description: |-
+        * `neck` - neck
+        * `chest` - chest
+        * `waist` - waist
+        * `biceps` - biceps
+        * `forearm` - forearm
+        * `thigh` - thigh
+        * `wrist` - wrist
+        * `hip` - hip
+        * `calf` - calf
     SourceEnum:
       enum:
       - mobile
@@ -18611,6 +19407,14 @@ components:
       required:
       - display_name
       - id
+    ViewEnum:
+      enum:
+      - front
+      - back
+      type: string
+      description: |-
+        * `front` - front
+        * `back` - back
     WeightEntry:
       type: object
       description: Pesée telle qu'exposée (liste et détail).
