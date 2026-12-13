@@ -56,10 +56,19 @@ longueurs (bras, cuisse…), objectifs/rappels, IMC/masse grasse, import CSV.
   globale). Libellés et repères viennent du catalogue backend (données) ;
   chrome UI via i18n.
 - **Courbes** (`MeasurementsChartCard`) : `ChartCard` + Recharts `LineChart`,
-  sélecteur de point **et côté** (uniquement les (point, côté) AYANT des
-  données), badge d'écart `latest − previous` (▲/▼, teinte **neutre** — aucune
-  interprétation). Valeurs servies par `GET …/progress/` (calculs 100 %
-  serveur).
+  **une courbe par point de mesure et par côté**, TOUTES affichées par défaut :
+  popover « Courbes » à cases à cocher choisit ce qui est comparé (par exemple
+  biceps gauche + biceps droit), compteur visible/total sur le bouton. Chaque
+  série a sa teinte catégorielle (palette du thème portée à **14 teintes** =
+  maximum du catalogue : 4 points du tronc + 5 bilatéraux × 2 côtés). Les
+  séries sont fusionnées par date (trous = `null`, la courbe les traverse).
+  **L'échelle Y suit les séries cochées** : domaine borné par les données
+  visibles (padding proportionnel), graduations « rondes » (0,5 / 1 / 2 / 5 /
+  10 / 20 / 50 cm) choisies pour ≤ 8 graduations — comparer deux courbes
+  proches resserre l'axe (pas de 0,5 cm) et garde les écarts de ~1 cm lisibles.
+  Animation d'apparition des courbes désactivée sous `prefers-reduced-motion`
+  (convention `ProgressChart`). Valeurs servies par `GET …/progress/`
+  (calculs 100 % serveur).
 - **Dernières mensurations** (`LatestBodyCard`, à côté des courbes) : le corps
   avec la DERNIÈRE valeur par point ET côté (`latest_cm` de la progression —
   calculs serveur), même rendu que le mannequin de saisie via son **mode
@@ -106,11 +115,20 @@ longueurs (bras, cuisse…), objectifs/rappels, IMC/masse grasse, import CSV.
   mannequin en lecture seule avec la dernière valeur par point/côté, mode
   lecture seule de `MeasurementCanvas`, i18n fr/en, 2 tests unitaires,
   captures Playwright relues (1440/390, clair/sombre) + axe clair/sombre.
+- [x] Graphe multi-courbes : une courbe par point/côté affichées par défaut,
+  cases à cocher « Courbes » (popover), palette catégorielle 14 teintes
+  (tokens `--chart-9..14`), échelle Y adaptative sur les séries visibles
+  (graduations rondes, décimales quand nécessaire), `ChartCard` enrichi
+  (`fill` pour les grilles à hauteur égale, `swatchColor` en légende),
+  animation neutralisée en reduced-motion, captures stabilisées (mesure
+  stable du graphique). i18n fr/en, tests unitaires (affichage multi-courbes
+  + comparaison par cases à cocher + tout décocher), e2e réécrit, captures
+  relues (1440/390, clair/sombre).
 
 ## Tests
-- Unitaires : see Tâches (26 tests, MSW typé : création, bilatéral, 409,
+- Unitaires : see Tâches (27 tests, MSW typé : création, bilatéral, 409,
   PATCH, suppression, pagination, états vides, carte « dernières mensurations »
-  en lecture seule).
+  en lecture seule, courbes multi-séries + cases à cocher).
 - E2E : parcours complet contre le vrai backend avec données de démonstration,
   captures + axe.
 

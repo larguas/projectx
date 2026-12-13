@@ -232,15 +232,32 @@ test.describe('F24 : suivi des mensurations (vrai backend)', () => {
 
   // --- Parcours contre le vrai backend -------------------------------------------
 
-  test('affichage : courbes (sélecteur + delta serveur) et historique', async ({ page }) => {
+  test('affichage : courbes multi-séries (cases à cocher) et historique', async ({ page }) => {
     await seedSession(page, DEMO_USER)
     await gotoMeasurements(page)
 
-    // Carte de courbes : titre, sélecteur de point (premier point du catalogue
-    // avec données = « Cou ») et delta serveur (▲/▼, aucune interprétation).
+    // Carte de courbes : TOUTES les séries affichées par défaut (relevés de la
+    // démo « tête → pieds », membres par côté) — le bouton « Courbes » porte le
+    // compteur visible/total et ouvre la liste à cases à cocher.
     await expect(page.getByText('Progression des mensurations')).toBeVisible({ timeout: 30_000 })
-    await expect(page.getByRole('combobox', { name: 'Point de mesure' })).toHaveText('Cou')
-    await expect(page.getByText('0,5 cm')).toBeVisible()
+    const curvesButton = page.getByRole('button', { name: /Courbes/ })
+    await expect(curvesButton).toBeVisible()
+    await expect(curvesButton).toContainText(/\d+\/\d+/)
+
+    // Légende : une entrée par série visible (le tronc et les deux côtés).
+    const legend = page.getByRole('list', { name: 'Légende du graphique' })
+    await expect(legend).toContainText('Cou')
+    await expect(legend).toContainText('Biceps (côté gauche)')
+    await expect(legend).toContainText('Biceps (côté droit)')
+
+    // Décocher « Cou » : sa série quitte la légende (case décochée).
+    await curvesButton.click()
+    const neckCheckbox = page.getByRole('checkbox', { name: 'Cou', exact: true })
+    await expect(neckCheckbox).toBeChecked()
+    await neckCheckbox.click()
+    await expect(neckCheckbox).not.toBeChecked()
+    await expect(legend).not.toContainText('Cou')
+    await page.keyboard.press('Escape')
 
     // Historique : relevés de la démo (note du dernier relevé du seed).
     await expect(page.getByText('Historique des mensurations')).toBeVisible()
@@ -330,8 +347,35 @@ test.describe('F24 : suivi des mensurations (vrai backend)', () => {
   const CAPTURE_STATES: CaptureState[] = [
     {
       id: 'page',
-      ready: (page) =>
-        expect(page.locator('.recharts-line-dots circle').first()).toBeVisible({ timeout: 30_000 }),
+      // Attendre la TAILLE RÉELLE et STABLE du graphique (pas seulement sa
+      // présence) : un conteneur mesuré avant que la carte soit étirée — ou une
+      // tuile de peinture périmée lors de la capture fullPage — produirait une
+      // capture avec un mini-graphe (artefact observé de façon intermittente).
+      ready: async (page) => {
+        await expect(page.locator('.recharts-line-dots circle').first()).toBeVisible({
+          timeout: 30_000,
+        })
+        const surfaceHeight = () =>
+          page.evaluate(
+            () => document.querySelector('.recharts-surface')?.getBoundingClientRect().height ?? 0,
+          )
+        await page.waitForFunction(
+          () => {
+            const surface = document.querySelector('.recharts-surface')
+            return surface !== null && surface.getBoundingClientRect().height > 200
+          },
+          undefined,
+          { timeout: 30_000 },
+        )
+        // Deux lectures identiques espacées : la mise en page est stabilisée.
+        let previous = -1
+        for (let attempt = 0; attempt < 20; attempt += 1) {
+          const current = await surfaceHeight()
+          if (current > 200 && current === previous) break
+          previous = current
+          await page.waitForTimeout(250)
+        }
+      },
     },
     {
       id: 'session-dialog',

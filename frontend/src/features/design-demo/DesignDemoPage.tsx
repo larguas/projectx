@@ -347,7 +347,7 @@ export function DesignDemoPage() {
                   {t('designDemo.tokens.categorical')}
                 </p>
                 <ul className="flex flex-wrap gap-2">
-                  {Array.from({ length: 8 }, (_, index) => `--chart-${index + 1}`).map((token) => (
+                  {Array.from({ length: 14 }, (_, index) => `--chart-${index + 1}`).map((token) => (
                     <li
                       key={token}
                       className="flex items-center gap-2 rounded-full border border-border py-1 pl-1 pr-3"

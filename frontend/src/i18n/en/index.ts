@@ -1234,7 +1234,7 @@ export const en: { translation: Translation } = {
         radii: 'Radii',
         shadows: 'Shadows',
         chartPalette: 'Chart palettes',
-        categorical: 'Categorical (8)',
+        categorical: 'Categorical (14)',
         sequential: 'Sequential (5)',
       },
       typography: {
@@ -3140,9 +3140,11 @@ export const en: { translation: Translation } = {
       chart: {
         title: 'Measurement progression',
         description:
-          'Every recorded entry, by measurement point and side. An indicative measure, with no medical interpretation.',
+          'All curves are displayed: check or uncheck the points to compare (for example both sides of the same muscle). An indicative measure, with no medical interpretation.',
         valueLabel: 'Tape measurement',
-        siteLabel: 'Measurement point',
+        curvesAction: 'Curves',
+        curvesListLabel: 'Displayed measurement points',
+        noneSelected: 'No curve selected — check at least one measurement point.',
         emptyMessage: 'No measurements yet.',
         emptyAction: 'Log my first measurements',
       },

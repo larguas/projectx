@@ -111,12 +111,15 @@ export function MeasurementsPanel() {
         </div>
 
         {/* État actuel des mesures sur le corps + courbes : côte à côte sur
-            grand écran (le corps en colonne fixe), empilés en dessous. */}
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
+            grand écran (le corps en colonne fixe), empilés en dessous. Les deux
+            cartes partagent la MÊME hauteur (grille étirée : le graphique prend
+            la hauteur restante de sa carte). */}
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
           <MeasurementsChartCard
             progress={progress}
             sites={sites}
             state={dataState}
+            fill
             onRetry={() => {
               void sitesQuery.refetch()
               void progressQuery.refetch()

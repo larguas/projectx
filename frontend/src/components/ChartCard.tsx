@@ -19,6 +19,10 @@ interface ChartLegendItem {
   label: string
   /** Classe de fond de la pastille (token) ; défaut : pastille neutre. */
   swatchClass?: string
+  /** Couleur RÉSOLUE de la pastille (tokens relus : `chartTheme.categorical`) —
+   *  pour les palettes au-delà des utilitaires Tailwind (14 teintes). Prioritaire
+   *  sur `swatchClass`. */
+  swatchColor?: string
 }
 
 interface ChartCardProps extends React.ComponentProps<'div'> {
@@ -34,6 +38,9 @@ interface ChartCardProps extends React.ComponentProps<'div'> {
   onEmptyAction?: () => void
   /** Classe du corps (hauteur du graphique, marges…). Défaut : h-72. */
   bodyClassName?: string
+  /** Carte ÉTIRÉE (grilles à hauteur égale) : la carte remplit sa cellule et
+   *  le corps prend la hauteur restante (min. h-72). Défaut : false (h-72). */
+  fill?: boolean
 }
 
 function ChartLegend({ legend }: { legend: ChartLegendItem[] }) {
@@ -48,6 +55,9 @@ function ChartLegend({ legend }: { legend: ChartLegendItem[] }) {
           <span
             aria-hidden="true"
             className={cn('size-2.5 shrink-0 rounded-full bg-muted', item.swatchClass)}
+            style={
+              item.swatchColor === undefined ? undefined : { backgroundColor: item.swatchColor }
+            }
           />
           {item.label}
         </li>
@@ -67,12 +77,13 @@ function ChartCard({
   emptyActionLabel,
   onEmptyAction,
   bodyClassName,
+  fill = false,
   children,
   className,
   ...props
 }: ChartCardProps) {
   return (
-    <Card className={className} {...props}>
+    <Card className={cn(fill && 'flex h-full flex-col', className)} {...props}>
       <CardHeader className="gap-3">
         <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
           <div className="flex min-w-0 flex-col gap-1.5">
@@ -83,8 +94,14 @@ function ChartCard({
         </div>
         {legend && legend.length > 0 ? <ChartLegend legend={legend} /> : null}
       </CardHeader>
-      <CardContent className="pt-0">
-        <div className={cn('flex h-72 items-center justify-center', bodyClassName)}>
+      <CardContent className={cn('pt-0', fill && 'flex min-h-0 flex-1 flex-col')}>
+        <div
+          className={cn(
+            'flex items-center justify-center',
+            fill ? 'min-h-72 flex-1' : 'h-72',
+            bodyClassName,
+          )}
+        >
           {state === 'loading' ? (
             <div className="flex h-full w-full flex-col justify-end gap-3 p-4" aria-hidden="true">
               <Skeleton className="h-1/3 w-full" />

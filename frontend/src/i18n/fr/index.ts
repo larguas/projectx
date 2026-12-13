@@ -1253,7 +1253,7 @@ export const fr = {
         radii: 'Rayons',
         shadows: 'Ombres',
         chartPalette: 'Palettes de graphiques',
-        categorical: 'Catégorielle (8)',
+        categorical: 'Catégorielle (14)',
         sequential: 'Séquentielle (5)',
       },
       typography: {
@@ -3189,9 +3189,11 @@ export const fr = {
       chart: {
         title: 'Progression des mensurations',
         description:
-          'Chaque saisie enregistrée, par point de mesure et par côté. Indicateur indicatif, sans interprétation médicale.',
+          'Toutes les courbes sont affichées : cochez ou décochez les points à comparer (par exemple les deux côtés d’un même muscle). Indicateur indicatif, sans interprétation médicale.',
         valueLabel: 'Tour de mètre',
-        siteLabel: 'Point de mesure',
+        curvesAction: 'Courbes',
+        curvesListLabel: 'Points de mesure affichés',
+        noneSelected: 'Aucune courbe sélectionnée — cochez au moins un point de mesure.',
         emptyMessage: 'Aucune mensuration pour le moment.',
         emptyAction: 'Enregistrer mes premières mensurations',
       },

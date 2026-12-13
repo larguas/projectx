@@ -11,7 +11,7 @@ import type uPlot from 'uplot'
  */
 
 export interface ChartTheme {
-  /** Palette catégorielle (8 teintes) — une série par teinte, ordre stable. */
+  /** Palette catégorielle (14 teintes) — une série par teinte, ordre stable. */
   categorical: string[]
   /** Palette séquentielle (5 intensités). */
   sequential: string[]
@@ -42,6 +42,12 @@ const CATEGORICAL_TOKENS = [
   '--chart-6',
   '--chart-7',
   '--chart-8',
+  '--chart-9',
+  '--chart-10',
+  '--chart-11',
+  '--chart-12',
+  '--chart-13',
+  '--chart-14',
 ] as const
 
 const SEQUENTIAL_TOKENS = ['--seq-1', '--seq-2', '--seq-3', '--seq-4', '--seq-5'] as const

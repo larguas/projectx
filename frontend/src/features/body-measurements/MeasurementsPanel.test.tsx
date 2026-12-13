@@ -1,9 +1,9 @@
 /**
  * Tests du panneau de mensurations (F24) — MSW typé sur le schéma généré.
  *
- * Couvre : résolution du profil « soi », affichage (courbes + delta serveur,
- * carte « dernières mensurations » en lecture seule, historique), état vide
- * sans profil sportif, création via le dialogue
+ * Couvre : résolution du profil « soi », affichage (courbes multi-séries +
+ * cases à cocher, carte « dernières mensurations » en lecture seule,
+ * historique), état vide sans profil sportif, création via le dialogue
  * (mannequin + liste, parité corps/liste), validation (au moins une
  * mensuration — SANS borne : la saisie est libre), points BILATÉRAUX
  * (sélecteur de côté, une valeur par côté), conflit 409 `entry_exists`,
@@ -243,18 +243,16 @@ function renderPanel() {
 }
 
 describe('MeasurementsPanel (F24)', () => {
-  it('affiche le suivi du profil « soi » : courbes (delta serveur) et historique', async () => {
+  it('affiche le suivi du profil « soi » : courbes et historique', async () => {
     mockMeasurements()
     renderPanel()
 
-    // Carte de courbes : titre + sélecteur de point (seule série = taille).
-    // Le sélecteur n'apparaît qu'une fois le catalogue et la progression
-    // chargés (état `ready`) : attendre la fin du chargement, pas le titre.
-    expect(await screen.findByRole('combobox', { name: 'Point de mesure' })).toBeInTheDocument()
-    expect(screen.getByRole('combobox', { name: 'Point de mesure' })).toHaveTextContent('Taille')
-    // Delta serveur (▲/▼) : « 1,5 cm » vs la saisie précédente — aucune
-    // interprétation (pas de couleur « bien/mal »).
-    expect(screen.getByText('1,5 cm')).toBeInTheDocument()
+    // Carte de courbes : titre + bouton « Courbes » (sérialiseur n'apparaît
+    // qu'une fois le catalogue et la progression chargés : état `ready`).
+    // Seule série du fixture = taille → « 1/1 » + légende.
+    expect(await screen.findByRole('button', { name: /Courbes/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Courbes/ })).toHaveTextContent('1/1')
+    expect(screen.getByRole('list', { name: 'Légende du graphique' })).toHaveTextContent('Taille')
 
     // Historique : saisie avec 2 points + notes (texte composé dans un <p>).
     expect(screen.getByRole('list', { name: 'Historique des mensurations' })).toBeInTheDocument()
@@ -263,6 +261,84 @@ describe('MeasurementsPanel (F24)', () => {
 
     // Action principale (l'en-tête de page vit dans la coque, F24).
     expect(screen.getByRole('button', { name: 'Nouvelles mensurations' })).toBeInTheDocument()
+  })
+
+  it('compare plusieurs séries : cases à cocher du popover « Courbes »', async () => {
+    // Trois séries : taille (tronc) + biceps par côté — le cas « voir la
+    // différence gauche/droite » de la demande.
+    mockMeasurements({
+      progressData: {
+        sites: [
+          {
+            site_code: 'waist',
+            side: '',
+            points: [
+              { date: '2026-10-04', value_cm: 87.5 },
+              { date: '2026-12-06', value_cm: 84 },
+            ],
+            latest_cm: 84,
+            latest_on: '2026-12-06',
+            delta_cm: null,
+            sessions: 2,
+          },
+          {
+            site_code: 'biceps',
+            side: 'left',
+            points: [{ date: '2026-12-06', value_cm: 34 }],
+            latest_cm: 34,
+            latest_on: '2026-12-06',
+            delta_cm: null,
+            sessions: 1,
+          },
+          {
+            site_code: 'biceps',
+            side: 'right',
+            points: [{ date: '2026-12-06', value_cm: 35 }],
+            latest_cm: 35,
+            latest_on: '2026-12-06',
+            delta_cm: null,
+            sessions: 1,
+          },
+        ],
+      },
+    })
+    renderPanel()
+
+    const curvesButton = await screen.findByRole('button', { name: /Courbes/ })
+    await waitFor(() => expect(curvesButton).toHaveTextContent('3/3'))
+
+    // Tout est affiché par défaut : une entrée de légende par (point, côté).
+    const legend = screen.getByRole('list', { name: 'Légende du graphique' })
+    expect(legend).toHaveTextContent('Taille')
+    expect(legend).toHaveTextContent('Biceps (côté gauche)')
+    expect(legend).toHaveTextContent('Biceps (côté droit)')
+
+    // Le popover énumère les trois séries, toutes cochées.
+    await userEvent.click(curvesButton)
+    const left = await screen.findByRole('checkbox', { name: 'Biceps (côté gauche)' })
+    const right = screen.getByRole('checkbox', { name: 'Biceps (côté droit)' })
+    const waist = screen.getByRole('checkbox', { name: 'Taille' })
+    expect(left).toBeChecked()
+    expect(right).toBeChecked()
+    expect(waist).toBeChecked()
+
+    // Décocher « biceps droit » : la légende suit, le compteur aussi.
+    await userEvent.click(right)
+    await waitFor(() => expect(legend).not.toHaveTextContent('Biceps (côté droit)'))
+    expect(curvesButton).toHaveTextContent('2/3')
+
+    // Recocher : la série revient.
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Biceps (côté droit)' }))
+    await waitFor(() => expect(legend).toHaveTextContent('Biceps (côté droit)'))
+
+    // Tout décocher (droit a été re-coché ci-dessus) : message dédié, sans
+    // CTA — le bouton « Courbes » reste disponible pour recomcher.
+    for (const name of ['Biceps (côté droit)', 'Biceps (côté gauche)', 'Taille']) {
+      await userEvent.click(screen.getByRole('checkbox', { name }))
+    }
+    expect(
+      await screen.findByText('Aucune courbe sélectionnée — cochez au moins un point de mesure.'),
+    ).toBeInTheDocument()
   })
 
   it('invite à créer un profil sportif quand l’utilisateur n’en a aucun', async () => {
