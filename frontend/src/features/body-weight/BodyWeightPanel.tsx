@@ -17,7 +17,6 @@ import { useTranslation } from 'react-i18next'
 
 import { EmptyState } from '@/components/EmptyState'
 import { ErrorState } from '@/components/ErrorState'
-import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -100,6 +99,14 @@ export function BodyWeightPanel() {
   } else {
     content = (
       <>
+        {/* Action principale (l'en-tête de page vit dans la coque, F24). */}
+        <div className="flex justify-end">
+          <Button onClick={openCreate}>
+            <Plus aria-hidden className="size-4" />
+            {t('bodyWeight.logAction')}
+          </Button>
+        </div>
+
         {checkIn ? <CheckInBanner checkIn={checkIn} onLogWeight={openCreate} /> : null}
 
         <WeightSummary progress={progress} loading={isPending} />
@@ -186,22 +193,5 @@ export function BodyWeightPanel() {
     )
   }
 
-  return (
-    <div className="flex flex-col gap-6">
-      <PageHeader
-        eyebrow={t('appShell.nav.bodyWeight')}
-        title={t('bodyWeight.title')}
-        description={t('bodyWeight.description')}
-        actions={
-          athleteId !== null && !athletesQuery.isPending && !athletesQuery.isError ? (
-            <Button onClick={openCreate}>
-              <Plus aria-hidden className="size-4" />
-              {t('bodyWeight.logAction')}
-            </Button>
-          ) : undefined
-        }
-      />
-      {content}
-    </div>
-  )
+  return <div className="flex flex-col gap-6">{content}</div>
 }

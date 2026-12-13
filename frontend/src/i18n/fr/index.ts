@@ -564,7 +564,7 @@ export const fr = {
         workouts: 'Entraînements',
         placements: 'Placements',
         comparisons: 'Comparaisons',
-        bodyWeight: 'Poids',
+        bodyWeight: 'Poids & mensurations',
         coachAi: 'Coach IA',
         coach: 'Coach',
         reports: 'Rapports',
@@ -3007,9 +3007,14 @@ export const fr = {
       sharing: 'Partage',
     },
     bodyWeight: {
-      title: 'Poids de corps',
-      description:
-        'Suivez votre poids dans la durée : pesées horodatées, objectif et invitations périodiques à peser.',
+      pageTitle: 'Poids & mensurations',
+      pageDescription:
+        'Suivi de votre corps dans la durée : pesées horodatées et mensurations au mètre ruban, avec courbes de progression.',
+      tabs: {
+        weight: 'Poids',
+        measurements: 'Mensurations',
+        ariaLabel: 'Suivi corporel',
+      },
       logAction: 'Enregistrer une pesée',
       noProfileTitle: 'Aucun profil sportif',
       noProfileMessage:
@@ -3135,6 +3140,79 @@ export const fr = {
         delete: 'Échec de la suppression. Réessayez.',
       },
     },
+    bodyMeasurements: {
+      noProfileTitle: 'Aucun profil sportif',
+      noProfileMessage:
+        'Le suivi des mensurations nécessite un profil sportif. Créez-en un pour commencer le suivi.',
+      noProfileAction: 'Créer mon profil sportif',
+      newSessionAction: 'Nouvelle séance',
+      canvas: {
+        front: 'Face',
+        back: 'Dos',
+        male: 'Homme',
+        female: 'Femme',
+        viewLabel: 'Vue du mannequin',
+        genderLabel: 'Silhouette',
+        marker: 'Mesurer {{site}}',
+        markerWith: '{{site}} : {{value}}',
+      },
+      form: {
+        createTitle: 'Nouvelle séance de mensurations',
+        editTitle: 'Modifier la séance de mensurations',
+        description:
+          'Mesurez au mètre ruban : cliquez un point du mannequin ou saisissez les valeurs dans la liste. Une séance par jour.',
+        dateLabel: 'Date de la séance',
+        dateRequired: 'Indiquez la date de la séance.',
+        dateFuture: 'La date de la séance ne peut pas être dans le futur.',
+        notesLabel: 'Notes (facultatif)',
+        notesPlaceholder: 'Contexte, conditions de mesure…',
+        notesTooLong: 'Les notes ne peuvent pas dépasser {{max}} caractères.',
+        atLeastOne: 'Saisissez au moins une mensuration.',
+        valueInvalid: 'Valeur invalide.',
+        valueOutOfRange: 'Valeur hors bornes ({{min}}–{{max}} cm).',
+        create: 'Enregistrer la séance',
+        save: 'Enregistrer les modifications',
+        submitting: 'Enregistrement…',
+      },
+      entry: {
+        created: 'Séance de mensurations enregistrée.',
+        updated: 'Séance de mensurations mise à jour.',
+        deleted: 'Séance de mensurations supprimée.',
+      },
+      chart: {
+        title: 'Progression des mensurations',
+        description:
+          'Chaque séance enregistrée, par point de mesure. Indicateur indicatif, sans interprétation médicale.',
+        valueLabel: 'Tour de mètre',
+        siteLabel: 'Point de mesure',
+        emptyMessage: 'Aucune mensuration pour le moment.',
+        emptyAction: 'Enregistrer ma première séance',
+      },
+      history: {
+        title: 'Historique des séances',
+        emptyTitle: 'Aucune séance',
+        emptyMessage:
+          'Enregistrez votre première séance de mensurations pour suivre votre progression.',
+        emptyAction: 'Enregistrer une séance',
+        pointsCount_one: '{{count}} point',
+        pointsCount_other: '{{count}} points',
+        editAria: 'Modifier la séance du {{date}}',
+        deleteAria: 'Supprimer la séance du {{date}}',
+        pageInfo: 'Page {{page}}',
+        deleteTitle: 'Supprimer cette séance ?',
+        deleteDescription:
+          'La séance du {{date}} ({{count}} points) sera définitivement supprimée. Cette action est irréversible.',
+        confirmDelete: 'Supprimer',
+        deleting: 'Suppression…',
+        cancel: 'Annuler',
+      },
+      errors: {
+        entryExists: 'Une séance existe déjà pour cette date — modifiez-la depuis l’historique.',
+        validation: 'Les données saisies sont invalides.',
+        save: 'Échec de l’enregistrement. Réessayez.',
+        delete: 'Échec de la suppression. Réessayez.',
+      },
+    },
     coachAi: {
       title: 'Coach IA',
       description:
@@ -3169,6 +3247,7 @@ export const fr = {
           insights: 'Insights de séance',
           session: 'Dernière séance',
           bodyweight: 'Poids de corps',
+          measurements: 'Mensurations',
           workouts: "Plans d'entraînement",
           exercises: "Bibliothèque d'exercices",
           conversation: 'Historique de conversation',

@@ -559,7 +559,7 @@ export const en: { translation: Translation } = {
         workouts: 'Workouts',
         placements: 'Placements',
         comparisons: 'Comparisons',
-        bodyWeight: 'Weight',
+        bodyWeight: 'Weight & measurements',
         coachAi: 'AI Coach',
         coach: 'Coach',
         reports: 'Reports',
@@ -2959,9 +2959,14 @@ export const en: { translation: Translation } = {
       sharing: 'Sharing',
     },
     bodyWeight: {
-      title: 'Body weight',
-      description:
-        'Track your weight over time: dated weigh-ins, a goal, and periodic prompts to weigh in.',
+      pageTitle: 'Weight & measurements',
+      pageDescription:
+        'Track your body over time: dated weigh-ins and tape measurements, with progression charts.',
+      tabs: {
+        weight: 'Weight',
+        measurements: 'Measurements',
+        ariaLabel: 'Body tracking',
+      },
       logAction: 'Log a weigh-in',
       noProfileTitle: 'No athlete profile',
       noProfileMessage:
@@ -3086,6 +3091,78 @@ export const en: { translation: Translation } = {
         delete: 'Failed to delete. Please try again.',
       },
     },
+    bodyMeasurements: {
+      noProfileTitle: 'No athlete profile',
+      noProfileMessage:
+        'Measurement tracking requires an athlete profile. Create one to start tracking.',
+      noProfileAction: 'Create my athlete profile',
+      newSessionAction: 'New session',
+      canvas: {
+        front: 'Front',
+        back: 'Back',
+        male: 'Male',
+        female: 'Female',
+        viewLabel: 'Mannequin view',
+        genderLabel: 'Silhouette',
+        marker: 'Measure {{site}}',
+        markerWith: '{{site}}: {{value}}',
+      },
+      form: {
+        createTitle: 'New measurement session',
+        editTitle: 'Edit measurement session',
+        description:
+          'Measure with a tape: click a point on the mannequin or type the values in the list. One session per day.',
+        dateLabel: 'Session date',
+        dateRequired: 'Enter the session date.',
+        dateFuture: 'The session date cannot be in the future.',
+        notesLabel: 'Notes (optional)',
+        notesPlaceholder: 'Context, measurement conditions…',
+        notesTooLong: 'Notes cannot exceed {{max}} characters.',
+        atLeastOne: 'Enter at least one measurement.',
+        valueInvalid: 'Invalid value.',
+        valueOutOfRange: 'Value out of bounds ({{min}}–{{max}} cm).',
+        create: 'Save session',
+        save: 'Save changes',
+        submitting: 'Saving…',
+      },
+      entry: {
+        created: 'Measurement session saved.',
+        updated: 'Measurement session updated.',
+        deleted: 'Measurement session deleted.',
+      },
+      chart: {
+        title: 'Measurement progression',
+        description:
+          'Every recorded session, by measurement point. An indicative measure, with no medical interpretation.',
+        valueLabel: 'Tape measurement',
+        siteLabel: 'Measurement point',
+        emptyMessage: 'No measurements yet.',
+        emptyAction: 'Log my first session',
+      },
+      history: {
+        title: 'Session history',
+        emptyTitle: 'No session',
+        emptyMessage: 'Log your first measurement session to track your progress.',
+        emptyAction: 'Log a session',
+        pointsCount_one: '{{count}} point',
+        pointsCount_other: '{{count}} points',
+        editAria: 'Edit the session of {{date}}',
+        deleteAria: 'Delete the session of {{date}}',
+        pageInfo: 'Page {{page}}',
+        deleteTitle: 'Delete this session?',
+        deleteDescription:
+          'The session of {{date}} ({{count}} points) will be permanently deleted. This action cannot be undone.',
+        confirmDelete: 'Delete',
+        deleting: 'Deleting…',
+        cancel: 'Cancel',
+      },
+      errors: {
+        entryExists: 'A session already exists for this date — edit it from the history.',
+        validation: 'The submitted data is invalid.',
+        save: 'Failed to save. Please try again.',
+        delete: 'Failed to delete. Please try again.',
+      },
+    },
     coachAi: {
       title: 'AI Coach',
       description:
@@ -3119,6 +3196,7 @@ export const en: { translation: Translation } = {
           insights: 'Session insights',
           session: 'Latest session',
           bodyweight: 'Body weight',
+          measurements: 'Measurements',
           workouts: 'Workout plans',
           exercises: 'Exercise library',
           conversation: 'Conversation history',

@@ -182,6 +182,33 @@ export const queryKeys = {
      */
     progress: (athleteId: string) => [...queryKeys.bodyWeight.all, 'progress', athleteId] as const,
   },
+  bodyMeasurements: {
+    all: ['body-measurements'] as const,
+    /**
+     * Séances de mensurations d'un sportif (`GET /athletes/{id}/body-measurements/`),
+     * liste paginée avec filtres de période (clé stable JSON).
+     */
+    list: (athleteId: string, page: number, filters?: MeasurementListFilters) =>
+      [
+        ...queryKeys.bodyMeasurements.all,
+        'list',
+        athleteId,
+        page,
+        JSON.stringify(filters ?? {}),
+      ] as const,
+    /**
+     * Catalogue des points de mesure (`GET /athletes/{id}/body-measurements/sites/`) :
+     * données statiques du serveur — une entrée par sportif (le backend exige un
+     * profil propriétaire), clé stable.
+     */
+    sites: (athleteId: string) => [...queryKeys.bodyMeasurements.all, 'sites', athleteId] as const,
+    /**
+     * Suivi des mensurations (`GET /athletes/{id}/body-measurements/progress/`) :
+     * séries par point, dernière valeur, écart et compteur, calculés côté serveur.
+     */
+    progress: (athleteId: string) =>
+      [...queryKeys.bodyMeasurements.all, 'progress', athleteId] as const,
+  },
   sessions: {
     ingestion: (id: string) => ['sessions', 'ingestion', id] as const,
     all: ['sessions'] as const,
@@ -407,6 +434,14 @@ export interface BodyWeightListFilters {
   /** Première date de pesée incluse (ISO AAAA-MM-JJ). */
   from?: string
   /** Dernière date de pesée incluse (ISO AAAA-MM-JJ). */
+  to?: string
+}
+
+/** Filtres de la liste des séances de mensurations (`GET /athletes/{id}/body-measurements/`). */
+export interface MeasurementListFilters {
+  /** Première date de séance incluse (ISO AAAA-MM-JJ). */
+  from?: string
+  /** Dernière date de séance incluse (ISO AAAA-MM-JJ). */
   to?: string
 }
 
