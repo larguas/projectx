@@ -3,7 +3,9 @@
 Le payload contient : `session` (la séance ciblée : date, durée, exercices
 déclarés, canaux, état d'analyse) et, si la séance est analysée, `insights`
 (les cinq insights complets avec leurs suffurances) ; éventuellement le
-contexte d'entraînement (`training`) pour replacer la séance.
+contexte d'entraînement (`training`) pour replacer la séance, et la
+bibliothèque D'EXERCICES ENTIÈRE (`exercises.catalog`) pour citer des noms
+d'exercices réels dans `next_time`.
 
 Produis un débrief honnête et actionnable :
 

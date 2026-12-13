@@ -1,20 +1,24 @@
 """Tests du payload allowlist borné (``context.py``) — ce que le LLM reçoit.
 
 La règle produit : aucune donnée hors allowlist (pas d'e-mail, pas de date de
-naissance), ``bodyweight`` strictement propriétaire, tranche de bibliothèque
-bornée, historique conversation borné.
+naissance), ``bodyweight`` strictement propriétaire, catalogue complet de la
+bibliothèque (index compact SANS UUID + tranche sélectionnée à UUID réels),
+historique conversation borné.
 """
 
 import json
+import re
 
 import pytest
 
 from apps.accounts.tests.factories import UserFactory
 from apps.athletes.tests.factories import AthleteProfileFactory
 from apps.coach_ai.config import get_config
-from apps.coach_ai.context import build_payload, disclosure
+from apps.coach_ai.context import build_exercise_catalog, build_payload, disclosure
 from apps.coach_ai.errors import CoachAiError
 from apps.coach_ai.models import AiConversation, AiMessage
+from apps.exercises.models import Exercise
+from apps.exercises.tests.factories import ExerciseFactory, ExerciseMuscleFactory
 
 
 def _payload(user, athlete, **kwargs):
@@ -63,22 +67,85 @@ class TestBodyweightOwnerOnly:
         assert "bodyweight" not in categories
 
 
-class TestExerciseSlice:
-    def test_slice_bounded(self):
+class TestExerciseCatalog:
+    """Catalogue de la bibliothèque ENTIÈRE : index compact + tranche choisie."""
+
+    def test_index_section_is_full_library_without_uuids(self):
         user = UserFactory()
         athlete = AthleteProfileFactory(user=user)
         payload, _categories = _payload(user, athlete)
-        items = payload["exercises"]["items"]
-        assert 0 < len(items) <= 250
-        # Chaque item porte un id + un nom (format du sérialiseur bibliothèque).
-        assert all("id" in item and "name" in item for item in items)
+        section = payload["exercises"]
+        assert section["columns"] == "index|name|movement_type|muscle_codes"
+        lines = section["catalog"].split("\n")
+        assert section["count"] == len(lines)
+        assert section["count"] > 0
+        # Jamais d'UUID dans l'index (résolution index → UUID côté serveur).
+        assert not re.search(r"[0-9a-f]{8}-[0-9a-f]{4}-", section["catalog"])
+        # Chaque ligne porte exactement 4 champs.
+        assert all(len(line.split("|")) == 4 for line in lines)
 
-    def test_slice_deterministic(self):
+    def test_catalog_is_deterministic_and_matches_orm_order(self):
+        first = build_exercise_catalog()
+        second = build_exercise_catalog()
+        assert first.text == second.text
+        assert first.pks == second.pks
+        expected = [
+            str(exercise.pk)
+            for exercise in Exercise.objects.filter(is_archived=False).order_by("name", "pk")
+        ]
+        assert list(first.pks) == expected
+
+    def test_catalog_excludes_archived(self):
+        archived = ExerciseFactory(name="Aaa archivé", is_archived=True)
+        catalog = build_exercise_catalog()
+        assert str(archived.pk) not in catalog.pks
+
+    def test_catalog_index_aligns_with_pk_order(self):
+        catalog = build_exercise_catalog()
+        lines = catalog.text.split("\n")
+        assert len(lines) == len(catalog.pks)
+        for position, line in enumerate(lines):
+            assert line.split("|", 1)[0] == str(position)
+
+    def test_catalog_lines_carry_primary_muscle_codes(self):
+        exercise = ExerciseFactory(name="Catalogue muscle test")
+        link = ExerciseMuscleFactory(exercise=exercise)
+        catalog = build_exercise_catalog()
+        index = catalog.pks.index(str(exercise.pk))
+        fields = catalog.text.split("\n")[index].split("|")
+        assert fields[1] == "Catalogue muscle test"
+        assert link.muscle.code in fields[3].split(",")
+
+    def test_selected_slice_has_uuids_and_full_metadata(self):
         user = UserFactory()
         athlete = AthleteProfileFactory(user=user)
-        first, _ = _payload(user, athlete)
-        second, _ = _payload(user, athlete)
-        assert first["exercises"]["items"] == second["exercises"]["items"]
+        exercise = ExerciseFactory(name="Exercice sélectionné", equipment="barbell")
+        link = ExerciseMuscleFactory(exercise=exercise)
+        payload, _categories = _payload(user, athlete, selected_pks=[str(exercise.pk)])
+        section = payload["exercises"]
+        # Tranche sélectionnée : détail complet, PAS d'index.
+        assert "catalog" not in section
+        assert section["count"] == 1
+        assert section["truncated"] is False
+        item = section["items"][0]
+        assert item["id"] == str(exercise.pk)
+        assert item["name"] == "Exercice sélectionné"
+        assert item["equipment"] == "barbell"
+        assert link.muscle.code in item["muscles"]
+
+    def test_selected_slice_preserves_order_and_drops_archived(self):
+        user = UserFactory()
+        athlete = AthleteProfileFactory(user=user)
+        first = ExerciseFactory(name="Zfirst")
+        second = ExerciseFactory(name="Asecond")
+        archived = ExerciseFactory(name="Marchivé", is_archived=True)
+        payload, _categories = _payload(
+            user, athlete, selected_pks=[str(first.pk), str(archived.pk), str(second.pk)]
+        )
+        items = payload["exercises"]["items"]
+        # Ordre de sélection préservé ; archivés écartés (défensif).
+        assert [item["id"] for item in items] == [str(first.pk), str(second.pk)]
+        assert payload["exercises"]["count"] == 2
 
 
 class TestConversationHistory:

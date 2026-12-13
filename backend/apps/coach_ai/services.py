@@ -5,10 +5,13 @@ configuration → consentement → sportif lisible (404, existence non révélé
 travail actif unique (409 ``busy``) → quotas (429 ``cap_reached``) → bornes
 message (400) → pré-vérifications par kind (404/409).
 
-Pipeline par travail (``run_job``) : payload allowlist → prompt → appel LLM →
-extraction JSON → contrat → validation → **UN seul tour de réparation** →
-persistance (message + proposition éventuelle). Le refus médical intervient
-AVANT tout appel LLM (travail réuss avec ``result.refusal``).
+Pipeline par travail (``run_job``) : catalogue de la bibliothèque entière →
+payload allowlist → pour ``plan``/``review`` : stage ``select`` (le modèle
+choisit des exercices dans l'INDEX de toute la bibliothèque) puis tranche
+sélectionnée à UUID réels → prompt → appel LLM → extraction JSON → contrat →
+validation → **UN seul tour de réparation par stage** → persistance (message
++ proposition éventuelle). Le refus médical intervient AVANT tout appel LLM
+(travail réussi avec ``result.refusal``).
 
 Apply/undo : plan → crée UN ``Workout`` par routine (exercices revalidés) ;
 review → applique le jeu de changements avec instantané pré-application.
@@ -28,7 +31,13 @@ from django.utils import timezone
 
 from apps.coach_ai import prompting
 from apps.coach_ai.config import CoachAiConfig, get_config
-from apps.coach_ai.context import DISCLOSURE_VERSION, build_payload, disclosure
+from apps.coach_ai.context import (
+    DISCLOSURE_VERSION,
+    ExerciseCatalog,
+    build_exercise_catalog,
+    build_payload,
+    disclosure,
+)
 from apps.coach_ai.errors import CoachAiError
 from apps.coach_ai.guardrails import is_medical_question
 from apps.coach_ai.llm import LLMError, OpenAICompatClient, extract_json
@@ -424,7 +433,10 @@ def _execute(job: AiJob, config: CoachAiConfig) -> None:
         _audit_query(user, athlete)
         return
 
-    # 2. Payload allowlist borné.
+    # 2. Catalogue de la bibliothèque entière (UNE fois par travail : index
+    #    pour ``select``/``ask``/``debrief``, résolution index → UUID ensuite).
+    catalog = build_exercise_catalog()
+
     session = None
     if job.kind == "debrief" and job_input.get("session_id"):
         from apps.sessions.models import Session
@@ -437,7 +449,7 @@ def _execute(job: AiJob, config: CoachAiConfig) -> None:
         target = AiProposal.objects.filter(pk=refine["proposal_id"]).first()
         refine = {**refine, "proposal": target.payload if target else None}
     history = job.conversation.messages.exclude(job=job)
-    payload, categories = build_payload(
+    payload_kwargs = dict(
         user=user,
         athlete=athlete,
         config=config,
@@ -450,43 +462,37 @@ def _execute(job: AiJob, config: CoachAiConfig) -> None:
         session=session,
         messages=history,
     )
-    prompt_key = "refine" if (job.kind == "plan" and job_input.get("refine")) else job.kind
-    schema = SCHEMAS[prompt_key]
     client = OpenAICompatClient(config)
+    tokens = 0
 
-    # 3. Appel + extraction + validation (+ UN tour de réparation).
-    messages = prompting.build_messages(prompt_key=prompt_key, payload=payload)
-    raw = client.chat(
-        messages=messages,
-        schema=schema,
-        schema_name=f"coach_{prompt_key}",
-        kind=prompt_key,
-        payload=payload,
+    # 3. ``plan``/``review`` — stage 1 : sélection d'exercices dans l'index
+    #    complet de la bibliothèque (UN tour de réparation inclus).
+    selected_pks: list[str] | None = None
+    if job.kind in ("plan", "review"):
+        select_payload, categories = build_payload(catalog=catalog, **payload_kwargs)
+        select_data, _, select_tokens = _run_stage(
+            client, job_id=job.pk, prompt_key="select", payload=select_payload
+        )
+        tokens += select_tokens
+        selected_pks = _resolve_selection(select_data["selected"], catalog)
+        if job.kind == "review":
+            # review : la tranche doit aussi contenir les exercices des routines
+            # visibles (ce sont les cibles possibles des changements).
+            selected_pks = _review_selected_pks(selected_pks, select_payload)
+
+    # 4. Stage principal (+ UN tour de réparation) : ``plan``/``refine``/
+    #    ``review`` travaillent sur la tranche sélectionnée (UUID réels) ;
+    #    ``ask``/``debrief`` répondent depuis l'index complet.
+    payload, categories = build_payload(
+        catalog=catalog, selected_pks=selected_pks, **payload_kwargs
     )
-    data, errors = _parse_and_validate(prompt_key, raw.content, payload)
-    tokens = _total_tokens(raw)
-    if errors:
-        logger.info("coach_ai.repair", job_id=str(job.pk), errors=errors[:5], count=len(errors))
-        repair_messages = prompting.build_messages(
-            prompt_key=prompt_key, payload=payload, repair=(raw.content, errors)
-        )
-        raw = client.chat(
-            messages=repair_messages,
-            schema=schema,
-            schema_name=f"coach_{prompt_key}",
-            kind=prompt_key,
-            payload=payload,
-        )
-        data, errors = _parse_and_validate(prompt_key, raw.content, payload)
-        tokens += _total_tokens(raw)
-        if errors:
-            raise CoachAiError(
-                "validation_failed",
-                "La réponse du modèle n'a pas passé la validation.",
-                details={"errors": errors[:10]},
-            )
+    prompt_key = "refine" if (job.kind == "plan" and job_input.get("refine")) else job.kind
+    data, raw, stage_tokens = _run_stage(
+        client, job_id=job.pk, prompt_key=prompt_key, payload=payload
+    )
+    tokens += stage_tokens
 
-    # 4. Persistance : proposition (plan/review) + message assistant + résultat.
+    # 5. Persistance : proposition (plan/review) + message assistant + résultat.
     proposal = None
     if job.kind in ("plan", "review"):
         proposal = _create_proposal(job=job, user=user, athlete=athlete, data=data)
@@ -536,15 +542,96 @@ def _execute(job: AiJob, config: CoachAiConfig) -> None:
     _audit_query(user, athlete)
 
 
+def _run_stage(client, *, job_id, prompt_key: str, payload: dict) -> tuple[dict, object, int]:
+    """Un stage LLM complet : appel → extraction → validation (+ réparation).
+
+    Retourne ``(data, raw, tokens)``. Lève ``CoachAiError``
+    (``validation_failed``) si le tour de réparation UNIQUE ne corrige pas —
+    jamais de boucle (même règle pour le stage ``select`` que pour le stage
+    principal).
+    """
+    schema = SCHEMAS[prompt_key]
+    messages = prompting.build_messages(prompt_key=prompt_key, payload=payload)
+    raw = client.chat(
+        messages=messages,
+        schema=schema,
+        schema_name=f"coach_{prompt_key}",
+        kind=prompt_key,
+        payload=payload,
+    )
+    data, errors = _parse_and_validate(prompt_key, raw.content, payload)
+    tokens = _total_tokens(raw)
+    if errors:
+        logger.info(
+            "coach_ai.repair",
+            job_id=str(job_id),
+            prompt=prompt_key,
+            errors=errors[:5],
+            count=len(errors),
+        )
+        repair_messages = prompting.build_messages(
+            prompt_key=prompt_key, payload=payload, repair=(raw.content, errors)
+        )
+        raw = client.chat(
+            messages=repair_messages,
+            schema=schema,
+            schema_name=f"coach_{prompt_key}",
+            kind=prompt_key,
+            payload=payload,
+        )
+        data, errors = _parse_and_validate(prompt_key, raw.content, payload)
+        tokens += _total_tokens(raw)
+        if errors:
+            raise CoachAiError(
+                "validation_failed",
+                "La réponse du modèle n'a pas passé la validation.",
+                details={"errors": errors[:10]},
+            )
+    return data, raw, tokens
+
+
+def _resolve_selection(selected: list[int], catalog: ExerciseCatalog) -> list[str]:
+    """Indices → UUID, dans l'ordre du modèle, dédupliqués.
+
+    Les bornes (entiers, intervalle, minimum après déduplication) ont déjà
+    été vérifiées par ``validate._validate_selection``.
+    """
+    seen: set[str] = set()
+    pks: list[str] = []
+    for index in selected:
+        pk = catalog.pks[index]
+        if pk not in seen:
+            seen.add(pk)
+            pks.append(pk)
+    return pks
+
+
+def _review_selected_pks(selected_pks: list[str], payload: dict) -> list[str]:
+    """``review`` : sélection + exercices des routines visibles.
+
+    Les exercices des routines sont les cibles possibles des changements
+    (``exercise_id``) — ils doivent donc figurer dans la tranche, même s'ils
+    n'ont pas été sélectionnés par le stage 1.
+    """
+    ordered = list(selected_pks)
+    seen = set(ordered)
+    for workout in payload.get("workouts") or []:
+        for row in workout.get("exercises") or []:
+            exercise_id = row.get("exercise_id")
+            if exercise_id and exercise_id not in seen:
+                seen.add(exercise_id)
+                ordered.append(exercise_id)
+    return ordered
+
+
 def _parse_and_validate(prompt_key: str, raw_content: str, payload: dict) -> tuple:
     """Extraction JSON + contrat + validateur ; ``(data, erreurs)``."""
     try:
         data = extract_json(raw_content)
     except ValueError as exc:
         return None, [f"JSON illisible : {exc}"]
-    exercise_ids = frozenset(
-        item.get("id", "") for item in (payload.get("exercises") or {}).get("items") or []
-    )
+    exercises = payload.get("exercises") or {}
+    exercise_ids = frozenset(item.get("id", "") for item in exercises.get("items") or [])
     workout_exercises = {
         workout["id"]: {row["exercise_id"] for row in workout.get("exercises") or []}
         for workout in payload.get("workouts") or []
@@ -552,6 +639,7 @@ def _parse_and_validate(prompt_key: str, raw_content: str, payload: dict) -> tup
     context = ValidationContext(
         exercise_ids=exercise_ids if prompt_key in ("plan", "refine", "review") else frozenset(),
         workout_exercises=workout_exercises,
+        catalog_count=exercises.get("count", 0) if prompt_key == "select" else 0,
     )
     return data, validate_output(prompt_key, data, context)
 

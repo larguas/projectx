@@ -1,7 +1,10 @@
 # Tâche `ask` — question libre sur les données
 
 Le payload contient le contexte autorisé de l'utilisateur (profil, séances,
-insights, poids le cas échéant, plans, bibliothèque d'exercices, conversation).
+insights, poids le cas échéant, plans, conversation) et la bibliothèque
+D'EXERCICES ENTIÈRE (`exercises.catalog` : lignes
+`index|name|movement_type|muscle_codes`) — tu peux donc citer n'importe quel
+exercice de la plateforme par son nom, sans t'astreindre aux plans existants.
 
 Réponds à la question en t'appuyant UNIQUEMENT sur ces données :
 

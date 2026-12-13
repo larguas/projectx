@@ -25,6 +25,7 @@ _TASK_PROMPTS: dict[str, str] = {
     "plan": "plan",
     "refine": "refine",
     "review": "review",
+    "select": "select",
 }
 
 

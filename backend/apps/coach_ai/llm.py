@@ -132,7 +132,8 @@ def fixture_response(kind: str, payload: dict) -> str:
     """Réponse déterministe par kind (mode ``AI_COACH_FIXTURE``).
 
     Doit passer les validateurs : les ids d'exercices viennent de la tranche
-    du payload ; une ``review`` sans changement est valide (rien à justifier).
+    du payload ; une ``review`` sans changement est valide (rien à justifier) ;
+    ``select`` renvoie des indices espacés de l'index (≥ 5 si possible).
     """
     if kind == "ask":
         return json.dumps(
@@ -207,6 +208,16 @@ def fixture_response(kind: str, payload: dict) -> str:
             },
             ensure_ascii=False,
         )
+    if kind == "select":
+        count = int((payload.get("exercises") or {}).get("count") or 0)
+        if count <= 0:
+            selected: list[int] = []
+        else:
+            step = max(1, count // 30)
+            selected = list(range(0, count, step))[:30]
+            if len(selected) < 5:
+                selected = list(range(min(count, 5)))
+        return json.dumps({"coach_contract": 1, "selected": selected}, ensure_ascii=False)
     if kind == "review":
         return json.dumps(
             {

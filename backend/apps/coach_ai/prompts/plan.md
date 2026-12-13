@@ -3,9 +3,13 @@
 Le payload contient : `intake` (objectifs : but, expérience, jours/semaine,
 durée de séance, limites déclarées, notes), le contexte d'entraînement
 (`training`, `insights`, `bodyweight` le cas échéant) et la tranche
-`exercises` (bibliothèque autorisée).
+`exercises` — les exercices que TU as sélectionnés dans la bibliothèque
+ENTIÈRE (tâche `select`), avec détail complet (`items` : `id`, `name`,
+`movement_type`, `muscles`, `equipment`, `body_part`).
 
-Conçois un programme hebdomadaire COMPLET et réaliste :
+Conçois un programme hebdomadaire COMPLET et réaliste. Tu es LIBRE : compose
+des routines NEUVES avec n'importe quel exercice de la tranche — les routines
+et séances passées sont un contexte, pas un modèle à reproduire.
 
 - `name` : nom du programme (≤ 80 caractères, langue de `meta.lang`).
 - `summary` : résumé honnête (≤ 600 caractères) : approche, principles,
@@ -14,7 +18,7 @@ Conçois un programme hebdomadaire COMPLET et réaliste :
   - `name` : nom de la routine (≤ 60 caractères).
   - `why` : justification courte ancrée sur le payload (objectifs, données).
   - `exercises` : 1 à 12 exercices, `exercise_id` pris EXCLUSIVEMENT dans la
-    tranche `exercises` du payload. Pour chacun :
+    tranche `exercises` du payload (`items[].id`). Pour chacun :
     - `sets` (1–20) et EITHER `reps` (1–100) EITHER `seconds` (5–3600, mode
       isométrique/temps) — jamais les deux ;
     - `weight_kg` (0–1000, 0 = poids du corps) UNIQUEMENT si l'intake ou les

@@ -260,7 +260,72 @@ class TestReview:
         assert _errors("review", _review(changes))
 
 
-@pytest.mark.parametrize("kind", ["ask", "debrief", "plan", "review"])
+# --- select (stage 1 de plan/review) ------------------------------------------------------
+
+
+CATALOG_CTX = ValidationContext(catalog_count=100)
+
+
+class TestSelection:
+    def test_valid(self):
+        errors = _errors("select", {"coach_contract": 1, "selected": [0, 1, 2, 3, 4]}, CATALOG_CTX)
+        assert errors == []
+
+    def test_duplicates_tolerated(self):
+        # La déduplication est tolérée : 5 occurrences d'un index valide = 1 seul.
+        errors = _errors("select", {"coach_contract": 1, "selected": [7, 7, 7, 7, 7]}, CATALOG_CTX)
+        assert any("insuffisante" in error for error in errors)
+
+    def test_missing_selected(self):
+        assert _errors("select", {"coach_contract": 1}, CATALOG_CTX)
+
+    def test_not_a_list(self):
+        errors = _errors("select", {"coach_contract": 1, "selected": "0,1,2"}, CATALOG_CTX)
+        assert errors and "liste" in errors[0]
+
+    def test_non_integer_rejected(self):
+        errors = _errors(
+            "select", {"coach_contract": 1, "selected": [0, 1, 2, 3, "4"]}, CATALOG_CTX
+        )
+        assert any("entier" in error for error in errors)
+
+    def test_index_out_of_range(self):
+        errors = _errors(
+            "select", {"coach_contract": 1, "selected": [0, 1, 2, 3, 100]}, CATALOG_CTX
+        )
+        assert any("hors catalogue" in error for error in errors)
+
+    def test_negative_index_rejected(self):
+        errors = _errors("select", {"coach_contract": 1, "selected": [-1, 1, 2, 3, 4]}, CATALOG_CTX)
+        assert any("hors catalogue" in error for error in errors)
+
+    def test_below_minimum(self):
+        errors = _errors("select", {"coach_contract": 1, "selected": [0, 1, 2, 3]}, CATALOG_CTX)
+        assert any("insuffisante" in error for error in errors)
+
+    def test_above_maximum(self):
+        errors = _errors(
+            "select",
+            {"coach_contract": 1, "selected": list(range(301))},
+            ValidationContext(catalog_count=1000),
+        )
+        assert any("dépasse" in error for error in errors)
+
+    def test_max_boundary_ok(self):
+        errors = _errors(
+            "select",
+            {"coach_contract": 1, "selected": list(range(300))},
+            ValidationContext(catalog_count=1000),
+        )
+        assert errors == []
+
+    def test_empty_catalog_context_rejects_anything(self):
+        # catalog_count = 0 (contexte absent) : aucun index n'est valide.
+        errors = _errors("select", {"coach_contract": 1, "selected": [0, 1, 2, 3, 4]})
+        assert errors
+
+
+@pytest.mark.parametrize("kind", ["ask", "debrief", "plan", "review", "select"])
 def test_contract_checked_before_kind(kind):
     # Un kind connu mais sans contrat échoue sur le contrat, pas sur le kind.
     assert _errors(kind, {})

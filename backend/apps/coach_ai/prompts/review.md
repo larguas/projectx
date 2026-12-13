@@ -3,7 +3,8 @@
 Le payload contient : `workouts` (les routines courantes de l'utilisateur,
 avec leurs exercices et prescrits), `training` / `insights` (ce que les
 données observées disent de l'entraînement réel), `bodyweight` le cas échéant,
-et la tranche `exercises` (bibliothèque autorisée).
+et la tranche `exercises` — exercices sélectionnés dans toute la bibliothèque
+(candidats de remplacement, détail complet) + exercices des routines visées.
 
 Propose un jeu de changements BORNÉ et justifié pour améliorer les plans :
 
@@ -28,4 +29,6 @@ Propose un jeu de changements BORNÉ et justifié pour améliorer les plans :
 Règles : ne change que ce que les données justifient — pas de changement
 cosmétique ; `swap_exercise`/`add_exercise` uniquement avec des exercices de
 la tranche ; si une routine est déjà cohérente, ne la touche pas ; un plan
-peu documenté → peu de changements et dis-le dans `summary`.
+peu documenté → peu de changements et dis-le dans `summary`. Pour un
+remplacement, pioche de préférence parmi les NOUVEAUX exercices de la tranche
+(pas uniquement ceux déjà présents dans les routines).

@@ -14,6 +14,18 @@ Règles d'accès par catégorie :
 - ``workouts`` : règles ``visible_workouts`` (propriétaire + grant
   ``sessions:read``), bornées au profil ciblé.
 
+Bibliothèque d'exercices — DEUX formes de la section ``exercises`` selon la
+stage du pipeline (cf. ``services.py``) :
+
+- INDEX compact de la bibliothèque ENTIÈRE (non archivée) : une ligne par
+  exercice ``index|name|movement_type|muscle_codes``. Les UUID sont
+  volontairement absents (≈ 5 650 UUID ≈ 85k tokens à eux seuls — hors budget
+  contexte) : le modèle référence les exercices par INDEX, le serveur résout
+  (stage ``select`` → tranche ``items`` à UUID réels) ;
+- TRANche des exercices sélectionnés depuis l'index, avec détail complet
+  (``items`` : id, name, movement_type, muscles, equipment, body_part) —
+  seule source d'identifiants pour ``plan``/``refine``/``review``.
+
 Plafond global ``MAX_PAYLOAD_CHARS`` : dépassement → la conversation est
 larguée d'abord, puis échec explicite (jamais de troncature silencieuse du
 payload entier).
@@ -22,6 +34,7 @@ payload entier).
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from urllib.parse import urlparse
 
@@ -47,7 +60,7 @@ DATA_CATEGORIES: tuple[str, ...] = (
     "meta",
 )
 
-#: Fenêtre d'historique d'entraînement (jours / séances) et taille de tranche.
+#: Fenêtre d'historique d'entraînement (jours / séances).
 TRAINING_WINDOW_DAYS = 90
 TRAINING_MAX_SESSIONS = 30
 
@@ -57,11 +70,15 @@ def _aware_cutoff(today: date, days: int) -> datetime:
     return timezone.make_aware(datetime.combine(today - timedelta(days=days), time.min))
 
 
-EXERCISES_SLICE_MAX = 250
-EXERCISES_FALLBACK_MIN = 20
-EXERCISES_FALLBACK_SIZE = 200
 CONVERSATION_CONTENT_CHARS = 500
-MAX_PAYLOAD_CHARS = 300_000
+#: Plafond global du payload — l'index complet (~330k caractères pour
+#: ~5 650 exercices) + le contexte. Mesuré : ~3,0 caractères/token → ce
+#: plafond ≈ 130k tokens, compatible avec un contexte modèle de 146k
+#: (sortie ``max_output_tokens`` réservée). Dépassement : la conversation est
+#: larguée d'abord, puis échec explicite ``payload_too_large`` (jamais de
+#: troncature silencieuse). Si la bibliothèque grossit jusqu'à ce plafond,
+#: l'admin doit archiver des exercices (voir docs/16-coach-ai.md).
+MAX_PAYLOAD_CHARS = 450_000
 
 
 def disclosure(config: CoachAiConfig) -> dict:
@@ -229,87 +246,87 @@ def _workouts_section(user, athlete) -> list[dict]:
     return sections
 
 
-def _exercise_slice(athlete, workouts: list[dict]) -> dict:
-    """Tranche de bibliothèque ≤ 250 exercices (déterministe) + repli global.
+@dataclass(frozen=True)
+class ExerciseCatalog:
+    """Index compact de la bibliothèque entière (non archivée) — déterministe.
 
-    Ordre de priorité : exercices des workouts visibles, puis exercices des
-    muscles principalement entraînés récemment ; si la tranche fait moins de
-    20 exercices, repli sur les 200 premiers exercices globaux non archivés
-    (ordre alphabétique — déterministe).
+    ``text`` : une ligne par exercice ``index|name|movement_type|muscle_codes``
+    (codes musculaires PRIMAIRES triés, séparés par des virgules — champ vide
+    si aucun). ``pks`` : UUID dans l'ordre des index (résolution serveur).
+    """
+
+    text: str
+    pks: tuple[str, ...]
+
+    @property
+    def count(self) -> int:
+        return len(self.pks)
+
+
+def build_exercise_catalog() -> ExerciseCatalog:
+    """Index compact de TOUTE la bibliothèque non archivée (ordre déterministe).
+
+    Ordre ``("name", "pk")`` : stable entre deux exécutions tant que la
+    bibliothèque ne bouge pas ; les index ne sont jamais réaffectés au sein
+    d'un même travail (le catalogue est construit UNE fois par ``run_job``).
     """
     from apps.exercises.models import Exercise, ExerciseMuscle
 
-    by_id: dict[str, dict] = {}
+    exercises = list(Exercise.objects.filter(is_archived=False).order_by("name", "pk"))
+    primary: dict[str, list[str]] = {}
+    for exercise_id, code in ExerciseMuscle.objects.filter(
+        role=ExerciseMuscle.Role.PRIMARY
+    ).values_list("exercise_id", "muscle__code"):
+        primary.setdefault(str(exercise_id), []).append(code)
+    lines: list[str] = []
+    pks: list[str] = []
+    for index, exercise in enumerate(exercises):
+        codes = ",".join(sorted(set(primary.get(str(exercise.pk), []))))
+        lines.append(f"{index}|{exercise.name}|{exercise.movement_type or ''}|{codes}")
+        pks.append(str(exercise.pk))
+    return ExerciseCatalog(text="\n".join(lines), pks=tuple(pks))
 
-    def _add(exercise) -> None:
-        if exercise.pk not in by_id:
-            by_id[str(exercise.pk)] = {
-                "id": str(exercise.pk),
-                "name": exercise.name,
-                "movement_type": exercise.movement_type,
-            }
 
-    # 1. Exercices des workouts visibles (ordre du payload — déterministe).
-    workout_exercise_ids: list[str] = []
-    for workout in workouts:
-        for row in workout["exercises"]:
-            workout_exercise_ids.append(row["exercise_id"])
-    if workout_exercise_ids:
-        for exercise in Exercise.objects.filter(pk__in=workout_exercise_ids, is_archived=False):
-            _add(exercise)
+def _exercise_index_section(catalog: ExerciseCatalog) -> dict:
+    """Bibliothèque ENTIÈRE en index compact (le modèle choisit par index)."""
+    return {
+        "count": catalog.count,
+        "columns": "index|name|movement_type|muscle_codes",
+        "catalog": catalog.text,
+    }
 
-    # 2. Exercices principaux des muscles entraînés récemment.
-    from apps.sessions.models import Session
 
-    cutoff = _aware_cutoff(date.today(), TRAINING_WINDOW_DAYS)
-    muscle_codes = set(
-        Session.objects.filter(athlete=athlete, started_at__gte=cutoff).values_list(
-            "channels__muscle__code", flat=True
-        )
-    )
-    muscle_codes.discard(None)
-    if muscle_codes:
-        muscle_exercise_ids = list(
-            ExerciseMuscle.objects.filter(
-                muscle__code__in=muscle_codes, role=ExerciseMuscle.Role.PRIMARY
-            )
-            .values_list("exercise_id", flat=True)
-            .distinct()
-        )
-        if muscle_exercise_ids:
-            for exercise in Exercise.objects.filter(
-                pk__in=muscle_exercise_ids, is_archived=False
-            ).order_by("name")[:EXERCISES_SLICE_MAX]:
-                _add(exercise)
+def _selected_exercises_section(pks: list[str]) -> dict:
+    """Tranche des exercices sélectionnés — détail COMPLET (UUID applicables).
 
-    truncated = len(by_id) > EXERCISES_SLICE_MAX
-    items = list(by_id.values())[:EXERCISES_SLICE_MAX]
+    Ordre préservé (sélection du modèle) ; les exercices archivés entre-temps
+    sont écartés (défensif — la sélection vient de l'index, non archivé).
+    """
+    from apps.exercises.models import Exercise, ExerciseMuscle
 
-    # Repli déterministe pour les sportifs sans données (bibliothèque globale).
-    if len(items) < EXERCISES_FALLBACK_MIN:
-        items = [
-            {"id": str(ex.pk), "name": ex.name, "movement_type": ex.movement_type}
-            for ex in Exercise.objects.filter(is_global=True, is_archived=False).order_by("name")[
-                :EXERCISES_FALLBACK_SIZE
-            ]
-        ]
-
-    # Muscles principaux par exercice de la tranche (une requête groupée).
+    exercises = {str(ex.pk): ex for ex in Exercise.objects.filter(pk__in=pks, is_archived=False)}
+    items = [exercises[pk] for pk in pks if pk in exercises]  # ordre de sélection
+    muscles: dict[str, list[str]] = {}
     if items:
-        muscles_by_exercise: dict[str, list[str]] = {}
-        for row in (
-            ExerciseMuscle.objects.filter(
-                exercise_id__in=[item["id"] for item in items],
-                role=ExerciseMuscle.Role.PRIMARY,
-            )
-            .select_related("muscle")
-            .values_list("exercise_id", "muscle__code")
-        ):
-            muscles_by_exercise.setdefault(str(row[0]), []).append(row[1])
-        for item in items:
-            item["muscles"] = sorted(muscles_by_exercise.get(item["id"], []))
-
-    return {"items": items, "count": len(items), "truncated": truncated}
+        for exercise_id, code in ExerciseMuscle.objects.filter(
+            role=ExerciseMuscle.Role.PRIMARY, exercise_id__in=[ex.pk for ex in items]
+        ).values_list("exercise_id", "muscle__code"):
+            muscles.setdefault(str(exercise_id), []).append(code)
+    return {
+        "items": [
+            {
+                "id": str(ex.pk),
+                "name": ex.name,
+                "movement_type": ex.movement_type,
+                "muscles": sorted(set(muscles.get(str(ex.pk), []))),
+                "equipment": ex.equipment or None,
+                "body_part": ex.body_part or None,
+            }
+            for ex in items
+        ],
+        "count": len(items),
+        "truncated": False,
+    }
 
 
 def _conversation_section(messages: QuerySet, *, limit: int) -> list[dict]:
@@ -342,6 +359,8 @@ def build_payload(
     refine: dict | None = None,
     session=None,
     messages: QuerySet | None = None,
+    catalog: ExerciseCatalog | None = None,
+    selected_pks: list[str] | None = None,
 ) -> tuple[dict, list[str]]:
     """Construit le payload borné + les catégories réellement injectées.
 
@@ -357,6 +376,10 @@ def build_payload(
         refine: ``{"text", "proposal"}`` (révision d'une proposition).
         session: séance ciblée (debrief).
         messages: queryset des messages de la conversation (historique).
+        catalog: catalogue construit (une fois par travail) — reconstruit si
+            absent (tests, appels unitaires).
+        selected_pks: UUID des exercices sélectionnés (stage ``select``) ;
+            ``None`` → la section ``exercises`` est l'INDEX complet.
 
     Returns:
         ``(payload, categories)`` — ``categories`` = ids injectés (sources).
@@ -413,7 +436,12 @@ def build_payload(
         payload["workouts"] = workouts
         categories.append("workouts")
 
-    payload["exercises"] = _exercise_slice(athlete, workouts)
+    if selected_pks is not None:
+        payload["exercises"] = _selected_exercises_section(selected_pks)
+    else:
+        if catalog is None:
+            catalog = build_exercise_catalog()
+        payload["exercises"] = _exercise_index_section(catalog)
     categories.append("exercises")
 
     if messages is not None:

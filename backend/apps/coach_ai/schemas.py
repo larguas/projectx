@@ -119,6 +119,19 @@ PLAN_SCHEMA: dict = {
     "additionalProperties": False,
 }
 
+#: ``select`` — stage 1 de ``plan``/``review`` : indices d'exercices choisis
+#: dans l'index complet (``exercises.catalog``). Bornes validées par
+#: ``validate.py`` (5–300, dans l'intervalle) — le schéma ne fait que guider.
+SELECT_SCHEMA: dict = {
+    "type": "object",
+    "properties": {
+        **_COMMON_PROPS,
+        "selected": {"type": "array", "items": {"type": "integer"}},
+    },
+    "required": ["coach_contract", "selected"],
+    "additionalProperties": False,
+}
+
 #: Types de changement bornés d'une ``review`` (liste fermée — voir validate.py).
 REVIEW_CHANGE_TYPES: tuple[str, ...] = (
     "swap_exercise",
@@ -170,4 +183,5 @@ SCHEMAS: dict[str, dict] = {
     "plan": PLAN_SCHEMA,
     "refine": PLAN_SCHEMA,
     "review": REVIEW_SCHEMA,
+    "select": SELECT_SCHEMA,
 }

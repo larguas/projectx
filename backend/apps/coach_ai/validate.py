@@ -6,8 +6,10 @@ le prompt de réparation (tour unique) puis, à épuisement, l'échec du travail
 
 Contrôles : contrat ``coach_contract: 1``, types, bornes numériques, listes
 fermées (types de changement, jours), appartenance des identifiants
-(``exercise_id`` dans la tranche fournie, ``workout_id``/exercice présent dans
-les routines visibles), ``why`` obligatoire sur chaque changement/exercice.
+(``exercise_id``/``replacement_exercise_id`` dans la tranche fournie,
+``workout_id``/exercice présent dans les routines visibles), indices du stage
+``select`` dans l'intervalle du catalogue complet, ``why`` obligatoire sur
+chaque changement/exercice.
 
 Les clés supplémentaires sont TOLÉRÉES (ignorées à l'application) : la
 sécurité porte sur les champs connus, pas sur la propreté du JSON.
@@ -42,15 +44,19 @@ _NOTE_MAX = 160
 _ROUTINES_MAX = 6
 _EXERCISES_PER_ROUTINE_MAX = 12
 _CHANGES_MAX = 12
+_SELECT_MIN = 5
+_SELECT_MAX = 300
 _WEIGHT_MAX = 1000.0
 
 
 @dataclass
 class ValidationContext:
-    """Contexte d'appartenance des identifiants (tranche + routines visibles)."""
+    """Contexte d'appartenance des identifiants (tranche + routines + catalogue)."""
 
     exercise_ids: frozenset[str] = field(default_factory=frozenset)
     workout_exercises: dict[str, set[str]] = field(default_factory=dict)
+    #: Nombre de lignes de l'index complet (stage ``select`` uniquement).
+    catalog_count: int = 0
 
 
 def _is_int(value) -> bool:
@@ -305,6 +311,42 @@ def _validate_review(data: dict, context: ValidationContext) -> list[str]:
     return errors
 
 
+# --- select (stage 1 de plan/review) -------------------------------------------------------
+
+
+def _validate_selection(data: dict, context: ValidationContext) -> list[str]:
+    """Indices de ``selected`` : entiers dans l'intervalle du catalogue, 5–300.
+
+    La déduplication est tolérée (le serveur résout les indices en UUID) ;
+    seule la taille APRÈS déduplication est bornée par ``_SELECT_MIN``.
+    """
+    errors: list[str] = []
+    selected = data.get("selected")
+    if not isinstance(selected, list):
+        errors.append("« selected » doit être une liste d'indices (entiers).")
+        return errors
+    if len(selected) > _SELECT_MAX:
+        errors.append(f"« selected » dépasse {_SELECT_MAX} exercices ({len(selected)}).")
+        selected = selected[:_SELECT_MAX]
+    valid: set[int] = set()
+    for index, value in enumerate(selected):
+        if not _is_int(value):
+            errors.append(f"selected[{index}] doit être un entier (index du catalogue).")
+            continue
+        if not 0 <= value < context.catalog_count:
+            errors.append(
+                f"selected[{index}] hors catalogue ({value} ∉ [0, {context.catalog_count - 1}])."
+            )
+            continue
+        valid.add(value)
+    if len(valid) < _SELECT_MIN:
+        errors.append(
+            f"sélection insuffisante : au moins {_SELECT_MIN} exercices valides "
+            f"(unicité comprise — {len(valid)} fournis)."
+        )
+    return errors
+
+
 # --- Point d'entrée ----------------------------------------------------------------------
 
 
@@ -314,6 +356,7 @@ _VALIDATORS = {
     "plan": _validate_plan,
     "refine": _validate_plan,
     "review": _validate_review,
+    "select": _validate_selection,
 }
 
 

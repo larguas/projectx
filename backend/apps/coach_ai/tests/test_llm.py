@@ -292,6 +292,23 @@ class TestFixtureResponses:
         data = json.loads(fixture_response("plan", {"exercises": {"items": []}}))
         assert data["routines"] == []
 
+    def test_select_returns_spaced_unique_valid_indices(self):
+        payload = {"exercises": {"count": 100, "catalog": "0|a|compound|b"}}
+        data = json.loads(fixture_response("select", payload))
+        assert data["coach_contract"] == 1
+        selected = data["selected"]
+        assert 5 <= len(selected) <= 30
+        assert len(set(selected)) == len(selected)  # sans doublon
+        assert all(isinstance(index, int) and 0 <= index < 100 for index in selected)
+
+    def test_select_small_catalog_returns_every_index(self):
+        data = json.loads(fixture_response("select", {"exercises": {"count": 3}}))
+        assert data["selected"] == [0, 1, 2]
+
+    def test_select_empty_catalog_returns_empty(self):
+        data = json.loads(fixture_response("select", {"exercises": {"count": 0}}))
+        assert data["selected"] == []
+
     def test_review_empty_changes(self):
         data = json.loads(fixture_response("review", {}))
         assert data["changes"] == []
