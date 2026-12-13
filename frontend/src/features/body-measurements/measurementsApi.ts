@@ -6,9 +6,9 @@
  * donc en `ApiError` — la page ne propose le suivi que sur le PROPRE profil.
  *
  * Types dérivés du client généré (`make api-client`) : aucun schéma écrit à la
- * main. Les libellés/repères/bornes des points viennent du catalogue backend
- * (`sites/`) ; les coordonnées de rendu sont la responsabilité du frontend
- * (`measurement-points`).
+ * main. Les libellés/repères et l'indicateur `bilateral` des points viennent
+ * du catalogue backend (`sites/`) ; les coordonnées de rendu sont la
+ * responsabilité du frontend (`measurement-points`).
  */
 
 import { api, ApiError, toApiError } from '@/api/client'
@@ -32,9 +32,9 @@ export type MeasurementEntryCreate = Schemas['MeasurementEntryCreateRequest']
 export type MeasurementEntryUpdate = Schemas['PatchedMeasurementEntryUpdateRequest']
 /** Liste paginée des séances. */
 export type PaginatedMeasurementEntries = Schemas['PaginatedMeasurementEntryList']
-/** Synthèse de suivi (séries par point, calculs côté serveur). */
+/** Synthèse de suivi (séries par point ET côté, calculs côté serveur). */
 export type MeasurementProgress = Schemas['MeasurementProgress']
-/** Série de suivi d'un point (points, dernière valeur, écart, compteur). */
+/** Série de suivi d'un point ET D'UN CÔTÉ (points, dernière valeur, écart…). */
 export type MeasurementSiteSeries = Schemas['MeasurementSiteSeries']
 /** Point d'une série de suivi (date + valeur cm). */
 export type MeasurementPoint = Schemas['MeasurementPoint']

@@ -1,5 +1,5 @@
 /**
- * F24 — Historique des séances de mensurations.
+ * F24 — Historique des mensurations.
  *
  * Liste antéchronologique (ordre fourni par le backend) avec modification et
  * suppression. La suppression est confirmée dans un dialogue (irréversible

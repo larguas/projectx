@@ -1,11 +1,12 @@
 /**
  * F24 — Courbes de suivi des mensurations.
  *
- * Sélecteur de point (uniquement les points avec données) + courbe cm/temps
- * (pattern `WeightChartCard`) + badge delta serveur (▲/▼ cm vs la séance
- * précédente — calculé côté backend, aucune agrégation ici). Le sens de la
- * variation n'est pas interprété : aucune couleur « bien/mal », juste la
- * direction.
+ * Sélecteur de point ET DE CÔTÉ (uniquement les séries avec données — un
+ * point bilatéral produit une série par côté, chacune avec sa propre courbe)
+ * + courbe cm/temps (pattern `WeightChartCard`) + badge delta serveur (▲/▼ cm
+ * vs la saisie précédente — calculé côté backend, aucune agrégation ici). Le
+ * sens de la variation n'est pas interprété : aucune couleur « bien/mal »,
+ * juste la direction.
  */
 
 import { useMemo, useState } from 'react'
@@ -31,7 +32,8 @@ import {
 } from '@/components/ui/select'
 import { useChartTheme } from '@/lib/chart-theme'
 
-import type { MeasurementProgress, MeasurementSite } from './measurementsApi'
+import { asSide, valueKey } from './measurement-points'
+import type { MeasurementProgress, MeasurementSite, MeasurementSiteSeries } from './measurementsApi'
 
 interface MeasurementsChartCardProps {
   /** Synthèse de progression (peut être `undefined` pendant le chargement). */
@@ -46,6 +48,11 @@ interface MeasurementsChartCardProps {
   onEmptyAction?: () => void
 }
 
+/** Clé unique d'une série : `code` (tronc) ou `code:côté` (bilatéral). */
+function seriesKey(series: MeasurementSiteSeries): string {
+  return valueKey(series.site_code, asSide(series.side))
+}
+
 export function MeasurementsChartCard({
   progress,
   sites,
@@ -58,15 +65,23 @@ export function MeasurementsChartCard({
   const { t, i18n } = useTranslation()
   const chartTheme = useChartTheme()
 
-  // Point suivi : choix utilisateur, sinon le premier du catalogue avec données.
-  const [selectedCode, setSelectedCode] = useState<string | null>(null)
+  // Série suivie : choix utilisateur, sinon la première du catalogue avec
+  // données (ordre serveur : catalogue puis côté gauche/droite).
+  const [selectedKey, setSelectedKey] = useState<string | null>(null)
   const series = progress?.sites ?? []
-  const selected = series.find((candidate) => candidate.site_code === selectedCode) ?? series[0]
+  const selected = series.find((candidate) => seriesKey(candidate) === selectedKey) ?? series[0]
 
-  const labelFor = (code: string): string => {
-    const site = sites?.find((candidate) => candidate.code === code)
-    if (site === undefined) return code
-    return i18n.language.startsWith('en') ? site.label_en : site.label_fr
+  // Libellé d'une série : point (+ côté pour les points bilatéraux).
+  const labelFor = (siteCode: string, side: string): string => {
+    const site = sites?.find((candidate) => candidate.code === siteCode)
+    const base =
+      site === undefined ? siteCode : i18n.language.startsWith('en') ? site.label_en : site.label_fr
+    if (side === '') return base
+    const inline =
+      side === 'left'
+        ? t('bodyMeasurements.sides.leftInline')
+        : t('bodyMeasurements.sides.rightInline')
+    return `${base} (${inline})`
   }
 
   const points = useMemo(() => selected?.points ?? [], [selected])
@@ -103,7 +118,12 @@ export function MeasurementsChartCard({
       legend={
         selected === undefined
           ? []
-          : [{ label: labelFor(selected.site_code), swatchClass: 'bg-chart-1' }]
+          : [
+              {
+                label: labelFor(selected.site_code, selected.side),
+                swatchClass: 'bg-chart-1',
+              },
+            ]
       }
       actions={
         state === 'ready' && series.length > 0 ? (
@@ -114,17 +134,20 @@ export function MeasurementsChartCard({
                 {formatCm(Math.abs(delta))}
               </span>
             ) : null}
-            <Select value={selected?.site_code ?? ''} onValueChange={setSelectedCode}>
+            <Select
+              value={selected === undefined ? '' : seriesKey(selected)}
+              onValueChange={setSelectedKey}
+            >
               <SelectTrigger
                 aria-label={t('bodyMeasurements.chart.siteLabel')}
-                className="h-9 w-40"
+                className="h-9 w-48"
               >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 {series.map((candidate) => (
-                  <SelectItem key={candidate.site_code} value={candidate.site_code}>
-                    {labelFor(candidate.site_code)}
+                  <SelectItem key={seriesKey(candidate)} value={seriesKey(candidate)}>
+                    {labelFor(candidate.site_code, candidate.side)}
                   </SelectItem>
                 ))}
               </SelectContent>

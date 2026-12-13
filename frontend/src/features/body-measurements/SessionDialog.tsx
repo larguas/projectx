@@ -1,17 +1,24 @@
 /**
- * F24 — Dialogue de saisie d'une séance de mensurations (création ou
- * modification), pattern `LogWeightDialog`.
+ * F24 — Dialogue de saisie des mensurations (création ou modification),
+ * pattern `LogWeightDialog`.
  *
  * Le corps du dialogue est le mannequin (`MeasurementCanvas`) + la liste des
  * points de la vue courante (`SiteValueList`) : clic sur un marqueur =
  * focalisation du champ correspondant (parité corps/liste). Règles miroir du
- * backend (feature 17) : une séance par jour (409 `entry_exists` → message
- * dédié), pas de date future, au moins une mensuration, bornes PAR point
- * (catalogue) ; `values` en modification = REMPLACEMENT COMPLET.
+ * backend (feature 17) : une saisie par jour (409 `entry_exists` → message
+ * dédié), pas de date future, au moins une mensuration ; `values` en
+ * modification = REMPLACEMENT COMPLET.
  *
- * La validation Zod des valeurs est construite depuis le catalogue (bornes
- * dynamiques) ; les erreurs de champs du backend (enveloppe DRF) sont
- * rattachées aux champs via `attachFieldErrors`.
+ * Points BILATÉRAUX (membres) : un sélecteur de côté par point (« les deux
+ * côtés », gauche, droite) — un champ (et un marqueur du mannequin) par côté
+ * sélectionné ; changer le choix vide les valeurs des côtés retirés. Les
+ * valeurs de saisie sont indexées par clé `valueKey(code, side)` (tronc :
+ * code seul).
+ *
+ * AUCUNE borne de valeur : la saisie est libre (le backend ne valide que la
+ * précision de stockage). La validation Zod vérifie « au moins une
+ * mensuration » et la validité numérique ; les erreurs de champs du backend
+ * (enveloppe DRF) sont rattachées aux champs via `attachFieldErrors`.
  */
 
 import { useMemo, useState } from 'react'
@@ -42,7 +49,16 @@ import { attachFieldErrors, authErrorMessage } from '@/features/authentication/a
 import { useCreateMeasurementEntry, useUpdateMeasurementEntry } from './hooks'
 import { MeasurementCanvas } from './MeasurementCanvas'
 import { SiteValueList } from './SiteValueList'
-import type { MeasurementGender, MeasurementView } from './measurement-points'
+import {
+  asSide,
+  sidesForChoice,
+  valueInputId,
+  valueKey,
+  type MeasurementGender,
+  type MeasurementSide,
+  type MeasurementView,
+  type SideChoice,
+} from './measurement-points'
 import type { MeasurementEntry, MeasurementSite } from './measurementsApi'
 
 const NOTES_MAX_LENGTH = 500
@@ -60,6 +76,35 @@ function todayIso(): string {
   return `${now.getFullYear()}-${month}-${day}`
 }
 
+/**
+ * Choix de côté déduit des valeurs existantes (édition) : les deux côtés
+ * renseignés → « les deux » ; un seul côté → ce côté ; sinon « les deux »
+ * (défaut de création). Les points sans valeur partent du défaut.
+ */
+function deriveSides(entry: MeasurementEntry | undefined): Record<string, SideChoice> {
+  const sides: Record<string, SideChoice> = {}
+  for (const value of entry?.values ?? []) {
+    if (value.side !== 'left' && value.side !== 'right') continue
+    const current = sides[value.site_code]
+    if (current === undefined) sides[value.site_code] = value.side
+    else if (current !== value.side) sides[value.site_code] = 'both'
+  }
+  return sides
+}
+
+/** Filtre un enregistrement `valueKey → valeur` sur les côtés conservés. */
+function keepSides(
+  record: Readonly<Record<string, string>>,
+  kept: ReadonlySet<string>,
+): Record<string, string> {
+  const next: Record<string, string> = {}
+  for (const [key, value] of Object.entries(record)) {
+    const separator = key.indexOf(':')
+    if (separator === -1 || kept.has(key.slice(separator + 1))) next[key] = value
+  }
+  return next
+}
+
 function buildSchema(t: TFunction) {
   const today = todayIso()
   return z.object({
@@ -72,38 +117,25 @@ function buildSchema(t: TFunction) {
 }
 
 /**
- * Schéma des valeurs : au moins une mensuration, nombres valides, bornes PAR
- * point (catalogue). Les erreurs portent le code du point (champ de la liste)
- * ; « au moins une » remonte au bandeau global.
+ * Schéma des valeurs : au moins une mensuration, nombres valides. AUCUNE
+ * borne (la saisie est libre — règle produit). Les erreurs portent la clé
+ * `valueKey` du champ de la liste ; « au moins une » remonte au bandeau
+ * global. La cohérence côté/catalogue est garantie par construction (les clés
+ * sont dérivées du catalogue + du choix de côté).
  */
-function buildValuesSchema(t: TFunction, sites: MeasurementSite[]) {
-  const byCode = new Map(sites.map((site) => [site.code, site]))
+function buildValuesSchema(t: TFunction) {
   return z.record(z.string(), z.string()).superRefine((values, ctx) => {
     const entered = Object.entries(values).filter(([, raw]) => raw.trim() !== '')
     if (entered.length === 0) {
       ctx.addIssue({ code: 'custom', message: t('bodyMeasurements.form.atLeastOne') })
       return
     }
-    for (const [code, raw] of entered) {
-      const site = byCode.get(code)
-      if (site === undefined) continue // Code hors catalogue : ignoré (jamais produit).
-      const value = Number(raw)
-      if (!Number.isFinite(value)) {
+    for (const [key, raw] of entered) {
+      if (!Number.isFinite(Number(raw))) {
         ctx.addIssue({
           code: 'custom',
-          path: [code],
+          path: [key],
           message: t('bodyMeasurements.form.valueInvalid'),
-        })
-        continue
-      }
-      if (value < site.min_cm || value > site.max_cm) {
-        ctx.addIssue({
-          code: 'custom',
-          path: [code],
-          message: t('bodyMeasurements.form.valueOutOfRange', {
-            min: site.min_cm,
-            max: site.max_cm,
-          }),
         })
       }
     }
@@ -130,7 +162,7 @@ interface SessionDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   athleteId: string
-  /** Séance à modifier ; `undefined` = création. */
+  /** Saisie à modifier ; `undefined` = création. */
   entry?: MeasurementEntry
   /** Catalogue des points (données backend) ; `undefined` = chargement. */
   sites: MeasurementSite[] | undefined
@@ -176,15 +208,20 @@ function SessionDialogBody({
 }) {
   const { t } = useTranslation()
   const [formError, setFormError] = useState<string | null>(null)
+  // Valeurs indexées par clé `valueKey(code, side)` (tronc : code seul).
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(
-      (entry?.values ?? []).map((value) => [value.site_code, String(value.value_cm)]),
+      (entry?.values ?? []).map((value) => [
+        valueKey(value.site_code, asSide(value.side)),
+        String(value.value_cm),
+      ]),
     ),
   )
+  const [sides, setSides] = useState<Record<string, SideChoice>>(() => deriveSides(entry))
   const [valueErrors, setValueErrors] = useState<Record<string, string>>({})
   const [view, setView] = useState<MeasurementView>('front')
   const [gender, setGender] = useState<MeasurementGender>(defaultGender)
-  const [focusedSite, setFocusedSite] = useState<string | null>(null)
+  const [focusedKey, setFocusedKey] = useState<string | null>(null)
 
   const createEntry = useCreateMeasurementEntry(athleteId)
   const updateEntry = useUpdateMeasurementEntry(athleteId)
@@ -198,10 +235,7 @@ function SessionDialogBody({
     },
   })
 
-  const valuesSchema = useMemo(
-    () => (sites === undefined ? null : buildValuesSchema(t, sites)),
-    [sites, t],
-  )
+  const valuesSchema = useMemo(() => buildValuesSchema(t), [t])
 
   const handleOpenChange = (next: boolean) => {
     if (!next) {
@@ -211,39 +245,53 @@ function SessionDialogBody({
     onOpenChange(next)
   }
 
+  /** Changement de côté d'un point bilatéral : vide les côtés retirés. */
+  const handleSideChange = (code: string, choice: SideChoice) => {
+    setSides((current) => ({ ...current, [code]: choice }))
+    const kept = new Set<string>(sidesForChoice(choice))
+    setValues((current) => keepSides(current, kept))
+    setValueErrors((current) => keepSides(current, kept))
+  }
+
   const onSubmit = async (formValues: MeasurementFormValues) => {
-    if (submitting || valuesSchema === null || sites === undefined) return
+    if (submitting || sites === undefined) return
     setFormError(null)
 
-    // Validation des valeurs (Zod, bornes du catalogue) : les erreurs par
-    // point sont affichées sous le champ ; « au moins une » au bandeau.
+    // Validation des valeurs (Zod, sans borne) : les erreurs par champ sont
+    // affichées sous le champ ; « au moins une » au bandeau.
     const parsed = valuesSchema.safeParse(values)
     if (!parsed.success) {
-      const perSite: Record<string, string> = {}
+      const perKey: Record<string, string> = {}
       let global: string | null = null
       for (const issue of parsed.error.issues) {
-        const code = issue.path[0]
-        if (typeof code === 'string' && code !== '') perSite[code] = issue.message
+        const key = issue.path[0]
+        if (typeof key === 'string' && key !== '') perKey[key] = issue.message
         else global = issue.message
       }
-      setValueErrors(perSite)
+      setValueErrors(perKey)
       setFormError(global)
       return
     }
     setValueErrors({})
 
-    // Valeurs au format backend, dans l'ordre du catalogue (affichages stables).
-    // Les clés sont filtrées sur le catalogue : seules des codes valides
-    // (contrat API) atteignent la requête.
-    const order = new Map(sites.map((site, index) => [site.code, index]))
-    const catalogCodes = new Set(sites.map((site) => site.code))
-    const payload = Object.entries(values)
-      .filter(([code, raw]) => catalogCodes.has(code) && raw.trim() !== '')
-      .map(([code, raw]) => ({
-        site_code: code as components['schemas']['SiteCodeEnum'],
-        value_cm: Number(raw),
-      }))
-      .sort((a, b) => (order.get(a.site_code) ?? 0) - (order.get(b.site_code) ?? 0))
+    // Valeurs au format backend, dans l'ordre du catalogue puis côté (gauche
+    // puis droite — affichages stables). Tronc : pas de côté. Les codes sont
+    // ceux du catalogue (contrat API : le backend revalide).
+    const payload: components['schemas']['MeasurementValueInputRequest'][] = []
+    for (const site of sites) {
+      const siteSides: readonly (MeasurementSide | '')[] = site.bilateral
+        ? sidesForChoice(sides[site.code] ?? 'both')
+        : ['']
+      for (const side of siteSides) {
+        const raw = values[valueKey(site.code, side)]
+        if (raw === undefined || raw.trim() === '') continue
+        payload.push({
+          site_code: site.code as components['schemas']['SiteCodeEnum'],
+          ...(side === '' ? {} : { side }),
+          value_cm: Number(raw),
+        })
+      }
+    }
 
     try {
       if (entry === undefined) {
@@ -326,15 +374,17 @@ function SessionDialogBody({
           gender={gender}
           onGenderChange={setGender}
           sites={sites}
+          sides={sides}
           values={Object.fromEntries(
             Object.entries(values)
               .filter(([, raw]) => raw.trim() !== '')
-              .map(([code, raw]) => [code, Number(raw)]),
+              .map(([key, raw]) => [key, Number(raw)])
+              .filter(([, value]) => Number.isFinite(value)),
           )}
-          onSitePress={(code) => {
-            setFocusedSite(code)
+          onSitePress={(code, side) => {
+            setFocusedKey(valueKey(code, side))
             // Focalisation immédiate si le champ est déjà le dernier focalisé.
-            const element = document.getElementById(`measurement-value-${code}`)
+            const element = document.getElementById(valueInputId(code, side))
             if (element instanceof HTMLInputElement) element.focus()
           }}
         />
@@ -344,16 +394,18 @@ function SessionDialogBody({
           sites={sites}
           values={values}
           errors={valueErrors}
-          onChange={(code, value) => {
-            setValues((current) => ({ ...current, [code]: value }))
+          sides={sides}
+          onChange={(key, value) => {
+            setValues((current) => ({ ...current, [key]: value }))
             setValueErrors((current) => {
-              if (!(code in current)) return current
+              if (!(key in current)) return current
               const next = { ...current }
-              delete next[code]
+              delete next[key]
               return next
             })
           }}
-          focusedSite={focusedSite}
+          onSideChange={handleSideChange}
+          focusedKey={focusedKey}
         />
 
         <div className="space-y-1.5">
