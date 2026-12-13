@@ -136,9 +136,11 @@ DEMO_ATHLETES: list[dict] = [
                 (7, "72.0", "Matin, à jeun"),
             ],
         },
-        # Mensurations (feature 17) : séances ~toutes les 3 semaines sur les
+        # Mensurations (feature 17) : relevés ~toutes les 3 semaines sur les
         # points du catalogue — la taille resserre avec la perte de poids
-        # (87,5 → 84 cm), le reste se stabilise.
+        # (87,5 → 84 cm), le reste se stabilise. Les points des MEMBRES sont
+        # bilatéraux : une valeur PAR côté (clés `code:side`) ; Awa est droite
+        # dominante → droite légèrement plus forte que gauche.
         "measurements": [
             (
                 70,
@@ -146,18 +148,31 @@ DEMO_ATHLETES: list[dict] = [
                     "neck": "39.0",
                     "chest": "101.5",
                     "waist": "87.5",
-                    "biceps": "33.5",
-                    "forearm": "28.0",
-                    "thigh": "55.5",
-                    "wrist": "17.5",
+                    "biceps:right": "33.5",
+                    "biceps:left": "33.0",
+                    "forearm:right": "28.0",
+                    "forearm:left": "27.5",
+                    "thigh:right": "55.5",
+                    "thigh:left": "55.0",
+                    "wrist:right": "17.5",
+                    "wrist:left": "17.0",
                     "hip": "97.0",
-                    "calf": "37.5",
+                    "calf:right": "37.5",
+                    "calf:left": "37.0",
                 },
                 "Prise de mesures initiale",
             ),
             (
                 49,
-                {"neck": "38.5", "chest": "101.0", "waist": "86.0", "biceps": "33.0", "thigh": "55.0"},
+                {
+                    "neck": "38.5",
+                    "chest": "101.0",
+                    "waist": "86.0",
+                    "biceps:right": "33.0",
+                    "biceps:left": "32.5",
+                    "thigh:right": "55.0",
+                    "thigh:left": "54.5",
+                },
                 "",
             ),
             (
@@ -166,12 +181,17 @@ DEMO_ATHLETES: list[dict] = [
                     "neck": "38.5",
                     "chest": "101.5",
                     "waist": "85.0",
-                    "biceps": "33.5",
-                    "forearm": "28.0",
-                    "thigh": "55.5",
-                    "wrist": "17.5",
+                    "biceps:right": "33.5",
+                    "biceps:left": "33.0",
+                    "forearm:right": "28.0",
+                    "forearm:left": "27.5",
+                    "thigh:right": "55.5",
+                    "thigh:left": "55.0",
+                    "wrist:right": "17.5",
+                    "wrist:left": "17.0",
                     "hip": "96.5",
-                    "calf": "37.5",
+                    "calf:right": "37.5",
+                    "calf:left": "37.0",
                 },
                 "",
             ),
@@ -181,12 +201,17 @@ DEMO_ATHLETES: list[dict] = [
                     "neck": "38.0",
                     "chest": "102.0",
                     "waist": "84.0",
-                    "biceps": "34.0",
-                    "forearm": "28.5",
-                    "thigh": "56.0",
-                    "wrist": "17.5",
+                    "biceps:right": "34.0",
+                    "biceps:left": "33.5",
+                    "forearm:right": "28.5",
+                    "forearm:left": "28.0",
+                    "thigh:right": "56.0",
+                    "thigh:left": "55.5",
+                    "wrist:right": "17.5",
+                    "wrist:left": "17.0",
                     "hip": "96.0",
-                    "calf": "38.0",
+                    "calf:right": "38.0",
+                    "calf:left": "37.5",
                 },
                 "Après stage vélo",
             ),
@@ -237,7 +262,9 @@ DEMO_ATHLETES: list[dict] = [
             ],
         },
         # Mensurations (feature 17) : prise de volume régulière — biceps
-        # 38,5 → 40 cm, poitrine 110 → 112,5 cm, taille stable.
+        # 38,5 → 40 cm, poitrine 110 → 112,5 cm, taille stable. Membres
+        # bilatéraux (clés `code:side`) : Lucas est GAUCHE dominante → gauche
+        # légèrement plus forte que droite.
         "measurements": [
             (
                 70,
@@ -245,18 +272,32 @@ DEMO_ATHLETES: list[dict] = [
                     "neck": "40.5",
                     "chest": "110.0",
                     "waist": "84.5",
-                    "biceps": "38.5",
-                    "forearm": "30.0",
-                    "thigh": "60.0",
-                    "wrist": "19.0",
+                    "biceps:left": "38.5",
+                    "biceps:right": "38.0",
+                    "forearm:left": "30.0",
+                    "forearm:right": "29.5",
+                    "thigh:left": "60.0",
+                    "thigh:right": "59.5",
+                    "wrist:left": "19.0",
+                    "wrist:right": "18.5",
                     "hip": "99.0",
-                    "calf": "40.0",
+                    "calf:left": "40.0",
+                    "calf:right": "39.5",
                 },
                 "Prise de mesures initiale",
             ),
             (
                 42,
-                {"neck": "40.5", "chest": "111.0", "waist": "84.0", "biceps": "39.0", "thigh": "60.5", "hip": "99.5"},
+                {
+                    "neck": "40.5",
+                    "chest": "111.0",
+                    "waist": "84.0",
+                    "biceps:left": "39.0",
+                    "biceps:right": "38.5",
+                    "thigh:left": "60.5",
+                    "thigh:right": "60.0",
+                    "hip": "99.5",
+                },
                 "",
             ),
             (
@@ -265,12 +306,17 @@ DEMO_ATHLETES: list[dict] = [
                     "neck": "41.0",
                     "chest": "112.0",
                     "waist": "83.5",
-                    "biceps": "39.5",
-                    "forearm": "30.5",
-                    "thigh": "61.5",
-                    "wrist": "19.0",
+                    "biceps:left": "39.5",
+                    "biceps:right": "39.0",
+                    "forearm:left": "30.5",
+                    "forearm:right": "30.0",
+                    "thigh:left": "61.5",
+                    "thigh:right": "61.0",
+                    "wrist:left": "19.0",
+                    "wrist:right": "18.5",
                     "hip": "100.0",
-                    "calf": "41.0",
+                    "calf:left": "41.0",
+                    "calf:right": "40.5",
                 },
                 "",
             ),
@@ -280,12 +326,17 @@ DEMO_ATHLETES: list[dict] = [
                     "neck": "41.0",
                     "chest": "112.5",
                     "waist": "83.5",
-                    "biceps": "40.0",
-                    "forearm": "30.5",
-                    "thigh": "62.0",
-                    "wrist": "19.0",
+                    "biceps:left": "40.0",
+                    "biceps:right": "39.5",
+                    "forearm:left": "30.5",
+                    "forearm:right": "30.0",
+                    "thigh:left": "62.0",
+                    "thigh:right": "61.5",
+                    "wrist:left": "19.0",
+                    "wrist:right": "18.5",
                     "hip": "100.0",
-                    "calf": "41.0",
+                    "calf:left": "41.0",
+                    "calf:right": "40.5",
                 },
                 "",
             ),
@@ -900,18 +951,34 @@ def ensure_body_weight(athlete: dict, athlete_id: str, spec: dict, token: str) -
     info(f"suivi pondéral : plan mis à jour, {created} pesée(s) ajoutée(s).")
 
 
-def ensure_body_measurements(athlete: dict, athlete_id: str, sessions: list, token: str) -> None:
-    """Mensurations corporelles de la démo (feature 17) : séances datées.
+def _measurement_value(key: str, value: str) -> dict:
+    """Clé du bloc « measurements » → valeur API.
 
-    Idempotence : les séances précédentes sont SUPPRIMÉES avant la création
+    ``code`` (points du tronc) ou ``code:side`` (points bilatéraux des
+    membres, ex. ``biceps:left``) → ``{site_code, side?, value_cm}``.
+    """
+    code, _, side = key.partition(":")
+    item: dict = {"site_code": code}
+    if side:
+        item["side"] = side
+    item["value_cm"] = value
+    return item
+
+
+def ensure_body_measurements(athlete: dict, athlete_id: str, sessions: list, token: str) -> None:
+    """Mensurations corporelles de la démo (feature 17) : relevés datés.
+
+    Idempotence : les relevés précédents sont SUPPRIMÉES avant la création
     du lot (même motif que ``ensure_body_weight`` : dates relatives à
     aujourd'hui, un run la veille créait un lot décalé que l'unicité par
     jour ne rattrapait pas) — relancer le seed remplace le lot, ne le
     duplique pas, quelle que soit la journée du run. Pas de « plan » à
     remplacer pour les mensurations.
 
-    Les codes de points viennent du catalogue serveur (``sites/``) ; une 404
-    signale un backend à mettre à jour, comme pour le suivi pondéral.
+    Les codes de points viennent du catalogue serveur (``sites/``) ; les
+    points des membres portent une valeur PAR côté (clés ``code:side``,
+    voir ``_measurement_value``) ; une 404 signale un backend à mettre à
+    jour, comme pour le suivi pondéral.
     """
     session = {"token": token}
 
@@ -934,11 +1001,11 @@ def ensure_body_measurements(athlete: dict, athlete_id: str, sessions: list, tok
         "routes /body-measurements/ absentes — backend à mettre à jour",
     )
     if purged:
-        info(f"mensurations : {purged} séance(s) précédente(s) supprimée(s) (lot remplacé).")
+        info(f"mensurations : {purged} relevé(s) précédent(s) supprimé(s) (lot remplacé).")
 
     today = date.today()
     created = 0
-    for days_ago, values_by_code, notes in sessions:
+    for days_ago, values_by_key, notes in sessions:
         measured_on = (today - timedelta(days=days_ago)).isoformat()
         status, body = authed(
             "POST",
@@ -947,20 +1014,19 @@ def ensure_body_measurements(athlete: dict, athlete_id: str, sessions: list, tok
                 "measured_on": measured_on,
                 "notes": notes,
                 "values": [
-                    {"site_code": code, "value_cm": value}
-                    for code, value in values_by_code.items()
+                    _measurement_value(key, value) for key, value in values_by_key.items()
                 ],
             },
         )
         if status == 404:
             raise SeedError("routes /body-measurements/ absentes — backend à mettre à jour")
         if status == 409:
-            continue  # séance déjà présente pour ce jour (défensif : lot purgé)
+            continue  # relevé déjà présent pour ce jour (défensif : lot purgé)
         expect(
-            status, body, f"séance de mensurations démo du {measured_on} (POST /body-measurements/)"
+            status, body, f"relevé de mensurations démo du {measured_on} (POST /body-measurements/)"
         )
         created += 1
-    info(f"mensurations : {created} séance(s) ajoutée(s).")
+    info(f"mensurations : {created} relevé(s) ajoutée(s).")
 
 
 # --- Orchestration ---------------------------------------------------------------------
