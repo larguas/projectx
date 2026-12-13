@@ -261,6 +261,96 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/athletes/{athlete_pk}/body-measurements/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Liste paginée des séances de mensurations (feature 17).
+         * @description Liste paginée des séances de mensurations + création d'une séance.
+         */
+        get: operations["bodymeasurements_entries_list"];
+        put?: never;
+        /**
+         * Enregistre une séance de mensurations (feature 17).
+         * @description Liste paginée des séances de mensurations + création d'une séance.
+         */
+        post: operations["bodymeasurements_entries_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/athletes/{athlete_pk}/body-measurements/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Détail / modification / suppression d'une séance de mensurations. */
+        get: operations["athletes_body_measurements_retrieve"];
+        /** @description Détail / modification / suppression d'une séance de mensurations. */
+        put: operations["athletes_body_measurements_update"];
+        post?: never;
+        /**
+         * Supprime une séance de mensurations (feature 17).
+         * @description Détail / modification / suppression d'une séance de mensurations.
+         */
+        delete: operations["bodymeasurements_entry_delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Modifie une séance de mensurations (feature 17).
+         * @description Champs optionnels. ``values`` présent = REMPLACEMENT COMPLET des valeurs de la séance (pas de fusion).
+         */
+        patch: operations["bodymeasurements_entry_update"];
+        trace?: never;
+    };
+    "/api/v1/athletes/{athlete_pk}/body-measurements/progress/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Suivi des mensurations d'un sportif (feature 17).
+         * @description Séries par point (uniquement les points avec données, ordre du catalogue) : points (date + cm), dernière valeur et date, écart vs séance précédente (``delta_cm``, ``None`` sous deux séances) et nombre de séances — plus la portée globale (``session_count``, ``last_measured_on``). Calculs serveur : le frontend affiche.
+         */
+        get: operations["bodymeasurements_progress"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/athletes/{athlete_pk}/body-measurements/sites/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Points de mensuration disponibles (feature 17).
+         * @description Catalogue des points de mesure : code stable, libellés et repères fr/en, vue du mannequin (face/dos), bornes physiologiquement plausibles en cm et ordre d'affichage.
+         */
+        get: operations["bodymeasurements_sites_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/athletes/{athlete_pk}/body-weight/": {
         parameters: {
             query?: never;
@@ -4612,6 +4702,91 @@ export interface components {
             /** Format: date-time */
             readonly created_at: string;
         };
+        /** @description Séance de mensurations telle qu'exposée (valeurs triées par catalogue). */
+        MeasurementEntry: {
+            /** Format: uuid */
+            readonly id: string;
+            /**
+             * Date des mensurations
+             * Format: date
+             */
+            readonly measured_on: string;
+            readonly notes: string;
+            readonly values: components["schemas"]["MeasurementValue"][];
+            /** Format: date-time */
+            readonly created_at: string;
+        };
+        /** @description Création d'une séance : ``measured_on`` optionnel (défaut : aujourd'hui). */
+        MeasurementEntryCreateRequest: {
+            /** Format: date */
+            measured_on?: string;
+            notes?: string;
+            values: components["schemas"]["MeasurementValueInputRequest"][];
+        };
+        /** @description Point d'une série de suivi (date + valeur cm). */
+        MeasurementPoint: {
+            /** Format: date */
+            date: string;
+            /** Format: double */
+            value_cm: number;
+        };
+        /**
+         * @description Synthèse de suivi (réponse de ``GET .../body-measurements/progress/``).
+         *
+         *     Tous les calculs (dernière valeur, écart, compteur) sont SERVEUR : le
+         *     frontend affiche, il ne recalcule rien.
+         */
+        MeasurementProgress: {
+            session_count: number;
+            /** Format: date */
+            last_measured_on: string | null;
+            sites: components["schemas"]["MeasurementSiteSeries"][];
+        };
+        /**
+         * @description Point du catalogue tel qu'exposé (``GET .../body-measurements/sites/``).
+         *
+         *     Les libellés/repères sont des DONNÉES (comme les noms d'exercices) : le
+         *     frontend choisit ``label_fr``/``label_en`` et ``hint_fr``/``hint_en`` selon
+         *     la langue. Les coordonnées de rendu sur le mannequin sont la responsabilité
+         *     du frontend (il ne porte aucune coordonnée ici).
+         */
+        MeasurementSite: {
+            code: string;
+            label_fr: string;
+            label_en: string;
+            hint_fr: string;
+            hint_en: string;
+            view: components["schemas"]["ViewEnum"];
+            /** Format: double */
+            min_cm: number;
+            /** Format: double */
+            max_cm: number;
+            order: number;
+        };
+        /** @description Série de suivi d'un point (uniquement les points avec données). */
+        MeasurementSiteSeries: {
+            site_code: string;
+            points: components["schemas"]["MeasurementPoint"][];
+            /** Format: double */
+            latest_cm: number;
+            /** Format: date */
+            latest_on: string;
+            /** Format: double */
+            delta_cm: number | null;
+            sessions: number;
+        };
+        /** @description Valeur telle qu'exposée (liste et détail). */
+        MeasurementValue: {
+            site_code: string;
+            /** Format: double */
+            value_cm: number;
+        };
+        /** @description Une valeur de séance : point du catalogue + tour de mètre (cm). */
+        MeasurementValueInputRequest: {
+            site_code: components["schemas"]["SiteCodeEnum"];
+            /** Format: double */
+            value_cm: number;
+        };
         /** @description Réponse générique à un seul message (ne révèle jamais l'existence d'un compte). */
         MessageResponse: {
             message: string;
@@ -4843,6 +5018,21 @@ export interface components {
              */
             previous?: string | null;
             results: components["schemas"]["Exercise"][];
+        };
+        PaginatedMeasurementEntryList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["MeasurementEntry"][];
         };
         PaginatedMuscleGroupList: {
             /** @example 123 */
@@ -5098,6 +5288,19 @@ export interface components {
             firmware_version?: string;
             /** Défauts de calibration */
             calibration_defaults?: unknown;
+        };
+        /**
+         * @description Mise à jour partielle (tous les champs optionnels).
+         *
+         *     ``values`` présent = REMPLACEMENT COMPLET des valeurs de la séance
+         *     (simple et prévisible — pas de fusion) ; la même validation que la
+         *     création s'applique (non vide, codes uniques, bornes par point).
+         */
+        PatchedMeasurementEntryUpdateRequest: {
+            /** Format: date */
+            measured_on?: string;
+            notes?: string;
+            values?: components["schemas"]["MeasurementValueInputRequest"][];
         };
         /**
          * @description Mise à jour partielle d'une séance (``PATCH /api/v1/sessions/{id}/``).
@@ -6291,6 +6494,19 @@ export interface components {
          */
         SideEnum: "left" | "right" | "na";
         /**
+         * @description * `neck` - neck
+         *     * `chest` - chest
+         *     * `waist` - waist
+         *     * `biceps` - biceps
+         *     * `forearm` - forearm
+         *     * `thigh` - thigh
+         *     * `wrist` - wrist
+         *     * `hip` - hip
+         *     * `calf` - calf
+         * @enum {string}
+         */
+        SiteCodeEnum: "neck" | "chest" | "waist" | "biceps" | "forearm" | "thigh" | "wrist" | "hip" | "calf";
+        /**
          * @description * `mobile` - Mobile
          *     * `pc` - PC
          *     * `import` - Import
@@ -6489,6 +6705,12 @@ export interface components {
             /** @description « Prénom Nom » (espaces réduits) ; ``None`` si les deux sont vides. */
             readonly display_name: string | null;
         };
+        /**
+         * @description * `front` - front
+         *     * `back` - back
+         * @enum {string}
+         */
+        ViewEnum: "front" | "back";
         /** @description Pesée telle qu'exposée (liste et détail). */
         WeightEntry: {
             /** Format: uuid */
@@ -7792,6 +8014,630 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AthleteBalance"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    bodymeasurements_entries_list: {
+        parameters: {
+            query?: {
+                /** @description Première date incluse (ISO AAAA-MM-JJ). */
+                from?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description Dernière date incluse (ISO AAAA-MM-JJ). */
+                to?: string;
+            };
+            header?: never;
+            path: {
+                athlete_pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedMeasurementEntryList"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    bodymeasurements_entries_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                athlete_pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MeasurementEntryCreateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["MeasurementEntryCreateRequest"];
+                "multipart/form-data": components["schemas"]["MeasurementEntryCreateRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeasurementEntry"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    athletes_body_measurements_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                athlete_pk: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeasurementEntry"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    athletes_body_measurements_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                athlete_pk: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeasurementEntry"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    bodymeasurements_entry_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                athlete_pk: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    bodymeasurements_entry_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                athlete_pk: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedMeasurementEntryUpdateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedMeasurementEntryUpdateRequest"];
+                "multipart/form-data": components["schemas"]["PatchedMeasurementEntryUpdateRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeasurementEntry"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    bodymeasurements_progress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                athlete_pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeasurementProgress"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    bodymeasurements_sites_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                athlete_pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeasurementSite"][];
                 };
             };
             /** @description Erreur de validation. */

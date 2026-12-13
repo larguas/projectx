@@ -15732,10 +15732,7 @@ components:
         values:
           type: array
           items:
-            type: object
-            additionalProperties: {}
-          description: Valeurs de la séance, dans l'ordre du catalogue (affichages
-            stables).
+            $ref: '#/components/schemas/MeasurementValue'
           readOnly: true
         created_at:
           type: string
@@ -15887,6 +15884,22 @@ components:
       - points
       - sessions
       - site_code
+    MeasurementValue:
+      type: object
+      description: Valeur telle qu'exposée (liste et détail).
+      properties:
+        site_code:
+          type: string
+        value_cm:
+          type: number
+          format: double
+          maximum: 10000
+          minimum: -10000
+          exclusiveMaximum: true
+          exclusiveMinimum: true
+      required:
+      - site_code
+      - value_cm
     MeasurementValueInputRequest:
       type: object
       description: 'Une valeur de séance : point du catalogue + tour de mètre (cm).'

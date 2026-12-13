@@ -9,6 +9,7 @@ La validation des points (codes du catalogue, bornes PAR point en cm,
 doublons dans une séance) vit ici — le catalogue ``sites.py`` est la source.
 """
 
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.bodymeasurements.models import MeasurementEntry
@@ -94,6 +95,7 @@ class MeasurementEntrySerializer(serializers.ModelSerializer):
         fields = ("id", "measured_on", "notes", "values", "created_at")
         read_only_fields = fields
 
+    @extend_schema_field(MeasurementValueSerializer(many=True))
     def get_values(self, entry) -> list[dict]:
         """Valeurs de la séance, dans l'ordre du catalogue (affichages stables)."""
         ordered = sorted(entry.values.all(), key=lambda value: SITE_BY_CODE[value.site_code].order)
