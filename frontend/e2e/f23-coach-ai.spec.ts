@@ -319,6 +319,15 @@ test.describe('F23 : Coach IA génératif (vrai backend)', () => {
         ).toBeVisible({ timeout: 30_000 })
       },
     },
+    {
+      id: 'review-dialog',
+      ready: (page) =>
+        expect(page.getByText(/demandes aujourd’hui/)).toBeVisible({ timeout: 30_000 }),
+      interact: async (page) => {
+        await page.getByRole('button', { name: 'Réviser mon plan' }).click()
+        await expect(page.getByRole('dialog').getByText(/Donnez vos instructions/)).toBeVisible()
+      },
+    },
   ]
 
   async function capture(
