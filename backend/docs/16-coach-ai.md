@@ -30,6 +30,15 @@ sécurité, pas le prompt : listes fermées, identifiants d'exercices vérifiés
 contre la tranche de bibliothèque fournie dans le payload, bornes numériques,
 `why` obligatoire sur chaque changement.
 
+Pour `plan`/`review`, le pipeline est **à deux stages** : le modèle puise
+d'abord dans l'index compact de **toute la bibliothèque** (stage `select` —
+il choisit 5 à 300 exercices par index), puis le serveur résout ces index en
+UUID et n'injecte au stage principal que la tranche sélectionnée, avec son
+détail complet. `ask`/`debrief` reçoivent l'index complet en un seul appel
+(aucun identifiant à produire). Le modèle est **libre de concevoir des
+programmes neufs** : les séances et routines existantes sont un contexte,
+jamais une contrainte.
+
 ## Périmètre
 
 Backend uniquement dans un premier temps (le frontend F23 suit le schéma
@@ -143,14 +152,47 @@ durée, exercices déclarés, état d'analyse, caveats), `insights` (cinq insigh
 complets de la dernière séance analysée, suffisances comprises), `session`
 (cible du débrief), `bodyweight` (30 dernières pesées + objectif + tendance —
 **propriétaire uniquement**, donnée sensible feature 15), `workouts` (routines
-courantes — **propriétaire uniquement**), `exercises` (tranche de
-bibliothèque ≤ 250 : exercices des workouts + canaux déclarés récents +
-exercices des muscles entraînés ; repli déterministe 200 globaux si tranche
-< 20 — catalogue de 5 650 exercices jamais injecté en entier),
-`conversation` (20 dernières lignes, tronquées), `meta` (`lang`, unités, date).
-Plafond global de taille (`MAX_PAYLOAD_CHARS = 300 000`, motif OpenGym) :
-dépassement → troncature des catégories les plus anciennes, jamais du
-payload entier en silence.
+courantes — **propriétaire uniquement**), `exercises`, `conversation` (20
+dernières lignes, tronquées), `meta` (`lang`, unités, date).
+
+### Section `exercises` — bibliothèque entière, deux formes
+
+La bibliothèque **non archivée ENTIÈRE** (5 650+ exercices) est accessible au
+modèle, sous deux formes selon le stage :
+
+- **Index compact** (`ask`/`debrief` et stage `select`) : une ligne par
+  exercice `index|name|movement_type|muscle_codes` (codes des muscles
+  PRIMAIRES, triés). **Aucun UUID** dans l'index — les UUID à eux seuls
+  (~5 650 × 36 caractères) coûteraient ~85k tokens, hors budget contexte.
+  Le modèle référence les exercices par index ; le serveur résout
+  (stage `select` → `_resolve_selection`).
+- **Tranche sélectionnée** (stage principal de `plan`/`refine`/`review`) :
+  les exercices choisis par le stage `select`, avec détail complet (`id` =
+  UUID applicable, `name`, `movement_type`, `muscles`, `equipment`,
+  `body_part`). Pour `review`, les exercices des routines visibles sont
+  ajoutés à la tranche (ce sont les cibles possibles des changements).
+
+Le catalogue est construit **une fois par travail** (ordre déterministe
+`("name", "pk")`) et réutilisé pour les deux payloads + la résolution
+index → UUID.
+
+### Budget tokens (mesuré sur le serveur local)
+
+Index complet ≈ 321 000 caractères ≈ **109 000 prompt tokens** (mesure live,
+~3 caractères/token) — contexte modèle 146k, sortie `max_output_tokens`
+réservée (16 384) → marge confortable. Plafond global
+`MAX_PAYLOAD_CHARS = 450 000` caractères (≈ 130k tokens) : dépassement → la
+conversation est larguée d'abord, puis échec explicite `payload_too_large`
+(jamais de troncature silencieuse). Si la bibliothèque atteint ce plafond,
+l'admin doit archiver des exercices.
+
+### Consentement
+
+La catégorie `exercises` garde le **même id** (pas de changement de nature :
+données de bibliothèque déjà divulguées) → `DISCLOSURE_VERSION` **non bumpé**,
+aucun re-consentement requis. Décision documentée : le périmètre de la
+divulgation ne change pas, seule la profondeur d'accès (index complet au lieu
+d'une tranche bornée) évolue.
 
 ## Garde-fous scientifiques (règles produit — AGENTS/spec §11.3)
 
@@ -182,8 +224,11 @@ utilisateur — motif `assistant.query`), `coach_ai.proposal_applied`,
       `json_schema → json_object → aucun`, une reprise sur 429/5xx, timeouts
       mappés, mode fixture.
 - [x] Prompts versionnés (`prompts/*.md` : common/ask/plan/refine/review/
-      debrief/repair) + assembleur system/user.
+      debrief/select/repair) + assembleur system/user.
 - [x] Payload allowlist borné + catégories de divulgation.
+- [x] Interconnexion bibliothèque entière : index compact de TOUS les
+      exercices + pipeline deux stages (`select` → tranche à UUID réels) pour
+      `plan`/`review` ; le modèle conçoit des programmes neufs librement.
 - [x] Garde-fous médicaux + validateurs par kind (frontière de sécurité) +
       extraction JSON + contrat.
 - [x] Services : mise en file (busy/caps/consent/lisibilité), tâche Celery
@@ -197,7 +242,9 @@ utilisateur — motif `assistant.query`), `coach_ai.proposal_applied`,
 
 ## Vérification manuelle (LLM local réel)
 
-Exécutée contre `unsloth/Qwen4-35B-A3B-GGUF` (serveur local, stack de dev) :
+Exécutée contre `unsloth/Qwen4-35B-A3B-GGUF` (serveur local, stack de dev).
+
+### Pipeline initial (appel unique, tranche ≤ 250) — historique
 
 - `manage.py ai_coach_status --ping` → `pong`, `finish=stop`.
 - `GET status/` → `configured: true`, `consent_required: true` puis `false`
@@ -214,14 +261,48 @@ Exécutée contre `unsloth/Qwen4-35B-A3B-GGUF` (serveur local, stack de dev) :
 - Écart corrigé en cours de route : le budget de complétion par défaut (8192)
   tronquait la génération de plan (modèle de raisonnement) → porté à 16384.
 
+### Pipeline deux stages (bibliothèque entière) — vérification du 13/12/2026
+
+- Sonde tokens : index complet de la bibliothèque (5 651 exercices, format
+  `index|name|movement_type|muscle_codes`) posté au serveur → HTTP 200,
+  `prompt_tokens: 108 838` (~3 caractères/token) ; le modèle répond
+  correctement à une question de sélection sur l'index (`json_object`).
+- `POST plan/` (intake « full body haltères, 3 × 50 min, intermédiaire ») →
+  travail `succeeded` en **~124 s** (3 appels : `select` ✓ premier coup,
+  `plan` + **1 réparation** — le modèle avait cité un id hors tranche, le
+  validateur l'a rejeté, la réparation l'a corrigé) ; programme NEUF conçu
+  depuis toute la bibliothèque : « Full body haltères — 3 séances/semaine
+  (spécialiste vélo) », 3 routines, 19 exercices, résumé ancré dans les 13
+  séances analysées (muscles réellement sollicités + compléments choisis).
+- `POST ask/` (« quels exercices de ma bibliothèque travailent les épaules ? »)
+  → travail `succeeded` en **~38,5 s** (appel unique, index complet) ; la
+  réponse cite le compte réel de la bibliothèque (« 5 651 exercices ») et
+  des exercices de toute la bibliothèque (pas seulement l'ancienne tranche).
+- Contrat UUID de bout en bout : `apply` de la proposition → `accepted`
+  (3 workouts créés, tous les `exercise_id` résolus) ; `undo` → workouts
+  supprimés, statut repasse `pending` (sémantique existante : une seule
+  annulation).
+- Latences : le stage `select` + la réparation plan portent le plan de ~54 s
+  (appel unique) à ~124 s ; l'ask passe de ~10 s (tranche 250) à ~38,5 s
+  (préfill ~109k tokens de l'index complet). Les deux restent sous le
+  timeout travail de 600 s.
+
 ## Tests
 
 - Client LLM : succès, échelle de compatibilité, reprise 429/5xx, timeout,
   erreur amont, fixture, `extract_json` (brut / bloc fenced / équilibré).
 - Validateurs : cas valides et invalides par kind (ids inconnus, bornes,
-  `why` manquant, contrat absent, types), réparation en un tour.
+  `why` manquant, contrat absent, types), réparation en un tour ; validateur
+  `select` (indices hors intervalle, non-entiers, doublons, bornes 5–300).
 - Payload : allowlist (aucun champ hors liste — ex. e-mail, DOB), bornes,
-  bodyweight/workouts propriétaires uniquement, tranche bibliothèque + repli.
+  bodyweight/workouts propriétaires uniquement ; catalogue : index complet
+  sans UUID, déterminisme, alignement index ↔ UUID, exclusion des archivés,
+  tranche sélectionnée (UUID + détail complet, ordre préservé).
+- Pipeline deux stages : `plan` enchaîne `select` → `plan` (payloads
+  vérifiés : index sans UUID puis tranche avec UUID) ; sélection hors index
+  ou à doublons → réparation au stage `select` (jamais de boucle) ; échec
+  `select` → le stage principal n'est jamais appelé ; `review` : la tranche
+  contient aussi les exercices des routines visibles.
 - API : 404 désactivé, consentement requis/accepté, busy, caps, refus médical
   (aucun appel LLM — mock assert), debrief `no_session`, review `no_workouts`,
   permissions (ressources d'autrui → 404), audit cross-utilisateur,
