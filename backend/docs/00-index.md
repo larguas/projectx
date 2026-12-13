@@ -22,7 +22,7 @@ Chaque feature = une session opencode. Ordre à respecter (dépendances indiqué
 | 14 | `14-audit-security-prod.md` | Audit complet, RGPD, durcissement, déploiement | toutes | M |
 | 15 | `15-body-weight.md` | Suivi du poids de corps : pesées, objectif, fréquence de logging, rappels | 03, 10, 14 | M |
 | 16 | `16-coach-ai.md` | Coach IA génératif (LLM local) : ask/debrief/plan/review, proposals applicables, consentement, quotas | 09, 12, 15 | L |
-| 17 | `17-body-measurements.md` | Mensurations corporelles : séances horodatées, catalogue de points (couture), courbes par point | 03, 14, 16 | M |
+| 17 | `17-body-measurements.md` | Mensurations corporelles : relevés horodatés, catalogue de points (couture), courbes par point et côté | 03, 14, 16 | M |
 
 Parallélisme possible :
 - 06b (spike) peut se faire dès la 01, en parallèle de 02 à 06. Il **doit** être fini avant 07.
