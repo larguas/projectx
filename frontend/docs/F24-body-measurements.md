@@ -1,0 +1,100 @@
+# F24 — Mensurations corporelles
+
+## Objectif
+Suivre ses mensurations au mètre ruban dans la durée, en complément du poids
+(F22) : séances horodatées de prise de mesures sur un catalogue de points
+standard (pratique « couturier »), avec un **mannequin interactif** pour la
+saisie et des courbes de suivi par point. Strictement **personnel** : l'API est
+propriétaire uniquement (404 sur le profil d'un autre utilisateur, sans révéler
+son existence).
+
+## Pré-requis
+F05, F07 (profil sportif), F22 (coque « Poids & mensurations »). Backend 17
+(`/athletes/{id}/body-measurements/` : catalogue, séances, progression) ;
+backend 16 (Coach IA — catégorie `measurements`, divulgation v2).
+
+## Périmètre
+`/app/body-weight` devient **« Poids & mensurations »** : coque à onglets
+(`?tab=weight|measurements`) — l'onglet « Poids » reste l'existant (F22),
+l'onglet « Mensurations » est neuf. Navigation renommée (« Poids &
+mensurations »). Le tableau de bord (carte « Poids », F22) n'est pas touché.
+
+## Hors périmètre
+Partage avec un coach/équipe (pas de scope — même décision que le poids),
+mesures bilatérales (G/D) et longueurs, objectifs/rappels, IMC/masse grasse,
+import CSV. Écarts documentés côté backend (`17-body-measurements.md`).
+
+## Contenu
+- **Coque** (`BodyWeightPage`) : `PageHeader` + onglets shadcn `Tabs` synchronisés
+  à l'URL (`?tab=`), onglet par défaut → paramètre supprimé de l'URL.
+  `BodyWeightPanel` (F22) rendu tel quel dans l'onglet poids (son `PageHeader`
+  a été remonté dans la coque — pas de double titre).
+- **Mannequin** (`MeasurementCanvas`, `react-muscle-highlighter` — même
+  bibliothèque que exercices/tableau de bord) : rendu **Face/Dos** (segmenté)
+  et **Homme/Femme** (segmenté ; genre par défaut = `sex` du profil,
+  `non_binary` → homme). Silhouette `aria-hidden` ; marqueurs en `<button>`
+  focusables superposés (parité clavier/accessibilité) : point mesuré = pilule
+  `bg-primary text-primary-foreground` avec la valeur, point non mesuré =
+  simple pastille. Coordonnées des 9 points dans `measurement-points.ts`
+  (calibrées, table de référence unique). `ALL_SLOTS` (23 slugs) défini
+  localement pour éviter tout couplage à la feature setups — sans quoi la
+  bibliothèque garde son remplissage sombre par défaut.
+- **Dialogue de séance** (`SessionDialog`, création + édition) : le mannequin
+  EST la saisie — clic sur un marqueur = champ du point ; les points de la vue
+  courante sont aussi listés (`SiteValueList`) comme repli clavier/accessibilité
+  (parité corps/liste). Formulaire : RHF + zod pour `measured_on` (jamais
+  future) et `notes` (≤ 500) ; **valeurs = état local** `Record<string,string>`
+  validé par un schéma zod construit depuis le catalogue (erreurs par point au
+  path `[code]`, « au moins une mensuration » → bannière globale). Libellés et
+  repères viennent du catalogue backend (données) ; chrome UI via i18n.
+- **Courbes** (`MeasurementsChartCard`) : `ChartCard` + Recharts `LineChart`,
+  sélecteur de point (uniquement ceux AYANT des données), badge d'écart
+  `latest − previous` (▲/▼, teinte **neutre** — aucune interprétation).
+  Valeurs servies par `GET …/progress/` (calculs 100 % serveur).
+- **Historique** (`SessionList`, motif `EntryList` de F22) : liste
+  antéchronologique (date, points saisis, notes), édition (PATCH — `values` =
+  remplacement complet), suppression avec confirmation, pagination serveur.
+- **Sans profil sportif** : état vide + lien « Créer mon profil sportif »
+  (même motif que F22).
+- **i18n** : namespace `bodyMeasurements.*` (fr + en), libellés nav
+  « Poids & mensurations » / « Weight & measurements »,
+  `coachAi.disclosure.categories.measurements` (divulgation v2 — consentement
+  redemandé à tout le monde, intentionnel).
+
+## Tâches
+- [x] Dossier `src/features/body-measurements/` : API typée sur le schéma
+  généré, hooks TanStack Query (clés `queryKeys.bodyMeasurements`),
+  composants (`MeasurementCanvas`, `SiteValueList`, `SessionDialog`,
+  `MeasurementsChartCard`, `SessionList`, `MeasurementsPanel`), table de
+  coordonnées `measurement-points.ts`.
+- [x] Coque `BodyWeightPage` en onglets (`?tab=`), refactor `BodyWeightPanel`
+  (PageHeader remonté dans la coque), entrée de navigation renommée.
+- [x] i18n fr/en complet (aucune chaîne en dur), tokens uniquement.
+- [x] Tests unitaires (16) : table de coordonnées (6) + panneau/dialogue
+  (10) : affichage + écart, état vide sans profil, création via mannequin +
+  parité marqueurs/liste, bannière « au moins une », bornes par point, 409
+  `entry_exists`, édition (PATCH remplacement complet), suppression avec
+  confirmation, pagination.
+- [x] E2E `f24-body-measurements.spec.ts` : affichage, création + nettoyage,
+  3 états × 2 viewports × 2 thèmes, axe clair/sombre. `f22-body-weight.spec.ts`
+  aligné sur le nouveau titre.
+- [x] Seed démo : séances de mensurations pour Awa (4 séances, taille
+  87,5 → 84,0, cou 39,0 → 38,0 — 5 points renseignés) et Lucas (biceps
+  38,5 → 40,0).
+- [x] Vérification visuelle Playwright (1440/390, clair/sombre) — captures
+  relu, alignement des marqueurs face/dos vérifié.
+
+## Tests
+- Unitaires : see Tâches (16 tests, MSW typé : création, 409, PATCH,
+  suppression, pagination, état vide).
+- E2E : parcours complet contre le vrai backend avec données de démonstration,
+  captures + axe.
+
+## Critères d'acceptation
+- Le propriétaire voit SES mensurations ; l'isolation (404) n'est jamais
+  contournée ni révélée dans l'interface.
+- Aucune règle métier dupliquée : bornes par point, séries, écarts viennent du
+  backend ; le frontend affiche sans interpréter (aucune couleur « bien/mal »).
+- Saisie accessible : mannequin (souris/tactile) ET liste des points
+  (clavier), mêmes données, même validation.
+- `make check` passe (lint, format, typecheck, api-client-check, tests, build).

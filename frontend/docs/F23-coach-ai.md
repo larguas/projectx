@@ -40,6 +40,10 @@ avec un `refine` (texte + `proposal_id`).
   serveur ; une nouvelle version de divulgation redemande le consentement.
   Sans acceptation, le backend refuse tout travail (403 `consent_required`) et
   la saisie est verrouillée.
+  *Évolution (feature 17)* : la divulgation est passée en `coach-ai-v2` avec la
+  catégorie `measurements` (mensurations corporelles) — le consentement v1 est
+  périmé pour tout le monde et redemandé au premier usage ; le libellé de la
+  catégorie vit dans `coachAi.disclosure.categories.measurements` (fr + en).
 - **Question libre** (`ask`) : multi-tours dans la conversation ; le résultat
   riche (réponse + suggestions de suivi) est superposé au fil via l'état du
   travail en cours — les suggestions sont **transitoires** (non persistées dans

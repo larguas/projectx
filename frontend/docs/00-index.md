@@ -1,6 +1,6 @@
 # Frontend web — Découpage en features
 
-Chaque feature = une session opencode. Ordre à respecter (dépendances indiquées). Fichiers nommés `F01` à `F23`.
+Chaque feature = une session opencode. Ordre à respecter (dépendances indiquées). Fichiers nommés `F01` à `F24`.
 
 Parcours voulu : on arrive sur un **site vitrine** élégant, puis on se connecte à **l'application** (séances, graphiques, mesures…). Même application React : routes publiques (`/`, pages légales) et routes protégées (`/app/*`).
 
@@ -29,6 +29,7 @@ Parcours voulu : on arrive sur un **site vitrine** élégant, puis on se connect
 | F21 | `F21-hardening-deploy.md` | Performance, accessibilité, SEO, sécurité, déploiement | toutes | M |
 | F22 | `F22-body-weight.md` | Suivi du poids de corps (périodicité, objectif, invitations) | F07, backend 15 | M |
 | F23 | `F23-coach-ai.md` | Coach IA génératif (chat local, programmes, propositions) | F07, F10, backend 16 | L |
+| F24 | `F24-body-measurements.md` | Mensurations corporelles (mannequin interactif, courbes par point) | F07, F22, backend 17 | M |
 
 ## Parcours le plus court « voir un graphique »
 
@@ -56,6 +57,7 @@ La vitrine **F04** est indépendante du backend : elle peut se faire en parallè
 | F20 | 14 (audit, export, suppression, consentements) |
 | F22 | 15 (poids de corps, plan, rappels) |
 | F23 | 16 (coach IA : chat, jobs Celery, propositions, consentement LLM) |
+| F24 | 17 (mensurations : catalogue, séances, progression) ; 16 (catégorie `measurements`) |
 
 Le backend est avancé à ton rythme : la page `/_dev/status` (F02) montre quelles fonctions sont disponibles. Quand une fonction manque, voir la règle des mocks dans `AGENTS.md`.
 
