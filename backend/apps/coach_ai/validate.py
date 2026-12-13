@@ -241,8 +241,40 @@ _CHANGE_FIELD_RULES: dict[str, tuple[str, int, int]] = {
     # type → (champ cible, borne basse, borne haute)
     "set_sets": ("sets", 1, 20),
     "set_reps": ("reps", 1, 100),
+    "set_seconds": ("seconds", 5, 3600),
     "set_rest": ("rest_seconds", 0, 600),
 }
+
+
+def _validate_reorder(errors: list[str], change: dict, prefix: str, known: set[str]) -> None:
+    """``orders`` : permutation COMPLÈTE des exercices actuels de la routine.
+
+    Pas d'ajout ni de retrait via ce changement (``add_exercise`` /
+    ``remove_exercise`` portent ces opérations) : la liste doit couvrir
+    exactement ``known``, sans doublon.
+    """
+    orders = change.get("orders")
+    if not isinstance(orders, list) or not orders:
+        errors.append(
+            f"{prefix}.orders doit être la liste COMPLÈTE des exercices de la "
+            "routine, dans l'ordre souhaité."
+        )
+        return
+    seen: set[str] = set()
+    for index, value in enumerate(orders):
+        if not isinstance(value, str) or not value:
+            errors.append(f"{prefix}.orders[{index}] doit être un identifiant d'exercice.")
+        elif value not in known:
+            errors.append(f"{prefix}.orders[{index}] hors routine visée ({value}).")
+        elif value in seen:
+            errors.append(f"{prefix}.orders contient un doublon ({value}).")
+        else:
+            seen.add(value)
+    if seen != known:
+        errors.append(
+            f"{prefix}.orders doit être une permutation exacte des {len(known)} exercices "
+            f"de la routine ({len(seen)} identifiants valides, doublons exclus)."
+        )
 
 
 def _validate_review(data: dict, context: ValidationContext) -> list[str]:
@@ -306,8 +338,35 @@ def _validate_review(data: dict, context: ValidationContext) -> list[str]:
                 _check_int_range(errors, change, "sets", required=True, low=1, high=20)
         elif change_type == "remove_exercise":
             _require_in_workout(change, prefix, known_workout_exercises)
+        elif change_type == "reorder_exercises":
+            _validate_reorder(errors, change, prefix, known_workout_exercises)
+        elif change_type == "rename_workout":
+            _check_text(errors, change, "name", required=True, max_len=_ROUTINE_NAME_MAX)
         elif change_type == "set_notes":
             _check_text(errors, change, "notes", required=True, max_len=_NOTE_MAX)
+        # ``delete_workout`` : ``workout_id`` déjà contrôlé, pas de champ
+        # supplémentaire — la règle inter-changements ci-dessous borne sa portée.
+
+    # ``delete_workout`` est destructif : jamais combiné avec un autre
+    # changement sur la même routine (ni dupliqué).
+    deleted_ids = [
+        change.get("workout_id")
+        for change in changes
+        if isinstance(change, dict) and change.get("type") == "delete_workout"
+    ]
+    for workout_id in sorted(set(deleted_ids)):
+        if deleted_ids.count(workout_id) > 1:
+            errors.append(f"delete_workout en double sur la routine {workout_id}.")
+        if any(
+            isinstance(change, dict)
+            and change.get("type") != "delete_workout"
+            and change.get("workout_id") == workout_id
+            for change in changes
+        ):
+            errors.append(
+                f"delete_workout sur {workout_id} : aucun autre changement ne peut "
+                "viser la même routine."
+            )
     return errors
 
 

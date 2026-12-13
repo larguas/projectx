@@ -840,6 +840,57 @@ def _row_for(workout, exercise_id):
     return row
 
 
+def _reorder_workout(workout, orders: list[str]) -> None:
+    """Réindexe les lignes 1..N selon ``orders`` (permutation validée).
+
+    Deux passes : décalage vers le haut (``base + index``, au-dessus de tout
+    ordre existant) puis ordres finaux — la contrainte
+    ``unique_order_per_workout`` interdit toute réassignation en place. Les
+    lignes absentes de ``orders`` — ajoutées par un changement
+    ``add_exercise`` préalable de la même proposition — suivent, dans leur
+    ordre actuel : un exercice ajouté se retrouve donc en fin de routine.
+    """
+    from apps.workouts.models import WorkoutExercise
+
+    rows = list(WorkoutExercise.objects.filter(workout=workout).order_by("order"))
+    by_exercise = {str(row.exercise_id): row for row in rows}
+    base = max((row.order for row in rows), default=0)
+    for index, row in enumerate(rows, start=1):
+        row.order = base + index
+        row.save(update_fields=["order", "updated_at"])
+    position = 0
+    for exercise_id in orders:
+        row = by_exercise.pop(exercise_id, None)
+        if row is None:
+            raise CoachAiError(
+                "stale", "Un exercice de la réorganisation n'est plus dans la routine."
+            )
+        position += 1
+        row.order = position
+        row.save(update_fields=["order", "updated_at"])
+    for row in by_exercise.values():
+        position += 1
+        row.order = position
+        row.save(update_fields=["order", "updated_at"])
+
+
+def _delete_workout(workout) -> None:
+    """Supprime un plan (``delete_workout``) — refusé s'il porte des séances.
+
+    ``Session.workout`` est en ``PROTECT`` : un plan avec historique de
+    séances ne peut pas être supprimé (même règle que l'API ``/workouts/``).
+    """
+    from django.db.models import ProtectedError
+
+    try:
+        workout.delete()
+    except ProtectedError:
+        raise CoachAiError(
+            "stale",
+            "Ce plan est lié à des séances enregistrées : il ne peut pas être supprimé.",
+        ) from None
+
+
 def _snapshot_workout(snapshot: dict, workout) -> None:
     from apps.workouts.models import WorkoutExercise
 
@@ -847,6 +898,12 @@ def _snapshot_workout(snapshot: dict, workout) -> None:
     if key in snapshot:
         return
     snapshot[key] = {
+        # Niveau routine : ``name``/``owner_id``/``athlete_id`` permettent à
+        # ``_restore_snapshot`` de recréer un plan supprimé par
+        # ``delete_workout`` (même identifiant, même rattachement).
+        "name": workout.name,
+        "owner_id": str(workout.owner_id),
+        "athlete_id": str(workout.athlete_id) if workout.athlete_id else None,
         "notes": workout.notes,
         "exercises": [
             {
@@ -926,6 +983,17 @@ def _apply_review(user, proposal: AiProposal) -> None:
                     if row.order != index:
                         row.order = index
                         row.save(update_fields=["order", "updated_at"])
+            elif change_type == "set_seconds":
+                row = _row_for(workout, change["exercise_id"])
+                row.target_seconds = change["seconds"]
+                row.save(update_fields=["target_seconds", "updated_at"])
+            elif change_type == "reorder_exercises":
+                _reorder_workout(workout, change["orders"])
+            elif change_type == "rename_workout":
+                workout.name = change["name"]
+                workout.save(update_fields=["name", "updated_at"])
+            elif change_type == "delete_workout":
+                _delete_workout(workout)
             elif change_type == "set_notes":
                 workout.notes = change.get("notes") or ""
                 workout.save(update_fields=["notes", "updated_at"])
@@ -981,7 +1049,16 @@ def _restore_snapshot(snapshot) -> None:
     for workout_id, entry in (snapshot or {}).items():
         workout = Workout.objects.filter(pk=workout_id).first()
         if workout is None:
-            continue
+            # ``delete_workout`` appliqué puis annulé : recréer le plan avec
+            # son identifiant d'origine (``created_at`` repart à l'annulation —
+            # écart assumé, cf. docs 16-coach-ai).
+            workout = Workout.objects.create(
+                pk=workout_id,
+                name=entry.get("name") or "",
+                notes=entry.get("notes") or "",
+                owner_id=entry.get("owner_id"),
+                athlete_id=entry.get("athlete_id"),
+            )
         WorkoutExercise.objects.filter(workout=workout).delete()
         for row in entry.get("exercises") or []:
             WorkoutExercise.objects.create(
@@ -995,7 +1072,9 @@ def _restore_snapshot(snapshot) -> None:
                 rest_seconds=row["rest_seconds"],
             )
         workout.notes = entry.get("notes") or ""
-        workout.save(update_fields=["notes", "updated_at"])
+        if entry.get("name") is not None:
+            workout.name = entry["name"]
+        workout.save(update_fields=["notes", "name", "updated_at"])
 
 
 def dismiss_proposal(user, pk) -> AiProposal:

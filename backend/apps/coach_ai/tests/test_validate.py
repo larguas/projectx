@@ -259,6 +259,61 @@ class TestReview:
         changes = [_change()] * 13
         assert _errors("review", _review(changes))
 
+    # --- parité de modification (cœur complet) ------------------------------------------
+
+    def test_set_seconds_ok(self):
+        change = _change(type="set_seconds", seconds=30)
+        assert _errors("review", _review([change])) == []
+
+    def test_set_seconds_out_of_range(self):
+        # Borne basse API : 5 s (mode isométrique).
+        assert _errors("review", _review([_change(type="set_seconds", seconds=4)]))
+        assert _errors("review", _review([_change(type="set_seconds", seconds=3601)]))
+
+    def test_reorder_valid_permutation(self):
+        change = _change(type="reorder_exercises", orders=["ex-2", "ex-1"])
+        assert _errors("review", _review([change])) == []
+
+    def test_reorder_incomplete_permutation(self):
+        # ex-2 manque : la liste doit couvrir TOUS les exercices de la routine.
+        change = _change(type="reorder_exercises", orders=["ex-1"])
+        assert _errors("review", _review([change]))
+
+    def test_reorder_duplicate(self):
+        change = _change(type="reorder_exercises", orders=["ex-1", "ex-1"])
+        assert _errors("review", _review([change]))
+
+    def test_reorder_exercise_outside_workout(self):
+        # ex-3 est dans la tranche mais pas dans la routine wo-1.
+        change = _change(type="reorder_exercises", orders=["ex-1", "ex-3"])
+        assert _errors("review", _review([change]))
+
+    def test_reorder_missing_orders(self):
+        change = _change(type="reorder_exercises")
+        assert _errors("review", _review([change]))
+
+    def test_rename_workout_ok(self):
+        change = _change(type="rename_workout", name="Haut du corps revisité")
+        assert _errors("review", _review([change])) == []
+
+    def test_rename_workout_missing_name(self):
+        assert _errors("review", _review([_change(type="rename_workout")]))
+
+    def test_rename_workout_name_too_long(self):
+        change = _change(type="rename_workout", name="x" * 81)
+        assert _errors("review", _review([change]))
+
+    def test_delete_workout_ok(self):
+        assert _errors("review", _review([_change(type="delete_workout")])) == []
+
+    def test_delete_conflicts_with_other_change_on_same_workout(self):
+        changes = [_change(type="delete_workout"), _change(type="set_reps", reps=8)]
+        assert _errors("review", _review(changes))
+
+    def test_delete_duplicated_on_same_workout(self):
+        changes = [_change(type="delete_workout"), _change(type="delete_workout")]
+        assert _errors("review", _review(changes))
+
 
 # --- select (stage 1 de plan/review) ------------------------------------------------------
 

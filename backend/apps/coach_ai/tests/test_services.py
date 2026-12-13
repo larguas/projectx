@@ -78,6 +78,207 @@ class TestReviewApplyUndo:
         assert excinfo.value.code == "not_undoable"
 
 
+class TestReviewModifyApplyUndo:
+    """Parité de modification : ``set_seconds``, ``reorder_exercises``,
+    ``rename_workout``, ``delete_workout`` — application puis annulation."""
+
+    @staticmethod
+    def _proposal(user, changes):
+        return AiProposalFactory(
+            user=user,
+            athlete=_athlete_of(user),
+            kind=AiProposal.Kind.REVIEW,
+            payload={"coach_contract": 1, "summary": "revue", "changes": changes},
+        )
+
+    def test_set_seconds_applied_and_undone(self):
+        from apps.accounts.tests.factories import UserFactory
+
+        user = UserFactory()
+        exercise = ExerciseFactory()
+        workout = WorkoutFactory(owner=user)
+        WorkoutExerciseFactory(
+            workout=workout, exercise=exercise, order=1, target_sets=3, target_reps=10
+        )
+        proposal = self._proposal(
+            user,
+            [
+                {
+                    "type": "set_seconds",
+                    "workout_id": str(workout.pk),
+                    "exercise_id": str(exercise.pk),
+                    "seconds": 45,
+                    "why": "mode isométrique demandé",
+                }
+            ],
+        )
+
+        apply_proposal(user, proposal.pk)
+        row = workout.exercises.get()
+        assert row.target_seconds == 45
+        assert row.target_reps == 10  # inchangé
+
+        undo_proposal(user, proposal.pk)
+        # L'annulation recrée les lignes depuis l'instantané (nouveaux PK).
+        restored = workout.exercises.get()
+        assert restored.target_seconds is None
+        assert restored.target_reps == 10
+
+    def test_reorder_applied_and_undone(self):
+        from apps.accounts.tests.factories import UserFactory
+
+        user = UserFactory()
+        first, second, third = ExerciseFactory.create_batch(3)
+        workout = WorkoutFactory(owner=user)
+        for order, exercise in enumerate((first, second, third), start=1):
+            WorkoutExerciseFactory(
+                workout=workout, exercise=exercise, order=order, target_sets=3, target_reps=10
+            )
+        proposal = self._proposal(
+            user,
+            [
+                {
+                    "type": "reorder_exercises",
+                    "workout_id": str(workout.pk),
+                    "orders": [str(third.pk), str(first.pk), str(second.pk)],
+                    "why": "ordre demandé",
+                }
+            ],
+        )
+
+        apply_proposal(user, proposal.pk)
+        orders = list(workout.exercises.order_by("order").values_list("exercise_id", flat=True))
+        assert orders == [third.pk, first.pk, second.pk]
+
+        undo_proposal(user, proposal.pk)
+        orders = list(workout.exercises.order_by("order").values_list("exercise_id", flat=True))
+        assert orders == [first.pk, second.pk, third.pk]
+
+    def test_reorder_after_add_puts_added_exercise_last(self):
+        from apps.accounts.tests.factories import UserFactory
+
+        user = UserFactory()
+        first, second, added = ExerciseFactory.create_batch(3)
+        workout = WorkoutFactory(owner=user)
+        WorkoutExerciseFactory(
+            workout=workout, exercise=first, order=1, target_sets=3, target_reps=10
+        )
+        WorkoutExerciseFactory(
+            workout=workout, exercise=second, order=2, target_sets=3, target_reps=10
+        )
+        proposal = self._proposal(
+            user,
+            [
+                {
+                    "type": "add_exercise",
+                    "workout_id": str(workout.pk),
+                    "exercise_id": str(added.pk),
+                    "sets": 3,
+                    "reps": 10,
+                    "why": "ajout demandé",
+                },
+                {
+                    "type": "reorder_exercises",
+                    "workout_id": str(workout.pk),
+                    # Permutation des exercices ACTUELS de la routine : l'ajout
+                    # (créé juste avant) se retrouve en fin de liste.
+                    "orders": [str(second.pk), str(first.pk)],
+                    "why": "ordre demandé",
+                },
+            ],
+        )
+
+        apply_proposal(user, proposal.pk)
+        orders = list(workout.exercises.order_by("order").values_list("exercise_id", flat=True))
+        assert orders == [second.pk, first.pk, added.pk]
+
+    def test_rename_applied_and_undone(self):
+        from apps.accounts.tests.factories import UserFactory
+
+        user = UserFactory()
+        workout = WorkoutFactory(owner=user, name="Ancien nom")
+        proposal = self._proposal(
+            user,
+            [
+                {
+                    "type": "rename_workout",
+                    "workout_id": str(workout.pk),
+                    "name": "Nouveau nom",
+                    "why": "renommé sur demande",
+                }
+            ],
+        )
+
+        apply_proposal(user, proposal.pk)
+        workout.refresh_from_db()
+        assert workout.name == "Nouveau nom"
+
+        undo_proposal(user, proposal.pk)
+        workout.refresh_from_db()
+        assert workout.name == "Ancien nom"
+
+    def test_delete_applied_and_undone_recreates_workout(self):
+        from apps.accounts.tests.factories import UserFactory
+
+        user = UserFactory()
+        exercise = ExerciseFactory()
+        workout = WorkoutFactory(owner=user, name="Plan à supprimer", notes="note d'origine")
+        WorkoutExerciseFactory(
+            workout=workout, exercise=exercise, order=1, target_sets=4, target_reps=8
+        )
+        proposal = self._proposal(
+            user,
+            [
+                {
+                    "type": "delete_workout",
+                    "workout_id": str(workout.pk),
+                    "why": "suppression explicitement demandée",
+                }
+            ],
+        )
+
+        apply_proposal(user, proposal.pk)
+        from apps.workouts.models import Workout
+
+        assert not Workout.objects.filter(pk=workout.pk).exists()
+
+        undo_proposal(user, proposal.pk)
+        restored = Workout.objects.get(pk=workout.pk)  # même identifiant
+        assert restored.name == "Plan à supprimer"
+        assert restored.notes == "note d'origine"
+        assert restored.owner_id == user.pk
+        row = restored.exercises.get()
+        assert row.exercise_id == exercise.pk
+        assert row.target_sets == 4
+        assert row.order == 1
+
+    def test_delete_blocked_when_sessions_reference_workout(self):
+        from apps.accounts.tests.factories import UserFactory
+        from apps.sessions.tests.factories import SessionFactory
+
+        user = UserFactory()
+        workout = WorkoutFactory(owner=user)
+        SessionFactory(workout=workout)
+        proposal = self._proposal(
+            user,
+            [
+                {
+                    "type": "delete_workout",
+                    "workout_id": str(workout.pk),
+                    "why": "suppression demandée",
+                }
+            ],
+        )
+
+        with pytest.raises(CoachAiError) as excinfo:
+            apply_proposal(user, proposal.pk)
+        # Session.workout est en PROTECT : refus propre (même règle que l'API).
+        assert excinfo.value.code == "stale"
+        from apps.workouts.models import Workout
+
+        assert Workout.objects.filter(pk=workout.pk).exists()
+
+
 class TestOwnerOnly:
     def test_coach_cannot_apply_for_athlete(self):
         from apps.accounts.tests.factories import UserFactory

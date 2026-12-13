@@ -133,15 +133,23 @@ SELECT_SCHEMA: dict = {
 }
 
 #: Types de changement bornés d'une ``review`` (liste fermée — voir validate.py).
+#: Parité avec l'API ``/workouts/`` : champs simples des lignes (séries,
+#: répétitions, secondes isométriques, charge, repos), ajout / retrait /
+#: remplacement / réordonnancement d'exercices, et niveau routine (renommer,
+#: note, supprimer). Pyramid / circuit : écart documenté (itération suivante).
 REVIEW_CHANGE_TYPES: tuple[str, ...] = (
     "swap_exercise",
     "set_sets",
     "set_reps",
+    "set_seconds",
     "set_weight",
     "set_rest",
     "add_exercise",
     "remove_exercise",
+    "reorder_exercises",
+    "rename_workout",
     "set_notes",
+    "delete_workout",
 )
 
 #: ``review`` — jeu de changements sur les Workout existants.
@@ -165,6 +173,8 @@ REVIEW_SCHEMA: dict = {
                     "weight_kg": {"type": "number"},
                     "rest_seconds": {"type": "integer"},
                     "notes": {"type": "string"},
+                    "name": {"type": "string"},
+                    "orders": {"type": "array", "items": {"type": "string"}},
                     "why": {"type": "string"},
                 },
                 "required": ["type", "workout_id", "why"],
