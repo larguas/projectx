@@ -7,25 +7,34 @@ Deux modèles, même esprit que ``apps.bodyweight`` (feature 15) :
   règle que la pesée) ; une correction se fait par modification, pas par
   doublon.
 - ``MeasurementValue`` : une valeur (tour de mètre en cm) pour UN point du
-  catalogue (``sites.py``) dans une séance. Normalisé (une ligne par point)
-  plutôt qu'en JSON : requêtes par point propres pour les courbes de suivi,
-  séances partielles naturelles (on n'a pas mesuré tous les points),
-  contrainte d'unicité par (séance, point), export RGPD simple.
+  catalogue (``sites.py``) dans une séance. Normalisé (une ligne par point et
+  par côté) plutôt qu'en JSON : requêtes par point propres pour les courbes de
+  suivi, séances partielles naturelles (on n'a pas mesuré tous les points),
+  contrainte d'unicité par (séance, point, côté), export RGPD simple.
 
-``site_code`` ne porte PAS de ``choices`` au niveau modèle : le catalogue est
-une constante de code qui évolue sans migration (les choices dynamiques
-figeraient un instantané dans la migration) — la validation des codes et des
-bornes PAR point se fait au sérialiseur (source : ``sites.py``).
+Les points BILATÉRAUX (membres : bras, jambes) portent une valeur PAR CÔTÉ
+(``side`` = ``left``/``right`` — chaque côté a sa propre courbe de suivi) ;
+les points du tronc ont une valeur unique (``side`` vide).
+
+``site_code`` et ``side`` ne portent PAS de validation au niveau modèle : le
+catalogue est une constante de code qui évolue sans migration — la validation
+des codes, des côtés et de la cohérence bilatéral/tronc se fait au sérialiseur
+(source : ``sites.py``). Aucune borne de valeur n'est appliquée : la seule
+limite est la précision de stockage de ``value_cm``.
 
 Les mensurations sont une donnée SENSIBLE (comme le poids) : accès réservé au
 propriétaire du profil (404 sinon — voir ``views._owned_profile``).
 """
 
-from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
-from apps.bodymeasurements.sites import VALUE_MAX_CM, VALUE_MIN_CM
 from core.models import TimestampedModel, UUIDModel
+
+#: Côtés d'une valeur bilatérale (miroir de ``sites.SIDES``).
+SIDE_CHOICES = (
+    ("left", "gauche"),
+    ("right", "droit"),
+)
 
 
 class MeasurementEntry(TimestampedModel, UUIDModel):
@@ -59,7 +68,12 @@ class MeasurementEntry(TimestampedModel, UUIDModel):
 
 
 class MeasurementValue(UUIDModel):
-    """Tour de mètre (cm) d'un point du catalogue dans une séance."""
+    """Tour de mètre (cm) d'un point du catalogue dans une séance.
+
+    Un point bilatéral (membre) porte une valeur PAR CÔTÉ : ``side`` vaut
+    ``left`` ou ``right``. Les points du tronc ont une valeur unique :
+    ``side`` reste vide.
+    """
 
     entry = models.ForeignKey(
         MeasurementEntry,
@@ -70,26 +84,22 @@ class MeasurementValue(UUIDModel):
     #: Code d'un point du catalogue (``sites.MEASUREMENT_SITES``) — validé au
     #: sérialiseur (choices dynamiques volontairement absentes du modèle).
     site_code = models.CharField("point de mesure", max_length=32)
-    value_cm = models.DecimalField(
-        "valeur (cm)",
-        max_digits=5,
-        decimal_places=1,
-        validators=[
-            MinValueValidator(VALUE_MIN_CM),
-            MaxValueValidator(VALUE_MAX_CM),
-        ],
-    )
+    #: Côté d'une valeur bilatérale (``left``/``right``) — vide pour les
+    #: points du tronc. Validé au sérialiseur (cohérence avec le catalogue).
+    side = models.CharField("côté", max_length=5, choices=SIDE_CHOICES, blank=True, default="")
+    value_cm = models.DecimalField("valeur (cm)", max_digits=5, decimal_places=1)
 
     class Meta:
         verbose_name = "mensuration"
         verbose_name_plural = "mensurations"
-        ordering = ("site_code",)
+        ordering = ("site_code", "side")
         constraints = [
             models.UniqueConstraint(
-                fields=("entry", "site_code"),
-                name="bodymeasurement_value_unique_per_site",
+                fields=("entry", "site_code", "side"),
+                name="bodymeasurement_value_unique_per_site_side",
             ),
         ]
 
     def __str__(self) -> str:
-        return f"{self.site_code} = {self.value_cm} cm (séance {self.entry_id})"
+        suffix = f" ({self.side})" if self.side else ""
+        return f"{self.site_code}{suffix} = {self.value_cm} cm (séance {self.entry_id})"

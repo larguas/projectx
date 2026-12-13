@@ -2,7 +2,7 @@
 
 from apps.accounts.tests.helpers import auth_headers
 from apps.athletes.tests.factories import AthleteProfileFactory
-from apps.bodymeasurements.sites import MEASUREMENT_SITES
+from apps.bodymeasurements.sites import MEASUREMENT_SITES, bilateral_codes
 
 
 def _sites_url(profile) -> str:
@@ -34,20 +34,19 @@ class TestSiteCatalog:
             "hint_fr",
             "hint_en",
             "view",
-            "min_cm",
-            "max_cm",
+            "bilateral",
             "order",
         }
         assert site["view"] in ("front", "back")
-        # Bornes en NOMBRES JSON (pas de chaînes) — comme les masses du poids.
-        assert isinstance(site["min_cm"], (int, float))
-        assert site["min_cm"] < site["max_cm"]
+        # Aucune borne exposée : la saisie est libre.
+        assert "min_cm" not in site and "max_cm" not in site
 
     def test_codes_unique_and_views_valid(self):
         codes = [site.code for site in MEASUREMENT_SITES]
         assert len(codes) == len(set(codes))
         assert all(site.view in ("front", "back") for site in MEASUREMENT_SITES)
-        assert all(site.min_cm < site.max_cm for site in MEASUREMENT_SITES)
+        # Points bilatéraux = membres (bras + jambes) ; le tronc est unique.
+        assert set(bilateral_codes()) == {"biceps", "forearm", "wrist", "thigh", "calf"}
 
     def test_other_users_profile_is_404(self, client):
         profile = AthleteProfileFactory()
@@ -58,7 +57,7 @@ class TestSiteCatalog:
     def test_unknown_profile_is_404(self, client):
         profile = AthleteProfileFactory()
         response = client.get(
-            f"/api/v1/athletes/00000000-0000-0000-0000-000000000000/body-measurements/sites/",
+            "/api/v1/athletes/00000000-0000-0000-0000-000000000000/body-measurements/sites/",
             **auth_headers(profile.user),
         )
         assert response.status_code == 404

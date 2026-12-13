@@ -82,12 +82,16 @@ class TestMeasurementsOwnerOnly:
         athlete = AthleteProfileFactory(user=user)
         entry = MeasurementEntryFactory(athlete=athlete)
         MeasurementValueFactory(entry=entry, site_code="waist", value_cm=Decimal("82.0"))
+        MeasurementValueFactory(
+            entry=entry, site_code="biceps", side="right", value_cm=Decimal("35.0")
+        )
 
         payload, categories = _payload(user, athlete)
         assert "measurements" in payload
         assert "measurements" in categories
         session = payload["measurements"]["sessions"][0]
-        assert session["values"] == {"waist": 82.0}
+        # Tronc : clé simple ; point bilatéral : clé ``code:côté``.
+        assert session["values"] == {"waist": 82.0, "biceps:right": 35.0}
 
     def test_owner_without_data_omits_measurements(self):
         user = UserFactory()

@@ -25,10 +25,12 @@ def _entry_url(profile, entry) -> str:
 def _create_payload(values=None, **extra) -> dict:
     # ``values is None`` (et non ``values or ...``) : la liste VIDE doit
     # traverser tel quel pour tester le refus.
-    payload: dict = {"values": [
-        {"site_code": "waist", "value_cm": "82.0"},
-        {"site_code": "neck", "value_cm": "38.5"},
-    ]}
+    payload: dict = {
+        "values": [
+            {"site_code": "waist", "value_cm": "82.0"},
+            {"site_code": "neck", "value_cm": "38.5"},
+        ]
+    }
     if values is not None:
         payload["values"] = values
     payload.update(extra)
@@ -81,7 +83,9 @@ class TestEntryList:
 
     def test_invalid_from_is_400(self, client):
         profile = AthleteProfileFactory()
-        response = client.get(_entries_url(profile) + "?from=pas-une-date", **auth_headers(profile.user))
+        response = client.get(
+            _entries_url(profile) + "?from=pas-une-date", **auth_headers(profile.user)
+        )
         assert response.status_code == 400
         assert response.json()["error"]["code"] == "validation_error"
 
@@ -114,7 +118,9 @@ class TestEntryCreate:
 
     def test_measured_on_defaults_to_today(self, client):
         profile = AthleteProfileFactory()
-        response = post_json(client, _entries_url(profile), _create_payload(), **auth_headers(profile.user))
+        response = post_json(
+            client, _entries_url(profile), _create_payload(), **auth_headers(profile.user)
+        )
         assert response.status_code == 201
         assert response.json()["measured_on"] == timezone.localdate().isoformat()
 
@@ -132,15 +138,21 @@ class TestEntryCreate:
 
     def test_same_day_twice_is_409(self, client):
         profile = AthleteProfileFactory()
-        first = post_json(client, _entries_url(profile), _create_payload(), **auth_headers(profile.user))
+        first = post_json(
+            client, _entries_url(profile), _create_payload(), **auth_headers(profile.user)
+        )
         assert first.status_code == 201
-        second = post_json(client, _entries_url(profile), _create_payload(), **auth_headers(profile.user))
+        second = post_json(
+            client, _entries_url(profile), _create_payload(), **auth_headers(profile.user)
+        )
         assert second.status_code == 409
         assert second.json()["error"]["code"] == "entry_exists"
 
     def test_empty_values_rejected(self, client):
         profile = AthleteProfileFactory()
-        response = post_json(client, _entries_url(profile), _create_payload(values=[]), **auth_headers(profile.user))
+        response = post_json(
+            client, _entries_url(profile), _create_payload(values=[]), **auth_headers(profile.user)
+        )
         assert response.status_code == 400
 
     def test_unknown_site_code_rejected(self, client):
@@ -168,28 +180,84 @@ class TestEntryCreate:
         )
         assert response.status_code == 400
 
-    def test_per_site_bounds_enforced(self, client):
+    def test_no_bounds_enforced(self, client):
         profile = AthleteProfileFactory()
-        # 300 cm est dans la borne GLOBALE (10–300) mais hors borne du point
-        # (taille : 50–200) — la borne PAR point doit refuser.
+        # Saisie LIBRE : aucune borne par point ni globale — 250 cm passe.
         response = post_json(
             client,
             _entries_url(profile),
             _create_payload(values=[{"site_code": "waist", "value_cm": "250.0"}]),
             **auth_headers(profile.user),
         )
-        assert response.status_code == 400
-        assert response.json()["error"]["code"] == "validation_error"
-        details = response.json()["error"]["details"]
-        assert any("hors bornes" in str(message) for message in details["values"])
+        assert response.status_code == 201
+        assert response.json()["values"][0]["value_cm"] == 250.0
 
-    def test_out_of_global_bounds_rejected(self, client):
+    def test_bilateral_site_requires_side(self, client):
         profile = AthleteProfileFactory()
-        # 5 cm : hors borne globale ET hors borne du point (poignet 12–30).
+        # Le biceps est bilatéral : sans côté, la valeur est refusée.
         response = post_json(
             client,
             _entries_url(profile),
-            _create_payload(values=[{"site_code": "wrist", "value_cm": "5.0"}]),
+            _create_payload(values=[{"site_code": "biceps", "value_cm": "35.0"}]),
+            **auth_headers(profile.user),
+        )
+        assert response.status_code == 400
+        assert response.json()["error"]["code"] == "validation_error"
+
+    def test_bilateral_side_invalid_rejected(self, client):
+        profile = AthleteProfileFactory()
+        response = post_json(
+            client,
+            _entries_url(profile),
+            _create_payload(values=[{"site_code": "biceps", "side": "middle", "value_cm": "35.0"}]),
+            **auth_headers(profile.user),
+        )
+        assert response.status_code == 400
+
+    def test_trunk_site_rejects_side(self, client):
+        profile = AthleteProfileFactory()
+        # La taille (tronc) se mesure sans côté.
+        response = post_json(
+            client,
+            _entries_url(profile),
+            _create_payload(values=[{"site_code": "waist", "side": "right", "value_cm": "82.0"}]),
+            **auth_headers(profile.user),
+        )
+        assert response.status_code == 400
+
+    def test_bilateral_both_sides_accepted(self, client):
+        profile = AthleteProfileFactory()
+        # Un côté = une valeur : gauche et droite stockées séparément.
+        response = post_json(
+            client,
+            _entries_url(profile),
+            _create_payload(
+                values=[
+                    {"site_code": "biceps", "side": "left", "value_cm": "34.0"},
+                    {"site_code": "biceps", "side": "right", "value_cm": "35.0"},
+                ]
+            ),
+            **auth_headers(profile.user),
+        )
+        assert response.status_code == 201
+        biceps = [v for v in response.json()["values"] if v["site_code"] == "biceps"]
+        # Ordre canonique : gauche puis droite.
+        assert [(v["side"], v["value_cm"]) for v in biceps] == [
+            ("left", 34.0),
+            ("right", 35.0),
+        ]
+
+    def test_bilateral_duplicate_side_rejected(self, client):
+        profile = AthleteProfileFactory()
+        response = post_json(
+            client,
+            _entries_url(profile),
+            _create_payload(
+                values=[
+                    {"site_code": "biceps", "side": "right", "value_cm": "34.0"},
+                    {"site_code": "biceps", "side": "right", "value_cm": "35.0"},
+                ]
+            ),
             **auth_headers(profile.user),
         )
         assert response.status_code == 400
@@ -197,7 +265,9 @@ class TestEntryCreate:
     def test_other_users_profile_is_404(self, client):
         profile = AthleteProfileFactory()
         stranger = AthleteProfileFactory()
-        response = post_json(client, _entries_url(profile), _create_payload(), **auth_headers(stranger.user))
+        response = post_json(
+            client, _entries_url(profile), _create_payload(), **auth_headers(stranger.user)
+        )
         assert response.status_code == 404
 
 
@@ -208,7 +278,8 @@ class TestEntryDetail:
         MeasurementValueFactory(entry=entry, site_code="chest", value_cm=Decimal("96.0"))
         response = client.get(_entry_url(profile, entry), **auth_headers(profile.user))
         assert response.status_code == 200
-        assert response.json()["values"] == [{"site_code": "chest", "value_cm": 96.0}]
+        # Tronc : pas de côté (chaîne vide).
+        assert response.json()["values"] == [{"site_code": "chest", "side": "", "value_cm": 96.0}]
 
     def test_retrieve_other_users_entry_is_404(self, client):
         profile = AthleteProfileFactory()
@@ -238,7 +309,7 @@ class TestEntryDetail:
         MeasurementValueFactory(entry=entry, site_code="neck", value_cm=Decimal("40.0"))
         response = client.patch(
             _entry_url(profile, entry),
-            data='{"values": [{"site_code": "calf", "value_cm": "39.5"}]}',
+            data='{"values": [{"site_code": "calf", "side": "right", "value_cm": "39.5"}]}',
             content_type="application/json",
             **auth_headers(profile.user),
         )
@@ -261,18 +332,19 @@ class TestEntryDetail:
         assert response.status_code == 409
         assert response.json()["error"]["code"] == "entry_exists"
 
-    def test_patch_invalid_value_rejected(self, client):
+    def test_patch_invalid_side_rejected(self, client):
         profile = AthleteProfileFactory()
         entry = MeasurementEntryFactory(athlete=profile)
+        # Le cou (tronc) porte de côté — la valeur est refusée, rien n'est écrit.
         response = client.patch(
             _entry_url(profile, entry),
-            data='{"values": [{"site_code": "neck", "value_cm": "5.0"}]}',
+            data='{"values": [{"site_code": "neck", "side": "left", "value_cm": "38.0"}]}',
             content_type="application/json",
             **auth_headers(profile.user),
         )
         assert response.status_code == 400
         entry.refresh_from_db()
-        assert entry.values.count() == 0  # rien n'a été écrit.
+        assert entry.values.count() == 0
 
     def test_delete_entry(self, client):
         profile = AthleteProfileFactory()

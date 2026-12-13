@@ -72,6 +72,9 @@ class TestExport:
         entry = MeasurementEntryFactory(athlete=profile, notes="Prise initiale")
         MeasurementValueFactory(entry=entry, site_code="waist", value_cm=Decimal("82.0"))
         MeasurementValueFactory(entry=entry, site_code="neck", value_cm=Decimal("38.5"))
+        MeasurementValueFactory(
+            entry=entry, site_code="biceps", side="right", value_cm=Decimal("35.0")
+        )
 
         data = build_export_zip(user)
         with zipfile.ZipFile(io.BytesIO(data)) as zf:
@@ -85,9 +88,16 @@ class TestExport:
         exported = payload["entries"][0]
         assert exported["athlete_id"] == str(profile.pk)
         assert exported["notes"] == "Prise initiale"
-        # Les valeurs sont exposées (code + cm en nombre).
-        by_code = {value["site_code"]: value["value_cm"] for value in exported["values"]}
-        assert by_code == {"waist": 82.0, "neck": 38.5}
+        # Les valeurs sont exposées (code + côté + cm en nombre) : le côté
+        # bilatéral est conservé (tronc : chaîne vide).
+        triples = {
+            (value["site_code"], value["side"]): value["value_cm"] for value in exported["values"]
+        }
+        assert triples == {
+            ("waist", ""): 82.0,
+            ("neck", ""): 38.5,
+            ("biceps", "right"): 35.0,
+        }
 
     def test_export_empty_body_measurements(self):
         user = AthleteProfileFactory().user

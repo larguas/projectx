@@ -3,9 +3,10 @@
 Usage : ``from apps.bodymeasurements.tests.factories import ...``.
 
 Attention : une séance par jour au maximum (contrainte d'unicité) et une
-valeur par point par séance — pour plusieurs séances d'un même sportif,
-passer des ``measured_on`` distincts ; pour plusieurs valeurs d'une même
-séance, des ``site_code`` distincts.
+valeur par (point, côté) par séance — pour plusieurs séances d'un même
+sportif, passer des ``measured_on`` distincts ; pour plusieurs valeurs d'une
+même séance, des ``site_code`` distincts (et des ``side`` distincts pour un
+point bilatéral : ``left``/``right``).
 """
 
 from decimal import Decimal
@@ -30,11 +31,16 @@ class MeasurementEntryFactory(DjangoModelFactory):
 
 
 class MeasurementValueFactory(DjangoModelFactory):
-    """Valeur (tour de mètre) d'une séance — point par défaut ``waist``."""
+    """Valeur (tour de mètre) d'une séance — point par défaut ``waist``.
+
+    ``side`` : côté d'un point bilatéral (``left``/``right``) — vide par
+    défaut (points du tronc comme ``waist``).
+    """
 
     class Meta:
         model = MeasurementValue
 
     entry = factory.SubFactory(MeasurementEntryFactory)
     site_code = "waist"
+    side = ""
     value_cm = Decimal("82.0")

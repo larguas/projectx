@@ -71,7 +71,9 @@ class TestProgress:
         profile = AthleteProfileFactory()
         entry = MeasurementEntryFactory(athlete=profile)
         # Données dans le désordre du catalogue (calf=9, hip=8, neck=1).
-        MeasurementValueFactory(entry=entry, site_code="calf", value_cm=Decimal("38.0"))
+        MeasurementValueFactory(
+            entry=entry, site_code="calf", side="right", value_cm=Decimal("38.0")
+        )
         MeasurementValueFactory(entry=entry, site_code="hip", value_cm=Decimal("97.0"))
         MeasurementValueFactory(entry=entry, site_code="neck", value_cm=Decimal("38.5"))
         response = client.get(_progress_url(profile), **auth_headers(profile.user))
@@ -79,6 +81,47 @@ class TestProgress:
         # Ordre du catalogue : neck (1), hip (8), calf (9) — et uniquement
         # les points avec données (pas de chest/waist/…).
         assert codes == ["neck", "hip", "calf"]
+
+    def test_bilateral_site_has_one_series_per_side(self, client):
+        profile = AthleteProfileFactory()
+        day = timezone.localdate() - timedelta(days=21)
+        first = MeasurementEntryFactory(athlete=profile, measured_on=day)
+        MeasurementValueFactory(
+            entry=first, site_code="biceps", side="left", value_cm=Decimal("33.0")
+        )
+        MeasurementValueFactory(
+            entry=first, site_code="biceps", side="right", value_cm=Decimal("34.0")
+        )
+        last = MeasurementEntryFactory(athlete=profile)
+        MeasurementValueFactory(
+            entry=last, site_code="biceps", side="left", value_cm=Decimal("33.5")
+        )
+        MeasurementValueFactory(
+            entry=last, site_code="biceps", side="right", value_cm=Decimal("34.5")
+        )
+
+        response = client.get(_progress_url(profile), **auth_headers(profile.user))
+        sites = response.json()["sites"]
+        # Chaque côté a sa PROPRE série (et son propre delta) — ordre canonique
+        # gauche puis droite.
+        assert [(site["site_code"], site["side"]) for site in sites] == [
+            ("biceps", "left"),
+            ("biceps", "right"),
+        ]
+        left, right = sites
+        assert left["delta_cm"] == 0.5  # 33.5 − 33.0.
+        assert right["delta_cm"] == 0.5  # 34.5 − 34.0.
+        assert [point["value_cm"] for point in left["points"]] == [33.0, 33.5]
+        assert left["sessions"] == 2 and right["sessions"] == 2
+
+    def test_trunk_series_has_empty_side(self, client):
+        profile = AthleteProfileFactory()
+        entry = MeasurementEntryFactory(athlete=profile)
+        MeasurementValueFactory(entry=entry, site_code="waist", value_cm=Decimal("82.0"))
+        response = client.get(_progress_url(profile), **auth_headers(profile.user))
+        site = response.json()["sites"][0]
+        assert site["site_code"] == "waist"
+        assert site["side"] == ""  # tronc : pas de côté.
 
     def test_partial_sessions_counted_globally(self, client):
         profile = AthleteProfileFactory()

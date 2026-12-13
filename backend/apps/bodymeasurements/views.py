@@ -4,7 +4,7 @@ Routes imbriquées sous le sportif, montées dans ``apps/athletes/urls.py``
 (même motif que ``body-weight/`` — feature 15) :
 
 - ``GET /api/v1/athletes/{athlete_pk}/body-measurements/sites/`` : catalogue
-  des points de mesure (codes, libellés fr/en, repères, vue, bornes) ;
+  des points de mesure (codes, libellés fr/en, repères, vue, bilatéral) ;
 - ``GET/POST /api/v1/athletes/{athlete_pk}/body-measurements/`` : liste
   paginée (filtres ``from`` / ``to`` sur ``measured_on``) + création d'une
   séance (valeurs incluses) ;
@@ -12,7 +12,7 @@ Routes imbriquées sous le sportif, montées dans ``apps/athletes/urls.py``
   détail / modification partielle (``values`` = remplacement complet) /
   suppression ;
 - ``GET /api/v1/athletes/{athlete_pk}/body-measurements/progress/`` : synthèse
-  de suivi (séries par point, dernière valeur, écart, compteur).
+  de suivi (séries par point ET côté, dernière valeur, écart, compteur).
 
 Accès : STRICTEMENT réservé au propriétaire du profil sportif (donnée sensible
 — même règle que le poids). Un profil inconnu OU appartenant à un autre
@@ -65,8 +65,9 @@ class MeasurementSiteListView(APIView):
         summary="Points de mensuration disponibles (feature 17).",
         description=(
             "Catalogue des points de mesure : code stable, libellés et repères "
-            "fr/en, vue du mannequin (face/dos), bornes physiologiquement "
-            "plausibles en cm et ordre d'affichage."
+            "fr/en, vue du mannequin (face/dos), indicateur ``bilateral`` "
+            "(le point se mesure par côté — membres) et ordre d'affichage. "
+            "Aucune borne de valeur : la saisie est libre."
         ),
         responses={status.HTTP_200_OK: serializers.MeasurementSiteSerializer(many=True)},
     )
@@ -204,11 +205,7 @@ class MeasurementEntryDetailView(generics.RetrieveUpdateDestroyAPIView):
             )
         except services.BodyMeasurementsServiceError as exc:
             return _service_error(exc)
-        entry = (
-            MeasurementEntry.objects.filter(pk=entry.pk)
-            .prefetch_related("values")
-            .first()
-        )
+        entry = MeasurementEntry.objects.filter(pk=entry.pk).prefetch_related("values").first()
         output = serializers.MeasurementEntrySerializer(entry)
         return Response(output.data)
 
@@ -232,11 +229,13 @@ class MeasurementProgressView(APIView):
         operation_id="bodymeasurements_progress",
         summary="Suivi des mensurations d'un sportif (feature 17).",
         description=(
-            "Séries par point (uniquement les points avec données, ordre du "
-            "catalogue) : points (date + cm), dernière valeur et date, écart "
-            "vs séance précédente (``delta_cm``, ``None`` sous deux séances) "
-            "et nombre de séances — plus la portée globale (``session_count``, "
-            "``last_measured_on``). Calculs serveur : le frontend affiche."
+            "Séries par point ET côté (uniquement les points avec données, "
+            "ordre du catalogue puis côté) : un point bilatéral (membre) "
+            "produit une série par côté. Chaque série : points (date + cm), "
+            "dernière valeur et date, écart vs séance précédente "
+            "(``delta_cm``, ``None`` sous deux séances) et nombre de séances "
+            "— plus la portée globale (``session_count``, ``last_measured_on``). "
+            "Calculs serveur : le frontend affiche."
         ),
         responses={status.HTTP_200_OK: serializers.MeasurementProgressSerializer},
     )

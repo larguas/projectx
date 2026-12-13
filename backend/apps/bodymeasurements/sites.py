@@ -4,7 +4,7 @@ Catalogue STATIQUE versionné dans le code (pas de table en base) : les points
 sont des repères de mesure standards (pratique « couturier » / évaluation
 sportive), stables entre les versions — en ajouter un est une évolution de
 code (constante + rendu frontend), jamais une migration de données. Les
-séances existantes gardent leurs valeurs : un point retiré du catalogue
+relevés existants gardent leurs valeurs : un point retiré du catalogue
 deviendrait invisible (cas non prévu — le catalogue ne fait que grossir).
 
 Champs :
@@ -16,23 +16,27 @@ Champs :
   étroit »…) — l'aide « couturier » affichée à la saisie ;
 - ``view`` : vue du mannequin sur laquelle le point est marqué (``front`` /
   ``back``) — donnée de domaine (où on mesure), pas de rendu ;
-- ``min_cm`` / ``max_cm`` : bornes physiologiquement plausibles en centimètres
-  (anti-erreur de frappe — même principe que ``WEIGHT_MIN_KG``/``WEIGHT_MAX_KG``
-  du bodyweight) ; validées au sérialiseur (bornes PAR point) ;
+- ``bilateral`` : le point se mesure PAR CÔTÉ (membres : bras, jambes) —
+  chaque côté porte sa propre valeur (et sa propre courbe de suivi). Les
+  points du tronc (cou, poitrine, taille, hanches) sont uniques ;
 - ``order`` : ordre d'affichage (haut du corps vers le bas, puis face puis dos).
 
+AUCUNE borne de saisie (ni par point, ni globale) : l'utilisateur saisit la
+valeur qu'il veut — la seule limite est la précision de stockage du champ
+``value_cm`` du modèle.
+
 Les coordonnées de rendu sur le mannequin (slugs anatomiques de la librairie
-frontend, offsets SVG) sont la responsabilité du FRONTEND (``measurement-points``)
-: le backend ne connaît pas la bibliothèque de rendu.
+frontend, offsets SVG, côtés gauche/droite) sont la responsabilité du
+FRONTEND (``measurement-points``) : le backend ne connaît pas la bibliothèque
+de rendu.
 """
 
 from dataclasses import dataclass
-from decimal import Decimal
 
 
 @dataclass(frozen=True)
 class MeasurementSite:
-    """Un point de mensuration du catalogue (données + bornes + repères)."""
+    """Un point de mensuration du catalogue (données + repères)."""
 
     code: str
     label_fr: str
@@ -40,22 +44,19 @@ class MeasurementSite:
     hint_fr: str
     hint_en: str
     view: str
-    min_cm: Decimal
-    max_cm: Decimal
+    bilateral: bool
     order: int
 
 
 #: Vue du mannequin portant le point de mesure.
 SITE_VIEWS = ("front", "back")
 
-# Bornes de sécurité GLOBALES (validateurs modèle) — bien plus larges que les
-# bornes par point : le modèle ne refuse jamais une morphologie plausible,
-# c'est le sérialiseur qui applique les bornes du catalogue.
-VALUE_MIN_CM = Decimal("10")
-VALUE_MAX_CM = Decimal("300")
+#: Côtés d'un point bilatéral, dans l'ordre canonique (gauche puis droite).
+SIDES: tuple[str, ...] = ("left", "right")
 
 # Catalogue initial — 9 points standards (tour de mètre, en cm).
 # L'ordre suit le déroulé d'une prise de mesures : face (tête → pieds) puis dos.
+# Les membres (bras, jambes) sont bilatéraux ; le tronc est unique.
 MEASUREMENT_SITES: tuple[MeasurementSite, ...] = (
     MeasurementSite(
         code="neck",
@@ -64,8 +65,7 @@ MEASUREMENT_SITES: tuple[MeasurementSite, ...] = (
         hint_fr="Sous le larynx, mètre à plat.",
         hint_en="Below the larynx, tape level.",
         view="front",
-        min_cm=Decimal("25"),
-        max_cm=Decimal("80"),
+        bilateral=False,
         order=1,
     ),
     MeasurementSite(
@@ -75,8 +75,7 @@ MEASUREMENT_SITES: tuple[MeasurementSite, ...] = (
         hint_fr="Autour du thorax, au point le plus fort.",
         hint_en="Around the chest, at the strongest point.",
         view="front",
-        min_cm=Decimal("60"),
-        max_cm=Decimal("180"),
+        bilateral=False,
         order=2,
     ),
     MeasurementSite(
@@ -86,8 +85,7 @@ MEASUREMENT_SITES: tuple[MeasurementSite, ...] = (
         hint_fr="Taille naturelle, au point le plus étroit.",
         hint_en="Natural waist, at the narrowest point.",
         view="front",
-        min_cm=Decimal("50"),
-        max_cm=Decimal("200"),
+        bilateral=False,
         order=3,
     ),
     MeasurementSite(
@@ -97,8 +95,7 @@ MEASUREMENT_SITES: tuple[MeasurementSite, ...] = (
         hint_fr="Bras relâché le long du corps, au point le plus fort.",
         hint_en="Arm relaxed at the side, at the strongest point.",
         view="front",
-        min_cm=Decimal("18"),
-        max_cm=Decimal("60"),
+        bilateral=True,
         order=4,
     ),
     MeasurementSite(
@@ -108,8 +105,7 @@ MEASUREMENT_SITES: tuple[MeasurementSite, ...] = (
         hint_fr="Avant-bras, au point le plus fort.",
         hint_en="Forearm, at the strongest point.",
         view="front",
-        min_cm=Decimal("16"),
-        max_cm=Decimal("50"),
+        bilateral=True,
         order=5,
     ),
     MeasurementSite(
@@ -119,8 +115,7 @@ MEASUREMENT_SITES: tuple[MeasurementSite, ...] = (
         hint_fr="Juste sous le pli fessier, au point le plus fort.",
         hint_en="Just below the gluteal fold, at the strongest point.",
         view="front",
-        min_cm=Decimal("30"),
-        max_cm=Decimal("100"),
+        bilateral=True,
         order=6,
     ),
     MeasurementSite(
@@ -130,8 +125,7 @@ MEASUREMENT_SITES: tuple[MeasurementSite, ...] = (
         hint_fr="Poignet, à l'extrémité distal (os saillant).",
         hint_en="Wrist, at the distal end (bony prominence).",
         view="front",
-        min_cm=Decimal("12"),
-        max_cm=Decimal("30"),
+        bilateral=True,
         order=7,
     ),
     MeasurementSite(
@@ -141,8 +135,7 @@ MEASUREMENT_SITES: tuple[MeasurementSite, ...] = (
         hint_fr="Autour des fessiers, au point le plus fort.",
         hint_en="Around the buttocks, at the strongest point.",
         view="back",
-        min_cm=Decimal("60"),
-        max_cm=Decimal("180"),
+        bilateral=False,
         order=8,
     ),
     MeasurementSite(
@@ -152,8 +145,7 @@ MEASUREMENT_SITES: tuple[MeasurementSite, ...] = (
         hint_fr="Mollet, au point le plus fort.",
         hint_en="Calf, at the strongest point.",
         view="back",
-        min_cm=Decimal("22"),
-        max_cm=Decimal("70"),
+        bilateral=True,
         order=9,
     ),
 )
@@ -173,6 +165,11 @@ def site_for(code: str) -> MeasurementSite | None:
 def sites_for_view(view: str) -> tuple[MeasurementSite, ...]:
     """Points d'une vue (``front`` / ``back``), dans l'ordre du catalogue."""
     return tuple(site for site in MEASUREMENT_SITES if site.view == view)
+
+
+def bilateral_codes() -> tuple[str, ...]:
+    """Codes des points bilatéraux (ordre du catalogue) — mesure par côté."""
+    return tuple(site.code for site in MEASUREMENT_SITES if site.bilateral)
 
 
 def sorted_codes() -> list[str]:

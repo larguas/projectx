@@ -211,9 +211,11 @@ def _measurements_section(athlete) -> dict | None:
     """Mensurations corporelles (PROPRIÉTAIRE uniquement) : séances récentes.
 
     Format COMPACT (fenêtre ``MEASUREMENT_MAX_SESSIONS``) : par séance, la
-    date et un mapping code du catalogue → tour de mètre (cm). Le modèle
-    déduit lui-même les écarts entre séances — pas de recalcul serveur ici.
-    Renvoie ``None`` sans données (la catégorie n'est pas déclarée source).
+    date et un mapping point du catalogue → tour de mètre (cm). Les points
+    bilatéraux (membres) portent une entrée PAR côté, clé ``code:côté``
+    (ex. ``biceps:right``). Le modèle déduit lui-même les écarts entre
+    séances — pas de recalcul serveur ici. Renvoie ``None`` sans données (la
+    catégorie n'est pas déclarée source).
     """
     from apps.bodymeasurements.models import MeasurementEntry
 
@@ -229,8 +231,13 @@ def _measurements_section(athlete) -> dict | None:
         "sessions": [
             {
                 "date": entry.measured_on.isoformat(),
+                # Points bilatéraux (membres) : une entrée PAR côté, clé
+                # ``code:côté`` (ex. ``biceps:right``) ; tronc : clé simple.
                 "values": {
-                    value.site_code: float(value.value_cm) for value in entry.values.all()
+                    value.site_code if not value.side else f"{value.site_code}:{value.side}": float(
+                        value.value_cm
+                    )
+                    for value in entry.values.all()
                 },
             }
             for entry in entries

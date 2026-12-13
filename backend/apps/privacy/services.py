@@ -530,6 +530,9 @@ def build_export_zip(user, *, include_audit=False) -> bytes:
                     "values": [
                         {
                             "site_code": value.site_code,
+                            # Côté d'une valeur bilatérale (left/right) — vide
+                            # pour les points du tronc.
+                            "side": value.side,
                             "value_cm": float(value.value_cm),
                         }
                         for value in entry.values.all()
