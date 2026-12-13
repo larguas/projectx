@@ -229,6 +229,10 @@ utilisateur — motif `assistant.query`), `coach_ai.proposal_applied`,
 - [x] Interconnexion bibliothèque entière : index compact de TOUS les
       exercices + pipeline deux stages (`select` → tranche à UUID réels) pour
       `plan`/`review` ; le modèle conçoit des programmes neufs librement.
+- [x] Parité de modification : `review` exécute les instructions explicites
+      de l'utilisateur (`request.note`) — liste fermée de changements couvrant
+      le cœur de l'API `/workouts/` (voir « Décisions et écarts ») ;
+      apply/undo avec snapshot étendu (nom, propriétaire, athlète, ordre).
 - [x] Garde-fous médicaux + validateurs par kind (frontière de sécurité) +
       extraction JSON + contrat.
 - [x] Services : mise en file (busy/caps/consent/lisibilité), tâche Celery
@@ -287,6 +291,24 @@ Exécutée contre `unsloth/Qwen4-35B-A3B-GGUF` (serveur local, stack de dev).
   (préfill ~109k tokens de l'index complet). Les deux restent sous le
   timeout travail de 600 s.
 
+### `review` instructionné (parité de modification) — vérification du 13/12/2026
+
+- `POST review/` avec note d'instructions (« Renomme le plan « Push E2E F08 »
+  en « Push E2E F08 (test live) ». Passe Bench Press à 8 répétitions cibles.
+  Mets Deadlift avant Bench Press dans ce plan. ») → travail `succeeded` en
+  **~33 s** (pipeline deux stages `select` → `review`, sans réparation).
+- Le modèle produit exactement les 3 changements attendus : `rename_workout`,
+  `set_reps` (Bench Press → 8), `reorder_exercises` (permutation exacte des
+  2 exercices du plan) ; le `summary` confirme les instructions exécutées et
+  refuse tout changement cosmétique (« ce plan ne porte aucun poids prescrit…
+  fatigue stable… ne justifie pas de modification supplémentaire »).
+- `apply` → effets réels vérifiés : plan renommé, ordre [Deadlift, Bench
+  Press], Bench Press à 8 répétitions ; `undo` → tout restauré (nom, ordre,
+  répétitions) ; la proposition redevient périmée (empreinte changée —
+  sémantique existante).
+- Contrat OpenAPI inchangé (`payload` opaque) → pas de régénération du
+  client frontend.
+
 ## Tests
 
 - Client LLM : succès, échelle de compatibilité, reprise 429/5xx, timeout,
@@ -303,6 +325,13 @@ Exécutée contre `unsloth/Qwen4-35B-A3B-GGUF` (serveur local, stack de dev).
   ou à doublons → réparation au stage `select` (jamais de boucle) ; échec
   `select` → le stage principal n'est jamais appelé ; `review` : la tranche
   contient aussi les exercices des routines visibles.
+- Parité de modification (`review`) : validateur — `set_seconds` borné
+  5–3600, `orders` permutation exacte (doublon / hors routine / incomplet),
+  `rename_workout` borné, `delete_workout` jamais combiné ni dupliqué sur la
+  même routine ; services — apply + undo de chaque type (réordonnancement en
+  deux passes sous `unique_order_per_workout`, ajout suivi d'un réordonnement
+  = en fin de routine, recréation d'un plan supprimé avec son identifiant,
+  refus propre si des séances protègent le plan).
 - API : 404 désactivé, consentement requis/accepté, busy, caps, refus médical
   (aucun appel LLM — mock assert), debrief `no_session`, review `no_workouts`,
   permissions (ressources d'autrui → 404), audit cross-utilisateur,
@@ -336,5 +365,16 @@ Exécutée contre `unsloth/Qwen4-35B-A3B-GGUF` (serveur local, stack de dev).
   n'a pas de calendrier hebdomadaire.
 - **`adapt`/cadence/cohort/web/MCP/BYOK** : hors périmètre (motivations
   ci-dessus).
+- **Parité de modification via `review`** (tout ce que l'API `/workouts/`
+  permet sur le cœur des plans) : l'instruction libre de l'utilisateur
+  (`request.note`) est le canal d'expressions explicites ; la liste fermée
+  des changements couvre séries / répétitions / secondes isométriques /
+  charge / repos, ajout / retrait / remplacement / réordonnancement,
+  renommage, note et suppression de plan. Écarts assumés : **pyramid /
+  circuit** (10+ champs structurés par ligne — itération suivante) et la
+  suppression d'un plan lié à des séances (refus `stale`, même règle
+  `PROTECT` que l'API) ; un exercice ajouté par `add_exercise` se place en
+  fin de routine même si un `reorder_exercises` suit dans la même
+  proposition.
 - **Mode fixture** : réponses canned déterministes par kind (démo E2E et
   tests sans LLM) — motif « fixture provider » d'OpenGym.
