@@ -54,11 +54,17 @@ avec un `refine` (texte + `proposal_id`).
 - **Programme** (`IntakeDialog`) : questionnaire miroir des bornes backend
   (objectif ≤ 500, expérience bornée, 1–7 jours/semaine, 15–240 min/séance,
   limites/notes ≤ 500) ; erreurs de champs DRF rattachées (`attachFieldErrors`).
-- **Revue de plan** (`NoteDialog`, note optionnelle) et **affinage**
-  (`refine` : texte requis) : même mécanique, deux usages.
+- **Revue de plan** (`NoteDialog`, note optionnelle) : la note est le canal
+  d'**instructions explicites** (remplacements, charges, ordre, suppression…)
+  — le modèle les exécute au plus fidèlement possible ; les changements
+  suggérés par les données ne sont ajoutés que s'ils sont clairement justifiés.
+  **Affinage** (`refine` : texte requis) : même mécanique, autre usage.
 - **Carte de proposition** (`ProposalCard`) : seul artifact applicable.
   Payload affiché tel quel (le validateur backend est la frontière de
-  sécurité) ; noms d'exercices/plans **résolus par id** via la bibliothèque
+  sécurité) ; liste fermée de types de changement (remplacement, séries,
+  répétitions, durée, charge, repos, ajout/retrait/réordonnancement,
+  renommage, note, suppression) avec détails résolus (ordre `A → B`, nouveau
+  nom) ; noms d'exercices/plans **résolus par id** via la bibliothèque
   (requêtes cachées) ; badges de statut (en attente / appliquée / écartée /
   périmée) ; apply / undo / dismiss / refine ; semaine type en grille 7 jours.
 - **Propriété** : la page cible l'**athlète actif** (un coach peut interroger
@@ -91,17 +97,22 @@ avec un `refine` (texte + `proposal_id`).
 - [x] Backend : filtre `?athlete=` de la liste des conversations déclaré dans
   le schéma (`OpenApiParameter`) — sinon le client généré ne typait pas le
   paramètre ; `make schema` + `make api-client` régénérés.
-- [x] Tests unitaires (24) : couche API (MSW typé : statut, divulgation,
+- [x] Tests unitaires (25) : couche API (MSW typé : statut, divulgation,
   consentement 201 sans corps + `Content-Length: 0` comme le vrai backend,
   mise en file 202, polling, codes d'erreur stables, apply/undo/dismiss,
   `stale` 409) ; panneau (gare non configuré, consentement auto-ouvert +
   acceptation, question → travail → réponse + suggestions, refus médical,
-  validation Zod de l'intake, carte de proposition applicable).
-- [x] E2E `f23-coach-ai.spec.ts` (+ axe) contre le vrai backend — parcours
-  (affichage, dialogues intake/débrief/revue), captures desktop/mobile ×
-  clair/sombre, axe. **Écart assumé** : aucun travail LLM soumis en e2e (le
-  pipeline complet est vérifié manuellement contre Qwen4 réel — voir
-  `backend/docs/16-coach-ai.md` — et couvert en unitaire).
+  validation Zod de l'intake, carte de proposition applicable, carte de revue
+  avec les nouveaux types).
+- [x] Parité de modification (backend 16) : dialogue de revue reformulé (canal
+  d'instructions), libellés fr/en des nouveaux types de changement, détails
+  résolus (ordre, nouveau nom) sur la carte ; 4 captures `review-dialog`.
+- [x] E2E `f23-coach-ai.spec.ts` (22 tests, + axe) contre le vrai backend —
+  parcours (affichage, dialogues intake/débrief/revue), captures
+  desktop/mobile × clair/sombre (page, intake, débrief, revue), axe.
+  **Écart assumé** : aucun travail LLM soumis en e2e (le pipeline complet est
+  vérifié manuellement contre Qwen4 réel — voir `backend/docs/16-coach-ai.md`
+  — et couvert en unitaire).
 - [x] Vérification visuelle Playwright (captures regardées, corrections
   apportées).
 - [x] Documentation : ce fichier + ligne dans `00-index.md`.
@@ -113,13 +124,17 @@ avec un `refine` (texte + `proposal_id`).
   polling, erreurs (`cap_reached` 429, `busy` 409, `consent_required` 403,
   `stale` 409), propositions (détail, apply, undo, dismiss).
 - Panneau : gares, consentement, fil + suggestions, refus médical, intake,
-  proposition (résolution de nom, apply → badge « Appliquée »).
+  proposition (résolution de nom, apply → badge « Appliquée »), carte de revue
+  (renommage, réordonnancement, durée, suppression + détails résolus).
 - **E2E** : connexion démo → page Coach IA → consentements auto-réparés →
   fil/actions/avertissement visibles → dialogues ouverts/annulés (aucune mise
-  en file) ; captures 1440/390 × clair/sombre ; axe clair/sombre.
+  en file) ; captures 1440/390 × clair/sombre (page, intake, débrief, revue) ;
+  axe clair/sombre.
 - **Manuel (LLM local réel)** : ask ~10 s ancré sur les données réelles,
   refus médical immédiat (sans appel modèle), plan ~54 s → apply → workouts
-  créés → undo → audits tracés (détail dans `backend/docs/16-coach-ai.md`).
+  créés → undo → audits tracés ; `review` instructionné ~33 s → 3 changements
+  conformes à la note → apply (effets réels) → undo (restauration) — détail
+  dans `backend/docs/16-coach-ai.md`.
 
 ## Critères d'acceptation
 - Aucune donnée n'est transmise au modèle sans consentement versionné accepté ;
@@ -134,4 +149,6 @@ avec un `refine` (texte + `proposal_id`).
 - Suggestions de suivi non persistées : après rechargement, elles disparaissent
   (le backend ne les stocke pas dans les messages) — comportement assumé.
 - Revues planifiées (cron) et `adapt` : hors périmètre documenté (backend 16).
+- Changements **pyramid / circuit** : non couverts par la parité de
+  modification (écart documenté backend 16 — itération suivante).
 - Specs e2e F09/F10 périmées (dette préexistante, hors session F23).
