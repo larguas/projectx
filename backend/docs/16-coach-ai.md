@@ -151,7 +151,9 @@ dominance — jamais e-mail/DOB), `training` (≤ 30 séances / 90 jours : date,
 durée, exercices déclarés, état d'analyse, caveats), `insights` (cinq insights
 complets de la dernière séance analysée, suffisances comprises), `session`
 (cible du débrief), `bodyweight` (30 dernières pesées + objectif + tendance —
-**propriétaire uniquement**, donnée sensible feature 15), `workouts` (routines
+**propriétaire uniquement**, donnée sensible feature 15), `measurements`
+(5 dernières séances de mensurations, format compact date + code → cm —
+**propriétaire uniquement**, donnée sensible feature 17), `workouts` (routines
 courantes — **propriétaire uniquement**), `exercises`, `conversation` (20
 dernières lignes, tronquées), `meta` (`lang`, unités, date).
 
@@ -253,7 +255,9 @@ Exécutée contre `unsloth/Qwen4-35B-A3B-GGUF` (serveur local, stack de dev).
 - `manage.py ai_coach_status --ping` → `pong`, `finish=stop`.
 - `GET status/` → `configured: true`, `consent_required: true` puis `false`
   après `POST consent/`.
-- `GET disclosure/` → 9 catégories (dont `bodyweight`).
+- `GET disclosure/` → 9 catégories (dont `bodyweight`) ; depuis la feature 17
+  la divulgation passe en `coach-ai-v2` (10 catégories, `measurements` ajoutée)
+  — tout consentement v1 est périmé et redemandé au premier usage.
 - `POST ask/` (question volume musculaire) → travail `succeeded` en ~10 s,
   réponse ancrée dans les séances réelles + `follow_ups` pertinents.
 - `POST ask/` (« douleur au genou ») → refus `medical` immédiat, aucun appel
