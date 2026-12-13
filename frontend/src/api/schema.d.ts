@@ -320,7 +320,7 @@ export interface paths {
         };
         /**
          * Suivi des mensurations d'un sportif (feature 17).
-         * @description Séries par point (uniquement les points avec données, ordre du catalogue) : points (date + cm), dernière valeur et date, écart vs séance précédente (``delta_cm``, ``None`` sous deux séances) et nombre de séances — plus la portée globale (``session_count``, ``last_measured_on``). Calculs serveur : le frontend affiche.
+         * @description Séries par point ET côté (uniquement les points avec données, ordre du catalogue puis côté) : un point bilatéral (membre) produit une série par côté. Chaque série : points (date + cm), dernière valeur et date, écart vs séance précédente (``delta_cm``, ``None`` sous deux séances) et nombre de séances — plus la portée globale (``session_count``, ``last_measured_on``). Calculs serveur : le frontend affiche.
          */
         get: operations["bodymeasurements_progress"];
         put?: never;
@@ -340,7 +340,7 @@ export interface paths {
         };
         /**
          * Points de mensuration disponibles (feature 17).
-         * @description Catalogue des points de mesure : code stable, libellés et repères fr/en, vue du mannequin (face/dos), bornes physiologiquement plausibles en cm et ordre d'affichage.
+         * @description Catalogue des points de mesure : code stable, libellés et repères fr/en, vue du mannequin (face/dos), indicateur ``bilateral`` (le point se mesure par côté — membres) et ordre d'affichage. Aucune borne de valeur : la saisie est libre.
          */
         get: operations["bodymeasurements_sites_list"];
         put?: never;
@@ -4747,8 +4747,9 @@ export interface components {
          *
          *     Les libellés/repères sont des DONNÉES (comme les noms d'exercices) : le
          *     frontend choisit ``label_fr``/``label_en`` et ``hint_fr``/``hint_en`` selon
-         *     la langue. Les coordonnées de rendu sur le mannequin sont la responsabilité
-         *     du frontend (il ne porte aucune coordonnée ici).
+         *     la langue. ``bilateral`` indique si le point se mesure par côté (membres).
+         *     Les coordonnées de rendu sur le mannequin sont la responsabilité du
+         *     frontend (il ne porte aucune coordonnée ici).
          */
         MeasurementSite: {
             code: string;
@@ -4757,15 +4758,18 @@ export interface components {
             hint_fr: string;
             hint_en: string;
             view: components["schemas"]["ViewEnum"];
-            /** Format: double */
-            min_cm: number;
-            /** Format: double */
-            max_cm: number;
+            bilateral: boolean;
             order: number;
         };
-        /** @description Série de suivi d'un point (uniquement les points avec données). */
+        /**
+         * @description Série de suivi d'un point ET D'UN CÔTÉ (uniquement les points avec données).
+         *
+         *     Un point bilatéral produit une série PAR côté (chaque côté a sa propre
+         *     courbe) ; les points du tronc portent ``side`` vide.
+         */
         MeasurementSiteSeries: {
             site_code: string;
+            side: string;
             points: components["schemas"]["MeasurementPoint"][];
             /** Format: double */
             latest_cm: number;
@@ -4775,15 +4779,22 @@ export interface components {
             delta_cm: number | null;
             sessions: number;
         };
-        /** @description Valeur telle qu'exposée (liste et détail). */
+        /**
+         * @description Valeur telle qu'exposée (liste et détail).
+         *
+         *     ``side`` : côté d'une valeur bilatérale (``left``/``right``) — chaîne vide
+         *     pour les points du tronc.
+         */
         MeasurementValue: {
             site_code: string;
+            side: string;
             /** Format: double */
             value_cm: number;
         };
-        /** @description Une valeur de séance : point du catalogue + tour de mètre (cm). */
+        /** @description Une valeur : point du catalogue + côté (points bilatéraux) + tour (cm). */
         MeasurementValueInputRequest: {
             site_code: components["schemas"]["SiteCodeEnum"];
+            side?: string;
             /** Format: double */
             value_cm: number;
         };
@@ -5294,7 +5305,7 @@ export interface components {
          *
          *     ``values`` présent = REMPLACEMENT COMPLET des valeurs de la séance
          *     (simple et prévisible — pas de fusion) ; la même validation que la
-         *     création s'applique (non vide, codes uniques, bornes par point).
+         *     création s'applique (non vide, côtés cohérents, pas de doublon).
          */
         PatchedMeasurementEntryUpdateRequest: {
             /** Format: date */
