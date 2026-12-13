@@ -55,6 +55,11 @@ export default defineConfig({
     include: ['src/**/*.{test,spec}.{ts,tsx}'],
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
+    // Fuseau horaire FIGÉ : certaines assertions comparent des heures formatées
+    // en heure LOCALE (Intl.DateTimeFormat au fuseau par défaut) — sans pin, la
+    // suite dépend de la machine d'exécution (Etc/UTC en atelier, Europe/Paris
+    // sur les serveurs) et diverge (ex. puce horaire du tableau de bord).
+    env: { TZ: 'UTC' },
     coverage: {
       provider: 'v8',
     },
