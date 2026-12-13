@@ -21,7 +21,11 @@ backend), un environnement de démo minimal et réaliste :
 - pour chaque sportif, le suivi du poids de corps (feature 15) : plan
   (objectif + fréquence) et pesées hebdomadaires/bimensuelles réalistes —
   Awa « perd vers 71 kg » (dernière pesée il y a 7 jours → check-in DÛ),
-  Lucas « prend vers 86 kg » (dernière pesée il y a 2 jours → à jour).
+  Lucas « prend vers 86 kg » (dernière pesée il y a 2 jours → à jour) ;
+- pour chaque sportif, les mensurations corporelles (feature 17) : séances
+  datées (~toutes les 3 semaines) sur les 9 points du catalogue — Awa
+  « resserre la taille » (87,5 → 84 cm), Lucas « prend du tour de volume »
+  (biceps 38,5 → 40 cm).
 
 Garanties :
 - **idempotent** : relancer ne duplique rien (recherche par e-mail, nom
@@ -130,6 +134,61 @@ DEMO_ATHLETES: list[dict] = [
                 (7, "72.0", "Matin, à jeun"),
             ],
         },
+        # Mensurations (feature 17) : séances ~toutes les 3 semaines sur les
+        # points du catalogue — la taille resserre avec la perte de poids
+        # (87,5 → 84 cm), le reste se stabilise.
+        "measurements": [
+            (
+                70,
+                {
+                    "neck": "39.0",
+                    "chest": "101.5",
+                    "waist": "87.5",
+                    "biceps": "33.5",
+                    "forearm": "28.0",
+                    "thigh": "55.5",
+                    "wrist": "17.5",
+                    "hip": "97.0",
+                    "calf": "37.5",
+                },
+                "Prise de mesures initiale",
+            ),
+            (
+                49,
+                {"neck": "38.5", "chest": "101.0", "waist": "86.0", "biceps": "33.0", "thigh": "55.0"},
+                "",
+            ),
+            (
+                28,
+                {
+                    "neck": "38.5",
+                    "chest": "101.5",
+                    "waist": "85.0",
+                    "biceps": "33.5",
+                    "forearm": "28.0",
+                    "thigh": "55.5",
+                    "wrist": "17.5",
+                    "hip": "96.5",
+                    "calf": "37.5",
+                },
+                "",
+            ),
+            (
+                7,
+                {
+                    "neck": "38.0",
+                    "chest": "102.0",
+                    "waist": "84.0",
+                    "biceps": "34.0",
+                    "forearm": "28.5",
+                    "thigh": "56.0",
+                    "wrist": "17.5",
+                    "hip": "96.0",
+                    "calf": "38.0",
+                },
+                "Après stage vélo",
+            ),
+        ],
     },
     {
         # F16 : deuxième sportif du même coach — sport et muscles différents
@@ -175,6 +234,60 @@ DEMO_ATHLETES: list[dict] = [
                 (2, "84.3", ""),
             ],
         },
+        # Mensurations (feature 17) : prise de volume régulière — biceps
+        # 38,5 → 40 cm, poitrine 110 → 112,5 cm, taille stable.
+        "measurements": [
+            (
+                70,
+                {
+                    "neck": "40.5",
+                    "chest": "110.0",
+                    "waist": "84.5",
+                    "biceps": "38.5",
+                    "forearm": "30.0",
+                    "thigh": "60.0",
+                    "wrist": "19.0",
+                    "hip": "99.0",
+                    "calf": "40.0",
+                },
+                "Prise de mesures initiale",
+            ),
+            (
+                42,
+                {"neck": "40.5", "chest": "111.0", "waist": "84.0", "biceps": "39.0", "thigh": "60.5", "hip": "99.5"},
+                "",
+            ),
+            (
+                14,
+                {
+                    "neck": "41.0",
+                    "chest": "112.0",
+                    "waist": "83.5",
+                    "biceps": "39.5",
+                    "forearm": "30.5",
+                    "thigh": "61.5",
+                    "wrist": "19.0",
+                    "hip": "100.0",
+                    "calf": "41.0",
+                },
+                "",
+            ),
+            (
+                2,
+                {
+                    "neck": "41.0",
+                    "chest": "112.5",
+                    "waist": "83.5",
+                    "biceps": "40.0",
+                    "forearm": "30.5",
+                    "thigh": "62.0",
+                    "wrist": "19.0",
+                    "hip": "100.0",
+                    "calf": "41.0",
+                },
+                "",
+            ),
+        ],
     },
 ]
 
@@ -743,6 +856,60 @@ def ensure_body_weight(athlete: dict, athlete_id: str, spec: dict, token: str) -
     info(f"suivi pondéral : plan mis à jour, {created} pesée(s) ajoutée(s).")
 
 
+def ensure_body_measurements(athlete: dict, athlete_id: str, sessions: list, token: str) -> None:
+    """Mensurations corporelles de la démo (feature 17) : séances datées.
+
+    Idempotence : les séances sont créées une par une pour des dates
+    relatives à aujourd'hui — un 409 (séance déjà présente pour ce jour,
+    contrainte d'unicité du backend) est ignoré : relancer le seed complète
+    le lot, ne le duplique pas (même motif que ``ensure_body_weight`` ;
+    pas de « plan » à remplacer pour les mensurations).
+
+    Les codes de points viennent du catalogue serveur (``sites/``) ; une 404
+    signale un backend à mettre à jour, comme pour le suivi pondéral.
+    """
+    session = {"token": token}
+
+    def authed(method: str, path: str, body: dict) -> tuple[int, object]:
+        status, resp = http(method, path, token=session["token"], body=body)
+        if status != 401:
+            return status, resp
+        fresh = login(athlete["email"], athlete["password"])
+        if fresh is None:
+            raise SeedError(
+                f"jeton expiré et reconnexion refusée pour {athlete['email']} "
+                "(throttle de login ? — réessayer dans une minute)."
+            )
+        session["token"] = fresh
+        return http(method, path, token=session["token"], body=body)
+
+    today = date.today()
+    created = 0
+    for days_ago, values_by_code, notes in sessions:
+        measured_on = (today - timedelta(days=days_ago)).isoformat()
+        status, body = authed(
+            "POST",
+            f"/api/v1/athletes/{athlete_id}/body-measurements/",
+            {
+                "measured_on": measured_on,
+                "notes": notes,
+                "values": [
+                    {"site_code": code, "value_cm": value}
+                    for code, value in values_by_code.items()
+                ],
+            },
+        )
+        if status == 404:
+            raise SeedError("routes /body-measurements/ absentes — backend à mettre à jour")
+        if status == 409:
+            continue  # séance déjà présente pour ce jour (idempotence)
+        expect(
+            status, body, f"séance de mensurations démo du {measured_on} (POST /body-measurements/)"
+        )
+        created += 1
+    info(f"mensurations : {created} séance(s) ajoutée(s).")
+
+
 # --- Orchestration ---------------------------------------------------------------------
 
 def main() -> None:
@@ -779,6 +946,7 @@ def main() -> None:
         )
         step_simulator_sessions(token, athlete_id, str(setup["id"]), athlete["sim"])
         ensure_body_weight(athlete, athlete_id, athlete["weight"], token)
+        ensure_body_measurements(athlete, athlete_id, athlete["measurements"], token)
         accounts.append((label, athlete["password"]))
 
     print(
