@@ -68,6 +68,10 @@ interface ReviewChange {
   weight_kg?: number
   rest_seconds?: number
   notes?: string
+  /** `rename_workout` : nouveau nom de la routine. */
+  name?: string
+  /** `reorder_exercises` : permutation complète des exercices de la routine. */
+  orders?: string[]
   why?: string
 }
 
@@ -260,6 +264,7 @@ function collectIds(
     if (change.workout_id) workoutIds.add(change.workout_id)
     if (change.exercise_id) exerciseIds.add(change.exercise_id)
     if (change.replacement_exercise_id) exerciseIds.add(change.replacement_exercise_id)
+    for (const id of change.orders ?? []) exerciseIds.add(id)
   }
 }
 
@@ -431,6 +436,12 @@ function formatChangeDetail(
   if (change.seconds !== undefined) pieces.push(`${change.seconds} s`)
   if (change.rest_seconds !== undefined)
     pieces.push(`${t('coachAi.review.fieldRest')}: ${change.rest_seconds} s`)
+  if (change.name) pieces.push(`${t('coachAi.review.fieldName')}: ${change.name}`)
+  if (change.orders?.length) {
+    pieces.push(
+      `${t('coachAi.review.fieldOrders')}: ${change.orders.map((id) => nameOf(id)).join(' → ')}`,
+    )
+  }
   if (change.notes) pieces.push(change.notes)
   return pieces.filter(Boolean).join(' · ')
 }

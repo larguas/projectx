@@ -287,7 +287,7 @@ describe('CoachAiPanel (F23)', () => {
       { timeout: 8000 },
     )
     expect(screen.queryByText(/Le modèle analyse vos données/)).not.toBeInTheDocument()
-  })
+  }, 20000) // polling réel 2,5 s × 2 ticks : marge sous charge CPU élevée.
 
   it('rend le refus médical tel quel (aucun appel au modèle)', async () => {
     mockCoachAi({
@@ -306,7 +306,10 @@ describe('CoachAiPanel (F23)', () => {
     })
     renderPanel()
 
-    expect(await screen.findByText('Demande médicale')).toBeInTheDocument()
+    // Premier rendu complet (requêtes + i18n) : timeout élargi sous charge CPU.
+    expect(
+      await screen.findByText('Demande médicale', undefined, { timeout: 5000 }),
+    ).toBeInTheDocument()
     expect(screen.getByText(/consultez un professionnel de santé/)).toBeInTheDocument()
   })
 
@@ -394,5 +397,93 @@ describe('CoachAiPanel (F23)', () => {
 
     await waitFor(() => expect(proposalStatus).toBe('accepted'))
     expect(await screen.findByText('Appliquée')).toBeInTheDocument()
+  })
+
+  it('carte de revue : renommage, réordonnancement, durée et suppression rendus', async () => {
+    const EXERCISE_ID_2 = 'eeeeeeee-1111-4222-8333-444444444445'
+    const WORKOUT_ID = 'ffffffff-1111-4222-8333-444444444444'
+    const WORKOUT_ID_2 = 'ffffffff-1111-4222-8333-444444444445'
+    const proposalFixture = () => ({
+      id: PROPOSAL_ID,
+      kind: 'review',
+      status: 'pending',
+      payload: {
+        summary: 'Instructions exécutées.',
+        changes: [
+          {
+            type: 'rename_workout',
+            workout_id: WORKOUT_ID,
+            name: 'Haut du corps v2',
+            why: 'Comme demandé.',
+          },
+          {
+            type: 'reorder_exercises',
+            workout_id: WORKOUT_ID,
+            orders: [EXERCISE_ID, EXERCISE_ID_2],
+            why: 'Ordre demandé.',
+          },
+          {
+            type: 'set_seconds',
+            workout_id: WORKOUT_ID,
+            exercise_id: EXERCISE_ID,
+            seconds: 45,
+            why: 'Mode isométrique.',
+          },
+          {
+            type: 'delete_workout',
+            workout_id: WORKOUT_ID_2,
+            why: 'Suppression demandée.',
+          },
+        ],
+      },
+      applied_at: null,
+      undone_at: null,
+      expires_at: null,
+      created_at: '2026-12-12T22:13:37Z',
+    })
+    mockCoachAi({
+      conversations: [CONVERSATION],
+      conversationDetail: {
+        ...CONVERSATION,
+        messages: [
+          userMessage('Renomme la séance A, inverse l’ordre et supprime la B.'),
+          assistantMessage({
+            kind: 'review',
+            content: 'Voici les changements proposés.',
+            meta: { proposal_id: PROPOSAL_ID },
+          }),
+        ],
+      },
+      proposal: proposalFixture,
+    })
+    server.use(
+      http.get(`${O}/api/v1/exercises/${EXERCISE_ID_2}/`, () =>
+        HttpResponse.json({ id: EXERCISE_ID_2, name: 'Développé couché' }),
+      ),
+      http.get(`${O}/api/v1/workouts/${WORKOUT_ID}/`, () =>
+        HttpResponse.json({ id: WORKOUT_ID, name: 'Séance A' }),
+      ),
+      http.get(`${O}/api/v1/workouts/${WORKOUT_ID_2}/`, () =>
+        HttpResponse.json({ id: WORKOUT_ID_2, name: 'Séance B' }),
+      ),
+    )
+    renderPanel()
+
+    // Libellés des nouveaux types (liste fermée côté backend). Timeout élargi
+    // pour le premier rendu complet (requêtes + i18n) sous charge CPU.
+    expect(
+      await screen.findByText('Renommage du plan', undefined, { timeout: 5000 }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Réordonnancement')).toBeInTheDocument()
+    expect(screen.getByText('Ajustement de la durée')).toBeInTheDocument()
+    expect(screen.getByText('Suppression du plan')).toBeInTheDocument()
+    // Détails résolus (noms d'exercices/plans via requêtes asynchrones) —
+    // format « libellé: valeur » (cf. `formatChangeDetail`).
+    expect(await screen.findByText(/nouveau nom: Haut du corps v2/)).toBeInTheDocument()
+    expect(
+      await screen.findByText(/ordre: Squat à la barre → Développé couché/),
+    ).toBeInTheDocument()
+    expect(screen.getByText(/45 s/)).toBeInTheDocument()
+    expect(screen.getByText('Séance B')).toBeInTheDocument()
   })
 })
