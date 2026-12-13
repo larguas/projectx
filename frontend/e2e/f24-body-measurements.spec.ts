@@ -7,12 +7,13 @@ import { join } from 'node:path'
 // démonstration) — onglet « Mensurations » de la page « Poids & mensurations ».
 //
 // État de la démo documenté par cette spec (seed_demo.py, bloc « measurements ») :
-// - Awa (athlete@demo.local) : 4 séances ~toutes les 3 semaines (tête → pieds),
-//   la taille resserre avec la perte de poids (87,5 → 84 cm) ; la dernière
-//   séance porte la note « Après stage vélo » ;
-// - Lucas (athlete2@demo.local) : prise de volume biceps 38,5 → 40 cm
-//   (contre-état ; non exercé ici — un seul compte par run pour rester sous
-//   le throttle de login).
+// - Awa (athlete@demo.local) : 4 relevés ~toutes les 3 semaines (tête → pieds),
+//   la taille resserre avec la perte de poids (87,5 → 84 cm) ; le dernier
+//   relevé porte la note « Après stage vélo » ; les points des MEMBRES portent
+//   une valeur par côté (droite légèrement dominante — profil droitier) ;
+// - Lucas (athlete2@demo.local) : prise de volume biceps 38,5 → 40 cm, gauche
+//   dominante (contre-état ; non exercé ici — un seul compte par run pour
+//   rester sous le throttle de login).
 //
 // Les tests écrivent une séance réelle puis nettoient via l'API (avant et
 // après) : la démo reste dans son état documenté après chaque run.
@@ -241,22 +242,22 @@ test.describe('F24 : suivi des mensurations (vrai backend)', () => {
     await expect(page.getByRole('combobox', { name: 'Point de mesure' })).toHaveText('Cou')
     await expect(page.getByText('0,5 cm')).toBeVisible()
 
-    // Historique : séances de la démo (note de la dernière séance du seed).
-    await expect(page.getByText('Historique des séances')).toBeVisible()
+    // Historique : relevés de la démo (note du dernier relevé du seed).
+    await expect(page.getByText('Historique des mensurations')).toBeVisible()
     await expect(page.getByText(/Après stage vélo/)).toBeVisible()
 
     await expect(page.locator('[data-skeleton]')).toHaveCount(0)
     await harvestRefresh(page, DEMO_USER)
   })
 
-  test('créer une séance du jour (dialogue → POST réel), puis nettoyer', async ({ page }) => {
+  test('créer un relevé du jour (dialogue → POST réel), puis nettoyer', async ({ page }) => {
     await seedSession(page, DEMO_USER)
     await gotoMeasurements(page)
 
-    await page.getByRole('button', { name: 'Nouvelle séance' }).click()
+    await page.getByRole('button', { name: 'Nouvelles mensurations' }).click()
     const dialog = page.getByRole('dialog')
     await expect(dialog).toBeVisible({ timeout: 30_000 })
-    await expect(dialog.getByText('Nouvelle séance de mensurations')).toBeVisible()
+    await expect(dialog.getByText('Nouvelles mensurations')).toBeVisible()
 
     // Parité corps/liste : clic sur un marqueur du mannequin → le champ
     // clavier équivalent est focalisé. (spinbutton : évite le marqueur du
@@ -266,9 +267,9 @@ test.describe('F24 : suivi des mensurations (vrai backend)', () => {
 
     // Saisie par la liste clavier (parité avec le mannequin).
     await dialog.getByRole('spinbutton', { name: 'Taille' }).fill('84.5')
-    await dialog.getByRole('button', { name: 'Enregistrer la séance' }).click()
+    await dialog.getByRole('button', { name: 'Enregistrer' }).click()
 
-    // Dialogue fermé, séance visible dans l'historique (1 point saisi).
+    // Dialogue fermé, relevé visible dans l'historique (1 point saisi).
     await expect(dialog).toBeHidden({ timeout: 30_000 })
     await expect(page.getByText('1 point')).toBeVisible()
 
@@ -277,6 +278,41 @@ test.describe('F24 : suivi des mensurations (vrai backend)', () => {
     // rotation côté backend blackliste l'ancien, le nettoyage s'en servirait
     // en 401. Pas de récolte après : le nettoyage tourne le jeton côté API,
     // celui de la page est périmé et écraserait le cache.)
+    await harvestRefresh(page, DEMO_USER)
+    await cleanTodayEntries()
+  })
+
+  test('bilatéral : choix du côté (les deux / gauche / droite), puis nettoyer', async ({
+    page,
+  }) => {
+    await seedSession(page, DEMO_USER)
+    await gotoMeasurements(page)
+
+    await page.getByRole('button', { name: 'Nouvelles mensurations' }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toBeVisible({ timeout: 30_000 })
+
+    // Défaut : « les deux côtés » → un champ (et un marqueur) par côté.
+    await expect(dialog.getByRole('spinbutton', { name: 'Biceps (côté gauche)' })).toBeVisible()
+    await expect(dialog.getByRole('spinbutton', { name: 'Biceps (côté droit)' })).toBeVisible()
+
+    // Une valeur par côté : le mannequin marque chaque côté (parité corps/liste).
+    await dialog.getByRole('spinbutton', { name: 'Biceps (côté gauche)' }).fill('34')
+    await dialog.getByRole('spinbutton', { name: 'Biceps (côté droit)' }).fill('35')
+    await expect(dialog.getByRole('button', { name: 'Biceps (côté gauche) : 34 cm' })).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Biceps (côté droit) : 35 cm' })).toBeVisible()
+
+    // Passage à « côté gauche » uniquement : le champ droit est démonté.
+    await dialog.getByRole('combobox', { name: 'Biceps — côtés mesurés' }).click()
+    await page.getByRole('option', { name: 'Côté gauche' }).click()
+    await expect(dialog.getByRole('spinbutton', { name: 'Biceps (côté droit)' })).toHaveCount(0)
+    await expect(dialog.getByRole('spinbutton', { name: 'Biceps (côté gauche)' })).toBeVisible()
+
+    // Enregistrement réel (1 point saisi : biceps gauche — valeur conservée).
+    await dialog.getByRole('button', { name: 'Enregistrer' }).click()
+    await expect(dialog).toBeHidden({ timeout: 30_000 })
+    await expect(page.getByText('1 point')).toBeVisible()
+
     await harvestRefresh(page, DEMO_USER)
     await cleanTodayEntries()
   })
@@ -300,20 +336,18 @@ test.describe('F24 : suivi des mensurations (vrai backend)', () => {
     {
       id: 'session-dialog',
       ready: (page) =>
-        expect(page.getByText('Historique des séances')).toBeVisible({ timeout: 30_000 }),
+        expect(page.getByText('Historique des mensurations')).toBeVisible({ timeout: 30_000 }),
       interact: async (page) => {
-        await page.getByRole('button', { name: 'Nouvelle séance' }).click()
-        await expect(
-          page.getByRole('dialog').getByText('Nouvelle séance de mensurations'),
-        ).toBeVisible()
+        await page.getByRole('button', { name: 'Nouvelles mensurations' }).click()
+        await expect(page.getByRole('dialog').getByText('Nouvelles mensurations')).toBeVisible()
       },
     },
     {
       id: 'session-dialog-back',
       ready: (page) =>
-        expect(page.getByText('Historique des séances')).toBeVisible({ timeout: 30_000 }),
+        expect(page.getByText('Historique des mensurations')).toBeVisible({ timeout: 30_000 }),
       interact: async (page) => {
-        await page.getByRole('button', { name: 'Nouvelle séance' }).click()
+        await page.getByRole('button', { name: 'Nouvelles mensurations' }).click()
         const dialog = page.getByRole('dialog')
         await expect(dialog).toBeVisible()
         // Vue dos : marqueurs hanches/mollet (silhouette différente).
