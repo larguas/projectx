@@ -15,6 +15,7 @@ import { env } from '@/lib/env'
 /** Liens d'ancre de la page d'accueil (les cibles existent sur `/`). */
 const ANCHORS = [
   { id: 'produit', key: 'marketing.nav.product' },
+  { id: 'application', key: 'marketing.nav.app' },
   { id: 'coachs', key: 'marketing.nav.coaches' },
   { id: 'tarifs', key: 'marketing.nav.pricing' },
   { id: 'faq', key: 'marketing.nav.faq' },
@@ -115,9 +116,11 @@ export function MarketingLayout() {
             <span className="text-base font-semibold tracking-tight">{env.appName}</span>
           </Link>
 
-          {/* Navigation par ancre (desktop). */}
+          {/* Navigation par ancre (desktop ≥ lg : cinq ancres + actions ne
+              tiennent pas dans l'en-tête sous 1024 px — le menu compact prend
+              le relais en dessous). */}
           <nav
-            className="hidden items-center gap-1 md:flex"
+            className="hidden items-center gap-1 lg:flex"
             aria-label={t('marketing.nav.sectionsLabel')}
           >
             {ANCHORS.map((anchor) => (
@@ -132,7 +135,7 @@ export function MarketingLayout() {
             ))}
           </nav>
 
-          <div className="hidden items-center gap-1.5 md:flex">
+          <div className="hidden items-center gap-1.5 lg:flex">
             <ThemeToggle />
             <LanguageSwitcher />
             {authenticated ? (
@@ -151,8 +154,8 @@ export function MarketingLayout() {
             )}
           </div>
 
-          {/* Actions compactes (mobile). */}
-          <div className="flex items-center gap-1 md:hidden">
+          {/* Actions compactes (tablette et mobile). */}
+          <div className="flex items-center gap-1 lg:hidden">
             <ThemeToggle />
             <Button
               variant="ghost"
@@ -171,7 +174,7 @@ export function MarketingLayout() {
         {menuOpen && (
           <nav
             id="menu-mobile"
-            className="flex flex-col gap-1 border-t border-border/60 px-4 pb-5 pt-2 md:hidden"
+            className="flex flex-col gap-1 border-t border-border/60 px-4 pb-5 pt-2 lg:hidden"
           >
             {ANCHORS.map((anchor) => (
               <a

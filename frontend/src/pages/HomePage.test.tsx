@@ -27,7 +27,12 @@ describe('Page d’accueil (site vitrine)', () => {
     expect(
       within(main).getByRole('heading', { name: 'Tout comprendre de votre séance' }),
     ).toBeVisible()
+    // Section « Application au complet » (coach IA + grille des capacités).
+    expect(within(main).getByRole('heading', { name: /Bien plus qu.un capteur/ })).toBeVisible()
+    expect(within(main).getByRole('heading', { name: 'Coach IA' })).toBeVisible()
     expect(within(main).getByRole('heading', { name: 'Questions fréquentes' })).toBeVisible()
+    // Ancre « Application » : liens d'en-tête ET de pied de page.
+    expect(screen.getAllByRole('link', { name: 'Application' }).length).toBeGreaterThanOrEqual(2)
     // Pied de page : liens légaux et contact (mailto).
     expect(screen.getByRole('link', { name: 'Mentions légales' })).toHaveAttribute(
       'href',

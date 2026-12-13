@@ -885,6 +885,7 @@ export const fr = {
         skipToContent: 'Aller au contenu principal',
         sectionsLabel: 'Sections du site',
         product: 'Produit',
+        app: 'Application',
         coaches: 'Coachs',
         pricing: 'Tarifs',
         faq: 'FAQ',
@@ -966,6 +967,52 @@ export const fr = {
         barsTooltipValue: '{{value}} % du pic de la série',
         progressTooltipLabel: 'Ex. Semaine {{week}}',
         progressTooltipValue: 'indicateur relatif : {{value}}',
+      },
+      // « Application au complet » (F04, extension) : ce que l'application sait
+      // faire au-delà de la mesure. Faits produit uniquement (F23, F22, F20…) :
+      // aucune promesse de performance, aucune interprétation médicale.
+      platform: {
+        title: 'Bien plus qu’un capteur',
+        intro:
+          'Séances, comparaisons, coach IA, espace coach : l’application couvre tout votre entraînement — et rien de superflu.',
+        aiTitle: 'Coach IA',
+        aiText:
+          'Posez vos questions, débriefez une séance, faites générer ou réviser un programme — à partir de vos données réelles. Le modèle est exécuté sur le serveur de l’instance : aucune donnée ne quitte l’instance, et chaque proposition reste une suggestion que vous validez.',
+        aiPoint1: 'Débrief de séance, question libre et programme sur mesure.',
+        aiPoint2: 'Propositions applicables : seule une suggestion que vous validez est appliquée.',
+        aiPoint3: 'Consentement explicite et versionné, stocké côté serveur.',
+        // Maquette de discussion (décorative) : libellés illustratifs, marqués
+        // par leur contexte (« Ex. » non requis : aucune valeur chiffrée).
+        aiChatUser: 'Débriefie ma dernière séance',
+        aiChatAssistant: 'Voici les points clés de votre séance, muscle par muscle.',
+        aiChatChip: 'Proposition à valider',
+        sessionsTitle: 'Séances & annotations',
+        sessionsText:
+          'Tout votre historique, filtrable et annoté : chaque séance conserve ses canaux, ses analyses et vos notes.',
+        dashboardTitle: 'Tableau de bord',
+        dashboardText:
+          'Votre activité d’un coup d’œil : cartes, dernières séances et tendances, agrégées côté serveur.',
+        comparisonTitle: 'Comparaison & équilibre',
+        comparisonText:
+          'Comparez deux séances, suivez vos courbes et l’équilibre gauche/droite — sans jamais forcer une conclusion que les conditions de mesure ne permettent pas.',
+        insightsTitle: 'Insights & assistant',
+        insightsText:
+          'Les analyses avancées de chaque séance — muscle, mouvement, équilibre — présentées avec leurs réserves.',
+        bodyWeightTitle: 'Poids de corps',
+        bodyWeightText:
+          'Vos pesées horodatées, un objectif atteignable et des rappels à votre rythme — strictement personnel.',
+        coachSpaceTitle: 'Espace coach',
+        coachSpaceText:
+          'Un espace dédié pour suivre vos sportifs et vos équipes, avec l’accord de chacun.',
+        importsTitle: 'Import CSV & rapports',
+        importsText:
+          'Importez des fichiers sans capteur, puis produisez des rapports et exports téléchargeables.',
+        realtimeTitle: 'Temps réel',
+        realtimeText:
+          'L’état de vos séances et l’avancement de vos analyses se mettent à jour, sans recharger la page.',
+        privacyTitle: 'Confidentialité & RGPD',
+        privacyText:
+          'Historique d’accès, export, suppression, consentements : la maîtrise de vos données reste la vôtre.',
       },
       audiences: {
         title: 'Pensé pour les sportifs comme pour les coachs',
@@ -1087,6 +1134,8 @@ export const fr = {
         a4: 'Le module de capture est disponible aujourd’hui sur Mac. Windows et mobile arrivent prochainement.',
         q5: 'Combien ça coûte ?',
         a5: 'Le module de capture s’achète une fois. L’application propose trois formules : Essentiel (gratuit), Athlète (9,90 €/mois ou 79 €/an) et Coach (29 €/mois, jusqu’à 5 athlètes). Les prix affichés sont indicatifs et seront confirmés au lancement.',
+        q6: 'Le coach IA a-t-il accès à mes données ?',
+        a6: 'Seulement après votre consentement, qui est explicite et versionné : une divulgation liste les données transmises au modèle. Celui-ci est exécuté sur le serveur de l’instance — aucune donnée ne quitte l’instance — et ses propositions restent des suggestions que vous validez.',
       },
       finalCta: {
         title: 'Prêt à voir votre effort autrement ?',
@@ -1158,7 +1207,7 @@ export const fr = {
         home: {
           title: '{{app}} — L’effort musculaire, enfin visible',
           description:
-            'Capteur EMG et IMU, analyses en ligne, partage maîtrisé avec votre coach. {{app}} transforme chaque séance d’entraînement en repères objectifs.',
+            'Capteur EMG et IMU, analyses en ligne, coach IA, comparaisons et espace coach. {{app}} transforme chaque séance d’entraînement en repères objectifs.',
         },
         mentions: {
           title: 'Mentions légales — {{app}}',

@@ -15,6 +15,7 @@ const ITEMS = [
   { itemKey: 'q3', questionKey: 'marketing.faq.q3', answerKey: 'marketing.faq.a3' },
   { itemKey: 'q4', questionKey: 'marketing.faq.q4', answerKey: 'marketing.faq.a4' },
   { itemKey: 'q5', questionKey: 'marketing.faq.q5', answerKey: 'marketing.faq.a5' },
+  { itemKey: 'q6', questionKey: 'marketing.faq.q6', answerKey: 'marketing.faq.a6' },
 ] as const
 
 /** FAQ (F04) : accordéon des questions fréquentes. */

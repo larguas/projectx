@@ -874,6 +874,7 @@ export const en: { translation: Translation } = {
         skipToContent: 'Skip to main content',
         sectionsLabel: 'Site sections',
         product: 'Product',
+        app: 'App',
         coaches: 'Coaches',
         pricing: 'Pricing',
         faq: 'FAQ',
@@ -953,6 +954,51 @@ export const en: { translation: Translation } = {
         barsTooltipValue: '{{value}} % of the series peak',
         progressTooltipLabel: 'e.g. Week {{week}}',
         progressTooltipValue: 'relative indicator: {{value}}',
+      },
+      // "The full application" (F04, extension): what the app does beyond the
+      // measurement. Product facts only (F23, F22, F20…): no performance
+      // promises, no medical interpretation.
+      platform: {
+        title: 'More than a sensor',
+        intro:
+          'Sessions, comparisons, AI coach, coach space: the app covers your whole training — and nothing extra.',
+        aiTitle: 'AI Coach',
+        aiText:
+          'Ask questions, debrief a session, generate or revise a program — based on your real data. The model runs on your instance’s server: no data leaves the instance, and every proposal remains a suggestion that you approve.',
+        aiPoint1: 'Session debriefs, free questions and a tailored program.',
+        aiPoint2: 'Applicable proposals: only a suggestion you approve is applied.',
+        aiPoint3: 'Explicit, versioned consent, stored server-side.',
+        // Chat mock (decorative): illustrative labels, no numeric values.
+        aiChatUser: 'Debrief my last session',
+        aiChatAssistant: 'Here are the key points of your session, muscle by muscle.',
+        aiChatChip: 'Proposal to approve',
+        sessionsTitle: 'Sessions & annotations',
+        sessionsText:
+          'Your full history, filterable and annotated: every session keeps its channels, analyses and notes.',
+        dashboardTitle: 'Dashboard',
+        dashboardText:
+          'Your activity at a glance: cards, latest sessions and trends, aggregated server-side.',
+        comparisonTitle: 'Comparison & balance',
+        comparisonText:
+          'Compare two sessions, follow your curves and left/right balance — never forcing a conclusion the measurement conditions do not allow.',
+        insightsTitle: 'Insights & assistant',
+        insightsText:
+          'Advanced analyses of each session — muscle, movement, balance — presented with their caveats.',
+        bodyWeightTitle: 'Body weight',
+        bodyWeightText:
+          'Your timestamped weigh-ins, an achievable goal and reminders at your own pace — strictly personal.',
+        coachSpaceTitle: 'Coach space',
+        coachSpaceText:
+          'A dedicated space to follow your athletes and teams, with each athlete’s consent.',
+        importsTitle: 'CSV import & reports',
+        importsText:
+          'Import files without a sensor, then produce downloadable reports and exports.',
+        realtimeTitle: 'Real time',
+        realtimeText:
+          'Session status and analysis progress update live, without reloading the page.',
+        privacyTitle: 'Privacy & GDPR',
+        privacyText:
+          'Access history, export, deletion, consents: control of your data stays in your hands.',
       },
       audiences: {
         title: 'Built for athletes and coaches alike',
@@ -1070,6 +1116,8 @@ export const en: { translation: Translation } = {
         a4: 'The capture module is available today on Mac. Windows and mobile are coming soon.',
         q5: 'How much does it cost?',
         a5: 'The capture module is a one-time purchase. The app offers three plans: Essential (free), Athlete (€9.90/month or €79/year) and Coach (€29/month, up to 5 athletes). The prices shown are indicative and will be confirmed at launch.',
+        q6: 'Does the AI coach access my data?',
+        a6: 'Only after your consent, which is explicit and versioned: a disclosure lists the data sent to the model. The model runs on your instance’s server — no data leaves the instance — and its proposals remain suggestions that you approve.',
       },
       finalCta: {
         title: 'Ready to see your effort differently?',
@@ -1140,7 +1188,7 @@ export const en: { translation: Translation } = {
         home: {
           title: '{{app}} — Muscular effort, finally visible',
           description:
-            'EMG and IMU sensor, online analysis, controlled sharing with your coach. {{app}} turns every training session into objective reference points.',
+            'EMG and IMU sensor, online analysis, AI coach, comparisons and coach space. {{app}} turns every training session into objective reference points.',
         },
         mentions: {
           title: 'Legal notice — {{app}}',
