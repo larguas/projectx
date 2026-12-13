@@ -60,6 +60,8 @@ INSTALLED_APPS = [
     "apps.subscriptions",
     # Feature 15 : suivi du poids de corps (pesées, objectif, rappels).
     "apps.bodyweight",
+    # Feature 17 : mensurations corporelles (séances, points de mesure, suivi).
+    "apps.bodymeasurements",
     # Feature 16 : Coach IA génératif (LLM local — conversations, travaux, propositions).
     "apps.coach_ai",
 ]
