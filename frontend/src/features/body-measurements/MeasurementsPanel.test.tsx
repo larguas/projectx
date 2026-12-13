@@ -2,7 +2,8 @@
  * Tests du panneau de mensurations (F24) — MSW typé sur le schéma généré.
  *
  * Couvre : résolution du profil « soi », affichage (courbes + delta serveur,
- * historique), état vide sans profil sportif, création via le dialogue
+ * carte « dernières mensurations » en lecture seule, historique), état vide
+ * sans profil sportif, création via le dialogue
  * (mannequin + liste, parité corps/liste), validation (au moins une
  * mensuration — SANS borne : la saisie est libre), points BILATÉRAUX
  * (sélecteur de côté, une valeur par côté), conflit 409 `entry_exists`,
@@ -284,6 +285,74 @@ describe('MeasurementsPanel (F24)', () => {
     expect(await screen.findByText('Aucune mensuration pour le moment.')).toBeInTheDocument()
     // Historique vide : message + action.
     expect(screen.getByText('Aucune mensuration')).toBeInTheDocument()
+  })
+
+  it('affiche les dernières mensurations sur le corps (carte en lecture seule)', async () => {
+    mockMeasurements({
+      progressData: {
+        sites: [
+          {
+            site_code: 'waist',
+            side: '',
+            points: [{ date: '2026-12-06', value_cm: 84 }],
+            latest_cm: 84,
+            latest_on: '2026-12-06',
+            delta_cm: null,
+            sessions: 1,
+          },
+          {
+            site_code: 'biceps',
+            side: 'left',
+            points: [{ date: '2026-12-06', value_cm: 34 }],
+            latest_cm: 34,
+            latest_on: '2026-12-06',
+            delta_cm: null,
+            sessions: 1,
+          },
+          {
+            site_code: 'biceps',
+            side: 'right',
+            points: [{ date: '2026-12-06', value_cm: 35 }],
+            latest_cm: 35,
+            latest_on: '2026-12-06',
+            delta_cm: null,
+            sessions: 1,
+          },
+        ],
+      },
+    })
+    renderPanel()
+
+    // Carte à côté des courbes : titre + date de la dernière saisie (la
+    // description n'apparaît qu'une fois la progression chargée).
+    expect(await screen.findByText('Dernières mensurations')).toBeInTheDocument()
+    expect(await screen.findByText(/Dernière saisie/)).toBeInTheDocument()
+
+    // Dernière valeur par (point, côté) — liste énoncée (les marqueurs du
+    // mannequin en lecture seule sont décoratifs).
+    expect(await screen.findByText('Taille — 84 cm')).toBeInTheDocument()
+    expect(screen.getByText('Biceps (côté gauche) — 34 cm')).toBeInTheDocument()
+    expect(screen.getByText('Biceps (côté droit) — 35 cm')).toBeInTheDocument()
+
+    // Lecture seule : aucun marqueur cliquable (seul le dialogue de saisie en
+    // propose) ; le choix Face/Dos reste disponible, pas de choix de silhouette.
+    expect(screen.queryByRole('button', { name: /Taille/ })).toBeNull()
+    expect(screen.getByRole('radio', { name: 'Dos' })).toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: 'Femme' })).toBeNull()
+  })
+
+  it('carte « dernières mensurations » : message vide sans action (CTA sur les courbes)', async () => {
+    mockMeasurements({
+      entries: [],
+      progressData: { session_count: 0, last_measured_on: null, sites: [] },
+    })
+    renderPanel()
+
+    expect(await screen.findByText('Aucune mensuration enregistrée.')).toBeInTheDocument()
+    // Une seule CTA de création (celle des courbes) : pas d'action dupliquée.
+    expect(
+      screen.getByRole('button', { name: 'Enregistrer mes premières mensurations' }),
+    ).toBeInTheDocument()
   })
 
   it(

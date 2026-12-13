@@ -3146,6 +3146,13 @@ export const en: { translation: Translation } = {
         emptyMessage: 'No measurements yet.',
         emptyAction: 'Log my first measurements',
       },
+      latest: {
+        title: 'Latest measurements',
+        description: 'The most recent tape measurements, by point and side.',
+        lastMeasured: 'Last entry: {{date}}',
+        emptyMessage: 'No measurements recorded yet.',
+        srListLabel: 'Latest measurements by point',
+      },
       history: {
         title: 'Measurement history',
         emptyTitle: 'No measurements',

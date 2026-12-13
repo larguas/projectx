@@ -3195,6 +3195,13 @@ export const fr = {
         emptyMessage: 'Aucune mensuration pour le moment.',
         emptyAction: 'Enregistrer mes premières mensurations',
       },
+      latest: {
+        title: 'Dernières mensurations',
+        description: 'Les derniers tours de mètre enregistrés, par point et par côté.',
+        lastMeasured: 'Dernière saisie : {{date}}',
+        emptyMessage: 'Aucune mensuration enregistrée.',
+        srListLabel: 'Dernières mensurations par point',
+      },
       history: {
         title: 'Historique des mensurations',
         emptyTitle: 'Aucune mensuration',

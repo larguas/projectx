@@ -60,6 +60,14 @@ longueurs (bras, cuisse…), objectifs/rappels, IMC/masse grasse, import CSV.
   données), badge d'écart `latest − previous` (▲/▼, teinte **neutre** — aucune
   interprétation). Valeurs servies par `GET …/progress/` (calculs 100 %
   serveur).
+- **Dernières mensurations** (`LatestBodyCard`, à côté des courbes) : le corps
+  avec la DERNIÈRE valeur par point ET côté (`latest_cm` de la progression —
+  calculs serveur), même rendu que le mannequin de saisie via son **mode
+  lecture seule** (`MeasurementCanvas` sans `onSitePress` : marqueurs non
+  interactifs en spans — valeur en infobulle, calque `aria-hidden` — et choix
+  Homme/Femme masqué, silhouette figée sur le sexe du profil). Le choix
+  Face/Dos reste disponible (points répartis entre les deux vues). Les valeurs
+  sont énoncées par une liste sr-only (point + côté + tour de mètre).
 - **Historique** (`SessionList`, motif `EntryList` de F22) : liste
   antéchronologique (date, points saisis, notes), édition (PATCH — `values` =
   remplacement complet), suppression avec confirmation, pagination serveur.
@@ -94,10 +102,15 @@ longueurs (bras, cuisse…), objectifs/rappels, IMC/masse grasse, import CSV.
   dominante) et Lucas (biceps 38,5 → 40,0 — gauche dominante).
 - [x] Vérification visuelle Playwright (1440/390, clair/sombre) — captures
   relu, alignement des marqueurs face/dos vérifié.
+- [x] Carte « Dernières mensurations » à côté des courbes (`LatestBodyCard`) :
+  mannequin en lecture seule avec la dernière valeur par point/côté, mode
+  lecture seule de `MeasurementCanvas`, i18n fr/en, 2 tests unitaires,
+  captures Playwright relues (1440/390, clair/sombre) + axe clair/sombre.
 
 ## Tests
-- Unitaires : see Tâches (23 tests, MSW typé : création, bilatéral, 409,
-  PATCH, suppression, pagination, état vide).
+- Unitaires : see Tâches (26 tests, MSW typé : création, bilatéral, 409,
+  PATCH, suppression, pagination, états vides, carte « dernières mensurations »
+  en lecture seule).
 - E2E : parcours complet contre le vrai backend avec données de démonstration,
   captures + axe.
 

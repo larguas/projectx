@@ -7,8 +7,9 @@
  * invitation à en créer un (même motif que le suivi pondéral, F22).
  *
  * Toutes les règles (dernière valeur, écart, compteur) viennent du backend :
- * le panneau affiche et déclenche, il ne recalcule rien. Le mannequin vit dans
- * le dialogue de saisie (`SessionDialog`) : ici, carte de courbes + historique.
+ * le panneau affiche et déclenche, il ne recalcule rien. Le mannequin de
+ * SAISIE vit dans le dialogue (`SessionDialog`) ; ici, la carte « Dernières
+ * mensurations » (mannequin en lecture seule, à côté des courbes) + l'historique.
  */
 
 import { useState, type ReactNode } from 'react'
@@ -23,6 +24,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { findOwnProfile } from '@/features/athletes/athleteApi'
 import { useAuthorizedAthletes } from '@/features/athletes/useAuthorizedAthletes'
 
+import { LatestBodyCard } from './LatestBodyCard'
 import { MeasurementsChartCard } from './MeasurementsChartCard'
 import { SessionDialog } from './SessionDialog'
 import { SessionList } from './SessionList'
@@ -61,8 +63,9 @@ export function MeasurementsPanel() {
   const progress = progressQuery.data
   const sites = sitesQuery.data
 
-  // État de la carte de courbes : chargement → erreur → vide → prêt.
-  const chartState =
+  // État des cartes (courbes + dernières mensurations) : chargement → erreur
+  // → vide → prêt (mêmes requêtes : catalogue + progression).
+  const dataState =
     sitesQuery.isPending || progressQuery.isPending
       ? 'loading'
       : sitesQuery.isError || progressQuery.isError
@@ -107,18 +110,34 @@ export function MeasurementsPanel() {
           </Button>
         </div>
 
-        <MeasurementsChartCard
-          progress={progress}
-          sites={sites}
-          state={chartState}
-          onRetry={() => {
-            void sitesQuery.refetch()
-            void progressQuery.refetch()
-          }}
-          emptyMessage={t('bodyMeasurements.chart.emptyMessage')}
-          emptyActionLabel={t('bodyMeasurements.chart.emptyAction')}
-          onEmptyAction={openCreate}
-        />
+        {/* État actuel des mesures sur le corps + courbes : côte à côte sur
+            grand écran (le corps en colonne fixe), empilés en dessous. */}
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
+          <MeasurementsChartCard
+            progress={progress}
+            sites={sites}
+            state={dataState}
+            onRetry={() => {
+              void sitesQuery.refetch()
+              void progressQuery.refetch()
+            }}
+            emptyMessage={t('bodyMeasurements.chart.emptyMessage')}
+            emptyActionLabel={t('bodyMeasurements.chart.emptyAction')}
+            onEmptyAction={openCreate}
+          />
+
+          <LatestBodyCard
+            progress={progress}
+            sites={sites}
+            state={dataState}
+            defaultGender={defaultGender}
+            onRetry={() => {
+              void sitesQuery.refetch()
+              void progressQuery.refetch()
+            }}
+            emptyMessage={t('bodyMeasurements.latest.emptyMessage')}
+          />
+        </div>
 
         <SessionList
           athleteId={athleteId}
