@@ -29,8 +29,10 @@ backend), un environnement de démo minimal et réaliste :
 
 Garanties :
 - **idempotent** : relancer ne duplique rien (recherche par e-mail, nom
-  d'organisation, numéro de série, nom de setup) ; le lot de séances démo est
-  **remplacé** (l'ancien lot est supprimé avant la nouvelle génération) ;
+  d'organisation, numéro de série, nom de setup) ; les lots datés
+  RELATIVEMENT à aujourd'hui (séances démo, pesées, mensurations) sont
+  **remplacés** (l'ancien lot est supprimé avant la nouvelle génération —
+  sinon un run la veille créait un lot décalé d'un jour) ;
 - **refusé hors dev** : si les réglages du backend ne sont pas ceux de
   développement (``DEBUG`` + module ``config.settings.development``), le
   script s'arrête avant toute écriture ;
@@ -802,13 +804,47 @@ def step_simulator_sessions(athlete_token: str, athlete_id: str, setup_id: str, 
     info(f"{len(sessions)} séances démo terminées et analysées générées.")
 
 
+def _purge_body_entries(authed, base_path: str, routes_missing: str) -> int:
+    """Supprime TOUTES les entrées d'un suivi corporel ; renvoie le nombre.
+
+    Le seed POSSÈDE les données corporelles des comptes de démo : le lot est
+    daté RELATIVEMENT à aujourd'hui, donc un run la veille créait un lot
+    décalé d'un jour que l'unicité par jour (409) ne rattrapait pas — les
+    deux lots cohabitaient et dupliquaient valeurs et notes (dérive
+    observée en dev : deux « Matin, à jeun » chez Awa, pesées doublées).
+    Remplacer le lot à chaque run rend le seed convergent, quelle que soit
+    la journée du run (même sémantique que le lot de séances : « remplacé,
+    pas dupliqué »).
+    """
+    deleted = 0
+    page = 1
+    while True:
+        status, body = authed("GET", f"{base_path}/?page={page}&page_size=200", None)
+        if status == 404:
+            raise SeedError(routes_missing)
+        expect(status, body, f"liste des entrées {base_path} (GET)")
+        for row in list_items(body):
+            entry_id = row.get("id")
+            if entry_id is None:
+                continue
+            del_status, del_body = authed("DELETE", f"{base_path}/{entry_id}/", None)
+            expect(del_status, del_body, f"suppression de l'entrée {entry_id} (DELETE)")
+            deleted += 1
+        if isinstance(body, dict) and body.get("next"):
+            page += 1
+            continue
+        break
+    return deleted
+
+
 def ensure_body_weight(athlete: dict, athlete_id: str, spec: dict, token: str) -> None:
     """Suivi du poids de corps de la démo (feature 15) : plan + pesées.
 
     Idempotence : le plan est un PUT (remplacement, toujours le même) ; les
-    pesées sont créées une par une pour des dates relatives à aujourd'hui —
-    un 409 (pesée déjà présente pour ce jour) est ignoré : relancer le seed
-    remplace le plan et complète le lot, ne le duplique pas.
+    pesées précédentes sont SUPPRIMÉES avant la création du lot (dates
+    relatives à aujourd'hui — un run la veille créait un lot décalé que
+    l'unicité par jour ne rattrapait pas) : relancer le seed remplace le lot,
+    ne le duplique pas, quelle que soit la journée du run.
 
     Le jeton d'accès peut avoir expiré pendant la génération longue des
     séances démo (``simulate`` ≈ 6 s par séance) : reconnexion unique en
@@ -838,6 +874,14 @@ def ensure_body_weight(athlete: dict, athlete_id: str, spec: dict, token: str) -
         raise SeedError("routes /body-weight/ absentes — backend à mettre à jour")
     expect(status, body, "plan de suivi pondéral démo (PUT /body-weight/plan/)")
 
+    purged = _purge_body_entries(
+        authed,
+        f"/api/v1/athletes/{athlete_id}/body-weight",
+        "routes /body-weight/ absentes — backend à mettre à jour",
+    )
+    if purged:
+        info(f"suivi pondéral : {purged} pesée(s) précédente(s) supprimée(s) (lot remplacé).")
+
     today = date.today()
     created = 0
     for days_ago, weight, notes in spec["entries"]:
@@ -848,7 +892,7 @@ def ensure_body_weight(athlete: dict, athlete_id: str, spec: dict, token: str) -
             {"measured_on": measured_on, "weight_kg": weight, "notes": notes},
         )
         if status == 409:
-            continue  # pesée déjà présente (idempotence)
+            continue  # pesée déjà présente pour ce jour (défensif : lot purgé)
         expect(
             status, body, f"pesée démo du {measured_on} (POST /body-weight/)"
         )
@@ -859,11 +903,12 @@ def ensure_body_weight(athlete: dict, athlete_id: str, spec: dict, token: str) -
 def ensure_body_measurements(athlete: dict, athlete_id: str, sessions: list, token: str) -> None:
     """Mensurations corporelles de la démo (feature 17) : séances datées.
 
-    Idempotence : les séances sont créées une par une pour des dates
-    relatives à aujourd'hui — un 409 (séance déjà présente pour ce jour,
-    contrainte d'unicité du backend) est ignoré : relancer le seed complète
-    le lot, ne le duplique pas (même motif que ``ensure_body_weight`` ;
-    pas de « plan » à remplacer pour les mensurations).
+    Idempotence : les séances précédentes sont SUPPRIMÉES avant la création
+    du lot (même motif que ``ensure_body_weight`` : dates relatives à
+    aujourd'hui, un run la veille créait un lot décalé que l'unicité par
+    jour ne rattrapait pas) — relancer le seed remplace le lot, ne le
+    duplique pas, quelle que soit la journée du run. Pas de « plan » à
+    remplacer pour les mensurations.
 
     Les codes de points viennent du catalogue serveur (``sites/``) ; une 404
     signale un backend à mettre à jour, comme pour le suivi pondéral.
@@ -882,6 +927,14 @@ def ensure_body_measurements(athlete: dict, athlete_id: str, sessions: list, tok
             )
         session["token"] = fresh
         return http(method, path, token=session["token"], body=body)
+
+    purged = _purge_body_entries(
+        authed,
+        f"/api/v1/athletes/{athlete_id}/body-measurements",
+        "routes /body-measurements/ absentes — backend à mettre à jour",
+    )
+    if purged:
+        info(f"mensurations : {purged} séance(s) précédente(s) supprimée(s) (lot remplacé).")
 
     today = date.today()
     created = 0
@@ -902,7 +955,7 @@ def ensure_body_measurements(athlete: dict, athlete_id: str, sessions: list, tok
         if status == 404:
             raise SeedError("routes /body-measurements/ absentes — backend à mettre à jour")
         if status == 409:
-            continue  # séance déjà présente pour ce jour (idempotence)
+            continue  # séance déjà présente pour ce jour (défensif : lot purgé)
         expect(
             status, body, f"séance de mensurations démo du {measured_on} (POST /body-measurements/)"
         )
