@@ -45,7 +45,9 @@ from apps.coach_ai.config import CoachAiConfig
 from apps.coach_ai.errors import CoachAiError
 
 #: Version du texte de divulgation (bump = consentement à recueillir).
-DISCLOSURE_VERSION = "coach-ai-v1"
+#: v2 : ajout de la catégorie ``measurements`` (mensurations corporelles —
+#: feature 17) : tout consentement v1 est périmé, redemandé au premier usage.
+DISCLOSURE_VERSION = "coach-ai-v2"
 
 #: Identifiants de catégories — MÊMES ids que la divulgation affichée.
 DATA_CATEGORIES: tuple[str, ...] = (
@@ -54,6 +56,7 @@ DATA_CATEGORIES: tuple[str, ...] = (
     "insights",
     "session",
     "bodyweight",
+    "measurements",
     "workouts",
     "exercises",
     "conversation",
@@ -63,6 +66,9 @@ DATA_CATEGORIES: tuple[str, ...] = (
 #: Fenêtre d'historique d'entraînement (jours / séances).
 TRAINING_WINDOW_DAYS = 90
 TRAINING_MAX_SESSIONS = 30
+
+#: Fenêtre des mensurations transmises au modèle (séances récentes).
+MEASUREMENT_MAX_SESSIONS = 5
 
 
 def _aware_cutoff(today: date, days: int) -> datetime:
@@ -198,6 +204,37 @@ def _bodyweight_section(athlete) -> dict:
         ],
         "target_weight_kg": float(plan.target_weight_kg) if plan.target_weight_kg else None,
         "trend_kg_per_week": trend,
+    }
+
+
+def _measurements_section(athlete) -> dict | None:
+    """Mensurations corporelles (PROPRIÉTAIRE uniquement) : séances récentes.
+
+    Format COMPACT (fenêtre ``MEASUREMENT_MAX_SESSIONS``) : par séance, la
+    date et un mapping code du catalogue → tour de mètre (cm). Le modèle
+    déduit lui-même les écarts entre séances — pas de recalcul serveur ici.
+    Renvoie ``None`` sans données (la catégorie n'est pas déclarée source).
+    """
+    from apps.bodymeasurements.models import MeasurementEntry
+
+    entries = list(
+        MeasurementEntry.objects.filter(athlete=athlete)
+        .prefetch_related("values")
+        .order_by("-measured_on", "-created_at")[:MEASUREMENT_MAX_SESSIONS]
+    )
+    if not entries:
+        return None
+    entries.reverse()  # du plus ancien au plus récent
+    return {
+        "sessions": [
+            {
+                "date": entry.measured_on.isoformat(),
+                "values": {
+                    value.site_code: float(value.value_cm) for value in entry.values.all()
+                },
+            }
+            for entry in entries
+        ]
     }
 
 
@@ -430,6 +467,12 @@ def build_payload(
     if is_owner:
         payload["bodyweight"] = _bodyweight_section(athlete)
         categories.append("bodyweight")
+        # Feature 17 : mensurations — même gate strict que le poids
+        # (propriétaire uniquement ; jamais pour un coach tiers).
+        measurements = _measurements_section(athlete)
+        if measurements:
+            payload["measurements"] = measurements
+            categories.append("measurements")
 
     workouts = _workouts_section(user, athlete)
     if workouts:

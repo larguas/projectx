@@ -67,6 +67,55 @@ class TestBodyweightOwnerOnly:
         assert "bodyweight" not in categories
 
 
+class TestMeasurementsOwnerOnly:
+    """Mensurations (feature 17) : strictement propriétaire, comme le poids."""
+
+    def test_owner_with_data_sees_measurements(self):
+        from decimal import Decimal
+
+        from apps.bodymeasurements.tests.factories import (
+            MeasurementEntryFactory,
+            MeasurementValueFactory,
+        )
+
+        user = UserFactory()
+        athlete = AthleteProfileFactory(user=user)
+        entry = MeasurementEntryFactory(athlete=athlete)
+        MeasurementValueFactory(entry=entry, site_code="waist", value_cm=Decimal("82.0"))
+
+        payload, categories = _payload(user, athlete)
+        assert "measurements" in payload
+        assert "measurements" in categories
+        session = payload["measurements"]["sessions"][0]
+        assert session["values"] == {"waist": 82.0}
+
+    def test_owner_without_data_omits_measurements(self):
+        user = UserFactory()
+        athlete = AthleteProfileFactory(user=user)
+        payload, categories = _payload(user, athlete)
+        # Aucune séance : la section n'est pas déclarée (payload compact).
+        assert "measurements" not in payload
+        assert "measurements" not in categories
+
+    def test_coach_never_sees_measurements(self):
+        from decimal import Decimal
+
+        from apps.bodymeasurements.tests.factories import (
+            MeasurementEntryFactory,
+            MeasurementValueFactory,
+        )
+
+        owner = UserFactory()
+        athlete = AthleteProfileFactory(user=owner)
+        entry = MeasurementEntryFactory(athlete=athlete)
+        MeasurementValueFactory(entry=entry, site_code="waist", value_cm=Decimal("82.0"))
+
+        coach = UserFactory()
+        payload, categories = _payload(coach, athlete)
+        assert "measurements" not in payload
+        assert "measurements" not in categories
+
+
 class TestExerciseCatalog:
     """Catalogue de la bibliothèque ENTIÈRE : index compact + tranche choisie."""
 

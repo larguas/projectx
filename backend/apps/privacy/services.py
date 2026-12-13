@@ -415,6 +415,7 @@ def build_export_zip(user, *, include_audit=False) -> bytes:
     Entrées : ``manifest.json`` (métadonnées + compteurs), ``profile.json``,
     ``athlete_profiles.json``, ``sessions.json`` (métadonnées seulement),
     ``body_weight.json`` (plans de suivi + pesées — feature 15),
+    ``body_measurements.json`` (séances de mensurations — feature 17),
     ``grants.json`` (partages accordés par l'utilisateur OU vers son profil
     coach), ``consents.json`` et ``audit.json`` (si ``include_audit``).
     Les notifications sont volontairement absentes (peu de données — cf. spec).
@@ -440,6 +441,14 @@ def build_export_zip(user, *, include_audit=False) -> bytes:
         WeightEntry.objects.filter(athlete_id__in=athlete_ids).order_by("measured_on", "created_at")
     )
 
+    from apps.bodymeasurements.models import MeasurementEntry
+
+    measurement_entries = list(
+        MeasurementEntry.objects.filter(athlete_id__in=athlete_ids)
+        .prefetch_related("values")
+        .order_by("measured_on", "created_at")
+    )
+
     from django.db.models import Q
 
     coach_profile = getattr(user, "coach_profile", None)
@@ -462,6 +471,7 @@ def build_export_zip(user, *, include_audit=False) -> bytes:
             "athlete_profiles": len(athletes),
             "sessions": len(sessions),
             "body_weight_entries": len(weight_entries),
+            "body_measurement_entries": len(measurement_entries),
             "grants": len(grants),
             "consents": len(consents),
             "audit_events": len(audit_events) if include_audit else None,
@@ -507,6 +517,25 @@ def build_export_zip(user, *, include_audit=False) -> bytes:
                     "created_at": entry.created_at.isoformat(),
                 }
                 for entry in weight_entries
+            ],
+        },
+        # Feature 17 : séances de mensurations + valeurs par point (cm).
+        "body_measurements.json": {
+            "entries": [
+                {
+                    "athlete_id": str(entry.athlete_id),
+                    "measured_on": entry.measured_on.isoformat(),
+                    "notes": entry.notes,
+                    "created_at": entry.created_at.isoformat(),
+                    "values": [
+                        {
+                            "site_code": value.site_code,
+                            "value_cm": float(value.value_cm),
+                        }
+                        for value in entry.values.all()
+                    ],
+                }
+                for entry in measurement_entries
             ],
         },
         "grants.json": [_grant_payload(g) for g in grants],
@@ -581,6 +610,11 @@ def delete_account(user, *, password, confirmation, request=None):
 
         WeightPlan.objects.filter(athlete__user=user).delete()
         WeightEntry.objects.filter(athlete__user=user).delete()
+
+        # Feature 17 : idem pour les mensurations (valeurs en cascade).
+        from apps.bodymeasurements.models import MeasurementEntry
+
+        MeasurementEntry.objects.filter(athlete__user=user).delete()
 
         user.is_active = False
         user.email_verified_at = None
