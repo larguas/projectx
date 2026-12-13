@@ -170,10 +170,13 @@ async function cleanTodayEntries(): Promise<void> {
 }
 
 /** Chargement commun : en-tête de page rendu (timeout allongé — premier chargement
- * sur un serveur Vite frais peut forcer une re-optimisation des dépendances). */
+ * sur un serveur Vite frais peut forcer une re-optimisation des dépendances).
+ *
+ * Coque F24 : l'en-tête est celui de la page « Poids & mensurations » (l'onglet
+ * Poids est celui par défaut) — l'assertion porte donc sur le titre de page. */
 async function gotoBodyWeight(page: Page): Promise<void> {
   await page.goto('/app/body-weight')
-  await expect(page.getByRole('heading', { level: 1, name: 'Poids de corps' })).toBeVisible({
+  await expect(page.getByRole('heading', { level: 1, name: 'Poids & mensurations' })).toBeVisible({
     timeout: 30_000,
   })
 }
