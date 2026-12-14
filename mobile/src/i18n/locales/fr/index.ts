@@ -1,0 +1,33 @@
+import { analytics } from './analytics';
+import { auth } from './auth';
+import { caveats } from './caveats';
+import { common } from './common';
+import { errors } from './errors';
+import { insights } from './insights';
+import { live } from './live';
+import { navigation } from './navigation';
+import { screens } from './screens';
+import { sessions } from './sessions';
+import { settings } from './settings';
+import { signals } from './signals';
+
+/**
+ * Registre des traductions françaises. Chaque domaine métier ajoute son
+ * fichier ici (règle : aucune chaîne en dur dans les composants).
+ */
+export const fr = {
+  translation: {
+    common,
+    auth,
+    errors,
+    caveats,
+    navigation,
+    live,
+    screens,
+    settings,
+    analytics,
+    insights,
+    sessions,
+    signals,
+  },
+};

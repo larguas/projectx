@@ -1,0 +1,779 @@
+/** Hub « Réglages » : regroupement des fonctionnalités secondaires. */
+export const settings = {
+  title: 'Réglages',
+  subtitle: 'Toutes les fonctionnalités de l’application',
+  library: 'Bibliothèque',
+  tracking: 'Suivi',
+  sectionAccount: 'Compte',
+  sectionPrivacy: 'Confidentialité',
+  other: 'Autres',
+
+  /** Écran « Capteurs ». */
+  devices: {
+    subtitle: 'Capteurs Bluetooth appariés à votre compte.',
+    empty: 'Aucun capteur',
+    emptyMessage:
+      'Les capteurs se connectent automatiquement depuis l’onglet Direct lors de la première acquisition.',
+    lastSeen: 'Vu le',
+    statusActive: 'Actif',
+    statusRetired: 'Retiré',
+    deleteConfirm: {
+      title: 'Retirer le capteur',
+      message: 'Retirer « {{name}} » ? Il ne pourra plus être utilisé.',
+    },
+  },
+
+  /** Écran « Exercices ». */
+  exercises: {
+    subtitle: 'Bibliothèque d’exercices : globaux et personnels.',
+    empty: 'Aucun exercice',
+    emptyMessage: 'Créez votre premier exercice ou importez la bibliothèque globale.',
+    global: 'Global',
+    create: 'Nouvel exercice',
+    name: 'Nom',
+    nameRequired: 'Le nom est requis.',
+    movementType: 'Type de mouvement',
+    movementTypes: {
+      compound: 'Composé',
+      isolation: 'Isolation',
+      isometric: 'Isométrique',
+    },
+    archiveConfirm: {
+      title: 'Archiver l’exercice',
+      message: 'Archiver « {{name}} » ? Il disparaîtra de la liste mais reste conservé.',
+    },
+  },
+
+  /** Écran « Entraînements ». */
+  workouts: {
+    subtitle: 'Modèles d’entraînement réutilisables.',
+    empty: 'Aucun entraînement',
+    emptyMessage: 'Créez un entraînement pour regrouper vos exercices avec des cibles.',
+    create: 'Nouvel entraînement',
+    name: 'Nom',
+    notes: 'Notes',
+    nameRequired: 'Le nom est requis.',
+    exerciseCount_one: '{{count}} exercice',
+    exerciseCount_other: '{{count}} exercices',
+    deleteConfirm: {
+      title: 'Supprimer l’entraînement',
+      message: 'Supprimer « {{name}} » ? Cette action est définitive.',
+    },
+  },
+
+  /** Écran « Placements capteurs ». */
+  setups: {
+    subtitle: 'Placements capteurs versionnés et canaux déclarés.',
+    empty: 'Aucun placement',
+    emptyMessage: 'Les placements sont créés depuis le web ou l’acquisition guidée.',
+    current: 'Actuel',
+    usedAt: 'Utilisé le',
+    noChannels: 'Aucun canal déclaré.',
+    sideLeft: 'Gauche',
+    sideRight: 'Droite',
+    sideNa: 'N/A',
+  },
+
+  /** Écran « Poids de corps ». */
+  bodyWeight: {
+    subtitle: 'Suivi des pesées et objectif de poids.',
+    add: 'Ajouter une pesée',
+    current: 'Actuel',
+    target: 'Objectif',
+    trendPerWeek: 'kg / sem.',
+    checkInDue: 'Pesée à effectuer',
+    overdue_one: '{{days}} j de retard',
+    overdue_other: '{{days}} j de retard',
+    empty: 'Aucune pesée',
+    emptyMessage: 'Enregistrez votre première pesée pour suivre votre progression.',
+    weight: 'Poids',
+    notes: 'Notes',
+    weightRequired: 'Saisissez un poids valide (kg).',
+    deleteConfirm: {
+      title: 'Supprimer la pesée',
+      message: 'Supprimer la pesée du {{date}} ?',
+    },
+  },
+
+  /** Écran « Mensurations ». */
+  measurements: {
+    subtitle: 'Tour de corps par point de mesure.',
+    add: 'Nouvelle séance',
+    history: 'Historique',
+    tracking: 'Suivi',
+    empty: 'Aucune mensuration',
+    emptyMessage: 'Enregistrez vos premiers tours de corps pour suivre l’évolution.',
+    noTracking: 'Aucune donnée de suivi',
+    noTrackingMessage: 'Le suivi apparaît après au moins deux séances de mensuration.',
+    sessions_one: '{{count}} séance',
+    sessions_other: '{{count}} séances',
+    sideLeft: 'Gauche',
+    sideRight: 'Droite',
+    valueRequired: 'Saisissez au moins une valeur valide (cm).',
+    deleteConfirm: {
+      title: 'Supprimer la séance',
+      message: 'Supprimer la séance du {{date}} ?',
+    },
+  },
+
+  /** Écran « Comparaisons » (F14). */
+  comparisons: {
+    description:
+      'Comparez des séances, suivez votre progression et examinez l’équilibre gauche/droite.',
+    tabs: {
+      compare: 'Comparer',
+      progress: 'Progression',
+      balance: 'Équilibre',
+    },
+    metrics: {
+      rms: 'RMS',
+      mav: 'MAV',
+      iemg: 'iEMG',
+      peak: 'Peak',
+      mean_freq: 'Fréq. moyenne',
+      median_freq: 'Fréq. médiane',
+      zero_crossing_rate: 'Passage à zéro',
+      waveform_length: 'Longueur d’onde',
+    },
+    levels: {
+      identical: 'Identique',
+      equivalent: 'Équivalent',
+      approximate: 'Approximatif',
+      different: 'Différent',
+      unknown: 'Inconnu',
+    },
+    compare: {
+      sessionA: 'Séance A',
+      sessionB: 'Séance B',
+      pickSession: 'Choisir une séance…',
+      sessionFallback: 'Séance',
+      sameExerciseHint:
+        'Conseillé : deux séances du même exercice pour une comparaison pertinente.',
+      reasonsTitle: 'Pourquoi ce niveau',
+      deviceMatch: 'Même modèle d’appareil',
+      deviceMismatch: 'Modèles d’appareils différents',
+      calibrationCount_one: '{{count}} calibration applicable',
+      calibrationCount_other: '{{count}} calibrations applicables',
+      calibrationNone: 'Aucune calibration applicable',
+      indicatorsTitle: 'Indicateurs côte à côte',
+      activityNote:
+        'Activité mesurée dans ces conditions — pas une mesure de force ni de performance.',
+      channelColumn: 'Canal',
+      channelFallback: 'Canal {{channel}}',
+      diffColumn: 'Écart (B − A)',
+      notComparableTitle: 'Comparaison non fiable',
+      notComparableMessage:
+        'Les conditions de mesure des deux séances ne permettent pas d’afficher un écart chiffré : seules l’explication et les réserves sont présentées.',
+      makeComparableMessage:
+        'Pour rendre ces séances comparables : mêmes placements détaillés (muscles, côtés, distances), même modèle d’appareil et calibrations applicables des deux côtés.',
+      noRunTitle: 'Aucune analyse disponible',
+      noRunMessage:
+        'L’une des séances n’a pas de run d’analyse réussi : les indicateurs côte à côte ne peuvent pas être affichés.',
+      sameSessionWarning: 'Choisissez deux séances différentes pour les comparer.',
+      noSessionsTitle: 'Aucune séance terminée',
+      noSessionsMessage: 'Terminez au moins deux séances pour pouvoir les comparer ici.',
+    },
+    caveats: {
+      title: 'Réserves de lecture',
+      unknown: 'Réserve signalée par le serveur ({{code}}).',
+      codes: {
+        setup_not_declared_a: 'Séance A : placement non déclaré.',
+        setup_not_declared_b: 'Séance B : placement non déclaré.',
+        no_applicable_calibration_a:
+          'Séance A : aucune calibration applicable (valeurs non exprimées en % MVC).',
+        no_applicable_calibration_b:
+          'Séance B : aucune calibration applicable (valeurs non exprimées en % MVC).',
+        device_model_mismatch: 'Modèles d’appareil différents entre les deux séances.',
+      },
+    },
+    progress: {
+      emptyTitle: 'Pas assez de données',
+      emptyMessage:
+        'Aucune séance analysée sur cette période pour cet indicateur : élargissez la période ou changez d’indicateur.',
+      artifact: 'Artefact',
+    },
+    balance: {
+      title: 'Équilibre gauche / droite',
+      conditionsTitle: 'Conditions de mesure',
+      conditions: {
+        setupDeclared: 'Placement déclaré',
+        setupDetailed: 'Placement détaillé',
+        mvcCalibration: 'Calibration MVC applicable (2 côtés)',
+        sidesCovered: 'Côtés mesurés : G et D',
+      },
+      conditionOk: 'Réuni',
+      conditionMissing: 'Manquant',
+      notComparableTitle: 'Pas de conclusion possible',
+      notComparableMessage:
+        'Sans placement détaillé et calibration MVC applicables pour les deux côtés, l’écart gauche/droite n’est pas concluant : seules les réserves sont présentées.',
+      left: 'Gauche',
+      right: 'Droite',
+      asymmetry: 'Écart G/D',
+    },
+  },
+
+  /** Écran « Rapports » + génération depuis le détail de séance (F17). */
+  reports: {
+    title: 'Rapports',
+    subtitle: 'Rapports de séance générés (JSON, CSV, PDF).',
+    empty: 'Aucun rapport',
+    emptyMessage:
+      'Générez un rapport depuis le détail d’une séance terminée et analysée.',
+    download: 'Télécharger',
+    downloadFailed: 'Téléchargement impossible. Réessayez.',
+    failedMessage: 'La génération a échoué.',
+    generating: 'Génération…',
+    generateError: 'Génération impossible. Réessayez.',
+    noAnalysis:
+      'Aucune analyse disponible pour cette séance : lancez l’analyse avant de générer un rapport.',
+    status: {
+      pending: 'En attente',
+      processing: 'En cours',
+      completed: 'Terminé',
+      failed: 'Échoué',
+    },
+    format: {
+      json: 'JSON',
+      csv: 'CSV',
+      pdf: 'PDF',
+    },
+  },
+
+  /** Écran « Notifications » (F18). */
+  notifications: {
+    unreadSummary_one: '{{count}} notification non lue',
+    unreadSummary_other: '{{count}} notifications non lues',
+    allRead: 'Tout est lu.',
+    markAllRead: 'Tout marquer lu',
+    empty: 'Aucune notification',
+    emptyMessage: 'Les analyses, partages et rappels de pesée apparaîtront ici.',
+  },
+
+  /** Écran « Sécurité » : changement de mot de passe. */
+  security: {
+    oldPassword: 'Mot de passe actuel',
+    newPassword: 'Nouveau mot de passe',
+    confirmPassword: 'Confirmer le nouveau mot de passe',
+    changePassword: 'Changer le mot de passe',
+    changed: 'Mot de passe modifié.',
+    oldRequired: 'Le mot de passe actuel est requis.',
+    newTooShort: 'Le nouveau mot de passe doit contenir au moins 8 caractères.',
+    mismatch: 'Les mots de passe ne correspondent pas.',
+  },
+
+  /** Écrans du groupe « Compte ». */
+  account: {
+    /** Profil sportif (F07). */
+    profile: {
+      dateOfBirth: 'Date de naissance',
+      sex: 'Sexe',
+      height: 'Taille (cm)',
+      weight: 'Poids (kg)',
+      dominantSide: 'Côté dominant',
+      sport: 'Sport',
+      notes: 'Notes',
+      notSet: 'Non défini',
+      female: 'Femme',
+      male: 'Homme',
+      nonBinary: 'Non binaire',
+      left: 'Gauche',
+      right: 'Droite',
+      save: 'Enregistrer',
+      saved: 'Profil enregistré.',
+      errors: {
+        date: 'Date invalide (format attendu : AAAA-MM-JJ).',
+        heightRange: 'Taille entre {{min}} et {{max}} cm.',
+        weightRange: 'Poids entre {{min}} et {{max}} kg.',
+      },
+    },
+
+    /** Partage de données (F07). */
+    sharing: {
+      subtitle: 'Partagez vos données avec des coachs et des équipes.',
+      tabGranted: 'Mes partages',
+      tabReceived: 'Invitations',
+      emailNotVerified:
+        'Le partage de données n’est pas disponible tant que votre adresse e-mail n’est pas confirmée.',
+      create: 'Nouveau partage',
+      createGrant: 'Créer le partage',
+      granteeType: 'Destinataire',
+      coach: 'Coach',
+      team: 'Équipe',
+      selectCoach: 'Choisir un coach',
+      selectTeam: 'Choisir une équipe',
+      scopesLabel: 'Accès accordés',
+      expiresAtLabel: 'Date d’expiration (optionnel)',
+      expiresAt: 'Expire le {{date}}',
+      noExpiry: 'Sans limite de durée',
+      unknownAthlete: 'Sportif',
+      from: 'Invitation de {{name}}',
+      revoke: 'Révoquer',
+      revokeTitle: 'Révoquer ce partage ?',
+      revokeMessage:
+        'Le destinataire n’aura plus accès à vos données. Cette action est immédiate et définitive.',
+      accept: 'Accepter',
+      deny: 'Refuser',
+      denyTitle: 'Refuser cette invitation ?',
+      denyMessage: 'Le sportif ne pourra plus partager ses données avec vous.',
+      emptyGranted: 'Aucun partage pour le moment',
+      emptyGrantedMessage:
+        'Partagez vos données avec un coach ou une équipe pour qu’il puisse suivre votre progression.',
+      emptyReceived: 'Aucune invitation',
+      emptyReceivedMessage:
+        'Les invitations de sportifs apparaîtront ici lorsqu’elles seront envoyées.',
+      status: {
+        pending: 'En attente',
+        active: 'Actif',
+        revoked: 'Révoqué',
+        expired: 'Expiré',
+        denied: 'Refusé',
+      },
+      scopes: {
+        sessionsRead: 'Lecture des séances',
+        sessionsWrite: 'Création / modification de séances',
+        analyticsRead: 'Lecture des résultats d’analyse',
+        reportsRead: 'Lecture des rapports',
+        devicesRead: 'Lecture des capteurs',
+        setupsRead: 'Lecture des setups',
+        setupsWrite: 'Création / modification de setups',
+      },
+    },
+
+    /** Équipes. */
+    teams: {
+      subtitle: 'Vos équipes et leurs membres.',
+      create: 'Nouvelle équipe',
+      nameLabel: 'Nom de l’équipe',
+      namePlaceholder: 'Ex. : Élite Cyclisme',
+      empty: 'Aucune équipe pour le moment',
+      emptyMessage:
+        'Créez une équipe pour partager vos données avec plusieurs personnes à la fois.',
+      emptyMembers: 'Aucun membre',
+      youAreOwner: 'Vous êtes propriétaire',
+      memberCount_one: '{{count}} membre',
+      memberCount_other: '{{count}} membres',
+      pendingJoin: 'Vous avez une adhésion en attente pour cette équipe.',
+      accept: 'Accepter',
+      inviteLabel: 'Inviter un membre',
+      searchPlaceholder: 'Prénom, nom ou email…',
+      noResults: 'Aucun utilisateur ne correspond à cette recherche.',
+      invite: 'Inviter',
+      inviteRole: 'Rôle accordé',
+      roleCoach: 'Coach',
+      roleAthlete: 'Sportif',
+      remove: 'Retirer',
+      removeTitle: 'Retirer ce membre ?',
+      removeMessage: '{{email}} n’aura plus accès à cette équipe.',
+      delete: 'Supprimer l’équipe',
+      deleteTitle: 'Supprimer cette équipe ?',
+      deleteMessage:
+        'L’équipe et toutes ses adhésions seront supprimées. Cette action est irréversible.',
+      roles: {
+        owner: 'Propriétaire',
+        coach: 'Coach',
+        athlete: 'Sportif',
+      },
+      statuses: {
+        pending: 'En attente',
+        active: 'Actif',
+        removed: 'Retiré',
+      },
+    },
+
+    /** Abonnement. */
+    billing: {
+      loadError: 'Impossible de charger l’abonnement pour le moment.',
+      statusActive: 'Actif',
+      statusCancelling: 'En annulation',
+      statusFree: 'Formule gratuite',
+      renewsAt: 'Renouvellement le {{date}}',
+      unlimited: 'Illimité',
+      resume: 'Reprendre l’abonnement',
+      cancel: 'Annuler l’abonnement',
+      monthly: 'Mensuel',
+      annual: 'Annuel',
+      currentPlan: 'Offre actuelle',
+      subscribe: 'Choisir cette offre',
+      notConfigured:
+        'Le paiement n’est pas encore configuré : le choix d’une offre est temporairement indisponible.',
+      quotas: {
+        athletes: 'Athlètes',
+        sessions: 'Séances ce mois-ci',
+        storage: 'Stockage',
+      },
+    },
+
+    /** Appareils connectés (F06). */
+    clients: {
+      subtitle: 'Applications autorisées à accéder à votre compte.',
+      empty: 'Aucune application connectée',
+      emptyMessage:
+        'Le module PC et les applications mobiles apparaîtront ici après leur première connexion.',
+      lastActivity: 'Dernière activité : {{date}}',
+      revoke: 'Révoquer',
+      revokeTitle: 'Révoquer cette application ?',
+      revokeMessage:
+        '« {{name}} » ne pourra plus accéder à votre compte. Pour se reconnecter, elle devra demander un nouveau code d’activation.',
+      status: {
+        pending: 'En attente',
+        approved: 'Approuvé',
+        denied: 'Refusé',
+        expired: 'Expiré',
+        consumed: 'Utilisé',
+      },
+    },
+  },
+
+  /** Coach IA génératif (F23) — modèle local, consentement versionné. */
+  coachAi: {
+    description:
+      'Posez vos questions, débriefez vos séances et laissez générer des programmes — à partir de vos données, par un modèle local.',
+    loadError: 'Chargement impossible. Vérifiez votre connexion.',
+    gates: {
+      notConfiguredTitle: 'Coach IA indisponible',
+      notConfiguredMessage:
+        "Le service d'intelligence artificielle n'est pas configuré sur cette instance. Contactez l'administrateur.",
+      noProfileTitle: 'Aucun profil sportif',
+      noProfileMessage: 'Créez un profil sportif pour discuter avec le Coach IA.',
+      pendingProposal: 'Une proposition du Coach IA attend votre décision.',
+      openConversation: 'Ouvrir la conversation',
+    },
+    consent: {
+      title: 'Avant de commencer',
+      description:
+        'Le Coach IA envoie vos données d’entraînement à un modèle de langage exécuté sur ce serveur : aucune donnée ne quitte l’instance. En continuant, vous acceptez que les catégories suivantes lui soient transmises :',
+      provider: 'Fournisseur : {{provider}} — exécution locale, sans partage tiers.',
+      categoriesTitle: 'Données transmises au modèle',
+      versionNote:
+        'Divulgation versionnée {{version}}. Toute évolution demande une nouvelle acceptation.',
+      disclaimer:
+        'Le Coach IA est un outil d’analyse : ses réponses sont indicatives et ne remplacent ni un professionnel de santé, ni un suivi médical.',
+      accept: 'J’accepte',
+    },
+    disclosure: {
+      categories: {
+        profile: 'Profil',
+        training: 'Historique d’entraînement',
+        insights: 'Insights de séance',
+        session: 'Dernière séance',
+        bodyweight: 'Poids de corps',
+        measurements: 'Mensurations',
+        workouts: "Plans d'entraînement",
+        exercises: "Bibliothèque d'exercices",
+        conversation: 'Historique de conversation',
+        meta: 'Contexte technique',
+      },
+    },
+    errors: {
+      notConfigured: "Le Coach IA n'est pas configuré sur cette instance.",
+      consentRequired: 'Votre consentement est requis avant d’utiliser le Coach IA.',
+      busy: 'Une demande est déjà en cours — attendez sa fin.',
+      capReached: 'Quota quotidien atteint — réessayez demain.',
+      ownerOnly: 'Seul le propriétaire du profil peut appliquer ou annuler une proposition.',
+      notFound: 'Élément introuvable.',
+      notPending: 'Cette proposition n’est plus en attente.',
+      stale: 'Cette proposition est périmée — faites-en générer une nouvelle.',
+      noWorkouts: "Aucun entraînement visible à réviser pour l'instant.",
+      notUndoable: 'Cette application ne peut plus être annulée.',
+      validation: 'Les données envoyées sont invalides.',
+      consentVersion: 'La version de divulgation a changé — relisez et acceptez.',
+      messageTooLong: 'Votre message est trop long.',
+      payloadTooLarge: 'Vos données dépassent la taille maximale transmissible au modèle.',
+      generic: 'Une erreur est survenue. Réessayez.',
+    },
+    jobErrors: {
+      truncated: 'La réponse du modèle a été coupée — relancez la demande.',
+      validationFailed: 'La réponse du modèle n’a pas passé la validation — relancez la demande.',
+      unavailable: 'Le service IA est momentanément injoignable — réessayez plus tard.',
+      timeout: 'Le modèle n’a pas répondu dans le délai imparti — réessayez.',
+      payloadTooLarge: 'Vos données dépassent la taille maximale transmissible au modèle.',
+      generic: 'Le traitement a échoué — relancez la demande.',
+      retryHint: 'Code : {{code}}. Vos données ne sont pas affectées.',
+    },
+    refusal: {
+      medical:
+        'Je ne peux pas vous conseiller sur une douleur ou un problème de santé : consultez un professionnel de santé. Je peux en revanche analyser vos entraînements en dehors de tout contexte médical.',
+    },
+    message: {
+      sources: 'Données utilisées',
+    },
+    working: 'Le modèle analyse vos données…',
+    thread: {
+      emptyTitle: 'Bienvenue dans le Coach IA',
+      emptyMessage:
+        'Posez une question sur vos entraînements, débriefez une séance ou faites générer un programme.',
+    },
+    cap: {
+      used: '{{used}}/{{limit}} demandes aujourd’hui',
+    },
+    fixtureBadge: 'Mode démo (réponses prédéfinies)',
+    input: {
+      placeholder: 'Posez votre question…',
+      consentPlaceholder: 'Acceptez la divulgation pour pouvoir discuter.',
+    },
+    actions: {
+      debrief: 'Débrief de séance',
+      plan: 'Générer un programme',
+      review: 'Réviser mon plan',
+    },
+    disclaimer:
+      "Le Coach IA s'appuie sur vos données d'entraînement et un modèle local : réponses indicatives, aucune interprétation médicale, aucune promesse de performance.",
+    conversations: {
+      new: 'Nouvelle conversation',
+      delete: 'Supprimer la conversation',
+      deleteTitle: 'Supprimer cette conversation ?',
+      deleteMessage:
+        'Le fil de discussion sera définitivement supprimé (action auditée côté serveur).',
+    },
+    userKinds: {
+      ask: 'Question',
+      debrief: 'Débrief de séance',
+      plan: 'Demande de programme',
+      review: 'Révision de plan',
+    },
+    intake: {
+      title: 'Générer un programme',
+      goalLabel: 'Objectif',
+      goalPlaceholder: 'Ex. : renforcer le bas du corps, améliorer l’endurance…',
+      goalRequired: 'Décrivez votre objectif.',
+      experienceLabel: 'Expérience',
+      experiences: {
+        beginner: 'Débutant',
+        intermediate: 'Intmédiaire',
+        advanced: 'Avancé',
+      },
+      daysLabel: 'Jours / semaine',
+      daysRange: 'Entre {{min}} et {{max}} jours.',
+      minutesLabel: 'Minutes / séance',
+      minutesRange: 'Entre {{min}} et {{max}} minutes.',
+      limitsLabel: 'Limites (optionnel)',
+      limitsPlaceholder: 'Ex. : genou droit fragile, pas de haltères lourds…',
+      submit: 'Générer',
+    },
+    debrief: {
+      score: 'Score : {{score}}/10',
+    },
+    review: {
+      dialogTitle: 'Réviser mon plan',
+      dialogPlaceholder:
+        'Ex. : remplace le squat par le hack squat dans la séance A, mets 80 kg au développé couché…',
+      cardTitle: 'Revue de plan',
+      noChanges: 'Aucun changement proposé — votre plan est cohérent tel quel.',
+      fieldSets: 'séries',
+      fieldReps: 'répétitions',
+      fieldWeight: 'charge',
+      changeTypes: {
+        swap_exercise: "Remplacement d'exercice",
+        set_sets: 'Ajustement des séries',
+        set_reps: 'Ajustement des répétitions',
+        set_seconds: 'Ajustement de la durée',
+        set_weight: 'Ajustement de la charge',
+        set_rest: 'Ajustement du repos',
+        add_exercise: "Ajout d'exercice",
+        remove_exercise: "Retrait d'exercice",
+        reorder_exercises: 'Réordonnancement',
+        rename_workout: 'Renommage du plan',
+        set_notes: 'Note de séance',
+        delete_workout: 'Suppression du plan',
+        unknown: 'Changement',
+      },
+    },
+    refine: {
+      dialogTitle: 'Affiner la proposition',
+      dialogPlaceholder: 'Ex. : garde le même volume mais passe tout aux haltères…',
+    },
+    proposal: {
+      kinds: {
+        plan: 'Programme proposé',
+        review: 'Changements proposés',
+      },
+      untitledPlan: 'Programme',
+      statuses: {
+        pending: 'En attente',
+        accepted: 'Appliquée',
+        dismissed: 'Écartée',
+        stale: 'Périmée',
+      },
+      apply: 'Appliquer',
+      undo: "Annuler l'application",
+      dismiss: 'Écarter',
+      refine: 'Affiner',
+      openProposal: 'Voir la proposition',
+      expiresAt: 'Valide jusqu’au {{date}}',
+      weekTitle: 'Semaine type',
+      progression: 'Progression',
+      exercisePending: 'Exercice…',
+      ownerOnlyHint: 'Application réservée au propriétaire du profil.',
+    },
+    weekdays: {
+      monday: 'Lun',
+      tuesday: 'Mar',
+      wednesday: 'Mer',
+      thursday: 'Jeu',
+      friday: 'Ven',
+      saturday: 'Sam',
+      sunday: 'Dim',
+    },
+  },
+
+  /** Espace coach (F16). */
+  coach: {
+    subtitle: 'Les sportifs qui vous ont accordé accès à leurs données.',
+    notCoach: 'Vous n’êtes pas coach',
+    notCoachMessage:
+      'Un abonnement Coach actif est nécessaire pour suivre des sportifs depuis l’application mobile.',
+    subscriptionRequired: 'Abonnement Coach requis',
+    subscriptionRequiredMessage:
+      'Votre profil coach n’est pas actif : souscrivez à un abonnement Coach pour suivre des sportifs.',
+    viewBilling: 'Voir l’abonnement',
+    loadError: 'Chargement impossible. Vérifiez votre connexion.',
+    coachProfile: 'Profil coach',
+    myAthletes: 'Mes sportifs',
+    noAthletes: 'Aucun sportif suivi',
+    noAthletesMessage:
+      'Les sportifs qui partagent leurs données avec vous apparaîtront ici, avec leur activité récente.',
+    unknownAthlete: 'Sportif inconnu',
+    pendingTitle: 'Invitations en attente',
+    accept: 'Accepter',
+    deny: 'Refuser',
+    acceptTitle: 'Accepter cette invitation ?',
+    acceptMessage:
+      '« {{name}} » pourra consulter les données qu’il a demandées, selon les scopes accordés.',
+    denyTitle: 'Refuser cette invitation ?',
+    denyMessage: '« {{name}} » ne recevra pas accès à vos données.',
+    attention: '{{n}} à surveiller',
+    sessions30d: 'Séances (30 j)',
+    lastSession: 'Dernière séance',
+    summaryUnavailable: 'Activité indisponible',
+  },
+
+  /** Import CSV sans capteur (F17). */
+  imports: {
+    subtitle: 'Importez un fichier CSV sans capteur pour créer une séance.',
+    formatError: 'Le format d’import est indisponible. Vérifiez votre connexion.',
+    step1Description: 'Fichier CSV ({{ext}}, {{max}} maximum).',
+    pickFile: 'Choisir un fichier',
+    file: {
+      extensionError: 'Fichier attendu : {{ext}}.',
+      tooLarge: 'Fichier trop volumineux ({{max}} maximum).',
+      noTimestamp: 'Aucune colonne horodatage reconnue dans l’en-tête.',
+      readError: 'Lecture du fichier impossible.',
+    },
+    step2Description: 'Colonne horodatage : {{timestamp}}. Mappez chaque colonne de données.',
+    form: {
+      device: 'Capteur (optionnel)',
+      noDevice: 'Aucun capteur',
+      setup: 'Placement (optionnel)',
+      noSetup: 'Placement non déclaré',
+      sampleRate: 'Fréquence (Hz)',
+      units: 'Unités',
+      dataType: 'Type de signal',
+      channels: 'Colonnes → canaux',
+      sampleRateRequired: 'Fréquence requise (nombre positif).',
+      dataTypeRequired: 'Type de signal requis.',
+      channelRequired: 'Chaque colonne doit être mappée vers un numéro de canal.',
+      channelUnique: 'Deux colonnes ne peuvent pas mapper le même canal.',
+    },
+    submit: 'Lancer l’import',
+    jobLabel: 'Job d’import',
+    processing: 'Traitement en cours…',
+    sessionCreated: 'Séance créée : {{id}}…',
+    another: 'Importer un autre fichier',
+    status: {
+      pending: 'En attente',
+      processing: 'Traitement',
+      completed: 'Terminé',
+      failed: 'Échoué',
+    },
+  },
+
+  /** Activation d'un module par code d'appareil (F06). */
+  activate: {
+    subtitle:
+      'Saisissez le code affiché par l’application pour lui accorder l’accès à votre compte.',
+    codeLabel: 'Code d’activation',
+    clientKnown: 'Autoriser {{name}} ?',
+    clientMeta: '{{type}} · v{{version}}',
+    clientTypePcAgent: 'Module PC',
+    clientTypeMobile: 'Application mobile',
+    clientUnknown: 'Une application demande l’accès à votre compte.',
+    approve: 'Autoriser',
+    deny: 'Refuser',
+    successTitle: 'Application autorisée',
+    successMessage: 'L’application peut maintenant se connecter à votre compte.',
+    deniedTitle: 'Demande refusée',
+    deniedMessage: 'L’application n’a pas été autorisée. Vous pouvez en activer une autre.',
+    another: 'Autoriser une autre application',
+    errors: {
+      rateLimited: 'Trop de tentatives. Patientez un moment.',
+      conflict: 'Ce code a déjà été utilisé ou n’existe pas.',
+    },
+  },
+
+  /** Écrans du groupe « Confidentialité » (F20). */
+  privacy: {
+    /** Historique des accès (journal d'audit). */
+    history: {
+      subtitle: 'Qui a accédé à quelles données, et quand.',
+      allActors: 'Tous les acteurs',
+      myActors: 'Mes accès',
+      globalLabel: 'Inclure tous les événements',
+      empty: 'Aucun événement',
+      emptyMessage: 'Le journal d’accès se remplit dès qu’une donnée est consultée ou modifiée.',
+    },
+
+    /** Consentements. */
+    consents: {
+      subtitle: 'Acceptez les versions courantes des documents légaux.',
+      requiredSection: 'Documents requis',
+      mineSection: 'Mes consentements',
+      accept: 'Accepter',
+      acceptedBadge: 'Accepté',
+      empty: 'Aucun consentement enregistré pour le moment.',
+      version: 'Version {{version}}',
+      acceptedAt: 'Accepté le {{date}}',
+      documentTitles: {
+        terms: 'Conditions d’utilisation',
+        privacy: 'Politique de confidentialité',
+      },
+    },
+
+    /** Export RGPD. */
+    export: {
+      subtitle:
+        'Demandez une archive complète de vos données : profil, séances, partages, consentements et journal d’accès.',
+      includeAudit: 'Inclure ma trace d’audit',
+      includeAuditHint:
+        'L’archive contient aussi votre historique d’accès (sécurité et traçabilité).',
+      request: 'Exporter mes données',
+      jobLabel: 'Suivi de la demande',
+      download: 'Télécharger l’archive',
+      downloadFailed: 'Téléchargement impossible. Réessayez.',
+      status: {
+        pending: 'En attente',
+        processing: 'Génération en cours',
+        completed: 'Terminé',
+        failed: 'Échoué',
+      },
+    },
+
+    /** Suppression de compte (irréversible). */
+    delete: {
+      subtitle: 'Supprime et anonymise votre compte. Action définitive.',
+      warning:
+        'Votre compte est désactivé, vos partages révoqués et vos données personnelles anonymisées. Cette action est irréversible.',
+      passwordLabel: 'Mot de passe',
+      confirmationLabel: 'Mot de confirmation',
+      deleteButton: 'Supprimer définitivement',
+      dialogTitle: 'Supprimer définitivement le compte ?',
+      dialogMessage:
+        'Cette action est irréversible : compte désactivé, partages révoqués, données personnelles anonymisées.',
+      confirmButton: 'Supprimer définitivement',
+      errors: {
+        password: 'Le mot de passe est requis (8 caractères minimum).',
+        confirmation: 'Le mot de confirmation est incorrect.',
+        server: 'La suppression a échoué. Réessayez.',
+      },
+    },
+  },
+};
