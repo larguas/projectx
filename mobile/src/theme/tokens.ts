@@ -150,8 +150,9 @@ export const darkColors: ThemeColors = {
   chartTooltip: 'rgba(26, 29, 37, 0.94)',
 };
 
-/** Rayons (8 / 12 / 18 / 28 px) — coins arrondis généreux, style Apple. */
+/** Rayons (4 / 8 / 12 / 18 / 28 px) — coins arrondis généreux, style Apple. */
 export const radius = {
+  xxs: 3,
   xs: 8,
   sm: 12,
   md: 18,

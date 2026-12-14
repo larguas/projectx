@@ -45,6 +45,9 @@ export default function LoginScreen() {
       await login(values.email, values.password);
       // Le SessionGate redirige automatiquement vers les onglets.
     } catch (error) {
+      // Trace la vraie erreur dans le log Metro (dev) — sans ça, un échec
+      // réseau/API est invisible côté serveur.
+      if (__DEV__) console.error('[auth] échec de connexion :', error);
       setServerError(t(`errors.${errorKeyFromApiError(error)}`));
     }
   });

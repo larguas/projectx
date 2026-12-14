@@ -41,8 +41,10 @@ export default function RootLayout() {
       await initI18n();
       await restoreSession();
       if (!cancelled) setI18nReady(true);
-    })().catch(() => {
-      // Même en cas d'échec, on débloque l'UI (état déconnecté).
+    })().catch((error) => {
+      // Même en cas d'échec, on débloque l'UI (état déconnecté) — mais on
+      // journalise pour que la cause ne soit jamais silencieuse.
+      console.error('[boot] initialisation incomplète :', error);
       if (!cancelled) setI18nReady(true);
     });
     return () => {
