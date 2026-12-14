@@ -77,3 +77,34 @@ class TestDeviceModelTemporary:
         model = DeviceModel.objects.get(manufacturer="SparkFun", name="MyoWare 2.0")
         assert model.temporary is True
         assert model.capabilities["sample_rates"] == [331]
+
+
+class TestMyoXSeedModel:
+    """MyoX (capteur maison sEMG 2 canaux + IMU) — seedé non temporaire (P08)."""
+
+    def test_myo_x_seeded_model_present_with_expected_capabilities(self):
+        """Le modèle MyoX seedé existe, non temporaire, avec les capacités du contrat fil."""
+        from apps.devices.models import DeviceModel
+
+        model = DeviceModel.objects.get(manufacturer="EMG", name="MyoX")
+        # Non temporaire : le MyoX fournit un vrai numéro de série (DIS 0x180A).
+        assert model.temporary is False
+        assert model.protocol_version == 1
+        assert model.connection_types == ["ble"]
+        capabilities = model.capabilities
+        assert capabilities["emg_channels_max"] == 2
+        assert capabilities["imu"] is True
+        assert capabilities["sample_rates"] == [2000, 500]
+        assert capabilities["resolution_bits"] == 16
+
+    def test_myo_x_visible_in_read_only_catalog(self, client):
+        """MyoX apparaît dans le catalogue en lecture seule avec ses capacités."""
+        user = UserFactory()
+        response = client.get("/api/v1/device-models/", **auth_headers(user))
+        assert response.status_code == 200
+        myox = next(d for d in response.json()["results"] if d["name"] == "MyoX")
+        assert myox["manufacturer"] == "EMG"
+        assert myox["temporary"] is False
+        assert myox["capabilities"]["emg_channels_max"] == 2
+        assert myox["capabilities"]["imu"] is True
+        assert myox["capabilities"]["sample_rates"] == [2000, 500]
