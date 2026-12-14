@@ -1,8 +1,10 @@
-//! Adaptateur BLE — MyoWare 2.0 Wireless Shield (P10/P16).
+//! Adaptateurs BLE — MyoWare 2.0 Wireless Shield (P10/P16) et MyoX (capteur
+//! maison, sEMG 2 canaux + IMU 6 axes).
 //!
-//! Transport `btleplug` (CoreBluetooth sur macOS). Le profil (UUIDs, nom
-//! d'annonce, échantillonnage) est séparé du code ; aucun ID de capteur n'est
-//! en dur dans le cœur.
+//! Transport `btleplug` (CoreBluetooth sur macOS, BlueZ sur Linux). Les profils
+//! (UUIDs, nom d'annonce, échantillonnage) sont séparés du code ; aucun ID de
+//! capteur n'est en dur dans le cœur. L'adaptateur MyoX ([`EmgImuBleAdapter`],
+//! codec fil inclus) vit dans [`crate::adapters`].
 //!
 //! Décisions héritées du POC (myo_live.py) et de P10 :
 //! - filtre de découverte par préfixe du nom d'annonce (CoreBluetooth n'expose
@@ -81,8 +83,108 @@ pub fn default_profile() -> MyowareProfile {
     }
 }
 
-fn parse_uuid(value: &str) -> Uuid {
+pub(crate) fn parse_uuid(value: &str) -> Uuid {
     Uuid::parse_str(value).expect("UUID de profil invalide (constante)")
+}
+
+// -- MyoX (capteur maison : sEMG 2 canaux + IMU 6 axes) -----------------------
+//
+// Spécification fil : `hardware/docs/SENSOR-WIRE.md` (brouillon v0.1, figée
+// pour le GATT le 2026-12-14). Les UUIDs ci-dessous sont recopiés À L'IDENTIQUE
+// de la section 1.1 de ce document — à recopier à l'identique dans le firmware
+// et le relay (SENSOR-WIRE.md §1.1).
+
+/// Code modèle du MyoX — résolu contre le catalogue backend par comparaison
+/// normalisée (P08) : « myox » ↔ « MyoX » (casse/séparateurs ignorés).
+pub const MYOX_MODEL_CODE: &str = "myox";
+pub const MYOX_PROFILE_NAME: &str = "MyoX (sEMG 2 canaux + IMU 6 axes)";
+/// Préfixe du nom GAP annoncé : `MYOX-<6 hex>` (décision D14 d'ARCHITECTURE.md).
+pub const MYOX_ADVERTISEMENT_NAME_PREFIX: &str = "MYOX";
+/// Service custom MyoX (UUID figé 2026-12-14, SENSOR-WIRE.md §1.1).
+const MYOX_SERVICE_UUID: &str = "37129cba-cf19-43c7-b9d3-5e9447bec753";
+/// Caractéristique EMG_NOTIFY — trames `EMG_RAW` (notify).
+const MYOX_EMG_NOTIFY_UUID: &str = "8a4758ac-1402-4c06-89b7-7c6b3796ec29";
+/// Caractéristique IMU_NOTIFY — trames `IMU_ACC` / `IMU_GYRO` (notify).
+const MYOX_IMU_NOTIFY_UUID: &str = "0e25e2e1-8626-440c-b6ea-a55d4f8e4dec";
+/// Caractéristique LOG_NOTIFY — chunks du download `LOG_CHUNK` (notify).
+const MYOX_LOG_NOTIFY_UUID: &str = "58f0d856-75f3-4ba8-bd93-080a7a46ccc1";
+/// Caractéristique CTRL — commandes + accusés (write + indicate).
+const MYOX_CTRL_UUID: &str = "0bcda5bb-bb42-41de-9ab2-f5bfab65aeac";
+/// Services standards : Device Information (0x180A) et Battery (0x180F).
+const BAS_SERVICE_UUID: &str = "0000180f-0000-1000-8000-00805f9b34fb";
+const BAS_BATTERY_CHAR_UUID: &str = "00002a19-0000-1000-8000-00805f9b34fb";
+/// Débits par défaut du fil (SENSOR-WIRE.md §3.1/§3.2 — batching 20 ms / 10 ms).
+const MYOX_EMG_SAMPLE_RATE: f64 = 2000.0;
+const MYOX_IMU_SAMPLE_RATE: f64 = 500.0;
+const MYOX_EMG_BATCH_MS: u16 = 20;
+const MYOX_IMU_BATCH_MS: u16 = 10;
+/// Identifiants de canaux exposés au pipeline (un par signal — axes IMU séparés).
+pub const MYOX_EMG_CHANNELS: [&str; 2] = ["ch_01", "ch_02"];
+pub const MYOX_IMU_ACC_CHANNELS: [&str; 3] = ["imu_acc_x", "imu_acc_y", "imu_acc_z"];
+pub const MYOX_IMU_GYRO_CHANNELS: [&str; 3] = ["imu_gyro_x", "imu_gyro_y", "imu_gyro_z"];
+
+/// Profil du capteur MyoX — valeurs du fil, séparées du code.
+///
+/// Les échelles marquées « À VALIDER » attendent la phase 2 hardware
+/// (`hardware/docs/SENSOR-WIRE.md` §8, décisions ouvertes O2/O6 d'ARCHITECTURE.md) ;
+/// les valeurs par défaut sont celles du datasheet de la puce choisie
+/// (IMU LSM6DSO, D13) aux plages supposées ±2 g / ±250 dps — pas une mesure.
+#[derive(Debug, Clone, Copy)]
+pub struct MyoxProfile {
+    pub model_code: &'static str,
+    pub name: &'static str,
+    pub advertisement_name_prefix: &'static str,
+    /// Service custom MyoX (UUIDs figés — SENSOR-WIRE.md §1.1).
+    pub service_uuid: Uuid,
+    pub emg_notify_uuid: Uuid,
+    pub imu_notify_uuid: Uuid,
+    pub log_notify_uuid: Uuid,
+    pub ctrl_uuid: Uuid,
+    /// Débit EMG par canal (Hz) — batch 20 ms par défaut (40 échantillons/canal).
+    pub emg_sample_rate: f64,
+    /// Débit IMU par flux (Hz) — batch 10 ms par défaut (5 échantillons × 3 axes).
+    pub imu_sample_rate: f64,
+    pub emg_batch_ms: u16,
+    pub imu_batch_ms: u16,
+    /// Échelle EMG : µV par LSB (int16 LE entrelacé ch0/ch1).
+    /// **À VALIDER** (O6 — gain PGA ADS1299 non tranché, 6–12 cible) : la valeur
+    /// 1.0 ci-dessous est un marqueur honnête (« code ADC brut »), pas une mesure.
+    pub emg_uv_per_lsb: f64,
+    /// Échelle accéléromètre : **mg** par LSB, par axe [x, y, z] (le fil porte
+    /// des mg/LSB — SENSOR-WIRE.md §3.2 ; le bloc PROTOCOL portera des g).
+    /// **À VALIDER** : 0.061 mg/LSB = plage ±2 g du LSM6DSO (supposée).
+    pub acc_mg_per_lsb: [f64; 3],
+    /// Échelle gyroscope : **dps** par LSB, par axe [x, y, z].
+    /// **À VALIDER** : 0.00875 dps/LSB = plage ±250 dps du LSM6DSO (supposée).
+    pub gyro_dps_per_lsb: [f64; 3],
+    pub emg_channels: [&'static str; 2],
+    pub imu_acc_channels: [&'static str; 3],
+    pub imu_gyro_channels: [&'static str; 3],
+}
+
+pub fn default_myox_profile() -> MyoxProfile {
+    MyoxProfile {
+        model_code: MYOX_MODEL_CODE,
+        name: MYOX_PROFILE_NAME,
+        advertisement_name_prefix: MYOX_ADVERTISEMENT_NAME_PREFIX,
+        service_uuid: parse_uuid(MYOX_SERVICE_UUID),
+        emg_notify_uuid: parse_uuid(MYOX_EMG_NOTIFY_UUID),
+        imu_notify_uuid: parse_uuid(MYOX_IMU_NOTIFY_UUID),
+        log_notify_uuid: parse_uuid(MYOX_LOG_NOTIFY_UUID),
+        ctrl_uuid: parse_uuid(MYOX_CTRL_UUID),
+        emg_sample_rate: MYOX_EMG_SAMPLE_RATE,
+        imu_sample_rate: MYOX_IMU_SAMPLE_RATE,
+        emg_batch_ms: MYOX_EMG_BATCH_MS,
+        imu_batch_ms: MYOX_IMU_BATCH_MS,
+        // À VALIDER (O6) — voir la doc du champ.
+        emg_uv_per_lsb: 1.0,
+        // À VALIDER (O2) — plages supposées ±2 g / ±250 dps (LSM6DSO, D13).
+        acc_mg_per_lsb: [0.061; 3],
+        gyro_dps_per_lsb: [0.00875; 3],
+        emg_channels: MYOX_EMG_CHANNELS,
+        imu_acc_channels: MYOX_IMU_ACC_CHANNELS,
+        imu_gyro_channels: MYOX_IMU_GYRO_CHANNELS,
+    }
 }
 
 /// Adaptateur BLE MyoWare.
@@ -348,6 +450,8 @@ impl SensorAdapter for MyowareBleAdapter {
                 units: self.profile.channel_units.to_string(),
                 sample_rate: self.profile.sample_rate,
             }],
+            // MyoWare 2.0 n'expose pas de service BAS : niveau inconnu (None).
+            battery_percent: None,
         };
         self.remember_identity(identifier, &info);
 
@@ -481,7 +585,8 @@ fn pick_notify_characteristic(
 }
 
 /// Lit le modèle / série / firmware (Device Information).
-async fn read_device_information(peripheral: &Peripheral) -> (Option<String>, Option<String>, Option<String>) {
+/// Partagé par les adaptateurs BLE (MyoWare et MyoX).
+pub(crate) async fn read_device_information(peripheral: &Peripheral) -> (Option<String>, Option<String>, Option<String>) {
     let services = peripheral.services();
     let dis = services.iter().find(|s| s.uuid == parse_uuid(DIS_SERVICE_UUID));
     let Some(dis) = dis else {
@@ -505,6 +610,26 @@ async fn read_device_information(peripheral: &Peripheral) -> (Option<String>, Op
     let serial = read_char(peripheral, dis, DIS_SERIAL_CHAR_UUID).await;
     let firmware = read_char(peripheral, dis, DIS_FIRMWARE_CHAR_UUID).await;
     (model, serial, firmware)
+}
+
+/// Lit le niveau de batterie (%) sur le service standard Battery (0x180F,
+/// caractéristique 0x2A19 — u8, 0–100). `None` si le service est absent, la
+/// lecture échoue ou la valeur sort de 0–100 — jamais inventé.
+pub(crate) async fn read_battery_level(peripheral: &Peripheral) -> Option<u8> {
+    let services = peripheral.services();
+    let bas = services.iter().find(|s| s.uuid == parse_uuid(BAS_SERVICE_UUID));
+    let Some(bas) = bas else {
+        return None;
+    };
+    let char = bas
+        .characteristics
+        .iter()
+        .find(|c| c.uuid == parse_uuid(BAS_BATTERY_CHAR_UUID))?;
+    let data = peripheral.read(char).await.ok()?;
+    match data.first() {
+        Some(&percent) if percent <= 100 => Some(percent),
+        _ => None,
+    }
 }
 
 /// Parsing PUR d'UNE notification BLE → trame (ou None — compté, jamais silencieux).
@@ -535,14 +660,15 @@ fn parse_notification(value: &[u8], channel_id: &str) -> Option<SampleFrame> {
 /// Horloge monotonique host (ns depuis le démarrage du processus).
 /// Pas d'équivalent std exact à `time.monotonic_ns()` : un instant stocké à la
 /// création donne la même forme (monotone, propre au processus).
-fn monotonic_ns() -> i64 {
+pub(crate) fn monotonic_ns() -> i64 {
     use std::sync::OnceLock;
     static START: OnceLock<std::time::Instant> = OnceLock::new();
     START.get_or_init(std::time::Instant::now).elapsed().as_nanos() as i64
 }
 
 /// Décore le nom d'affichage : annonce + numéro de série mémorisé.
-fn decorate_name(address: &str, name: &str, identities: &HashMap<String, serde_json::Value>) -> String {
+/// Partagé par les adaptateurs BLE (MyoWare et MyoX).
+pub(crate) fn decorate_name(address: &str, name: &str, identities: &HashMap<String, serde_json::Value>) -> String {
     let entry = identities.get(&address.to_lowercase());
     let serial = entry.and_then(|e| e.get("serial")).and_then(|s| s.as_str());
     match serial {
@@ -616,6 +742,7 @@ mod tests {
             serial_number: Some("SN-42".to_string()),
             firmware: Some("1.0.0".to_string()),
             channels: vec![],
+            battery_percent: None,
         };
         adapter.remember_identity("id-1", &info);
         let read = adapter.read_identities();
@@ -628,5 +755,56 @@ mod tests {
     fn decorate_name_uses_name_when_no_serial() {
         let identities = HashMap::new();
         assert_eq!(decorate_name("id-1", "MyoWareSensor1", &identities), "MyoWareSensor1");
+    }
+
+    // -- MyoX (profil + UUIDs figés SENSOR-WIRE.md §1.1) -----------------------
+
+    #[test]
+    fn myox_profile_uuids_match_frozen_wire_spec() {
+        // UUIDs figés le 2026-12-14 — recopiés à l'identique de
+        // hardware/docs/SENSOR-WIRE.md §1.1. Toute modification ici doit être
+        // répercutée dans le firmware et ce document.
+        let profile = default_myox_profile();
+        assert_eq!(profile.service_uuid.to_string(), "37129cba-cf19-43c7-b9d3-5e9447bec753");
+        assert_eq!(profile.emg_notify_uuid.to_string(), "8a4758ac-1402-4c06-89b7-7c6b3796ec29");
+        assert_eq!(profile.imu_notify_uuid.to_string(), "0e25e2e1-8626-440c-b6ea-a55d4f8e4dec");
+        assert_eq!(profile.log_notify_uuid.to_string(), "58f0d856-75f3-4ba8-bd93-080a7a46ccc1");
+        assert_eq!(profile.ctrl_uuid.to_string(), "0bcda5bb-bb42-41de-9ab2-f5bfab65aeac");
+    }
+
+    #[test]
+    fn myox_profile_fields() {
+        let profile = default_myox_profile();
+        assert_eq!(profile.model_code, "myox");
+        assert_eq!(profile.advertisement_name_prefix, "MYOX");
+        assert_eq!(profile.emg_sample_rate, 2000.0);
+        assert_eq!(profile.imu_sample_rate, 500.0);
+        assert_eq!(profile.emg_batch_ms, 20);
+        assert_eq!(profile.imu_batch_ms, 10);
+        assert_eq!(profile.emg_channels, ["ch_01", "ch_02"]);
+        assert_eq!(profile.imu_acc_channels, ["imu_acc_x", "imu_acc_y", "imu_acc_z"]);
+        assert_eq!(profile.imu_gyro_channels, ["imu_gyro_x", "imu_gyro_y", "imu_gyro_z"]);
+    }
+
+    #[test]
+    fn myox_model_code_resolves_catalogue_name() {
+        // Pont P08 : le code du profil « myox » doit désigner l'entrée
+        // catalogue « MyoX » (comparaison normalisée, casse/séparateurs ignorés).
+        use crate::backend::DeviceModel;
+        use crate::prep::model_matches;
+        let catalogue = DeviceModel {
+            id: "uuid-myox-1".to_string(),
+            manufacturer: Some("EMG".to_string()),
+            name: Some("MyoX".to_string()),
+            temporary: false,
+        };
+        assert!(model_matches("myox", &catalogue));
+        assert!(model_matches("MyoX", &catalogue));
+        assert!(!model_matches("myox", &DeviceModel {
+            id: "uuid-x".to_string(),
+            manufacturer: Some("SparkFun".to_string()),
+            name: Some("MyoWare 2.0".to_string()),
+            temporary: true,
+        }));
     }
 }

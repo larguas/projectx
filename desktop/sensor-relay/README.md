@@ -23,7 +23,7 @@ Version développeur — prérequis : `cargo` (Rust ≥ 1.94 pour la coque) et N
 
 ```bash
 make build        # cargo build --locked
-make run          # daemon (adaptateur myoware BLE)
+make run          # daemon (adaptateur myoware BLE — défaut ; voir « Capteurs »)
 make doctor       # vérifie l'installation (chemins, config)
 ```
 
@@ -42,6 +42,76 @@ make doctor       # vérifie l'installation (chemins, config)
 | `make shell-check` | coque Tauri : tsc + lint + vitest + cargo test |
 | `make shell-dev` | coque Tauri en dev (sidecar Rust + `tauri dev`) |
 | `make bundle` | artefact macOS **P17** (UI → sidecar Rust → Tauri → `.app` + `.dmg`) |
+
+## Capteurs (adaptateurs)
+
+Le démon sélectionne l'adaptateur capteur au démarrage via `--adapter` (défaut `myoware`) :
+
+```bash
+cargo run -- daemon --adapter myoware   # MyoWare 2.0 (capteur de test, temporaire)
+cargo run -- daemon --adapter myox      # MyoX (capteur maison sEMG 2 canaux + IMU)
+```
+
+Chaque capteur = un profil + un parser pur (`bytes → frames`) + un transport ; le reste du
+code ne connaît jamais le modèle de capteur (`AGENTS.md`).
+
+### MyoWare 2.0 — `myoware` (existant, inchangé)
+
+Capteur de **test** temporaire (DEV-23387). Scan par préfixe de nom `MyoWare`, 1 canal EMG
+(~331 Hz, mV). Modèle catalogue `("SparkFun", "MyoWare 2.0")`, marqué `temporary=True`
+(pas de numéro de série — aucun Device enregistré, P08). Code : `src/ble.rs`
+(`MyowareBleAdapter`).
+
+### MyoX — `myox` (capteur maison)
+
+sEMG 2 canaux + IMU 6 axes (accéléro + gyro), BLE. Spécification fil figée le 2026-12-14 :
+`hardware/docs/SENSOR-WIRE.md`. Code : `src/ble.rs` (`MyoxProfile`, constantes UUID) et
+`src/adapters.rs` (`EmgImuBleAdapter` + codec fil). Scan par préfixe de nom `MYOX`
+(`MYOX-<6 hex>`, décision D14). Lecture DIS (série/modèle/firmware) + BAS (batterie) à la
+connexion ; le numéro de série DIS alimente l'enregistrement du Device (modèle **non**
+temporaire). Code modèle `myox`, résolu contre le catalogue backend (« myox » ↔ « MyoX »,
+comparaison normalisée P08).
+
+UUIDs GATT (figés — SENSOR-WIRE.md §1.1) :
+
+| Rôle | UUID |
+|---|---|
+| Service custom MyoX | `37129cba-cf19-43c7-b9d3-5e9447bec753` |
+| `EMG_NOTIFY` (trames `EMG_RAW`) | `8a4758ac-1402-4c06-89b7-7c6b3796ec29` |
+| `IMU_NOTIFY` (trames `IMU_ACC`/`IMU_GYRO`) | `0e25e2e1-8626-440c-b6ea-a55d4f8e4dec` |
+| `LOG_NOTIFY` (download `LOG_CHUNK`) | `58f0d856-75f3-4ba8-bd93-080a7a46ccc1` |
+| `CTRL` (commandes, write + indicate) | `0bcda5bb-bb42-41de-9ab2-f5bfab65aeac` |
+
+Canaux exposés au pipeline (8 signaux, un par signal — axes IMU séparés au décodage) :
+
+| Canal | Type | Unité | Débit |
+|---|---|---|---|
+| `ch_01`, `ch_02` | `emg_raw` | µV | 2000 Hz (batch 20 ms → 40 éch./canal) |
+| `imu_acc_x/y/z` | `imu_accel` | g | 500 Hz (batch 10 ms → 5 éch. × 3 axes) |
+| `imu_gyro_x/y/z` | `imu_gyro` | dps | 500 Hz (batch 10 ms → 5 éch. × 3 axes) |
+
+Codec fil (`src/adapters.rs`) : trame `[A5 5A][type u8][seq u32 LE][ts µs u32 LE][len u16 LE]
+[payload][CRC16-CCITT-FALSE u16 LE]`, CRC calculé sur `type` → fin de `payload`. Resynchronisation
+après déchet, trous de `seq` détectés → `dropped_samples` comptés et journalisés (aucune perte
+silencieuse), doublons ignorés et comptés, types inconnus comptés, rebouclage d'horloge `ts`
+(≈ 71,6 min) détecté. Tests unitaires du codec dans `src/adapters.rs` (`#[cfg(test)]`).
+
+**Échelles « à valider » (phase 2 hardware)** — valeurs par défaut = datasheet de la puce choisie
+aux plages supposées, pas une mesure :
+
+- EMG `emg_uv_per_lsb = 1.0` — **À VALIDER** (décision ouverte O6 : gain PGA ADS1299 non tranché,
+  cible 6–12) ; marqueur honnête « code ADC brut », pas une conversion µV réelle.
+- Accéléro `acc_mg_per_lsb = 0.061` — **À VALIDER** (O2 ; plage ±2 g supposée, IMU LSM6DSO D13).
+- Gyro `gyro_dps_per_lsb = 0.00875` — **À VALIDER** (O2 ; plage ±250 dps supposée).
+
+**En attente de la phase 2 hardware** (SENSOR-WIRE.md §5–§6, §8) : format des commandes `CTRL`
+(`START_ACQ`, `SET_RATES`, `SET_TIME`…) et de leurs accusés — `CTRL` (write + indicate) n'est donc
+**pas** souscrit pour l'instant (btleplug 0.13.5 n'expose pas `indicate`) ; format des chunks
+`LOG_CHUNK` (download de logs non implémenté) et des payloads `STATUS`/`EVENT` (reçus et comptés,
+non décodés) ; recalage d'horloge `SET_TIME` ; branchement de `dropped_samples` dans le bloc
+PROTOCOL (`BlockWire.dropped_samples` reste `None` — comptage adaptateur + logs pour l'instant) ;
+validation sur vrai capteur de la checklist §8 de SENSOR-WIRE.md. Pas d'adaptateur de *replay*
+dans `src/` (seul un `DummyAdapter` de test existe).
 
 ## Configuration
 
@@ -71,6 +141,13 @@ de séance, la CLI `record`, les marqueurs et les routes `/v1/session/*` ont ét
 Toute la séance est pilotée par le **frontend web** via le backend (registres de présence,
 commandes WS). La coque Tauri (P17/P18) n'affiche plus que le matériel (capteurs, connexion,
 acquisition, réglages, journal) — pas de sélecteur de séance.
+
+**Intégration MyoX (2026-12-14)** : le capteur maison MyoX (sEMG 2 canaux + IMU 6 axes, BLE)
+est branché via `--adapter myox` (voir « Capteurs »). Le pipeline d'enregistrement groupe
+désormais les canaux par `data_type` (blocs et séquences indépendants par flux — PROTOCOL.md
+§2/§7), nécessaire pour cohabiter avec les trois flux MyoX (EMG 2000 Hz + accéléro/gyro
+500 Hz) ; comportement MyoWare (flux unique) inchangé. Échelles physiques et commandes `CTRL`
+en attente de la phase 2 hardware (points listés plus haut).
 
 Le daemon est en **Rust** (`src/*.rs`) ; la coque native est en TypeScript/Tauri
 (`desktop/sensor-relay-shell/`). Le backend est Django (hors périmètre).

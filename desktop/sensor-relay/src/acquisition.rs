@@ -21,7 +21,19 @@ use tokio::sync::mpsc;
 use crate::events::{EventBus, SessionEventKind};
 use crate::outbox::OutboxStore;
 use crate::pipeline::{PipelineConfig, RecordingPipeline};
-use crate::types::{AdapterEvent, SampleFrame, SensorInfo, TransportType};
+use crate::types::{AdapterEvent, ChannelSpec, SampleFrame, SensorInfo, TransportType};
+
+/// Data types uniques (dans l'ordre d'apparition) des canaux déclarés.
+fn unique_data_types(channels: &[ChannelSpec]) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for channel in channels {
+        let data_type = channel.data_type.to_string();
+        if !out.contains(&data_type) {
+            out.push(data_type);
+        }
+    }
+    out
+}
 
 /// États de l'acquisition (reflétés dans `agent.status`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -133,23 +145,26 @@ impl Acquisition {
             return Err(format!("acquisition déjà en cours (état « {} »)", self.state));
         }
         // Pipeline (compteur de séquence initialisé depuis l'outbox).
-        let pipeline = Arc::new(RecordingPipeline::new(
-            PipelineConfig {
-                session_id: self.session_id.clone(),
-                device_id: self.device_id.clone(),
-                sensor_info,
-                connection_type,
-                block_duration_ms: self.block_duration_ms,
-            },
-            Arc::new(std::sync::Mutex::new(0i64)),
-        ));
+        let pipeline = Arc::new(RecordingPipeline::new(PipelineConfig {
+            session_id: self.session_id.clone(),
+            device_id: self.device_id.clone(),
+            sensor_info: sensor_info.clone(),
+            connection_type,
+            block_duration_ms: self.block_duration_ms,
+        }));
         {
+            // Séquence par data_type (PROTOCOL.md §7) : reprise de séance pour
+            // chaque flux déclaré (MyoX : emg_raw + imu_accel + imu_gyro).
             let sid = self.session_id.clone();
             let dev = self.device_id.clone();
             let outbox = self.outbox.clone();
-            if let Ok(Some(seq)) = outbox.load_sequence(&sid, &dev, "emg_raw") {
-                *pipeline.sequence().lock().unwrap() = seq + 1;
+            let mut initial = std::collections::HashMap::new();
+            for data_type in unique_data_types(&sensor_info.channels) {
+                if let Ok(Some(seq)) = outbox.load_sequence(&sid, &dev, &data_type) {
+                    initial.insert(data_type, seq + 1);
+                }
             }
+            *pipeline.sequence().lock().unwrap() = initial;
         }
         let (sink_handle, mut sink_rx) = pipeline.sink();
         self.sink = Some(sink_handle.clone());
@@ -391,6 +406,7 @@ mod tests {
                 units: "uV".to_string(),
                 sample_rate: 100.0,
             }],
+            battery_percent: None,
         }
     }
 

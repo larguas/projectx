@@ -36,6 +36,7 @@ enum Command {
 #[derive(clap::Args, Debug)]
 struct DaemonArgs {
     /// Adaptateur du capteur (défaut : myoware — BLE, CoreBluetooth).
+    /// `myox` = capteur maison sEMG 2 canaux + IMU (SENSOR-WIRE.md).
     /// Le synthétique n'est PAS disponible ici : seul le vrai capteur BLE
     /// est pris en charge en production.
     #[arg(long, default_value = "myoware")]
@@ -158,8 +159,9 @@ fn run_daemon(args: DaemonArgs) {
 
     let adapter: std::sync::Arc<dyn sensor_relay::adapters::SensorAdapter> = match args.adapter.as_str() {
         "myoware" => std::sync::Arc::new(sensor_relay::ble::MyowareBleAdapter::new()),
+        "myox" => std::sync::Arc::new(sensor_relay::adapters::EmgImuBleAdapter::new()),
         other => {
-            eprintln!("✗ Adaptateur inconnu « {other} » (valides : myoware).");
+            eprintln!("✗ Adaptateur inconnu « {other} » (valides : myoware, myox).");
             std::process::exit(1);
         }
     };

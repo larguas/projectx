@@ -1220,7 +1220,8 @@ impl AgentCore {
                 "device_id": device_id,
                 "identifier": conn.identifier,
                 "connected": true,
-                "battery_level": null,
+                // Batterie lue à la connexion (BAS) — null tant que non lue.
+                "battery_level": conn.info.as_ref().and_then(|i| i.battery_percent),
                 "quality": quality,
                 "acquisition_state": if is_acquisition_device { acquisition_state.clone() } else { Some("idle".to_string()) },
                 "session_id": if is_acquisition_device { view.session_id.clone() } else { None },

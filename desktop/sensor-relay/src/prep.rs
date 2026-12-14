@@ -30,7 +30,7 @@ fn normalize_key(text: &str) -> String {
 /// Vrai si `code` (le `code` du profil capteur) désigne `model` :
 /// identité exacte (id ou nom), sinon comparaison normalisée
 /// (casse et séparateurs ignorés). Extrait pour être testable sans réseau.
-fn model_matches(code: &str, model: &DeviceModel) -> bool {
+pub(crate) fn model_matches(code: &str, model: &DeviceModel) -> bool {
     let normalized = normalize_key(code);
     for candidate in [Some(model.id.as_str()), model.name.as_deref()] {
         if let Some(c) = candidate {

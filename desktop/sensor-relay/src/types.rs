@@ -56,6 +56,11 @@ pub struct SensorInfo {
     pub serial_number: Option<String>,
     pub firmware: Option<String>,
     pub channels: Vec<ChannelSpec>,
+    /// Niveau de batterie (%) lu sur le service BAS à la connexion.
+    /// `None` si le capteur n'expose pas BAS (ex. MyoWare) ou si la lecture a
+    /// échoué — jamais inventé (AGENTS.md : aucune donnée fictive).
+    #[serde(default)]
+    pub battery_percent: Option<u8>,
 }
 
 /// Identifiant de découverte d'un capteur.
