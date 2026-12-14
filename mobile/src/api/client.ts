@@ -72,15 +72,32 @@ export const authMiddleware: Middleware = {
     if (response.status !== 401 || isPublicAuthPath(request.url)) return;
     // Jeton expiré en cours de route : refresh unique puis relance une fois.
     const token = await ensureFreshAccessToken();
-    if (!token) return response; // Déconnexion propre déjà déclenchée.
+    // Contrat openapi-fetch (>= 0.17) : `onResponse` ne renvoie QUELQUE CHOSE
+    // que pour REMPLACER la réponse, et alors uniquement un `new Response()`
+    // — en React Native l'objet Response de fetch natif n'est pas
+    // `instanceof Response` global, d'où l'exception « must return new
+    // Response() » si on renvoie la réponse d'origine. Sans modification :
+    // `return;` (undefined).
+    if (!token) return; // Déconnexion propre déjà déclenchée.
     const retry = request.clone();
     retry.headers.set('Authorization', `Bearer ${token}`);
     try {
-      return await fetch(retry);
+      const retried = await fetch(retry);
+      // Reconstruction d'une Response conforme (headers recopiés dans un
+      // enregistrement plat, plus portable que l'instance Headers de RN).
+      const headers: Record<string, string> = {};
+      retried.headers.forEach((value, key) => {
+        headers[key] = value;
+      });
+      return new Response(await retried.text(), {
+        status: retried.status,
+        statusText: retried.statusText,
+        headers,
+      });
     } catch {
-      // Échec réseau sur la relance : on rend la réponse d'origine (401) ;
-      // TanStack Query réessaiera plus tard.
-      return response;
+      // Échec réseau sur la relance : on ne modifie pas la réponse (le 401
+      // d'origine est conservé) ; TanStack Query réessaiera plus tard.
+      return;
     }
   },
 };
