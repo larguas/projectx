@@ -34,10 +34,11 @@ async function detectLanguage(): Promise<AppLanguage> {
 export async function initI18n(): Promise<typeof i18n> {
   const language = await detectLanguage();
   await i18n.use(initReactI18next).init({
-    resources: {
-      fr: { translation: fr },
-      en: { translation: en },
-    },
+    // Les registres `fr`/`en` contiennent déjà la clé `translation`
+    // (voir `locales/<lng>/index.ts`) : on les passe tels quels — un
+    // re-empilement `{ translation: fr }` doublerait l'imbrication et
+    // `t()` ne résoudrait plus aucune clé (clés brutes affichées).
+    resources: { fr, en },
     lng: language,
     fallbackLng: 'fr',
     interpolation: { escapeValue: false },

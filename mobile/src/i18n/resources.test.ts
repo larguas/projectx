@@ -1,0 +1,41 @@
+import { createInstance } from 'i18next';
+
+import { en } from './locales/en';
+import { fr } from './locales/fr';
+
+/**
+ * Tests de régression des ressources i18n.
+ *
+ * Les registres `fr`/`en` contiennent DÉJÀ la clé `translation` (voir
+ * `locales/<lng>/index.ts`) : ils doivent être passés tels quels à i18next.
+ * Un double empilement `{ translation: fr }` placerait les clés sous
+ * `translation.translation.*` — `t()` ne résoudrait plus aucune clé et la
+ * UI afficherait les clés brutes (bug constaté sur appareil, déc. 2026).
+ */
+describe('i18n resources', () => {
+  it('résout les clés françaises quand les registres sont passés tels quels', () => {
+    const i18n = createInstance();
+    i18n.init({ resources: { fr, en }, lng: 'fr', fallbackLng: 'fr' });
+    expect(i18n.t('auth.login.title')).toBe('Connexion');
+    expect(i18n.t('errors.generic')).toBe('Une erreur est survenue');
+  });
+
+  it('résout les clés anglaises', () => {
+    const i18n = createInstance();
+    i18n.init({ resources: { fr, en }, lng: 'en', fallbackLng: 'fr' });
+    expect(i18n.t('auth.login.title')).toBe('Sign in');
+    expect(i18n.t('errors.generic')).toBe('An error occurred');
+  });
+
+  it('les registres fr et en partagent la même structure', () => {
+    expect(Object.keys(fr.translation).sort()).toEqual(Object.keys(en.translation).sort());
+  });
+
+  it('documente le piège : un double empilement casse la résolution des clés', () => {
+    const i18n = createInstance();
+    i18n.init({ resources: { fr: { translation: fr } }, lng: 'fr' });
+    // La clé n'est plus résolue → i18next renvoie la clé brute. C'est
+    // exactement ce qui s'affichait dans l'UI avant correction.
+    expect(i18n.t('auth.login.title')).toBe('auth.login.title');
+  });
+});
