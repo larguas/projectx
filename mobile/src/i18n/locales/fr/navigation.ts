@@ -3,6 +3,7 @@ export const navigation = {
   tabs: {
     dashboard: 'Accueil',
     sessions: 'Séances',
+    exercises: 'Exercices',
     live: 'Direct',
     progress: 'Progression',
     profile: 'Profil',

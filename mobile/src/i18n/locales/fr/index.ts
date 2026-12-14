@@ -2,6 +2,7 @@ import { analytics } from './analytics';
 import { auth } from './auth';
 import { caveats } from './caveats';
 import { common } from './common';
+import { dashboard } from './dashboard';
 import { errors } from './errors';
 import { insights } from './insights';
 import { live } from './live';
@@ -29,5 +30,6 @@ export const fr = {
     insights,
     sessions,
     signals,
+    dashboard,
   },
 };

@@ -38,4 +38,16 @@ describe('i18n resources', () => {
     // exactement ce qui s'affichait dans l'UI avant correction.
     expect(i18n.t('auth.login.title')).toBe('auth.login.title');
   });
+
+  it('résout les pluriels avec la variable d\'interpolation `n`', () => {
+    // Règle mobile : éviter `count` comme variable d'interpolation (utiliser
+    // `n`) — mais i18next sélectionne la forme plurielle (`_one`/`_other`)
+    // via l'option `count`. Les appels passent donc `{ count: n, n }`.
+    const i18n = createInstance();
+    i18n.init({ resources: { fr, en }, lng: 'fr', fallbackLng: 'fr' });
+    expect(i18n.t('dashboard.dailyActivity.sessions', { count: 1, n: 1 })).toBe('1 séance');
+    expect(i18n.t('dashboard.dailyActivity.sessions', { count: 3, n: 3 })).toBe('3 séances');
+    expect(i18n.t('dashboard.attention.warningsCount', { count: 1, n: 1 })).toBe('1 avertissement');
+    expect(i18n.t('dashboard.attention.warningsCount', { count: 4, n: 4 })).toBe('4 avertissements');
+  });
 });

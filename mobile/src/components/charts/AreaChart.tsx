@@ -4,7 +4,6 @@ import { Defs, LinearGradient, Path, Stop, Circle, Svg } from 'react-native-svg'
 
 import { useTheme } from '@/theme/ThemeProvider';
 import { chartPalette, spacing, typography } from '@/theme/tokens';
-import { withAlpha } from '@/lib/chart';
 
 /**
  * Graphique en aire + ligne (miroir de `DurationArea`/`WeightArea`/`TrendCard`

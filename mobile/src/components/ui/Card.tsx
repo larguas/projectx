@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, shadows, spacing } from '@/theme/tokens';
@@ -45,19 +45,29 @@ const styles = StyleSheet.create({
 });
 
 /** Titre de section (au-dessus d'une carte ou d'une liste). */
-export function SectionTitle({ children }: { children: React.ReactNode }) {
+export function SectionTitle({
+  children,
+  style,
+}: {
+  children: React.ReactNode;
+  /** Marges/espacement supplémentaires (ex. titre dans une ligne d'en-tête). */
+  style?: StyleProp<TextStyle>;
+}) {
   const { colors } = useTheme();
   return (
     <Text
-      style={{
-        color: colors.mutedForeground,
-        fontSize: 13,
-        fontWeight: '600',
-        letterSpacing: 0.4,
-        textTransform: 'uppercase',
-        marginBottom: spacing.sm,
-        marginTop: spacing.lg,
-      }}
+      style={[
+        {
+          color: colors.mutedForeground,
+          fontSize: 13,
+          fontWeight: '600',
+          letterSpacing: 0.4,
+          textTransform: 'uppercase',
+          marginBottom: spacing.sm,
+          marginTop: spacing.lg,
+        },
+        style,
+      ]}
     >
       {children}
     </Text>

@@ -1,246 +1,215 @@
-import { useCallback } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
-import { api, toApiError } from '@/api/client';
-import { queryKeys } from '@/api/queryKeys';
+import { Screen } from '@/components/ui';
+import {
+  AttentionList,
+  BalanceCard,
+  BodyMapCard,
+  DailyActivityCard,
+  HeatmapCard,
+  MuscleActivityCard,
+  RecentSessions,
+  StatCards,
+  TrendCard,
+  topBalanceMuscles,
+  useDashboardSummary,
+  useRecentSessions,
+  type StatCardState,
+} from '@/features/dashboard';
+import { useMyAthlete } from '@/hooks/useMyAthlete';
 import { useSessionStore } from '@/auth/sessionStore';
-import { errorKeyFromApiError } from '@/lib/apiErrors';
-import { Badge, Button, Card, LoadingState, ErrorState, EmptyState, SectionTitle } from '@/components/ui';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing, typography } from '@/theme/tokens';
-import type { components } from '@/api/schema';
-
-type SessionList = components['schemas']['SessionList'];
-type AthleteProfile = components['schemas']['AthleteProfile'];
-type AthleteSummary = components['schemas']['AthleteSummary'];
 
 /**
- * Écran d'accueil (dashboard) : salutation, résumé d'activité (séances 7 j,
- * durée totale), séances récentes et accès rapide à l'acquisition live.
+ * Écran d'accueil (dashboard) — le cœur de l'app, d'inspiration Apple Santé ×
+ * OpenGym : salutation, actions rapides, cartes statistiques graph-first,
+ * schéma anatomique avec sélection de zone (synchronisée avec la tendance),
+ * activité quotidienne, heatmap annuelle, groupes actifs, équilibre G/D,
+ * séances à examiner et dernières séances.
  *
- * Les agrégats viennent du backend (`GET /athletes/{id}/summary/`) — jamais
- * recalculés côté client (règle frontend : comparabilité/réserves = backend).
+ * Toutes les agrégations viennent du backend (`GET /athletes/{pk}/summary/`) :
+ * le mobile n'affiche que ce que le serveur fournit, réserves comprises.
  */
 export default function DashboardScreen() {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const router = useRouter();
   const user = useSessionStore((s) => s.user);
+  const { athlete, isLoading: athleteLoading, isError: athleteError, refetch: refetchAthlete } =
+    useMyAthlete();
 
-  // Profil sportif « à soi » : le premier dont l'email correspond au compte.
-  const athletesQuery = useQuery({
-    queryKey: queryKeys.athletes,
-    queryFn: async () => {
-      const { data, error, response } = await api.GET('/api/v1/athletes/');
-      if (error) throw toApiError(response.status, error);
-      return data?.results ?? [];
-    },
-  });
+  // Zone ciblée (code de groupe musculaire) — synchronisée entre le schéma
+  // anatomique et la carte Tendance (paramètre `zone` de la synthèse).
+  const [zone, setZone] = useState<string | null>(null);
 
-  const myAthlete: AthleteProfile | undefined = athletesQuery.data?.find(
-    (a) => a.email === user?.email,
-  );
-
-  // Résumé d'activité de l'athlète courant.
-  const summaryQuery = useQuery({
-    queryKey: myAthlete ? queryKeys.athleteSummary(myAthlete.id) : ['summary', 'none'],
-    enabled: !!myAthlete,
-    queryFn: async () => {
-      const { data, error, response } = await api.GET('/api/v1/athletes/{athlete_pk}/summary/', {
-        params: { path: { athlete_pk: myAthlete!.id } },
-      });
-      if (error) throw toApiError(response.status, error);
-      return data as AthleteSummary;
-    },
-  });
-
-  // Séances récentes (5 dernières).
-  const sessionsQuery = useQuery({
-    queryKey: queryKeys.sessions({ limit: 5 }),
-    queryFn: async () => {
-      const { data, error, response } = await api.GET('/api/v1/sessions/', {
-        params: { query: { sort_by: 'created_at', order: 'desc' } },
-      });
-      if (error) throw toApiError(response.status, error);
-      return (data?.results ?? []) as SessionList[];
-    },
-  });
+  // Synthèse par défaut (month/rms, zone globale) : les blocs sessions /
+  // daily_activity / heatmap / muscles sont fixes côté serveur ; seule la
+  // tendance (TrendCard) varie avec period/metric/zone.
+  const summaryQuery = useDashboardSummary(athlete?.id ?? null);
+  const recentQuery = useRecentSessions(athlete?.id ?? null);
 
   const refetch = useCallback(() => {
-    void athletesQuery.refetch();
     void summaryQuery.refetch();
-    void sessionsQuery.refetch();
-  }, [athletesQuery, summaryQuery, sessionsQuery]);
+    void recentQuery.refetch();
+    void refetchAthlete();
+  }, [summaryQuery, recentQuery, refetchAthlete]);
 
-  const isLoading = athletesQuery.isPending || sessionsQuery.isPending;
-  const isError = athletesQuery.isError || sessionsQuery.isError;
+  const isRefreshing = summaryQuery.isRefetching || recentQuery.isRefetching;
+  const statsState: StatCardState = athleteLoading
+    ? 'loading'
+    : athleteError || summaryQuery.isError
+      ? 'error'
+      : 'ready';
+
+  const summary = summaryQuery.data;
+  const groups = useMemo(() => summary?.muscles.groups ?? [], [summary]);
+  const muscles = useMemo(() => summary?.muscles.muscles ?? [], [summary]);
+
+  // Libellé backend de la zone ciblée (badge de la tendance).
+  const zoneLabel = useMemo(() => {
+    if (zone === null) return undefined;
+    return groups.find((group) => group.code === zone)?.name;
+  }, [zone, groups]);
+
+  // Réserves du bloc muscles (codes backend traduits ici, jamais recalculées).
+  const muscleCaveats = useMemo(
+    () =>
+      (summary?.muscles.caveats ?? []).map((code) =>
+        t(`analytics.caveats.${code}`, {
+          defaultValue: t('analytics.caveats.unknown', { code }),
+        }),
+      ),
+    [summary, t],
+  );
 
   const firstName = user?.first_name || user?.email?.split('@')[0] || '';
-  const summary = summaryQuery.data;
-  const sessions = sessionsQuery.data ?? [];
 
   return (
-    <ScrollView
-      style={{ backgroundColor: colors.background }}
-      contentContainerStyle={styles.scroll}
-      refreshControl={
-        <RefreshControl
-          refreshing={athletesQuery.isRefetching || sessionsQuery.isRefetching}
-          tintColor={colors.volt}
-          onRefresh={refetch}
-        />
-      }
-    >
-      {/* Salutation */}
-      <View style={styles.header}>
-        <Text style={[styles.greeting, { color: colors.mutedForeground }]}>{firstName}</Text>
-        <Text style={[styles.title, { color: colors.foreground }]}>EMG</Text>
-      </View>
+    <Screen>
+      <ScrollView
+        contentContainerStyle={styles.scroll}
+        refreshControl={
+          <RefreshControl refreshing={isRefreshing} tintColor={colors.volt} onRefresh={refetch} />
+        }
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Salutation */}
+        <View style={styles.header}>
+          <Text style={[styles.greeting, { color: colors.mutedForeground }]}>{firstName}</Text>
+          <Text style={[styles.title, { color: colors.foreground }]}>
+            {t('dashboard.greeting')}
+          </Text>
+        </View>
 
-      {isLoading ? (
-        <LoadingState message={t('common.loading')} />
-      ) : isError ? (
-        <ErrorState
-          message={t(`errors.${errorKeyFromApiError(athletesQuery.error ?? sessionsQuery.error)}`)}
-          onRetry={refetch}
-          retryLabel={t('common.retry')}
-        />
-      ) : (
-        <>
-          {/* Carte résumé d'activité */}
-          <Card>
-            <View style={styles.statsRow}>
-              <StatBlock
-                label={t('live.session.samples')}
-                value={String(summary?.sessions.count_7d ?? 0)}
-                icon="pulse"
-              />
-              <View style={[styles.divider, { backgroundColor: colors.border }]} />
-              <StatBlock
-                label={t('live.session.elapsed')}
-                value={formatDuration(summary?.sessions.total_duration_s ?? null)}
-                icon="time"
-              />
-            </View>
-          </Card>
-
-          {/* Action rapide : acquisition live */}
-          <Button
-            title={t('live.title')}
-            icon={<Ionicons name="bluetooth" size={18} color={colors.voltForeground} />}
+        {/* Actions rapides */}
+        <View style={styles.quickActions}>
+          <QuickAction
+            icon="bluetooth"
+            label={t('navigation.tabs.live')}
             onPress={() => router.push('/(tabs)/live')}
-            fullWidth
-            size="lg"
+            primary
           />
+          <QuickAction
+            icon="barbell"
+            label={t('navigation.tabs.exercises')}
+            onPress={() => router.push('/settings/exercises')}
+          />
+          <QuickAction
+            icon="calendar"
+            label={t('navigation.tabs.sessions')}
+            onPress={() => router.push('/(tabs)/sessions')}
+          />
+        </View>
 
-          {/* Séances récentes */}
-          <SectionTitle>{t('navigation.screens.sessionList')}</SectionTitle>
-          {sessions.length === 0 ? (
-            <EmptyState
-              title={t('navigation.screens.sessionList')}
-              description={t('live.session.noSensorMessage')}
-              icon={<Ionicons name="calendar-outline" size={40} color={colors.mutedForeground} />}
-            />
-          ) : (
-            sessions.map((session) => (
-              <SessionRow
-                key={session.id}
-                session={session}
-                onPress={() => router.push(`/session/${session.id}`)}
-              />
-            ))
-          )}
-        </>
-      )}
-    </ScrollView>
+        {/* Cartes statistiques */}
+        <StatCards
+          state={statsState}
+          sessions={summary?.sessions}
+          muscles={summary?.muscles}
+          days={summary?.daily_activity.days ?? []}
+          onRetry={refetch}
+        />
+
+        {/* Séances à examiner (silencieux si rien à signaler) */}
+        <AttentionList sessions={summary?.sessions} />
+
+        {/* Schéma anatomique + tendance (zone synchronisée) */}
+        <BodyMapCard
+          groups={groups}
+          muscles={muscles}
+          zone={zone}
+          onZoneSelect={setZone}
+          caveats={muscleCaveats}
+        />
+        <TrendCard athleteId={athlete?.id ?? null} zone={zone} zoneLabel={zoneLabel} onZoneClear={() => setZone(null)} />
+
+        {/* Activité quotidienne (14 j) + heatmap annuelle (365 j) */}
+        <DailyActivityCard days={summary?.daily_activity.days ?? []} />
+        <HeatmapCard days={summary?.heatmap.days ?? []} />
+
+        {/* Groupes actifs + équilibre G/D */}
+        <MuscleActivityCard groups={groups} />
+        <BalanceCard muscles={topBalanceMuscles(muscles)} />
+
+        {/* Dernières séances */}
+        <RecentSessions sessions={recentQuery.data ?? []} />
+      </ScrollView>
+    </Screen>
   );
 }
 
-/** Bloc de statistique (valeur + libellé + icône). */
-function StatBlock({ label, value, icon }: { label: string; value: string; icon: string }) {
+/** Action rapide (bouton large, style OpenGym) — la première est l'accent. */
+function QuickAction({
+  icon,
+  label,
+  onPress,
+  primary = false,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  label: string;
+  onPress: () => void;
+  primary?: boolean;
+}) {
   const { colors } = useTheme();
-  return (
-    <View style={styles.statBlock}>
-      <Ionicons name={icon as never} size={22} color={colors.volt} />
-      <Text style={[styles.statValue, { color: colors.foreground }]}>{value}</Text>
-      <Text style={[styles.statLabel, { color: colors.mutedForeground }]}>{label}</Text>
-    </View>
-  );
-}
-
-/** Ligne de séance (liste compacte) : type, statut, date. */
-function SessionRow({ session, onPress }: { session: SessionList; onPress: () => void }) {
-  const { colors } = useTheme();
-  const { t } = useTranslation();
-
-  const statusLabel = t(`common.sessionStatus.${session.status}`);
-  const statusTone =
-    session.status === 'completed'
-      ? 'success'
-      : session.status === 'recording'
-        ? 'volt'
-        : session.status === 'failed' || session.status === 'cancelled'
-          ? 'destructive'
-          : 'neutral';
-
-  const typeLabel =
-    session.session_type === 'calibration'
-      ? t('navigation.screens.activate')
-      : session.session_type === 'test'
-        ? 'Test'
-        : t('live.session.create');
-
-  const date = session.started_at ?? session.created_at;
-  const dateLabel = new Date(date).toLocaleDateString(undefined, {
-    day: 'numeric',
-    month: 'short',
-  });
-
   return (
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
       style={({ pressed }) => [
-        styles.sessionRow,
+        styles.quickAction,
         {
-          backgroundColor: colors.card,
-          borderColor: colors.border,
-          opacity: pressed ? 0.7 : 1,
+          backgroundColor: primary ? colors.volt : colors.card,
+          borderColor: primary ? colors.volt : colors.border,
+          opacity: pressed ? 0.8 : 1,
         },
       ]}
     >
-      <View style={[styles.sessionIconWrap, { backgroundColor: colors.muted }]}>
-        <Ionicons name="pulse" size={18} color={colors.volt} />
-      </View>
-      <View style={styles.sessionInfo}>
-        <Text style={[styles.sessionType, { color: colors.foreground }]}>{typeLabel}</Text>
-        <Text style={[styles.sessionDate, { color: colors.mutedForeground }]}>{dateLabel}</Text>
-      </View>
-      <Badge label={statusLabel} tone={statusTone as never} />
-      <Ionicons name="chevron-forward" size={16} color={colors.mutedForeground} />
+      <Ionicons name={icon} size={22} color={primary ? colors.voltForeground : colors.volt} />
+      <Text
+        style={[
+          styles.quickActionLabel,
+          { color: primary ? colors.voltForeground : colors.foreground },
+        ]}
+        numberOfLines={2}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 }
 
-/** Formate une durée en secondes vers « Xh Ymin » (lisible). */
-function formatDuration(seconds: number | null): string {
-  if (!seconds || seconds <= 0) return '0min';
-  const h = Math.floor(seconds / 3600);
-  const m = Math.round((seconds % 3600) / 60);
-  return h > 0 ? `${h}h ${m}min` : `${m}min`;
-}
-
 const styles = StyleSheet.create({
   scroll: {
-    padding: spacing.lg,
     paddingBottom: spacing.xxxl,
   },
   header: {
-    marginBottom: spacing.xl,
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.md,
   },
   greeting: {
     ...typography.footnote,
@@ -251,50 +220,25 @@ const styles = StyleSheet.create({
     ...typography.display,
     marginTop: spacing.xs,
   },
-  statsRow: {
+  quickActions: {
     flexDirection: 'row',
-    alignItems: 'center',
-  },
-  statBlock: {
-    flex: 1,
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  divider: {
-    width: 1,
-    height: 40,
-  },
-  statValue: {
-    ...typography.heading,
-  },
-  statLabel: {
-    ...typography.footnote,
-  },
-  sessionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
     gap: spacing.md,
-    borderRadius: radius.sm,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: spacing.md,
-    marginBottom: spacing.sm,
+    marginBottom: spacing.lg,
   },
-  sessionIconWrap: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.sm,
+  quickAction: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.lg,
+    paddingHorizontal: spacing.sm,
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
   },
-  sessionInfo: {
-    flex: 1,
-  },
-  sessionType: {
-    ...typography.callout,
+  quickActionLabel: {
+    ...typography.caption,
+    fontSize: 12,
     fontWeight: '600',
-  },
-  sessionDate: {
-    ...typography.footnote,
-    marginTop: 2,
+    textAlign: 'center',
   },
 });
