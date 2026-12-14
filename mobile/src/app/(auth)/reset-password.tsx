@@ -64,8 +64,8 @@ export default function ResetPasswordScreen() {
           <Text style={[styles.successText, { color: colors.success }]}>
             {t('auth.resetPassword.success')}
           </Text>
-          <Link href="/(auth)/login" asChild>
-            <Text style={[styles.link, { color: colors.link }]}>{t('auth.forgotPassword.backToLogin')}</Text>
+          <Link href="/(auth)/login" style={[styles.link, { color: colors.link }]}>
+            {t('auth.forgotPassword.backToLogin')}
           </Link>
         </View>
       </SafeAreaView>

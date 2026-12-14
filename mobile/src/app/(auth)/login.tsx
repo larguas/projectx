@@ -112,10 +112,11 @@ export default function LoginScreen() {
             )}
           />
 
-          <Link href="/(auth)/forgot-password" asChild>
-            <Text style={[styles.forgot, { color: colors.link }]}>
-              {t('auth.login.forgotPassword')}
-            </Text>
+          {/* Lien sans `asChild` : le Slot d'expo-router refuse les styles
+              en tableau sur l'enfant (expo/expo#31352). Link rend son propre
+              <Text> sur le natif, le style s'applique directement. */}
+          <Link href="/(auth)/forgot-password" style={[styles.forgot, { color: colors.link }]}>
+            {t('auth.login.forgotPassword')}
           </Link>
 
           <Button
@@ -130,8 +131,8 @@ export default function LoginScreen() {
             <Text style={[styles.footerText, { color: colors.mutedForeground }]}>
               {t('auth.login.noAccount')}
             </Text>
-            <Link href="/(auth)/register" asChild>
-              <Text style={[styles.footerLink, { color: colors.link }]}>{t('auth.login.register')}</Text>
+            <Link href="/(auth)/register" style={[styles.footerLink, { color: colors.link }]}>
+              {t('auth.login.register')}
             </Link>
           </View>
         </ScrollView>

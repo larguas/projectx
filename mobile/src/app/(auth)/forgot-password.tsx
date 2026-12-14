@@ -99,10 +99,8 @@ export default function ForgotPasswordScreen() {
             </>
           )}
 
-          <Link href="/(auth)/login" asChild>
-            <Text style={[styles.back, { color: colors.link }]}>
-              {t('auth.forgotPassword.backToLogin')}
-            </Text>
+          <Link href="/(auth)/login" style={[styles.back, { color: colors.link }]}>
+            {t('auth.forgotPassword.backToLogin')}
           </Link>
         </ScrollView>
       </KeyboardAvoidingView>

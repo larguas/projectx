@@ -188,8 +188,8 @@ export default function RegisterScreen() {
             <Text style={[styles.footerText, { color: colors.mutedForeground }]}>
               {t('auth.register.haveAccount')}
             </Text>
-            <Link href="/(auth)/login" asChild>
-              <Text style={[styles.footerLink, { color: colors.link }]}>{t('auth.register.login')}</Text>
+            <Link href="/(auth)/login" style={[styles.footerLink, { color: colors.link }]}>
+              {t('auth.register.login')}
             </Link>
           </View>
         </ScrollView>
