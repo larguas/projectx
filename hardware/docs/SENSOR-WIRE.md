@@ -31,15 +31,16 @@ Chaque **notification GATT = une trame** complète (pas de fragmentation applica
 
 | Service | Caractéristique | Propriétés | Rôle |
 |---|---|---|---|
-| Custom (UUID 128 bits, générés phase 2) | `EMG_NOTIFY` | notify | trames `EMG_RAW` |
-| " | `IMU_NOTIFY` | notify | trames `IMU_ACC` / `IMU_GYRO` |
-| " | `LOG_NOTIFY` | notify | chunks de download (`LOG_CHUNK`) |
-| " | `CTRL` | write + indicate | commandes (§5) + accusés |
+| Custom `37129cba-cf19-43c7-b9d3-5e9447bec753` | `EMG_NOTIFY` `8a4758ac-1402-4c06-89b7-7c6b3796ec29` | notify | trames `EMG_RAW` |
+| " | `IMU_NOTIFY` `0e25e2e1-8626-440c-b6ea-a55d4f8e4dec` | notify | trames `IMU_ACC` / `IMU_GYRO` |
+| " | `LOG_NOTIFY` `58f0d856-75f3-4ba8-bd93-080a7a46ccc1` | notify | chunks de download (`LOG_CHUNK`) |
+| " | `CTRL` `0bcda5bb-bb42-41de-9ab2-f5bfab65aeac` | write + indicate | commandes (§5) + accusés |
 | Standard **DIS** (0x180A) | n° de série (0x29), modèle (0x2A24), révision firmware (0x2A26), fabricant (0x2A29) | read | identification réelle (corrige la lacune MyoWare) |
 | Standard **BAS** (0x180F) | niveau batterie (0x2A19) | read + notify | batterie réelle (corrige la lacune MyoWare) |
 
-Nom GAP annoncé : `<PREFIX>-<6 hex>` (préfixe = décision ouverte O1 ; suffixe dérivé de
-la série ou de l'adresse MAC).
+Nom GAP annoncé : `MYOX-<6 hex>` (préfixe = décision D14 d'`ARCHITECTURE.md` ; suffixe
+dérivé de la série ou de l'adresse MAC). UUIDs custom figés le 2026-12-14 (v4 aléatoires,
+table ci-dessus) — à recopier à l'identique dans le firmware et le relay.
 
 ### 1.2 Repli dev (phase 2) — Nordic UART Service (NUS)
 
