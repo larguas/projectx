@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   Alert,
   FlatList,
@@ -9,6 +9,8 @@ import {
   StyleSheet,
   Text,
   View,
+  type ScrollViewInstance,
+  type TextInputInstance,
 } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -29,6 +31,14 @@ import {
   ErrorState,
   EmptyState,
 } from '@/components/ui';
+import { MeasurementMannequin } from '@/features/measurements/MeasurementMannequin';
+import {
+  asSide,
+  valueKey,
+  type MeasurementGender,
+  type MeasurementSide,
+  type MeasurementView,
+} from '@/features/measurements/measurementPoints';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing, typography } from '@/theme/tokens';
 import type { components } from '@/api/schema';
@@ -39,11 +49,6 @@ type MeasurementProgress = components['schemas']['MeasurementProgress'];
 type MeasurementSiteSeries = components['schemas']['MeasurementSiteSeries'];
 
 type ViewMode = 'history' | 'tracking';
-
-/** Clé d'un champ de saisie : `site_code` ou `site_code:side`. */
-function fieldKey(siteCode: string, side: string): string {
-  return side ? `${siteCode}:${side}` : siteCode;
-}
 
 /**
  * Écran « Mensurations » : catalogue de points de mesure, historique des
@@ -242,7 +247,10 @@ export default function MeasurementsScreen() {
                 </View>
                 <View style={styles.valueGrid}>
                   {item.values.map((value) => (
-                    <View key={fieldKey(value.site_code, value.side)} style={styles.valueCell}>
+                    <View
+                      key={valueKey(value.site_code, asSide(value.side))}
+                      style={styles.valueCell}
+                    >
                       <Text style={[styles.valueSite, { color: colors.mutedForeground }]}>
                         {siteLabel(value.site_code)}
                         {value.side ? ` · ${sideLabel(value.side)}` : ''}
@@ -300,6 +308,7 @@ export default function MeasurementsScreen() {
         athleteId={athlete.id}
         sites={sitesQuery.data ?? []}
         lang={lang}
+        defaultGender={athlete.sex === 'female' ? 'female' : 'male'}
         onClose={() => setAddOpen(false)}
         onAdded={() => {
           setAddOpen(false);
@@ -358,12 +367,13 @@ function SeriesRow({
   );
 }
 
-/** Feuille de saisie d'une séance de mensurations (catalogue → champs). */
+/** Feuille de saisie d'une séance de mensurations (mannequin + catalogue → champs). */
 function AddMeasurementModal({
   visible,
   athleteId,
   sites,
   lang,
+  defaultGender,
   onClose,
   onAdded,
 }: {
@@ -371,6 +381,8 @@ function AddMeasurementModal({
   athleteId: string;
   sites: MeasurementSite[];
   lang: 'fr' | 'en';
+  /** Silhouette par défaut : sexe de l'athlète (comme le frontend). */
+  defaultGender: MeasurementGender;
   onClose: () => void;
   onAdded: () => void;
 }) {
@@ -378,18 +390,38 @@ function AddMeasurementModal({
   const { colors } = useTheme();
   const [values, setValues] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
+  const [canvasView, setCanvasView] = useState<MeasurementView>('front');
+  // Override du genre (segmented control) : null = suivre le sexe de l'athlète.
+  const [genderOverride, setGenderOverride] = useState<MeasurementGender | null>(null);
+  const gender = genderOverride ?? defaultGender;
+
+  // Navigation marqueur → champ : refs des champs + position des groupes.
+  const scrollRef = useRef<ScrollViewInstance | null>(null);
+  const fieldRefs = useRef<Record<string, TextInputInstance | null>>({});
+  const groupY = useRef<Record<string, number>>({});
 
   const setField = (key: string, text: string) => {
     setValues((prev) => ({ ...prev, [key]: text }));
   };
 
+  /** Appui sur un marqueur du mannequin : descendre au champ ET le focus. */
+  const focusField = (code: string, side: MeasurementSide | '') => {
+    const y = groupY.current[code];
+    if (y !== undefined) {
+      scrollRef.current?.scrollTo({ y: Math.max(0, y - spacing.md), animated: true });
+    }
+    fieldRefs.current[valueKey(code, side)]?.focus();
+  };
+
   const createMutation = useMutation({
     mutationFn: async () => {
       const payload = sites.flatMap((site) => {
-        const sides = site.bilateral ? ['left', 'right'] : [''];
+        const sides: readonly (MeasurementSide | '')[] = site.bilateral
+          ? ['left', 'right']
+          : [''];
         return sides
           .map((side) => {
-            const raw = values[fieldKey(site.code, side)];
+            const raw = values[valueKey(site.code, side)];
             if (!raw) return null;
             const parsed = Number(raw.replace(',', '.'));
             if (!Number.isFinite(parsed) || parsed <= 0) return null;
@@ -436,11 +468,32 @@ function AddMeasurementModal({
         <Text style={[styles.sheetTitle, { color: colors.foreground }]}>
           {t('settings.measurements.add')}
         </Text>
-        <ScrollView style={styles.sheetScroll} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          ref={scrollRef}
+          style={styles.sheetScroll}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={styles.mannequinWrap}>
+            <MeasurementMannequin
+              view={canvasView}
+              onViewChange={setCanvasView}
+              gender={gender}
+              onGenderChange={setGenderOverride}
+              sites={sites}
+              values={values}
+              onMarkerPress={focusField}
+            />
+          </View>
           {sites.map((site) => {
             const sides = site.bilateral ? (['left', 'right'] as const) : ([''] as const);
             return (
-              <View key={site.code} style={styles.siteGroup}>
+              <View
+                key={site.code}
+                style={styles.siteGroup}
+                onLayout={(event) => {
+                  groupY.current[site.code] = event.nativeEvent.layout.y;
+                }}
+              >
                 <Text style={[styles.siteLabel, { color: colors.foreground }]}>
                   {lang === 'en' ? site.label_en : site.label_fr}
                 </Text>
@@ -454,8 +507,11 @@ function AddMeasurementModal({
                           ? t('settings.measurements.sideRight')
                           : 'cm'
                     }
-                    value={values[fieldKey(site.code, side)] ?? ''}
-                    onChangeText={(text) => setField(fieldKey(site.code, side), text)}
+                    value={values[valueKey(site.code, side)] ?? ''}
+                    onChangeText={(text) => setField(valueKey(site.code, side), text)}
+                    inputRef={(element) => {
+                      fieldRefs.current[valueKey(site.code, side)] = element;
+                    }}
                     keyboardType="decimal-pad"
                     autoCapitalize="none"
                   />
@@ -558,7 +614,14 @@ const styles = StyleSheet.create({
     maxHeight: '85%',
   },
   sheetScroll: {
-    maxHeight: 380,
+    maxHeight: 460,
+  },
+  mannequinWrap: {
+    // Corps centré, largeur contenue (ratio du viewBox ~0,5 → hauteur raisonnable).
+    width: '62%',
+    maxWidth: 240,
+    alignSelf: 'center',
+    marginBottom: spacing.lg,
   },
   sheetTitle: {
     ...typography.heading,

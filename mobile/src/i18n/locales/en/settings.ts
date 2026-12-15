@@ -111,6 +111,15 @@ export const settings = {
     sideLeft: 'Left',
     sideRight: 'Right',
     valueRequired: 'Enter at least one valid value (cm).',
+    canvas: {
+      viewLabel: 'View',
+      genderLabel: 'Body shape',
+      front: 'Front',
+      back: 'Back',
+      male: 'Male',
+      female: 'Female',
+      hint: 'Tap a point on the body to enter the measurement.',
+    },
     deleteConfirm: {
       title: 'Delete session',
       message: 'Delete the session from {{date}}?',

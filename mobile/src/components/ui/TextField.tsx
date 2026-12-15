@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useState, type Ref } from 'react';
 import {
   StyleSheet,
   Text,
   TextInput,
   View,
   type StyleProp,
+  type TextInputInstance,
   type TextInputProps,
   type ViewStyle,
 } from 'react-native';
@@ -23,6 +24,8 @@ export interface TextFieldProps extends Omit<TextInputProps, 'style'> {
   /** Masque la saisie (mot de passe) avec bascule d'visibilité. */
   secure?: boolean;
   style?: StyleProp<ViewStyle>;
+  /** Ref du champ TextInput (focus programme — ex. marqueur du mannequin). */
+  inputRef?: Ref<TextInputInstance>;
 }
 
 export function TextField({
@@ -30,6 +33,7 @@ export function TextField({
   error,
   secure = false,
   style,
+  inputRef,
   onFocus,
   onBlur,
   ...props
@@ -56,6 +60,7 @@ export function TextField({
         ]}
       >
         <TextInput
+          ref={inputRef}
           placeholderTextColor={colors.mutedForeground}
           selectionColor={colors.ring}
           style={[styles.input, { color: colors.foreground }]}

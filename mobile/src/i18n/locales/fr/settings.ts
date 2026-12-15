@@ -111,6 +111,15 @@ export const settings = {
     sideLeft: 'Gauche',
     sideRight: 'Droite',
     valueRequired: 'Saisissez au moins une valeur valide (cm).',
+    canvas: {
+      viewLabel: 'Vue',
+      genderLabel: 'Silhouette',
+      front: 'Face',
+      back: 'Dos',
+      male: 'Homme',
+      female: 'Femme',
+      hint: 'Touchez un point du corps pour saisir la mesure.',
+    },
     deleteConfirm: {
       title: 'Supprimer la séance',
       message: 'Supprimer la séance du {{date}} ?',
