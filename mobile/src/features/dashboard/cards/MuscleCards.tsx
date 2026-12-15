@@ -11,6 +11,7 @@
 
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import { Card, SectionTitle, Badge, EmptyState } from '@/components/ui';
@@ -44,7 +45,8 @@ export function topBalanceMuscles(
     .slice(0, limit);
 }
 
-/** Carte « Groupes actifs » : barres horizontales + sparklines de tendance. */
+/** Carte « Groupes actifs » : barres horizontales + sparklines de tendance.
+ *  Pressable (chevron en titre) : ouvre la Progression, courbes par séance. */
 export function MuscleActivityCard({
   groups,
 }: {
@@ -52,6 +54,7 @@ export function MuscleActivityCard({
 }) {
   const { t } = useTranslation();
   const { colors, scheme } = useTheme();
+  const router = useRouter();
   const palette = scheme === 'dark' ? chartPalette.dark : chartPalette.light;
 
   if (groups.length === 0) {
@@ -75,8 +78,11 @@ export function MuscleActivityCard({
   }));
 
   return (
-    <Card>
-      <SectionTitle>{t('dashboard.muscleActivity.title')}</SectionTitle>
+    <Card onPress={() => router.push('/progress')}>
+      <View style={styles.titleRow}>
+        <SectionTitle style={styles.titleInline}>{t('dashboard.muscleActivity.title')}</SectionTitle>
+        <Ionicons name="chevron-forward" size={14} color={colors.mutedForeground} />
+      </View>
       <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
         {t('dashboard.muscleActivity.subtitle')}
       </Text>
@@ -105,7 +111,8 @@ export function MuscleActivityCard({
   );
 }
 
-/** Carte « Équilibre gauche / droite » : barres miroir + badge d'écart. */
+/** Carte « Équilibre gauche / droite » : barres miroir + badge d'écart.
+ *  Pressable (chevron en titre) : ouvre la Progression. */
 export function BalanceCard({
   muscles,
 }: {
@@ -113,6 +120,7 @@ export function BalanceCard({
 }) {
   const { t } = useTranslation();
   const { colors, scheme } = useTheme();
+  const router = useRouter();
   const palette = scheme === 'dark' ? chartPalette.dark : chartPalette.light;
 
   if (muscles.length === 0) {
@@ -129,8 +137,11 @@ export function BalanceCard({
   }
 
   return (
-    <Card>
-      <SectionTitle>{t('dashboard.balance.title')}</SectionTitle>
+    <Card onPress={() => router.push('/progress')}>
+      <View style={styles.titleRow}>
+        <SectionTitle style={styles.titleInline}>{t('dashboard.balance.title')}</SectionTitle>
+        <Ionicons name="chevron-forward" size={14} color={colors.mutedForeground} />
+      </View>
       <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
         {t('dashboard.balance.description')}
       </Text>
@@ -176,6 +187,15 @@ export function BalanceCard({
 }
 
 const styles = StyleSheet.create({
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  /** Titre de carte dans une ligne (chevron d'affordance à droite). */
+  titleInline: {
+    marginBottom: 0,
+  },
   subtitle: {
     ...typography.footnote,
     marginTop: spacing.xs,

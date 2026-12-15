@@ -1,6 +1,12 @@
 import { topBalanceMuscles } from './MuscleCards';
 import type { components } from '@/api/schema';
 
+// expo-router embarque la pile native (indisponible sous Jest) ; ces tests
+// ne couvrent que le tri pur `topBalanceMuscles`, le routeur est mocké.
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ push: jest.fn() }),
+}));
+
 type AthleteSummaryMuscle = components['schemas']['AthleteSummaryMuscle'];
 
 /** Fabrique un muscle de test. */

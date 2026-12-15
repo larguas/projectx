@@ -13,13 +13,20 @@
 import { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import { Button, Card } from '@/components/ui';
 import { AreaChart, BarChart, HBars, RingProgress, Sparkline } from '@/components/charts';
 import { useTheme } from '@/theme/ThemeProvider';
 import { chartPalette, radius, spacing, typography } from '@/theme/tokens';
-import { withAlpha, formatTotalSeconds, formatSignedPct, previousWindowDelta } from '@/lib/chart';
+import {
+  withAlpha,
+  formatTotalSeconds,
+  formatSignedPct,
+  previousWindowDelta,
+  shortDateLabel,
+} from '@/lib/chart';
 import type { components } from '@/api/schema';
 
 type AthleteSummary = components['schemas']['AthleteSummary'];
@@ -38,7 +45,8 @@ interface StatCardsProps {
   onRetry: () => void;
 }
 
-/** Une carte statistique avec son propre état (isolement par carte). */
+/** Une carte statistique avec son propre état (isolement par carte).
+ *  Pressable : le tap ouvre l'écran lié (chevron d'affordance en en-tête). */
 function StatCard({
   label,
   value,
@@ -48,6 +56,7 @@ function StatCard({
   delta,
   deltaTrend,
   visual,
+  onPress,
 }: {
   label: string;
   value: string;
@@ -57,26 +66,32 @@ function StatCard({
   delta?: string;
   deltaTrend?: 'up' | 'down' | 'flat';
   visual?: React.ReactNode;
+  onPress: () => void;
 }) {
   const { colors } = useTheme();
   return (
-    <Card style={styles.card}>
+    <Card style={styles.card} onPress={onPress}>
       <View style={styles.headerRow}>
         <View style={[styles.iconWrap, { backgroundColor: withAlpha(iconColor, 0.15) }]}>
           <Ionicons name={icon} size={15} color={iconColor} />
         </View>
-        {delta ? (
-          <View style={styles.deltaRow}>
-            {deltaTrend ? (
-              <Ionicons
-                name={deltaTrend === 'up' ? 'trending-up' : deltaTrend === 'down' ? 'trending-down' : 'remove'}
-                size={12}
-                color={colors.mutedForeground}
-              />
-            ) : null}
-            <Text style={[styles.delta, { color: colors.mutedForeground }]}>{delta}</Text>
-          </View>
-        ) : null}
+        <View style={styles.headerRight}>
+          {delta ? (
+            <>
+              {deltaTrend ? (
+                <Ionicons
+                  name={
+                    deltaTrend === 'up' ? 'trending-up' : deltaTrend === 'down' ? 'trending-down' : 'remove'
+                  }
+                  size={12}
+                  color={colors.mutedForeground}
+                />
+              ) : null}
+              <Text style={[styles.delta, { color: colors.mutedForeground }]}>{delta}</Text>
+            </>
+          ) : null}
+          <Ionicons name="chevron-forward" size={13} color={colors.mutedForeground} />
+        </View>
       </View>
       <Text style={[styles.value, { color: colors.foreground }]} numberOfLines={1}>
         {value}
@@ -98,7 +113,14 @@ function StatCard({
 export function StatCards({ state, sessions, muscles, days, onRetry }: StatCardsProps) {
   const { t } = useTranslation();
   const { colors, scheme } = useTheme();
+  const router = useRouter();
   const palette = scheme === 'dark' ? chartPalette.dark : chartPalette.light;
+
+  // Destinations des cartes : les agrégats de séances ouvrent la liste des
+  // séances, les agrégats musculaires l'onglet Progression (courbes par
+  // séance). Miroir du rôle des cartes web, rendues actives au tap ici.
+  const openSessions = () => router.push('/sessions');
+  const openProgress = () => router.push('/progress');
 
   // Deltas fenêtres courantes vs précédentes — teinte neutre, jamais
   // sémantique ; absents sans base comparable (précédent = 0).
@@ -123,10 +145,12 @@ export function StatCards({ state, sessions, muscles, days, onRetry }: StatCards
       })),
     [last7],
   );
+  // Libellés X courts (« 24 nov. ») : la date ISO brute était tronquée en
+  // « 202… » sous les 4 repères du graphe.
   const durationArea = useMemo(
     () =>
       days.map((day) => ({
-        label: day.date,
+        label: shortDateLabel(day.date),
         value: day.duration_s,
       })),
     [days],
@@ -184,6 +208,7 @@ export function StatCards({ state, sessions, muscles, days, onRetry }: StatCards
         delta={weekDelta !== null ? formatSignedPct(weekDelta) : undefined}
         deltaTrend={weekDelta !== null ? (weekDelta > 0 ? 'up' : weekDelta < 0 ? 'down' : 'flat') : undefined}
         visual={<BarChart bars={dayBars} height={44} maxLabels={0} accent={palette[0]} />}
+        onPress={openSessions}
       />
       <StatCard
         label={t('dashboard.stats.sessionsLast30Days')}
@@ -193,13 +218,17 @@ export function StatCards({ state, sessions, muscles, days, onRetry }: StatCards
         delta={monthDelta !== null ? formatSignedPct(monthDelta) : undefined}
         deltaTrend={monthDelta !== null ? (monthDelta > 0 ? 'up' : monthDelta < 0 ? 'down' : 'flat') : undefined}
         visual={<HBars rows={windowRows} labelWidth={62} unit="" />}
+        onPress={openSessions}
       />
       <StatCard
         label={t('dashboard.stats.totalDuration')}
         value={formatTotalSeconds(sessions?.total_duration_s ?? null)}
         icon="time-outline"
         iconColor={palette[2] ?? colors.volt}
-        visual={<AreaChart points={durationArea} height={44} zeroBased accent={palette[2]} />}
+        visual={
+          <AreaChart points={durationArea} height={44} zeroBased accent={palette[2]} maxLabels={3} />
+        }
+        onPress={openSessions}
       />
       <StatCard
         label={t('dashboard.stats.attention')}
@@ -212,6 +241,7 @@ export function StatCards({ state, sessions, muscles, days, onRetry }: StatCards
             <RingProgress fraction={attentionFraction} size={40} strokeWidth={4} color={colors.warning} />
           </View>
         }
+        onPress={openSessions}
       />
       <StatCard
         label={t('dashboard.stats.activeMuscles')}
@@ -230,6 +260,7 @@ export function StatCards({ state, sessions, muscles, days, onRetry }: StatCards
             unit="µV"
           />
         }
+        onPress={openProgress}
       />
       <StatCard
         label={t('dashboard.stats.topZone')}
@@ -245,6 +276,7 @@ export function StatCards({ state, sessions, muscles, days, onRetry }: StatCards
             accent={palette[6]}
           />
         }
+        onPress={openProgress}
       />
       {/* Le retry des cartes passe par le RefreshControl de l'écran. */}
     </View>
@@ -282,7 +314,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  deltaRow: {
+  headerRight: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 2,
