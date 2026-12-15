@@ -93,7 +93,7 @@ export const settings = {
       channelsLabel: 'Canaux (un par électrode)',
       notesLabel: 'Notes (optionnelles)',
       notesPlaceholder: 'Consignes de pose, remarques…',
-      channelLabel: 'Canal {{number}}',
+      channelLabel: 'Canal {{n}}',
       addChannel: 'Ajouter un canal',
       removeChannel: 'Retirer',
       deviceLabel: 'Capteur',
