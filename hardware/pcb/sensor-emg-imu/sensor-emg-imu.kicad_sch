@@ -7445,6 +7445,154 @@
 		)
 	)
 	(symbol
+		(lib_id "Device:R_US")
+		(at 154.94 60.96 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "cb11e0f6-339f-4162-884b-28b146202951")
+		(property "Reference" "R11"
+			(at 154.94 58.42 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "1M"
+			(at 154.94 58.42 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
+			(at 154.94 58.42 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 154.94 58.42 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 154.94 58.42 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(instances
+			(project "myox"
+				(path "/" (reference "R11") (unit 1))
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:C")
+		(at 154.94 49.53 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "f5b6de4a-46e0-41bf-9cca-b1ee3b278b33")
+		(property "Reference" "C9"
+			(at 154.94 46.99 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "1.5nF"
+			(at 154.94 46.99 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
+			(at 154.94 46.99 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 154.94 46.99 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 154.94 46.99 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(instances
+			(project "myox"
+				(path "/" (reference "C9") (unit 1))
+			)
+		)
+	)
+	(global_label "BIASINV" (shape bidirectional) (at 154.94 64.77 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+		(uuid "bc718d66-a9d6-4804-ab0b-5863dd440ca9")
+	)
+	(global_label "BIASOUT" (shape bidirectional) (at 154.94 57.15 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+		(uuid "21abbd1d-a570-4c72-9a2e-5be4834d039d")
+	)
+	(global_label "BIASINV" (shape bidirectional) (at 154.94 53.34 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+		(uuid "fd15367b-12ef-4d63-a98c-9e2a4c9e219e")
+	)
+	(global_label "BIASOUT" (shape bidirectional) (at 154.94 45.72 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+		(uuid "9875b584-6417-4785-804e-233f5f046621")
+	)
+	(symbol
 		(lib_id "Device:C")
 		(at 100.33 160.02 0)
 		(unit 1)
@@ -10867,64 +11015,6 @@
 		)
 	)
 	(symbol
-		(lib_id "Mechanical:MountingHole")
-		(at 25.4 180.34 0)
-		(unit 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(dnp no)
-		(uuid "16240456-e424-4a85-83df-f999b832f925")
-		(property "Reference" "H2"
-			(at 25.4 177.8 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "M2"
-			(at 25.4 177.8 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "MountingHole:MountingHole_2.1mm"
-			(at 25.4 177.8 0)
-			(hide yes)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 25.4 177.8 0)
-			(hide yes)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" ""
-			(at 25.4 177.8 0)
-			(hide yes)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(instances
-			(project "myox"
-				(path "/" (reference "H2") (unit 1))
-			)
-		)
-	)
-	(symbol
 		(lib_id "power:PWR_FLAG")
 		(at 229.87 20.32 0)
 		(unit 1)
@@ -13430,13 +13520,21 @@
 		)
 		(uuid "a89276ae-a5d9-4f65-82ac-3566550525fd")
 	)
-	(no_connect
-		(at 147.32 64.77)
-		(uuid "284755b8-8bea-4297-bb15-ce867d3aec33")
+	(global_label "BIASINV" (shape bidirectional) (at 147.32 64.77 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+		(uuid "15302a2b-43bb-4eb9-9f21-37e4e16f6b5b")
 	)
-	(no_connect
-		(at 147.32 62.23)
-		(uuid "94205747-3e23-4bda-ad08-76da24d8a49e")
+	(global_label "BIASOUT" (shape bidirectional) (at 147.32 62.23 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+		(uuid "3ca1bba3-6b07-4a81-9783-b43cead8c18d")
 	)
 	(no_connect
 		(at 147.32 118.11)

@@ -1,9 +1,11 @@
 # pcb — conception KiCad du capteur MyoX
 
 **État : phase 3 — schéma validé (ERC propre) + placement composants complet
-(80/80), routage à venir.** L'architecture de référence est dans
-[`../docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md) (§4 électronique, §5 budgets,
-§10 risques) ; la nomenclature imposée est dans [`../docs/BOM.md`](../docs/BOM.md).
+(79/79, redesign Cometa validé le 2026-12-15), routage à venir.** L'architecture
+de référence est dans [`../docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md) (§4
+électronique, §5 budgets, §10 risques) ; la nomenclature imposée est dans
+[`../docs/BOM.md`](../docs/BOM.md). Comment faire vérifier la carte sans être
+électricien : [`COMMENT-VERIFIER-LE-PCB.md`](./COMMENT-VERIFIER-LE-PCB.md).
 
 ## Contenu
 
@@ -22,16 +24,107 @@ hardware/pcb/
     ├── sensor-emg-imu.kicad_pro       # règles/netclasses/sévérités DRC
     ├── fp-lib-table / sym-lib-table   # libs custom (relatives ${KIPRJMOD})
     │                                  #   + libs officielles (chemins absolus, voir §Portabilité)
-    └── sensor-emg-imu.kicad_prl
+    ├── sensor-emg-imu.kicad_prl       # état GUI local — ne pas committer
+    └── tools/
+        └── check_placement.py         # vérif géométrique complémentaire au DRC
+                                       #   (contour, keep-outs, accès pogo, courtyards)
 ```
 
 Références conformes BOM : U1=ADS1299, U2=MDBT50Q-1MV2 (nRF52840), U3=LSM6DSO,
 U4=GD5F4GQ6UE (NAND), U5=TPS61200 (boost SYS→+AVDD, rail analogique ADS1299),
 U6=TPS7A02 (LDO SYS→+3V0, rail numérique), U7=BQ25101 (charge LiPo,
 VBUS→SYS), U8=MAX17048 (gauge), U9=NTC 103AT (TS), J1/J2=snaps électrodes,
-P1–P4=pogo dock, H1/H2=trous de montage M2, BT1=LiPo (symbole seul, pas de
-footprint — pas de connecteur à cette phase), D1=TVS, L1=2,2 µH,
-TP1–TP4/TP6=points de test Ø1,0 mm.
+P1–P4=pogo dock, H1=trou de montage M2 (H2 supprimé au redesign Cometa —
+voir ci-dessous), BT1=LiPo (symbole seul, pas de footprint — pas de connecteur
+à cette phase), D1=TVS, L1=2,2 µH, TP1–TP4/TP6=points de test Ø1,0 mm.
+
+## Redesign Cometa (2026-12-15)
+
+Reprise du layout au style Cometa PicoX, validée (DRC 0 erreur, ERC 0 erreur,
+`check_placement.py` 0 erreur) :
+
+- **Outline** : rectangle 41 × 22 mm avec coins arrondis R3 (4 traits + 4 arcs
+  sur Edge.Cuts) ; le PCB reste tangent aux flancs du boîtier 41 × 23 (tension
+  mécanique documentée dans `../mechanical/README.md`).
+- **Électrodes diagonales** : J1 → (5 ; 20,2), J2 → (36,5 ; 2,75) — coins
+  opposés comme sur les dispositifs Cometa (courant de mesure diagonal) —
+  *remplacées au re-layout D20, puis J1 restauré au coin bas-gauche par
+  l'arbitrage électrodes D25 (le coin haut-droite de J2 est devenu la bande
+  du keep-out antenne U2 ; voir « Re-layout D20 »)*.
+- **C27 (bulk +AVDD 10 µF)** déplacée en (12,75 ; 20,15) : son ancienne position
+  chevauchait la marge d'accès des pastilles pogo P1–P4 (cas capturé par la
+  règle pogo de `check_placement.py`, même sur le même net GND).
+- **H2 supprimé** (PCB + schéma) : le redesign ne retient qu'un seul trou de
+  montage, H1 (comptage 79 composants au lieu de 80).
+- **Règle pogo intégrée à `check_placement.py`** : tout pad d'un autre
+  composant doit rester à ≥ 0,5 mm des pastilles P1–P4 (`--pogo-margin`,
+  0 désactive ; sévérité error, appliquée aussi en `--propose`).
+
+## Re-layout D20 (2026-12-15)
+
+Refonte complète du placement des composants (validée par l'utilisateur) :
+21 déplacements + redessin des zones de keep-out antenne, validés par
+`check_placement.py` et le DRC (aucune catégorie nouvelle vs baseline Cometa
+— cf. Résultat DRC ci-dessous) :
+
+- **U2 (MDBT50Q) → (32,95 ; 8,05), rot 0** : antenne chip vers le bord haut
+  (y=0), en bord de carte comme requis (auparavant rot 270°, vers le bord
+  x=41).
+- **Électrodes (arbitrage D25, validé empiriquement)** : J1 → (5 ; 20,2),
+  rot 0, au **coin bas-gauche** (position Cometa restaurée, paire
+  horizontale) ; J2 → (39,5 ; 11), rot 90, au **milieu du bord droit** (paire
+  verticale). Le placement initial D20 « milieu des deux bords courts » est
+  abandonné : les pastilles de J1 tombaient sous le corps du TQFP-64 de U1
+  (impossible à dégager — bande libre 6,7 mm < 7 mm requis, toute
+  orientation) ; les coins diagonaux Cometa purs sont impossibles car le
+  coin haut-droite (36,5 ; 2,75) est dans la bande du keep-out antenne U2
+  (contrainte RF dure) et la diagonale inversée bloque les broches pogo +
+  U9 + H1. Pour libérer les pastilles de J1 au coin : C1 → (6,2 ; 21,3) et
+  C31 → (9,5 ; 20,4) (décales de ~1 mm, carte non routée sans impact).
+  *— remplacé : le mandat PicoX a rétabli le mid-edge (voir section
+  « Mid-edge électrodes + réseau BIAS » ci-dessus).*
+- **Redistribution de 18 passifs** : colonne droite x=39,9 (C4, R5, R6, C24),
+  rangée sous U1 (C21, C18, R23), chaîne CH1 en bas à gauche (C1) + rangée
+  C31 (découplage SYS), couloir central (C20, C25, C12, C13, R7, R9),
+  pull-up CHG R21 près de U7, diviseur FB R24/R25 sous U5 (D21 — marge
+  contour 0,23 mm assumée, voir À valider).
+- **Zones de keep-out antenne redessinées** (voir ci-dessous) + drapeau
+  `pads allowed` sur les 2 zones embarquées du footprint Raytac (KiCad 10
+  signalait les pastilles 1/55 de U2 dans leur propre keep-out).
+- `../mechanical/mockup.scad` resynchronisé (électrodes, U2, keep-out
+  antenne, interférence LiPo) ; vues OpenSCAD et rendus Blender régénérés.
+
+## Mid-edge électrodes + réseau BIAS (2026-12-15)
+
+Mandat PicoX — électrodes au milieu de chaque bord court du PCB — et
+achèvement du réseau BIAS de l'ADS1299. Mid-edge : commit `cc2e926` ; réseau
+BIAS : commit courant.
+
+- **J1 → (1,5 ; 11) rot 90 et J2 → (39,5 ; 11) rot 90** : miroir l'un de
+  l'autre, au milieu de chaque bord court (remplace le placement au coin
+  bas-gauche de D25) ; pastilles S1P/S1N Ø1 mm, pas 5 mm. L'obstacle « J1
+  impossible » de D20 (pastilles sous U1) est levé par le recul de +0,95 mm
+  de U1.
+- **U1 → (8,95 ; 11,7)** : +0,95 mm seulement — limite géométrique (pastilles
+  J1 Ø1 mm + jeu 0,2 mm + CrtYd de U3 à x=15,65).
+- **Cascade** (recherche avec courtyards — pads + crt + zones + pogo) :
+  C23 → (1,8 ; 5,8), R26 → (2,6 ; 19,6), R3 → (1,8 ; 17,7), R20 →
+  (19,4 ; 7,5), C5 → (39,9 ; 12,2).
+- **Réseau BIAS** (SBAS499C §9.3.2.4.5, Fig. 38) : R11 (1 MΩ) ∥ C9 (1,5 nF)
+  entre BIASINV (U1.61) et BIASOUT (U1.63) ; BIASREF (60) et BIASIN (62)
+  tie-GND ; U1.64 RESERVED → no_connect. Schéma : R11 (154,94 ; 60,96), C9
+  (154,94 ; 49,53) — colonne libre à droite de U1. PCB : R11 (1,3 ; 7,3), C9
+  (1,3 ; 11,0) — bande gauche (broches 61/63 de U1 cernées par les courtyards
+  U1/C22/H1, aucune position valide plus proche). Valeurs typiques TI —
+  **à valider** en revue analogique. Firmware O6 : garder PD_BIAS=0 (aucune
+  électrode de pilotage en v1).
+- Validation : `check_placement.py` 0 erreur / 30 avertissements (+ 3 corps
+  approximatifs J1↔R11/C9 et R11↔R12) ; DRC sans catégorie nouvelle (316
+  violations silk + 213 unconnected — dont +4 attendus sur BIASINV/BIASOUT) ;
+  ERC 0 erreur / 3 avertissements (baseline).
+- **Fait** : `../mechanical/mockup.scad` resynchronisé (ELEC/ELEC_PINS mid-edge ;
+  U1 → 8,95 ; mapping mockup_y = 22,5 − kicad_y) + vues OpenSCAD, STL et rendus
+  régénérés.
 
 ## Environnement
 
@@ -58,6 +151,10 @@ kicad-cli sch export netlist sensor-emg-imu.kicad_sch -o "$TMPDIR/myox_v7.net"
 kicad-cli pcb drc sensor-emg-imu.kicad_pcb \
     --format report --severity-all --units mm -o "$TMPDIR/drc.rpt"
 
+# vérification géométrique complémentaire au DRC (contour, keep-outs,
+# accès pogo P1–P4, courtyards, corps) — 0 erreur attendu
+python3 tools/check_placement.py
+
 # plus tard : routage puis fabrication
 kicad-cli pcb export gerbers ... && kicad-cli pcb export drill ...
 ```
@@ -72,7 +169,7 @@ restarts jitterés (600 seeds) + balayage grille 0,05 mm, injection du bloc
 ## Résultat ERC — 0 erreur, 3 avertissements
 
 ```
-ERC report (2026-12-15T04:00:39, Encoding UTF8)
+ERC report (2026-12-15T19:01:52, Encoding UTF8)
 Report includes: Errors, Warnings, Exclusions
 
 ***** Sheet /
@@ -110,21 +207,43 @@ de `kicad-cli sch erc` (la CLI ne charge ni fp-lib-table ni sym-lib-table et
 ne résout pas les footprints) ; ils disparaissent dans KiCad GUI où les
 footprints sont résolus.
 
-## Résultat DRC — 0 erreur, 353 avertissements
+## Résultat DRC — 0 erreur, 316 avertissements + 213 pads non connectés
+
+État courant — mid-edge électrodes + réseau BIAS (2026-12-15), dans
+l'environnement projet (`.kicad_pro` : `min_copper_edge_clearance` 0,075 mm) :
 
 ```
 ** Drc report for sensor-emg-imu.kicad_pcb **
-** Report includes: Errors, Warnings, Exclusions **
+** Created on 2026-12-15T18:59:52 **
 
-** Found 353 DRC violations **
+** Found 316 DRC violations **
+** Found 213 unconnected pads **
+** Found 0 Footprint errors **
 ```
 
 | Type | Nb | Sévérité | Justification |
 |------|----|----------|---------------|
-| `unconnected_items` | 209 | warning | carte **non routée** (phase suivante) |
-| `silk_overlap` | 169 | warning | densité : chevauchements d'ink silkscreen entre références voisines |
-| `silk_over_copper` | 166 | warning | ink sur cuivre nu (masque stripé) — bénin, lecture possible |
-| `silk_edge_clearance` | 18 | warning | ink de référence tronqué par le bord de carte |
+| `unconnected_items` | 213 | warning | carte **non routée** (phase suivante) — pads comptés séparément des 316 violations ; dont +4 attendus sur BIASINV/BIASOUT (réseau BIAS) |
+| `silk_over_copper` | 169 | warning | ink sur cuivre nu (masque stripé) — bénin, lecture possible |
+| `silk_overlap` | 138 | warning | densité : chevauchements d'ink silkscreen entre références voisines |
+| `silk_edge_clearance` | 9 | warning | ink de référence tronqué par le bord de carte |
+
+Soit 169 + 138 + 9 = 316 violations silk + 213 items unconnected.
+**Aucune catégorie nouvelle vs le baseline Cometa** (347 violations silk) ;
+historique : 285 (D20+D25) → 304 (mid-edge, +19 silk : ink J1/C1/C31/R3/R26
+déplacés) → 316 (réseau BIAS, +12 silk : ink R11/C9 près de R12/C23/J1 —
+bande gauche dense, sans solution propre) ; `items_not_allowed` : 0 grâce au
+drapeau `pads allowed` des zones embarquées de U2.
+
+`tools/check_placement.py` : **0 erreur, 30 avertissements** = 26 « corps
+approximatifs » silkscreen/fab à juger visuellement (dont J1↔R11/C9 et
+R11↔R12 du réseau BIAS — bande gauche dense) + 4 « marge contour faible »
+R24/R25 (0,23 mm < 0,3 mm — arbitrage D21 assumé, voir À valider).
+
+**Environnement** : ces chiffres utilisent le `.kicad_pro` projet (edge
+clearance 0,075 mm). Avec les clearance par défaut de KiCad (0,5 mm), le DRC
+ajoute des `copper_edge_clearance` préexistants (23 sur le re-layout :
+composants non déplacés + R24/R25) — carte non routée, à revoir au routage.
 
 Sévérités réglées dans `sensor-emg-imu.kicad_pro` :
 `silk_over_copper`, `silk_overlap`, `silk_edge_clearance` → warning (densité
@@ -156,23 +275,27 @@ composant (6 `items_not_allowed`).
 ### Keep-out antenne (U2, MDBT50Q)
 
 - Le footprint Raytac **embarque deux zones keep-out** : zone tout-couches
-  globale x[36,95 ; 40,7] y[4,8 ; 17,2] (pistes/vias/pads/cuivre/footprints
-  interdits — c'est LE keep-out officiel sous/autour de l'antenne chip,
-  Raytac §2.3) + zone d'alimentation F.Cu x[35,7 ; 36,9] y[8,7 ; 10,3].
-- Zone carte **redondante** (même polygone, verrouillée) :
-  (36,5 ; 5,5)–(41 ; 16,5) avec **deux encoches** à gauche (x→37,05) aux
-  ordonnées des pads coins antenne de U2 (pads 1/55, x[36,5 ; 36,9]) pour ne
-  pas les draguer. Le packeur traite la bande comme occupée : aucun composant
-  placé dedans.
-- U2 orienté rot 270° : l'antenne chip (extrémité −Y locale) pointe vers le
-  bord x=41, en bord de carte comme requis.
+  globale (LE keep-out officiel sous/autour de l'antenne chip, Raytac §2.3) +
+  zone d'alimentation F.Cu. Au rot 0 (antenne vers le bord haut), leurs
+  polygones monde : x[26,75 ; 39,15] y[0,3 ; 4,05] (tout-couches) et
+  x[30,65 ; 32,25] y[4,1 ; 5,3] (F.Cu).
+- Zone carte **redondante** (verrouillée) : bande haute x[27,45 ; 38,45]
+  y[0 ; 4,5] avec **deux encoches** pour les pads coins de U2 (pads 1/55,
+  x[28,0 ; 28,6] et x[37,3 ; 37,9], y[4,1 ; 4,5] + 0,15 mm de jeu). Le
+  packeur traite la bande comme occupée : aucun composant placé dedans.
+- U2 orienté rot 0° : l'antenne chip (extrémité −Y locale) pointe vers le
+  bord y=0, en bord de carte comme requis.
+- **`pads allowed` sur les 2 zones embarquées** : KiCad 10 signalait les
+  pastilles GND 1/55 de U2 (à 0,05 mm de la zone tout-couches — géométrie
+  propre au footprint Raytac) dans leur propre keep-out au rot 0
+  (`items_not_allowed` ×2). Autoriser les pads sur ces 2 zones supprime les
+  erreurs sans affaiblir la protection RF (pistes/vias/cuivre restent
+  interdits).
 
 ### Trous de montage
 
-H2 décalé de y=2,5 à y=2,3 : le courtyard du trou Ø2,1 (cercle r2,35) doit
-rester sous la zone keep-out embarquée de U2 (y≥4,8) — à y=2,5 le sommet
-(4,85) la chevauchait de 0,05 mm. Le mockup (`mockup.scad`) ne contraint pas
-les trous de montage, le décalage est libre.
+Un seul trou : **H1** (Ø2,1, kicad (2,5 ; 2,5)). H2 a été supprimé au redesign
+Cometa (voir plus haut) ; le mockup ne contraint pas les trous de montage.
 
 ### Passives
 
@@ -209,11 +332,12 @@ U2 module, U1 DVDD, U3, U4) et SYS → U5 TPS61200 (boost, L1 2,2 µH) →
   GD5F4GQ6UE.
 - **BT1 sans footprint** : symbole seul (la LiPo se soude/clipse directement,
   pas de connecteur à cette phase).
-- **J1/J2 (snaps)** : positions indicatives du mockup ; les pastilles réelles
-  seront validées contre la maquette mécanique (pastilles mockup en
-  (10 ; 16) et (10 ; 5), SnapPad φ1,0 mm **provisoire**).
-- **U1 décalé de +0,7 mm en Y** par rapport au bloc mockup pour libérer le
-  courtyard du trou H1.
+- **J1/J2 (snaps)** : mandat mid-edge — J1 (1,5 ; 11) et J2 (39,5 ; 11), rot 90,
+  au milieu de chaque bord court (paires verticales, pas 5 mm), validés par
+  `check_placement.py` et synchronisés dans `../mechanical/mockup.scad` ; les
+  pastilles réelles (SnapPad φ1,0 mm **provisoire** — le cercle F.Fab r5 du
+  footprint, guidon du snap réel 10 mm, déborde du contour) seront validées
+  contre la maquette mécanique en phase 2.
 
 ## À valider (phase routage / revue porteur)
 
@@ -235,14 +359,35 @@ U2 module, U1 DVDD, U3, U4) et SYS → U5 TPS61200 (boost, L1 2,2 µH) →
   sur +3V0, cf. warnings `pin_to_pin` ERC) — ce sont des entrées de diagnostic
   du multiplexeur d'entrée (bits BIAS_MEAS / SRB1, datasheet §9.3.1.1) ; à
   confirmer en revue analogique (potentiel de tie-op approprié : +3V0 vs +AVDD).
-- **BIASOUT/BIASINV (U1 broches 63/61)** : nets présents (étiquettes) mais le
-  réseau de feedback R11 (1 MΩ) + C9 (1,5 nF) de la première version validée
-  ERC est absent — à confirmer en revue analogique, d'autant que le firmware
-  (O6) prévoit BIAS actif.
+- **BIASOUT/BIASINV (U1 broches 63/61) — résolu** : réseau de feedback
+  R11 (1 MΩ) ∥ C9 (1,5 nF) ajouté entre BIASINV/BIASOUT (datasheet SBAS499C
+  §9.3.2.4.5, Fig. 38 — valeurs typiques TI, **à valider** en revue
+  analogique). La v1 n'a pas d'électrode de bias (4 pastilles d'électrode
+  seulement) : l'amplificateur de bias reste OFF (CONFIG3 au reset →
+  PD_BIAS=0), BIASREF (60) et BIASIN (62) tie-GND, BIASINV (61)/BIASOUT (63)
+  terminés par R11∥C9 — état déterministe dans toutes les configurations
+  registres. Réseau peuplé mais aucune électrode de pilotage en v1 ; le
+  firmware O6 (« prévoit BIAS actif ») doit garder PD_BIAS=0 ou ajouter une
+  électrode. Placement : R11 (1,3 ; 7,3) et C9 (1,3 ; 11,0) — bande gauche,
+  positions valides les plus proches de U1 (broches 61/63 cernées par les
+  courtyards U1/C22/H1).
 - **Empreinte U3 (IMU)** : `Bosch_LGA-14_3x2.5mm_P0.5mm` (librairie officielle
   KiCad `Package_LGA`, référencée via le BMI160) retenue pour le LSM6DSO —
   même boîtier LGA-14 2,5×3 mm / pas 0,5 mm ; recouper la numérotation des
   broches (symbole ST vs empreinte Bosch) avant routage.
+- **J1/J2 (snaps CH1/CH2) — milieu des bords courts (mandat PicoX)** : J1
+  (1,5 ; 11) et J2 (39,5 ; 11), rot 90 — au milieu de chaque bord court,
+  miroir l'un de l'autre (commit `cc2e926`) ; pastilles S1P/S1N Ø1 mm, pas
+  5 mm. Vérifié : 0 erreur `check_placement.py`, DRC sans catégorie
+  nouvelle (tout silkscreen). Reste phase 2 : géométrie de l'ouverture Ø10
+  de la face inférieure du boîtier (pastille gel Ø9) et synchronisation du
+  mockup (`mockup.scad`).
+- **R24/R25 (diviseur FB, marge contour 0,23 mm)** : arbitrage assumé du
+  re-layout D20 (pas d'alternative sous U5) ; passe le réglage projet
+  (`min_copper_edge_clearance` 0,075 mm) mais sous le standard JLCPCB 0,3 mm
+  → à valider fab ou à reculer en routage.
+- **C31 (découplage SYS 0,1 µF)** : position (9,5 ; 20,4) héritée du
+  re-layout ; à rapprocher de U5/U7 au routage.
 - **`unconnected_items` → error** avant libération (voir DRC ci-dessus).
 
 ## Portabilité
