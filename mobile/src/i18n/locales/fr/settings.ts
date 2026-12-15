@@ -142,9 +142,56 @@ export const settings = {
         'Le poids d’une ligne doit être compris entre 0 et 9 999,99 kg — ou laissé vide.',
       invalidRest:
         'Le repos d’une ligne doit être compris entre 0 et 3 600 secondes — ou laissé vide.',
+      // Pyramide openGym (« pyramid sets ») : cibles par série (mode reps
+      // uniquement) — presets + cellules (entier 1–100 ou « max »).
+      pyramid: 'Pyramide',
+      pyramidHint: 'Case vide = valeur uniforme de la ligne',
+      pyramidSetN: 'Série {{n}}',
+      pyramidRepsHeader: 'Reps',
+      pyramidWeightHeader: 'Poids (kg)',
+      pyramidRestHeader: 'Repos (s)',
+      pyramidPresets: 'Presets',
+      maxTarget: 'Max',
+      invalidPyramid:
+        'Chaque série de la pyramide doit prévoir entre 1 et 100 répétitions — ou « Max ».',
+      invalidPyramidWeight:
+        'Le poids d’une série doit être compris entre 0 et 9 999,99 kg — ou laissé vide.',
+      invalidPyramidRest:
+        'Le repos d’une série doit être compris entre 0 et 3 600 secondes — ou laissé vide.',
       circuit: {
         invalidGroup:
           'Un circuit doit regrouper au moins 2 exercices consécutifs — réordonnez les lignes ou retirez le circuit.',
+        create: 'Créer un circuit',
+        needTwoLines: 'Ajoutez au moins 2 exercices pour créer un circuit.',
+        membersTitle: 'Exercices inclus',
+        membersHint:
+          'Tous les exercices du plan sont cochés par défaut — décochez ceux à exclure du circuit.',
+        nonContiguous: 'Les exercices cochés doivent être consécutifs dans le plan (au moins 2).',
+        editConfig: 'Modifier la configuration du circuit',
+        ungroup: 'Retirer du circuit',
+        dialogCreateTitle: 'Créer un circuit',
+        dialogCreateDescription:
+          'Les exercices sélectionnés s’enchaînent tour après tour : chaque tour parcourt tous les exercices du circuit, dans l’ordre du plan. Le nombre de passages est porté par les tours ; la pause se règle entre les tours (pas de pause entre les exercices — un circuit s’enchaîne).',
+        dialogEditTitle: 'Modifier le circuit',
+        dialogEditDescription: 'La configuration s’applique à tous les exercices du circuit.',
+        modeLabel: 'Mode',
+        modes: {
+          circuit: 'Circuit',
+          emom: 'EMOM',
+          amrap: 'AMRAP',
+        },
+        rounds: 'Tours',
+        betweenRounds: 'Repos entre tours (s)',
+        every: 'Marque de temps (s)',
+        count: 'Minutes totales',
+        cap: 'Temps imparti (s)',
+        confirmCreate: 'Créer le circuit',
+        invalidRounds: 'Le nombre de tours doit être un entier entre 1 et 50.',
+        invalidRest:
+          'Le repos entre tours doit être un entier entre 0 et 600 secondes — ou laissé vide.',
+        invalidEvery: 'La marque de temps doit être un entier entre 10 et 600 secondes.',
+        invalidCount: 'La durée totale doit être un entier entre 1 et 99 minutes.',
+        invalidCap: 'Le temps imparti doit être un entier entre 60 et 3 600 secondes.',
       },
     },
 

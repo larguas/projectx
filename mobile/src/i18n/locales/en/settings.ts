@@ -142,9 +142,53 @@ export const settings = {
         'Weight must be between 0 and 9,999.99 kg — or left empty.',
       invalidRest:
         'Rest must be between 0 and 3600 seconds — or left empty.',
+      // openGym pyramid ("pyramid sets"): set-by-set targets (reps mode only)
+      // — presets + cells (integer 1–100 or "Max").
+      pyramid: 'Pyramid',
+      pyramidHint: 'Empty cell = uniform value for the line',
+      pyramidSetN: 'Set {{n}}',
+      pyramidRepsHeader: 'Reps',
+      pyramidWeightHeader: 'Weight (kg)',
+      pyramidRestHeader: 'Rest (s)',
+      pyramidPresets: 'Presets',
+      maxTarget: 'Max',
+      invalidPyramid: 'Each pyramid set must target between 1 and 100 reps — or “Max”.',
+      invalidPyramidWeight: 'Set weight must be between 0 and 9,999.99 kg — or left empty.',
+      invalidPyramidRest: 'Set rest must be between 0 and 3600 seconds — or left empty.',
       circuit: {
         invalidGroup:
           'A circuit must group at least 2 consecutive exercises — reorder the lines or remove the circuit.',
+        create: 'Create a circuit',
+        needTwoLines: 'Add at least 2 exercises to create a circuit.',
+        membersTitle: 'Included exercises',
+        membersHint:
+          'All exercises in the plan are checked by default — uncheck the ones to exclude from the circuit.',
+        nonContiguous: 'Checked exercises must be consecutive in the plan (at least 2).',
+        editConfig: 'Edit the circuit configuration',
+        ungroup: 'Remove from the circuit',
+        dialogCreateTitle: 'Create a circuit',
+        dialogCreateDescription:
+          'The selected exercises run round after round: every round goes through all the circuit exercises, in plan order. The number of passes is carried by the rounds; the break is set between rounds (no break between exercises — a circuit chains).',
+        dialogEditTitle: 'Edit the circuit',
+        dialogEditDescription: 'The configuration applies to every exercise in the circuit.',
+        modeLabel: 'Mode',
+        modes: {
+          circuit: 'Circuit',
+          emom: 'EMOM',
+          amrap: 'AMRAP',
+        },
+        rounds: 'Rounds',
+        betweenRounds: 'Rest between rounds (s)',
+        every: 'Time mark (s)',
+        count: 'Total minutes',
+        cap: 'Time cap (s)',
+        confirmCreate: 'Create circuit',
+        invalidRounds: 'Rounds must be a whole number between 1 and 50.',
+        invalidRest:
+          'Rest between rounds must be a whole number between 0 and 600 seconds — or left empty.',
+        invalidEvery: 'The time mark must be a whole number between 10 and 600 seconds.',
+        invalidCount: 'The total duration must be a whole number between 1 and 99 minutes.',
+        invalidCap: 'The time cap must be a whole number between 60 and 3600 seconds.',
       },
     },
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
@@ -19,31 +19,58 @@ import {
   TextField,
 } from '@/components/ui';
 import { ExercisePickerSheet } from '@/features/workouts/ExercisePickerSheet';
-import { replaceWorkoutExercises, getWorkout } from '@/features/workouts/workoutApi';
 import {
+  CircuitSheet,
+  type CircuitSheetState,
+} from '@/features/workouts/CircuitSheet';
+import { getWorkout, replaceWorkoutExercises } from '@/features/workouts/workoutApi';
+import {
+  applyPyramidPreset,
   builderLineFromExercise,
   buildExerciseInputs,
+  circuitDraftOf,
+  circuitPassThroughFields,
+  clearCircuit,
+  DEFAULT_CIRCUIT_CONFIG,
   isInCircuit,
   lineFromWorkoutExercise,
   moveLine,
+  parsePyramidCellText,
+  pyramidCellToText,
+  pyramidCellsOf,
   repairCircuits,
+  setPyramidCell,
+  setPyramidRestCell,
+  setPyramidWeightCell,
+  togglePyramid,
   validateBuilderLines,
+  withSets,
+  withTargetMode,
+  PYRAMID_PRESETS,
   type BuilderLine,
   type BuilderTargetMode,
+  type CircuitConfigDraft,
 } from '@/features/workouts/workoutBuilder';
+import {
+  circuitModeLabel,
+  circuitSummary,
+  parseNullableNumber,
+  type CircuitConfigValues,
+} from '@/features/workouts/workoutDisplay';
 import { useTheme } from '@/theme/ThemeProvider';
-import { spacing, typography } from '@/theme/tokens';
+import { radius, spacing, typography } from '@/theme/tokens';
 
 /**
- * Constructeur de lignes d'un plan (F08, phase 7c) : édition locale des
- * séries/cibles/poids/repos, ajout via picker d'exercices, réordonnancement
- * et suppression — sauvegarde PAR `PUT /workouts/{id}/exercises/` (remplacement
- * intégral). La logique pure (validation openGym, réparation des circuits,
- * payload avec pass-through pyramide/circuit) vit dans `workoutBuilder.ts`.
+ * Constructeur de lignes d'un plan (F08, phases 7c + 7d) : édition locale des
+ * séries/cibles/poids/repos, PYRAMIDE openGym (presets + cellules par série),
+ * CIRCUITS openGym (dialogue circuit/EMOM/AMRAP, groupes contigus ≥ 2), ajout
+ * via picker d'exercices, réordonnancement et suppression — sauvegarde PAR
+ * `PUT /workouts/{id}/exercises/` (remplacement intégral). La logique pure
+ * (validation, réparation, payload) vit dans `workoutBuilder.ts`.
  *
- * L'édition pyramide/circuit arrive en phase 7d : les lignes concernées sont
- * marquées « circuit » et leurs champs d'édition restent éditables (valeurs
- * portées en passerelle jusqu'au payload).
+ * Sur une ligne MEMBRE d'un circuit, séries / repos / pyramide sont masqués
+ * (portés par le circuit — le payload force 1 série par tour, repos 0,
+ * pyramide `null`) : seule la cible PAR TOUR reste éditable.
  */
 export default function WorkoutBuilderScreen() {
   const { t } = useTranslation();
@@ -71,6 +98,7 @@ export default function WorkoutBuilderScreen() {
   const [dirty, setDirty] = useState(false);
   const [validationKey, setValidationKey] = useState<string | null>(null);
   const [pickerVisible, setPickerVisible] = useState(false);
+  const [circuitState, setCircuitState] = useState<CircuitSheetState | null>(null);
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
   const localKey = useRef(0);
 
@@ -83,15 +111,17 @@ export default function WorkoutBuilderScreen() {
     onSuccess: () => router.back(),
   });
 
-  const updateLine = (key: string, patch: Partial<BuilderLine>) => {
+  /** Applique une transformation pure à une ligne (marque « non enregistré »). */
+  const applyToLine = (key: string, transform: (line: BuilderLine) => BuilderLine) => {
     setLines((current) =>
-      current === null
-        ? current
-        : current.map((line) => (line.key === key ? { ...line, ...patch } : line)),
+      current === null ? current : current.map((line) => (line.key === key ? transform(line) : line)),
     );
     setDirty(true);
     setValidationKey(null);
   };
+
+  const updateLine = (key: string, patch: Partial<BuilderLine>) =>
+    applyToLine(key, (line) => ({ ...line, ...patch }));
 
   const removeLine = (key: string) => {
     setLines((current) =>
@@ -108,6 +138,74 @@ export default function WorkoutBuilderScreen() {
       builderLineFromExercise(exercise, `new-${Date.now()}-${localKey.current}`),
     ]);
     setPickerVisible(false);
+    setDirty(true);
+    setValidationKey(null);
+  };
+
+  // --- Circuits openGym -----------------------------------------------------
+  // Modèle du groupe (`sgCircuit` d'openGym) : des lignes CONSÉCUTIVES (≥ 2)
+  // partagent un jeton + une configuration identiques. La création regroupe
+  // les exercices cochés du dialogue (bloc contigu) ; l'édition recopie la
+  // configuration sur TOUS les membres du groupe.
+
+  /** Ouvre le dialogue de création : liste des exercices figée à l'ouverture. */
+  const openCreateCircuit = () => {
+    setCircuitState({
+      variant: 'create',
+      initial: DEFAULT_CIRCUIT_CONFIG,
+      members: (lines ?? []).map((line) => ({ key: line.key, name: line.exerciseName })),
+      token: null,
+    });
+  };
+
+  /** Ouvre l'édition de configuration du groupe dont la ligne est membre. */
+  const openEditCircuit = (line: BuilderLine) => {
+    const draft = circuitDraftOf(line);
+    if (draft === null || line.passThrough.circuit === null) return;
+    setCircuitState({
+      variant: 'edit',
+      initial: draft,
+      members: [],
+      token: line.passThrough.circuit,
+    });
+  };
+
+  /** Application du dialogue : création (exercices cochés) ou édition (groupe). */
+  const submitCircuit = (config: CircuitConfigDraft, keys: string[]) => {
+    if (circuitState === null) return;
+    setLines((current) => {
+      if (current === null) return current;
+      if (circuitState.variant === 'create') {
+        const token = `circuit-${Date.now()}-${localKey.current}`;
+        localKey.current += 1;
+        const included = new Set(keys);
+        return current.map((line) =>
+          included.has(line.key)
+            ? {
+                ...line,
+                passThrough: {
+                  ...line.passThrough,
+                  circuit: token,
+                  ...circuitPassThroughFields(config),
+                },
+              }
+            : line,
+        );
+      }
+      const { token } = circuitState;
+      return current.map((line) =>
+        line.passThrough.circuit !== null && line.passThrough.circuit === token
+          ? {
+              ...line,
+              passThrough: {
+                ...line.passThrough,
+                ...circuitPassThroughFields(config),
+              },
+            }
+          : line,
+      );
+    });
+    setCircuitState(null);
     setDirty(true);
     setValidationKey(null);
   };
@@ -171,7 +269,7 @@ export default function WorkoutBuilderScreen() {
                 total={lines.length}
                 expanded={expandedKey === line.key}
                 onToggle={() => setExpandedKey(expandedKey === line.key ? null : line.key)}
-                onChange={(patch) => updateLine(line.key, patch)}
+                onApply={(transform) => applyToLine(line.key, transform)}
                 onMove={(direction) => {
                   setLines((current) =>
                     current === null ? current : moveLine(current, line.key, direction),
@@ -180,17 +278,33 @@ export default function WorkoutBuilderScreen() {
                   setValidationKey(null);
                 }}
                 onRemove={() => removeLine(line.key)}
+                onEditCircuit={() => openEditCircuit(line)}
+                onUngroup={() => applyToLine(line.key, clearCircuit)}
               />
             ))}
           </View>
         )}
 
-        <Button
-          title={t('settings.workouts.builder.addExercise')}
-          variant="secondary"
-          onPress={() => setPickerVisible(true)}
-          fullWidth
-        />
+        <View style={styles.addButtons}>
+          <Button
+            title={t('settings.workouts.builder.addExercise')}
+            variant="secondary"
+            onPress={() => setPickerVisible(true)}
+            fullWidth
+          />
+          <Button
+            title={t('settings.workouts.builder.circuit.create')}
+            variant="secondary"
+            disabled={lines.length < 2}
+            onPress={openCreateCircuit}
+            fullWidth
+          />
+        </View>
+        {lines.length < 2 ? (
+          <Text style={[styles.hint, { color: colors.mutedForeground }]}>
+            {t('settings.workouts.builder.circuit.needTwoLines')}
+          </Text>
+        ) : null}
       </ScrollView>
 
       {/* Pied : indicateur « non enregistré » + sauvegarde. */}
@@ -222,32 +336,59 @@ export default function WorkoutBuilderScreen() {
         onPick={addExercise}
         addedIds={lines.map((line) => line.exerciseId)}
       />
+
+      <CircuitSheet
+        state={circuitState}
+        onClose={() => setCircuitState(null)}
+        onSubmit={submitCircuit}
+      />
     </Screen>
   );
 }
 
-/** Carte éditable d'une ligne du plan : en-tête repliable + champs de prescription. */
+/** Carte éditable d'une ligne du plan : en-tête repliable + prescription. */
 function BuilderLineCard({
   line,
   index,
   total,
   expanded,
   onToggle,
-  onChange,
+  onApply,
   onMove,
   onRemove,
+  onEditCircuit,
+  onUngroup,
 }: {
   line: BuilderLine;
   index: number;
   total: number;
   expanded: boolean;
   onToggle: () => void;
-  onChange: (patch: Partial<BuilderLine>) => void;
+  onApply: (transform: (line: BuilderLine) => BuilderLine) => void;
   onMove: (direction: 'up' | 'down') => void;
   onRemove: () => void;
+  onEditCircuit: () => void;
+  onUngroup: () => void;
 }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
+
+  const inCircuit = isInCircuit(line);
+  const circuitConfig: CircuitConfigValues | null =
+    line.passThrough.circuit_mode === null
+      ? null
+      : {
+          mode: line.passThrough.circuit_mode,
+          rounds: line.passThrough.circuit_rounds,
+          gap: line.passThrough.circuit_gap,
+          rest: line.passThrough.circuit_rest,
+          every: line.passThrough.circuit_every,
+          count: line.passThrough.circuit_count,
+          cap: line.passThrough.circuit_cap,
+        };
+  const circuitText =
+    circuitConfig === null ? null : circuitSummary(circuitConfig, t);
+  const pyramidCells = pyramidCellsOf(line);
 
   return (
     <Card>
@@ -262,8 +403,8 @@ function BuilderLineCard({
         <Text style={[styles.exerciseName, { color: colors.foreground }]} numberOfLines={2}>
           {line.exerciseName}
         </Text>
-        {isInCircuit(line) ? (
-          <Badge label={t('settings.workouts.builder.inCircuitBadge')} tone="info" />
+        {inCircuit && line.passThrough.circuit_mode !== null ? (
+          <Badge label={circuitModeLabel(line.passThrough.circuit_mode, t)} tone="info" />
         ) : null}
         <Ionicons
           name={expanded ? 'chevron-up' : 'chevron-down'}
@@ -272,14 +413,41 @@ function BuilderLineCard({
         />
       </Pressable>
 
+      {inCircuit && circuitText !== null ? (
+        <Text style={[styles.circuitSummary, { color: colors.mutedForeground }]}>{circuitText}</Text>
+      ) : null}
+
+      {/* Actions circuit : reconfiguration du groupe / retrait du membre. */}
+      {inCircuit ? (
+        <View style={styles.circuitActions}>
+          <Button
+            title={t('settings.workouts.builder.circuit.editConfig')}
+            variant="ghost"
+            size="sm"
+            onPress={onEditCircuit}
+          />
+          <Button
+            title={t('settings.workouts.builder.circuit.ungroup')}
+            variant="ghost"
+            size="sm"
+            onPress={onUngroup}
+          />
+        </View>
+      ) : null}
+
       {expanded ? (
         <View style={styles.fields}>
-          <TextField
-            label={t('settings.workouts.builder.targetSets')}
-            value={line.targetSets}
-            onChangeText={(value) => onChange({ targetSets: value })}
-            keyboardType="number-pad"
-          />
+          {/* Séries masquées sur une ligne circuit : le nombre de passages est
+              porté par les TOURS du circuit. */}
+          {!inCircuit ? (
+            <TextField
+              label={t('settings.workouts.builder.targetSets')}
+              value={line.targetSets}
+              onChangeText={(value) => onApply((current) => withSets(current, value))}
+              keyboardType="number-pad"
+            />
+          ) : null}
+
           <ChoiceChips
             ariaLabel={t('settings.workouts.builder.modeLabel')}
             options={[
@@ -287,36 +455,161 @@ function BuilderLineCard({
               { value: 'time', label: t('settings.workouts.builder.modeTime') },
             ]}
             value={line.targetMode}
-            onChange={(value: BuilderTargetMode) => onChange({ targetMode: value })}
+            onChange={(value: BuilderTargetMode) =>
+              // Bascule XOR : le champ de l'autre mode est vidé (miroir du
+              // frontend) ; le mode temps désactive la pyramide.
+              onApply((current) =>
+                withTargetMode(
+                  {
+                    ...current,
+                    targetReps: value === 'time' ? '' : current.targetReps,
+                    targetSeconds: value === 'reps' ? '' : current.targetSeconds,
+                  },
+                  value,
+                ),
+              )
+            }
           />
+
+          {/* Pyramide openGym : cibles par série (mode reps uniquement, hors
+              circuit — l'enchaînement l'interdit). */}
+          {line.targetMode === 'reps' && !inCircuit ? (
+            <View style={styles.pyramidToggleRow}>
+              <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>
+                {t('settings.workouts.builder.pyramid')}
+              </Text>
+              <Switch
+                accessibilityLabel={t('settings.workouts.builder.pyramid')}
+                value={line.passThrough.pyramid !== null}
+                onValueChange={(enabled) => onApply((current) => togglePyramid(current, enabled))}
+              />
+            </View>
+          ) : null}
+
           {line.targetMode === 'reps' ? (
             <TextField
               label={t('settings.workouts.builder.targetReps')}
               value={line.targetReps}
-              onChangeText={(value) => onChange({ targetReps: value })}
+              onChangeText={(value) => onApply((current) => ({ ...current, targetReps: value }))}
               keyboardType="number-pad"
             />
           ) : (
             <TextField
               label={t('settings.workouts.builder.targetSeconds')}
               value={line.targetSeconds}
-              onChangeText={(value) => onChange({ targetSeconds: value })}
+              onChangeText={(value) => onApply((current) => ({ ...current, targetSeconds: value }))}
               keyboardType="number-pad"
             />
           )}
+
           <TextField
             label={t('settings.workouts.builder.targetWeight')}
             value={line.targetWeight}
-            onChangeText={(value) => onChange({ targetWeight: value })}
+            onChangeText={(value) => onApply((current) => ({ ...current, targetWeight: value }))}
             keyboardType="decimal-pad"
           />
-          <TextField
-            label={t('settings.workouts.builder.restSeconds')}
-            value={line.restSeconds}
-            onChangeText={(value) => onChange({ restSeconds: value })}
-            placeholder={t('settings.workouts.builder.restDefault')}
-            keyboardType="number-pad"
-          />
+
+          {/* Repos masqué sur une ligne circuit : la pause vit au niveau du
+              circuit (repos ENTRE tours) ; le payload force 0. */}
+          {!inCircuit ? (
+            <TextField
+              label={t('settings.workouts.builder.restSeconds')}
+              value={line.restSeconds}
+              onChangeText={(value) => onApply((current) => ({ ...current, restSeconds: value }))}
+              placeholder={t('settings.workouts.builder.restDefault')}
+              keyboardType="number-pad"
+            />
+          ) : null}
+
+          {/* Table « Pyramide » : une ligne par série (reps / « max », poids,
+              repos — case vide = repli sur la valeur uniforme). */}
+          {line.passThrough.pyramid !== null && line.targetMode === 'reps' ? (
+            <View style={styles.pyramidBlock}>
+              <Text style={[styles.pyramidHint, { color: colors.mutedForeground }]}>
+                {t('settings.workouts.builder.pyramidHint')}
+              </Text>
+              <View style={styles.pyramidPresets}>
+                <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>
+                  {t('settings.workouts.builder.pyramidPresets')}
+                </Text>
+                <View style={styles.presetRow}>
+                  {PYRAMID_PRESETS.map((preset, presetIndex) => (
+                    <Button
+                      key={presetIndex}
+                      title={preset
+                        .map((cell) => (cell === 'max' ? t('settings.workouts.builder.maxTarget') : cell))
+                        .join(' · ')}
+                      variant="ghost"
+                      size="sm"
+                      onPress={() => onApply((current) => applyPyramidPreset(current, preset))}
+                    />
+                  ))}
+                </View>
+              </View>
+              <View style={styles.pyramidHeaderRow}>
+                <Text style={[styles.pyramidHeaderText, styles.cellSets, { color: colors.mutedForeground }]} />
+                <Text style={[styles.pyramidHeaderText, styles.cellReps, { color: colors.mutedForeground }]}>
+                  {t('settings.workouts.builder.pyramidRepsHeader')}
+                </Text>
+                <Text style={[styles.pyramidHeaderText, styles.cellRest, { color: colors.mutedForeground }]}>
+                  {t('settings.workouts.builder.pyramidWeightHeader')}
+                </Text>
+                <Text style={[styles.pyramidHeaderText, styles.cellRest, { color: colors.mutedForeground }]}>
+                  {t('settings.workouts.builder.pyramidRestHeader')}
+                </Text>
+              </View>
+              {pyramidCells.map((cell, cellIndex) => (
+                <View key={cellIndex} style={styles.pyramidRow}>
+                  <Text style={[styles.pyramidRowLabel, styles.cellSets, { color: colors.foreground }]}>
+                    {t('settings.workouts.builder.pyramidSetN', { n: cellIndex + 1 })}
+                  </Text>
+                  <View style={styles.cellReps}>
+                    <TextField
+                      accessibilityLabel={t('settings.workouts.builder.pyramidSetN', { n: cellIndex + 1 })}
+                      value={pyramidCellToText(cell)}
+                      onChangeText={(value) => {
+                        const parsed = parsePyramidCellText(value);
+                        // Texte invalide refusé : la cellule précédente est
+                        // conservée (validation au saving en dernier recours).
+                        if (parsed !== undefined) {
+                          onApply((current) => setPyramidCell(current, cellIndex, parsed));
+                        }
+                      }}
+                      autoCapitalize="none"
+                    />
+                  </View>
+                  <View style={styles.cellRest}>
+                    <TextField
+                      accessibilityLabel={t('settings.workouts.builder.pyramidSetN', { n: cellIndex + 1 })}
+                      value={line.passThrough.pyramid_weight?.[cellIndex] != null
+                        ? String(line.passThrough.pyramid_weight[cellIndex])
+                        : ''}
+                      onChangeText={(value) =>
+                        onApply((current) =>
+                          setPyramidWeightCell(current, cellIndex, parseNullableNumber(value)),
+                        )
+                      }
+                      keyboardType="decimal-pad"
+                    />
+                  </View>
+                  <View style={styles.cellRest}>
+                    <TextField
+                      accessibilityLabel={t('settings.workouts.builder.pyramidSetN', { n: cellIndex + 1 })}
+                      value={line.passThrough.pyramid_rest?.[cellIndex] != null
+                        ? String(line.passThrough.pyramid_rest[cellIndex])
+                        : ''}
+                      onChangeText={(value) =>
+                        onApply((current) =>
+                          setPyramidRestCell(current, cellIndex, parseNullableNumber(value)),
+                        )
+                      }
+                      keyboardType="number-pad"
+                    />
+                  </View>
+                </View>
+              ))}
+            </View>
+          ) : null}
 
           {/* Réordonnancement + suppression. */}
           <View style={styles.actionRow}>
@@ -371,9 +664,67 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     flex: 1,
   },
+  circuitSummary: {
+    ...typography.caption,
+    marginTop: spacing.xs,
+  },
+  circuitActions: {
+    flexDirection: 'row',
+    gap: spacing.xs,
+    marginTop: spacing.xs,
+    flexWrap: 'wrap',
+  },
   fields: {
     marginTop: spacing.md,
     gap: spacing.sm,
+  },
+  fieldLabel: {
+    ...typography.caption,
+  },
+  pyramidToggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  pyramidBlock: {
+    gap: spacing.xs,
+    paddingVertical: spacing.xs,
+  },
+  pyramidHint: {
+    ...typography.footnote,
+  },
+  pyramidPresets: {
+    gap: spacing.xs,
+  },
+  presetRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+  },
+  pyramidHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  pyramidHeaderText: {
+    ...typography.caption,
+  },
+  pyramidRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  pyramidRowLabel: {
+    ...typography.footnote,
+  },
+  cellSets: {
+    width: 72,
+  },
+  cellReps: {
+    flex: 1,
+  },
+  cellRest: {
+    flex: 1,
   },
   actionRow: {
     flexDirection: 'row',
@@ -383,6 +734,13 @@ const styles = StyleSheet.create({
   },
   spacer: {
     flex: 1,
+  },
+  addButtons: {
+    gap: spacing.sm,
+  },
+  hint: {
+    ...typography.footnote,
+    textAlign: 'center',
   },
   empty: {
     ...typography.body,
