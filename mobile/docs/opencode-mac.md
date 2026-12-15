@@ -80,6 +80,21 @@ system existant (tokens portés 1:1 du frontend, kit UI maison dans
 6. **Mac + iPhone sur le même Wi-Fi** que le serveur (l'app appellera
    `192.168.1.44:8000` et Metro sur le Mac).
 
+### Expo Go (sans dev client) — vérification des écrans non-BLE
+
+Pour tester les écrans **sans Bluetooth** (suivi, séances, coach…) sur un
+iPhone sans build natif :
+
+1. `cd mobile && npx expo start` (Metro sur le Mac, `:8081`) ;
+2. scanner le QR avec l'app **Expo Go** de l'iPhone (même Wi-Fi) — ou ouvrir
+   directement `exp://<IP-du-Mac>:8081` ;
+3. l'app appelle l'API du serveur LAN (`EXPO_PUBLIC_API_BASE_URL`) : le
+   serveur doit tourner (`http://192.168.1.44:8000/api/v1/health/`).
+
+⚠️ **Un seul Metro à la fois** : arrêter celui du serveur Linux avant de
+lancer celui du Mac (même port `:8081`), sinon l'iPhone peut charger un
+bundle périmé. Le BLE reste indisponible sous Expo Go (voir §5).
+
 ## 5. Build iOS de développement (prérequis BLE)
 
 **Expo Go ne peut PAS faire de BLE** : `react-native-ble-plx` est un module
