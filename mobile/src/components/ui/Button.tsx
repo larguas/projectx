@@ -8,12 +8,13 @@ import {
 } from 'react-native';
 
 import { useTheme } from '@/theme/ThemeProvider';
-import { glow, radius, shadows, spacing, typography } from '@/theme/tokens';
+import { glow, glowLight, radius, shadows, spacing, typography } from '@/theme/tokens';
 
 /**
- * Bouton principal — style Apple : pilule pleine, graisse 600, halo volt sur
- * le CTA « signature ». Variantes : primary (volt/noir), secondary (gris),
- * ghost (texte seul), destructive (rouge).
+ * Bouton principal — style Apple : pilule pleine, graisse 600, halo adapté au
+ * thème sur le CTA « signature » (volt électrique + halo lime en sombre,
+ * lime profond + ombre neutre en clair). Variantes : primary, secondary
+ * (gris), ghost (texte seul), destructive (rouge).
  */
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'destructive';
@@ -42,7 +43,7 @@ export function Button({
   fullWidth = false,
   ...props
 }: ButtonProps) {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const isDisabled = disabled || loading;
 
   const containerStyle: ViewStyle = {
@@ -62,7 +63,13 @@ export function Button({
             : 'transparent',
     opacity: isDisabled ? 0.5 : 1,
     ...(fullWidth ? { alignSelf: 'stretch' } : null),
-    ...(variant === 'primary' && !isDisabled ? glow : null),
+    // Halo du CTA : lime électrique en sombre (énergie), ombre neutre douce
+    // en clair (le lime profond se suffit — un halo lime ternirait le fond).
+    ...(variant === 'primary' && !isDisabled
+      ? scheme === 'dark'
+        ? glow
+        : glowLight
+      : null),
     ...(variant === 'secondary' ? shadows.soft : null),
   };
 

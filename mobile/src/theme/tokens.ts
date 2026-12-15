@@ -1,14 +1,21 @@
 /**
- * Design tokens — design system « Apple × fitness » (miroir de
- * `frontend/src/styles/tokens.css`).
+ * Design tokens — design system « Apple × fitness ».
  *
  * Règle d'or (AGENTS.md) : les composants n'utilisent QUE ces tokens.
  * Aucune couleur, rayon ou taille « en dur » dans l'interface.
  *
- * Identité : discipline Apple (espace, hiérarchie, matérialité floutée)
- * + signature fitness « volt » (lime électrique → turquoise). Le volt ne
- * sert jamais de texte posé sur fond clair sans quasi-noir : il porte les
- * CTA, les halos et les tuiles.
+ * Identité : discipline Apple (espace, hiérarchie, matérialité) + signature
+ * fitness « volt », déclinée selon le thème :
+ * - **sombre** : volt électrique (`#a3e635`) — l'énergie de la nuit ; le
+ *   texte posé dessus est quasi-noir ;
+ * - **clair** : lime profond (`#4d7c0f`, ~5:1 sur blanc) — le volt
+ *   électrique vibrerait sur fond clair (éblouissant, illisible en icône) ;
+ *   la même famille de teintes (lime-700/800) que les liens et l'anneau de
+ *   focus garde l'identité, et le texte posé dessus est blanc.
+ *
+ * Écart assumé vs `frontend/src/styles/tokens.css` : la déclinaison claire
+ * mobile est affinée à la demande utilisateur (déc. 2026) — le frontend
+ * conserve sa propre palette ; la structure des tokens reste identique.
  */
 
 /** Palette catégorielle (14 teintes, lisible en clair et pour les daltoniens). */
@@ -89,6 +96,7 @@ export interface ThemeColors {
 }
 
 export const lightColors: ThemeColors = {
+  // Fonds neutres frais (papier clair) — cartes blanches, texte quasi-noir.
   background: '#f4f5f9',
   foreground: '#16171c',
   card: '#ffffff',
@@ -98,9 +106,13 @@ export const lightColors: ThemeColors = {
   primary: '#101114',
   primaryForeground: '#ffffff',
   link: '#3f6212',
-  volt: '#a3e635',
-  voltStrong: '#65a30d',
-  voltForeground: '#101114',
+  // Signature « volt » déclinée claire : lime PROFOND (lime-700) plutôt que
+  // le lime électrique du thème sombre — ~5:1 sur blanc (lisible en icône et
+  // en texte, CTA apaisés), même famille que `link`/`ring` (lime-800).
+  volt: '#4d7c0f',
+  voltStrong: '#3f6212',
+  // Texte posé sur le volt clair = blanc (contraste ~5:1 sur lime-700).
+  voltForeground: '#ffffff',
   secondary: '#e9ebf1',
   secondaryForeground: '#16171c',
   muted: '#e9ebf1',
@@ -111,7 +123,8 @@ export const lightColors: ThemeColors = {
   destructiveForeground: '#ffffff',
   success: '#166534',
   warning: '#92400e',
-  border: '#d9dce4',
+  // Bordures adoucies : la carte se détache par l'ombre, pas par un trait dur.
+  border: '#dfe2e9',
   input: '#cfd3dc',
   ring: '#3f6212',
   overlay: 'rgba(0, 0, 0, 0.45)',
@@ -218,11 +231,27 @@ export const shadows = {
   },
 } as const;
 
-/** Halo coloré réservé aux surfaces « signature » (CTA volt). */
+/**
+ * Halo coloré des surfaces « signature » — thème SOMBRE : le CTA y est en
+ * volt électrique, le halo lime prolonge cette énergie sur fond nuit.
+ */
 export const glow = {
   shadowColor: '#84cc16',
   shadowOpacity: 0.35,
   shadowRadius: 32,
   shadowOffset: { width: 0, height: 8 },
   elevation: 8,
+} as const;
+
+/**
+ * Halo clair : ombre neutre douce. Le CTA clair est en lime profond (surface
+ * calme) — un halo lime sur fond clair ternirait l'ensemble ; la carte se
+ * détache par l'ombre, dans l'esprit épuré de la déclinaison claire.
+ */
+export const glowLight = {
+  shadowColor: '#101114',
+  shadowOpacity: 0.18,
+  shadowRadius: 20,
+  shadowOffset: { width: 0, height: 6 },
+  elevation: 5,
 } as const;
