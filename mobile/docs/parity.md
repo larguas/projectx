@@ -26,14 +26,18 @@ mobile formate et affiche.
 | Acquisition live | ✅ | Détection capteur, muscles/côté explicites au démarrage (aucun défaut trompeur), outbox SQLite, upload par blocs. |
 | Builder d'entraînements | ⬜ | Phase 7 (openGym, XL) — le frontend a le builder le plus riche. |
 | Setups (édition) | ⬜ | Phase 6. |
+| Comparaisons (F14) | 🔶 | 3 vues (comparer / progression / équilibre), comparabilité + réserves du backend, athlète consulté (F07), deep link `?view=` (raccourcis coach). Restent : filtres exercice/groupe/période, graphique de progression (liste actuelle ; le graphique vit dans l'onglet Progression) — audit phase 8. |
 
 ## Coach & athlète
 
 | Fonctionnalité | État | Détail |
 | --- | --- | --- |
-| Athlète actif (sélecteur/bannière) | ✅ | Store Zustand persisté (ID seul, validation au chargement → retour sur soi), feuille de sélection « Moi » + sportifs partagés avec badge d'accès, bannière « vous consultez les données de… », dashboard consommant l'athlète consulté (`features/athletes/`, `(tabs)/index.tsx`). Adaptation : sélecteur sur le tableau de bord (pas de barre supérieure globale côté mobile). |
-| Espace coach (détail athlète, comparaison) | 🔶 | Phase 5 — les comparaisons existent ; le détail athlète reste à aligner. |
-| Assistant IA (coach) | ✅ | Cartes dépliables inline (UX native assumée, voir `AGENTS.md`). |
+| Athlète actif (sélecteur/bannière) | ✅ | Store Zustand persisté (ID seul, validation au chargement → retour sur soi), feuille de sélection « Moi » + sportifs partagés avec badge d'accès, bannière « vous consultez les données de… ». Consommation (F07) : tableau de bord, onglet Progression, Comparaisons et Rapports — avec bannière + sélecteur sur chacun (`features/athletes/`, écrans concernés). Adaptation : sélecteur rendu par écran hôte (pas de barre supérieure globale côté mobile). |
+| Espace coach — tableau de bord | 🔶 | Sportifs suivis (scopes, activité 30 j, dernière séance, alertes) + invitations en attente (accepter/refuser) (`settings/coach.tsx`). Restent : recherche/filtres, regroupement par équipe, compteurs 7/90 j, date d'expiration — phase 6. |
+| Espace coach — fiche athlète | ✅ | `settings/coach/[athleteId]` : athlète actif à l'entrée, bannière « données d'un autre utilisateur » + niveau d'accès (`ScopeChips`), raccourcis Séances/Progression/Équilibre/Rapports grisés selon scopes (confort — backend autorité), état 404 « partage révoqué », rapports sur la dernière séance terminée (`SessionReportActions` partagé) (`7f0e31d`). |
+| Espace coach — comparaison multi-sportifs | ⬜ | Frontend `CoachComparisonPanel` : N sportifs, carte par sportif, aucune comparaison inter-sportifs. À portér — phase 6. |
+| Profil coach — activation/édition | ⬜ | Mobile : lecture seule (organisation + bio). Frontend : formulaire d'activation (`POST /coaches/`) et d'édition (`PATCH /coaches/{id}/`) — phase 6. |
+| Assistant IA (coach) | ✅ | Cartes dépliables inline (UX native assumée, voir `AGENTS.md`). Cible l'athlète consulté (F07) ; apply/undo des propositions réservés au propriétaire (`3f4686b`). |
 
 ## Divers
 
@@ -44,6 +48,7 @@ mobile formate et affiche.
 | Détail de rapport | ⬜ | Phase 8. |
 | Onboarding (checklist) | ⬜ | Phase 8. |
 | Séances — filtres avancés + tri | ⬜ | Phase 8 — athlete/type/exercice/appareil/période/placement non déclaré + tri ; i18n `sessions.filters`/`sessions.sort` déjà portés. |
+| Séances — création : sélection du sportif | ⬜ | Phase 8 — le frontend permet de choisir un sportif autorisé ; mobile : figé sur son propre profil (`useMyAthlete`). |
 | Profil / compte | ✅ | Y compris date de naissance (parse local, pas d'offset UTC). |
 | Notifications (préférences) | ✅ | Centre de notifications + préférences. |
 
@@ -64,16 +69,10 @@ mobile formate et affiche.
 - Démarrer/Terminer/Pause/Reprendre depuis le détail de séance : l'enregistrement
   passe par le flux live BLE mobile (`app/(tabs)/live.tsx`) — le mobile se
   connecte au capteur sans relais PC, ces commandes relay relèvent de ce flux.
-- Sélecteur multi-athlètes à la création de séance : le sportif est figé sur
-  son propre profil (`useMyAthlete`) ; l'espace coach (phase 5) apportera la
-  sélection comme sur le frontend.
 - Panneau « Mes sportifs » (accès rapide définir l'athlète actif depuis la
   liste des partageurs) : la gestion des partages vit dans l'écran Partages
   (`settings/account/sharing.tsx`) et le changement d'athlète dans le
-  sélecteur du tableau de bord — pas de doublon.
-- Consommation de l'athlète actif hors dashboard (assistant IA, setups,
-  espace coach) : reportée aux phases 5/6 concernées — le sélecteur et la
-  bannière existent déjà, seul le branchement écran par écran reste à faire.
+  sélecteur des écrans — pas de doublon.
 - Guide du module PC.
 
 ## Historique des phases
@@ -86,4 +85,6 @@ mobile formate et affiche.
 | 3a | Séances — liste : pagination, filtre statut (puces), Intl, i18n source | `aa725f5` |
 | 3b | Séances — création manuelle (`SessionCreateSheet`, `ChannelRowsEditor`, `sessionCreate.ts`) + annulation détail + `ChoiceChips` | `51ddba3` |
 | 4 | Athlète actif (F07) : store persisté + validation, sélecteur (feuille), bannière, dashboard | `fe821dd`, `45e4b28` |
-| 5+ | Coach, setups, builder, divers | à venir |
+| 5a | F07 consommation : comparaisons, rapports, progression, coach IA (athlète consulté + bannière/sélecteur) | `c6da94d`, `3f4686b` |
+| 5b | Espace coach (F16) : fiche athlète (bannière, scopes, raccourcis, rapports) + `SessionReportActions`/`ScopeChips` partagés | `7f0e31d` |
+| 6+ | Comparaison multi-sportifs, profil coach (formulaire), dashboard coach étendu, setups, builder, divers | à venir |
