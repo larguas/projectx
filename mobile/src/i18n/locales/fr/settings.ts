@@ -91,6 +91,36 @@ export const settings = {
       'Déclarez le placement une fois : il sera réutilisé par les séances, sans avoir à reposer les électrodes « à l’aveugle ».',
     submit: 'Créer le placement',
 
+    /** Feuille d'édition (nom + notes — voir `SetupEditSheet`). */
+    edit: 'Modifier',
+    editTitle: 'Modifier le placement',
+    editDescription:
+      'Seuls le nom et les notes sont modifiables ici ; les canaux se changent via « Canaux ».',
+    save: 'Enregistrer',
+
+    /** Feuille de canaux (remplacement complet — voir `SetupChannelsSheet`). */
+    channelsAction: 'Canaux',
+    channelsTitle: 'Canaux du placement',
+    channelsDescription:
+      'La liste complète est envoyée : les canaux existants sont remplacés. Le niveau de détail est recalculé automatiquement.',
+    channelsSave: 'Enregistrer les canaux',
+
+    /** Feuille « nouvelle version » (voir `SetupNewVersionSheet`). */
+    newVersionAction: 'Nouvelle version',
+    newVersionTitle: 'Nouvelle version du placement',
+    newVersionDescription:
+      'Une copie complète des canaux est créée (version suivante), modifiable jusqu’à sa première utilisation par une séance.',
+    newVersionUnchanged: 'Le placement physique n’a pas changé',
+    newVersionUnchangedHint:
+      'À cocher si seul un détail non physique change (nom, notes) : les calibrations de la version précédente sont alors rattachées à la nouvelle version. Une MVC ne reste valable que pour le même placement.',
+    newVersionCreate: 'Créer la version',
+
+    /** Feuille de suppression (confirmation — voir `SetupDeleteSheet`). */
+    deleteAction: 'Supprimer',
+    deleteTitle: 'Supprimer le placement',
+    deleteDescription:
+      '« {{name}} » (version {{version}}) et ses canaux seront définitivement supprimés. Cette action est irréversible.',
+
     /** Formulaires d'écriture (création / édition / canaux). */
     form: {
       nameLabel: 'Nom du placement',

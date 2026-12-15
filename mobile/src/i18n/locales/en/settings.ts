@@ -90,6 +90,36 @@ export const settings = {
       'Declare the placement once: it will be reused by sessions, without repositioning electrodes “blindly”.',
     submit: 'Create placement',
 
+    /** Edit sheet (name + notes — see `SetupEditSheet`). */
+    edit: 'Edit',
+    editTitle: 'Edit placement',
+    editDescription:
+      'Only the name and notes can be changed here; channels are changed via “Channels”.',
+    save: 'Save',
+
+    /** Channels sheet (full replacement — see `SetupChannelsSheet`). */
+    channelsAction: 'Channels',
+    channelsTitle: 'Placement channels',
+    channelsDescription:
+      'The full list is sent: existing channels are replaced. The detail level is recalculated automatically.',
+    channelsSave: 'Save channels',
+
+    /** New-version sheet (see `SetupNewVersionSheet`). */
+    newVersionAction: 'New version',
+    newVersionTitle: 'New version of the placement',
+    newVersionDescription:
+      'A full copy of the channels is created (next version), editable until first used by a session.',
+    newVersionUnchanged: 'The physical placement has not changed',
+    newVersionUnchangedHint:
+      'Check if only non-physical details change (name, notes): calibrations from the previous version are then reattached to the new one. An MVC stays valid only for the same placement.',
+    newVersionCreate: 'Create version',
+
+    /** Delete sheet (confirmation — see `SetupDeleteSheet`). */
+    deleteAction: 'Delete',
+    deleteTitle: 'Delete placement',
+    deleteDescription:
+      '“{{name}}” (version {{version}}) and its channels will be permanently deleted. This action cannot be undone.',
+
     /** Write forms (create / edit / channels sheets). */
     form: {
       nameLabel: 'Placement name',

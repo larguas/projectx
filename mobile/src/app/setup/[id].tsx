@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -7,8 +7,12 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 
 import { queryKeys } from '@/api/queryKeys';
 import { errorKeyFromApiError } from '@/lib/apiErrors';
-import { Screen, ScreenHeader, Badge, ErrorState, LoadingState } from '@/components/ui';
+import { Button, Screen, ScreenHeader, Badge, ErrorState, LoadingState } from '@/components/ui';
 import { PlacementGuideCard } from '@/features/setups/PlacementGuideCard';
+import { SetupChannelsSheet } from '@/features/setups/SetupChannelsSheet';
+import { SetupDeleteSheet } from '@/features/setups/SetupDeleteSheet';
+import { SetupEditSheet } from '@/features/setups/SetupEditSheet';
+import { SetupNewVersionSheet } from '@/features/setups/SetupNewVersionSheet';
 import {
   getSetup,
   getSetupLineage,
@@ -23,7 +27,13 @@ import { radius, spacing, typography } from '@/theme/tokens';
  * figé), notes, bandeau « figé » quand le placement est utilisé par une séance,
  * canaux numérotés (muscle, côté, capteur, détails, photo), historique des
  * versions (chaîne `parent` remontée côté client) et guides de placement par
- * muscle distinct. Lecture seule — l'édition arrive dans une phase ultérieure.
+ * muscle distinct.
+ *
+ * Actions d'écriture : édition / canaux uniquement si `setup.editable` (gel
+ * backend cohérent) ; « nouvelle version » toujours proposée (fonctionne aussi
+ * sur un setup figé) ; suppression si version courante éditable. Le mobile
+ * n'a pas de notion `hasWrite` : les 403/409 restent gérés proprement par
+ * les feuilles (`setupErrorMessage`) — le backend reste l'autorité.
  *
  * Le niveau de détail et l'état « figé » viennent du backend ; rien n'est
  * recalculé côté mobile.
@@ -33,6 +43,11 @@ export default function SetupDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { colors } = useTheme();
+
+  const [editVisible, setEditVisible] = useState(false);
+  const [channelsVisible, setChannelsVisible] = useState(false);
+  const [newVersionVisible, setNewVersionVisible] = useState(false);
+  const [deleteVisible, setDeleteVisible] = useState(false);
 
   const query = useQuery({
     queryKey: queryKeys.setup(id),
@@ -94,6 +109,12 @@ export default function SetupDetailScreen() {
 
   const setup = query.data;
 
+  // Gating des actions : `editable` (gel backend cohérent) pour l'édition et
+  // les canaux ; suppression réservée aux versions courantes editables (le
+  // backend refuse aussi calibrations et versions enfants — 409 gérés).
+  const editable = setup.editable;
+  const canDelete = editable && setup.is_current;
+
   return (
     <Screen>
       <ScreenHeader
@@ -142,6 +163,40 @@ export default function SetupDetailScreen() {
             </Text>
           </View>
         ) : null}
+
+        {/* Actions d'écriture (gating ci-dessus ; le backend reste l'autorité). */}
+        <View style={styles.actions}>
+          {editable ? (
+            <Button
+              title={t('settings.setups.edit')}
+              variant="secondary"
+              size="sm"
+              onPress={() => setEditVisible(true)}
+            />
+          ) : null}
+          {editable ? (
+            <Button
+              title={t('settings.setups.channelsAction')}
+              variant="secondary"
+              size="sm"
+              onPress={() => setChannelsVisible(true)}
+            />
+          ) : null}
+          {/* Fonctionne aussi sur un setup figé : seule voie de modification. */}
+          <Button
+            title={t('settings.setups.newVersionAction')}
+            size="sm"
+            onPress={() => setNewVersionVisible(true)}
+          />
+          {canDelete ? (
+            <Button
+              title={t('settings.setups.deleteAction')}
+              variant="destructive"
+              size="sm"
+              onPress={() => setDeleteVisible(true)}
+            />
+          ) : null}
+        </View>
 
         {/* Canaux. */}
         <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>
@@ -212,6 +267,38 @@ export default function SetupDetailScreen() {
           </>
         ) : null}
       </ScrollView>
+
+      {/* Feuilles d'écriture (invalidations gérées dans chaque feuille). */}
+      <SetupEditSheet
+        visible={editVisible}
+        setup={setup}
+        onClose={() => setEditVisible(false)}
+      />
+      <SetupChannelsSheet
+        visible={channelsVisible}
+        setup={setup}
+        onClose={() => setChannelsVisible(false)}
+      />
+      <SetupNewVersionSheet
+        visible={newVersionVisible}
+        setup={setup}
+        onClose={() => setNewVersionVisible(false)}
+        onCreated={(newSetupId) => {
+          setNewVersionVisible(false);
+          // La nouvelle version remplace l'affichage (replace : pas de doublon
+          // dans la stack, miroir de la navigation de lignée).
+          router.replace(`/setup/${newSetupId}`);
+        }}
+      />
+      <SetupDeleteSheet
+        visible={deleteVisible}
+        setup={setup}
+        onClose={() => setDeleteVisible(false)}
+        onDeleted={() => {
+          setDeleteVisible(false);
+          router.back();
+        }}
+      />
     </Screen>
   );
 }
@@ -319,6 +406,11 @@ const styles = StyleSheet.create({
   frozenText: {
     ...typography.footnote,
     flex: 1,
+  },
+  actions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
   },
   sectionTitle: {
     ...typography.footnote,
