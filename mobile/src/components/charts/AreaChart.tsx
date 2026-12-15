@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Defs, LinearGradient, Path, Stop, Circle, Svg } from 'react-native-svg';
+import { StyleSheet, Text, View } from 'react-native';
+import { Circle, Defs, Line, LinearGradient, Path, Stop, Svg } from 'react-native-svg';
 
 import { useTheme } from '@/theme/ThemeProvider';
-import { chartPalette, spacing, typography } from '@/theme/tokens';
+import { chartPalette, radius, shadows, spacing, typography } from '@/theme/tokens';
 
 /**
  * Graphique en aire + ligne (miroir de `DurationArea`/`WeightArea`/`TrendCard`
@@ -11,9 +11,15 @@ import { chartPalette, spacing, typography } from '@/theme/tokens';
  *
  * Particularités RN :
  *  - largeur mesurée via onLayout (pas de ResponsiveContainer) ;
- *  - interactions par Pressable + locationX (les paths SVG ne portent pas
- *    d'évènements) ;
  *  - dégradé vertical accent → transparent (LinearGradient SVG).
+ *
+ * Interaction tactile (miroir du survol web) : toucher le graphe affiche un
+ * réticule vertical et une infobulle (libellé + valeur du point) ancrés sur
+ * le point le plus proche ; l'infobulle suit le doigt tant qu'il glisse et
+ * reste épinglée après le relâchement (norme iOS : la sélection persiste
+ * jusqu'au prochain toucher). Les gestes sont des observateurs passifs
+ * (`onTouchStart`/`onTouchMove`, sans réclamation du répondeur) : le
+ * `ScrollView` englobant continue de défiler normalement.
  */
 
 export interface AreaChartPoint {
@@ -32,14 +38,20 @@ export interface AreaChartProps {
   zeroBased?: boolean;
   /** Affiche un point sur chaque valeur (petites séries). */
   showDots?: boolean;
-  /** Tap sur le graph → index du point le plus proche. */
+  /** Sélection tactile → index du point le plus proche (à chaque changement). */
   onSelect?: (index: number) => void;
   /** Nombre max de repères X affichés (même sémantique que `BarChart`). */
   maxLabels?: number;
+  /** Formate la valeur du point actif dans l'infobulle (défaut : valeur brute). */
+  formatValue?: (value: number) => string;
+  /** Identifiant de test (cible des évènements de toucher/layout en Jest). */
+  testID?: string;
 }
 
 /** Marge interne (px) pour que le trait ne soit pas coupé aux bords. */
 const PAD = 6;
+/** Demi-largeur estimée de l'infobulle, pour la borner horizontalement. */
+const TOOLTIP_HALF = 64;
 
 export function AreaChart({
   points,
@@ -49,9 +61,14 @@ export function AreaChart({
   showDots = false,
   onSelect,
   maxLabels = 4,
+  formatValue = (value) => String(value),
+  testID,
 }: AreaChartProps) {
   const { colors, scheme } = useTheme();
   const [width, setWidth] = useState(0);
+  // Index du point tactile ; null = aucune infobulle. La série peut raccourcir
+  // (changement de période) : l'accès reste gardé, l'index périmé s'efface.
+  const [activeIndex, setActiveIndex] = useState<number | null>(null);
   // Identifiant unique du dégradé (référence url(#…) dans le même svg).
   const gradientId = useMemo(() => `area-grad-${Math.random().toString(36).slice(2, 9)}`, []);
 
@@ -80,9 +97,9 @@ export function AreaChart({
     return { coords, line, area };
   }, [points, width, height, zeroBased]);
 
-  const handlePress = (locationX: number) => {
-    if (!onSelect || !geometry || geometry.coords.length === 0) return;
-    // Point le plus proche horizontalement.
+  /** Sélectionne le point le plus proche horizontalement d'un contact. */
+  const selectAt = (locationX: number) => {
+    if (!geometry || geometry.coords.length === 0) return;
     let best = 0;
     let bestDist = Infinity;
     geometry.coords.forEach((c, i) => {
@@ -92,7 +109,8 @@ export function AreaChart({
         best = i;
       }
     });
-    onSelect(best);
+    setActiveIndex(best);
+    onSelect?.(best);
   };
 
   // Labels X : au plus `maxLabels` repères répartis (premier, …, dernier).
@@ -114,59 +132,117 @@ export function AreaChart({
 
   if (points.length === 0) return null;
 
+  const activePoint = activeIndex !== null ? (points[activeIndex] ?? null) : null;
+  const activeCoord =
+    activeIndex !== null && geometry ? (geometry.coords[activeIndex] ?? null) : null;
+
   return (
     <View>
-      <Pressable onPress={(e) => handlePress(e.nativeEvent.locationX)} disabled={!onSelect}>
-        <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height }}>
-          {geometry ? (
-            <Svg width={width} height={height}>
-              <Defs>
-                <LinearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-                  <Stop offset="0" stopColor={accent} stopOpacity={0.35} />
-                  <Stop offset="1" stopColor={accent} stopOpacity={0.03} />
-                </LinearGradient>
-              </Defs>
-              <Path d={geometry.area} fill={`url(#${gradientId})`} />
-              <Path
-                d={geometry.line}
-                stroke={accent}
-                strokeWidth={2}
-                fill="none"
-                strokeLinejoin="round"
-                strokeLinecap="round"
-              />
-              {showDots
-                ? geometry.coords.map((c, i) => (
-                    <Circle
-                      key={i}
-                      cx={c.x}
-                      cy={c.y}
-                      r={3}
-                      fill={colors.card}
-                      stroke={accent}
-                      strokeWidth={2}
-                    />
-                  ))
-                : null}
-              {/* Point final toujours visible (valeur la plus récente). */}
-              {(() => {
-                const last = geometry.coords[geometry.coords.length - 1];
-                if (!last) return null;
-                return (
+      <View
+        testID={testID}
+        onTouchStart={(event) => selectAt(event.nativeEvent.locationX)}
+        onTouchMove={(event) => selectAt(event.nativeEvent.locationX)}
+        onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+        style={{ height }}
+      >
+        {geometry ? (
+          <Svg width={width} height={height}>
+            <Defs>
+              <LinearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0" stopColor={accent} stopOpacity={0.35} />
+                <Stop offset="1" stopColor={accent} stopOpacity={0.03} />
+              </LinearGradient>
+            </Defs>
+            <Path d={geometry.area} fill={`url(#${gradientId})`} />
+            <Path
+              d={geometry.line}
+              stroke={accent}
+              strokeWidth={2}
+              fill="none"
+              strokeLinejoin="round"
+              strokeLinecap="round"
+            />
+            {showDots
+              ? geometry.coords.map((c, i) => (
                   <Circle
-                    cx={last.x}
-                    cy={last.y}
-                    r={4}
-                    fill={accent}
-                    stroke={colors.card}
+                    key={i}
+                    cx={c.x}
+                    cy={c.y}
+                    r={3}
+                    fill={colors.card}
+                    stroke={accent}
                     strokeWidth={2}
                   />
-                );
-              })()}
-            </Svg>
-          ) : null}
-        </View>
-      </Pressable>
+                ))
+              : null}
+            {/* Point final toujours visible (valeur la plus récente). */}
+            {(() => {
+              const last = geometry.coords[geometry.coords.length - 1];
+              if (!last) return null;
+              return (
+                <Circle
+                  cx={last.x}
+                  cy={last.y}
+                  r={4}
+                  fill={accent}
+                  stroke={colors.card}
+                  strokeWidth={2}
+                />
+              );
+            })()}
+            {/* Réticule + point surligné sous le doigt (miroir du curseur
+                Recharts/`handleMove` du frontend). */}
+            {activeCoord ? (
+              <>
+                <Line
+                  x1={activeCoord.x}
+                  y1={PAD}
+                  x2={activeCoord.x}
+                  y2={height - PAD}
+                  stroke={colors.border}
+                  strokeWidth={1}
+                />
+                <Circle
+                  cx={activeCoord.x}
+                  cy={activeCoord.y}
+                  r={4}
+                  fill={colors.card}
+                  stroke={accent}
+                  strokeWidth={2}
+                />
+              </>
+            ) : null}
+          </Svg>
+        ) : null}
+        {/* Infobulle : libellé + valeur du point tactile, au-dessus de la
+            courbe, centrée sur le point (bornée pour rester dans le carte). */}
+        {activePoint && activeCoord ? (
+          <View
+            pointerEvents="none"
+            style={[
+              styles.tooltip,
+              {
+                backgroundColor: colors.chartTooltip,
+                borderColor: colors.border,
+                left: Math.min(
+                  Math.max(activeCoord.x, TOOLTIP_HALF),
+                  Math.max(TOOLTIP_HALF, width - TOOLTIP_HALF),
+                ),
+              },
+            ]}
+          >
+            <Text
+              style={[styles.tooltipLabel, { color: colors.mutedForeground }]}
+              numberOfLines={1}
+            >
+              {activePoint.label}
+            </Text>
+            <Text style={[styles.tooltipValue, { color: colors.foreground }]} numberOfLines={1}>
+              {formatValue(activePoint.value)}
+            </Text>
+          </View>
+        ) : null}
+      </View>
       {xLabels.length > 0 ? (
         <View style={styles.xLabels}>
           {xLabels.map((label, i) => (
@@ -193,6 +269,28 @@ export function AreaChart({
 }
 
 const styles = StyleSheet.create({
+  tooltip: {
+    position: 'absolute',
+    top: 0,
+    maxWidth: TOOLTIP_HALF * 2,
+    borderRadius: radius.xs,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    transform: [{ translateY: '-100%' }, { translateX: '-50%' }],
+    zIndex: 10,
+    ...shadows.soft,
+  },
+  tooltipLabel: {
+    ...typography.caption,
+    fontSize: 10,
+  },
+  tooltipValue: {
+    ...typography.caption,
+    fontSize: 12,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+  },
   xLabels: {
     flexDirection: 'row',
     justifyContent: 'space-between',

@@ -226,7 +226,14 @@ export function StatCards({ state, sessions, muscles, days, onRetry }: StatCards
         icon="time-outline"
         iconColor={palette[2] ?? colors.volt}
         visual={
-          <AreaChart points={durationArea} height={44} zeroBased accent={palette[2]} maxLabels={3} />
+          <AreaChart
+            points={durationArea}
+            height={44}
+            zeroBased
+            accent={palette[2]}
+            maxLabels={3}
+            formatValue={(value) => formatTotalSeconds(value)}
+          />
         }
         onPress={openSessions}
       />

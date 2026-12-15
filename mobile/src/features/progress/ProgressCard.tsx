@@ -157,6 +157,9 @@ export function ProgressCard({ athleteId }: ProgressCardProps) {
           height={200}
           showDots
           onSelect={(index) => setSelectedIndex(index)}
+          formatValue={(value) =>
+            `${value.toLocaleString(undefined, { maximumFractionDigits: precision })}${unit ? ` ${unit}` : ''}`
+          }
         />
       )}
 

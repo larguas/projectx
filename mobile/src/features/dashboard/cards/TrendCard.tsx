@@ -51,7 +51,7 @@ interface TrendCardProps {
 /** Carte « Tendance » : indicateur + période choisis, zone ciblée éventuelle,
  * réserves du backend. */
 export function TrendCard({ athleteId, zone = null, zoneLabel, onZoneClear }: TrendCardProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { colors } = useTheme();
 
   const [metricId, setMetricId] = useState<MetricId>('rms');
@@ -154,7 +154,12 @@ export function TrendCard({ athleteId, zone = null, zoneLabel, onZoneClear }: Tr
           icon={<Ionicons name="stats-chart-outline" size={36} color={colors.mutedForeground} />}
         />
       ) : (
-        <AreaChart points={points} height={180} showDots onSelect={(index) => void index} />
+        <AreaChart
+          points={points}
+          height={180}
+          showDots
+          formatValue={(value) => `${value.toLocaleString(i18n.language)}${unit ? ` ${unit}` : ''}`}
+        />
       )}
 
       {!isPending && !isError && points.length > 0 ? (
