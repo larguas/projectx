@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
@@ -11,6 +11,7 @@ import {
   useCoachAthletes,
   useCoachPendingGrants,
   useMyCoachProfile,
+  useTeamNames,
   type CoachAthleteEntry,
 } from '@/features/coaches/coachApi';
 import { CoachProfileForm } from '@/features/coaches/CoachProfileForm';
@@ -23,12 +24,17 @@ import {
   Card,
   Button,
   Badge,
+  ChoiceChips,
+  TextField,
   LoadingState,
   ErrorState,
   EmptyState,
 } from '@/components/ui';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing, typography } from '@/theme/tokens';
+
+/** Filtre client du tableau de bord (petit volume : la règle F16). */
+type AccessFilter = 'all' | 'direct' | 'team' | 'alerts';
 
 /**
  * Écran « Espace coach » (F16) : profil coach (activation/édition), sportifs
@@ -67,6 +73,59 @@ export default function CoachScreen() {
     setEditingProfile(false);
     void queryClient.invalidateQueries({ queryKey: queryKeys.myCoachProfile });
   };
+
+  // --- Recherche + filtre par type d'accès (client, petit volume — F16) -----
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState<AccessFilter>('all');
+  const teamNames = useTeamNames();
+
+  const filterOptions = useMemo(
+    () => [
+      { value: 'all' as const, label: t('settings.coach.filterAll') },
+      { value: 'direct' as const, label: t('settings.coach.filterDirect') },
+      { value: 'team' as const, label: t('settings.coach.filterTeam') },
+      { value: 'alerts' as const, label: t('settings.coach.filterAlerts') },
+    ],
+    [t],
+  );
+
+  // Recherche sur le nom affiché et le sport ; filtre par type d'accès ou
+  // présence d'alertes. Tout est client : un coach suit peu de sportifs.
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return entries.filter((entry) => {
+      if (q) {
+        const name = athleteDisplayName(entry.row.athlete).toLowerCase();
+        const sport = (entry.row.athlete.sport ?? '').toLowerCase();
+        if (!name.includes(q) && !sport.includes(q)) return false;
+      }
+      const grant = entry.row.grant;
+      const viaTeam = grant.grantee_type === 'team';
+      if (filter === 'direct' && viaTeam) return false;
+      if (filter === 'team' && !viaTeam) return false;
+      if (filter === 'alerts' && (entry.summary?.sessions.attention_count ?? 0) === 0) {
+        return false;
+      }
+      return true;
+    });
+  }, [entries, search, filter]);
+
+  // Regroupement : partages directs d'un côté, une section par équipe de l'autre.
+  const groups = useMemo(() => {
+    const direct: CoachAthleteEntry[] = [];
+    const byTeam = new Map<string, CoachAthleteEntry[]>();
+    for (const entry of filtered) {
+      const grant = entry.row.grant;
+      if (grant.grantee_type === 'team' && grant.grantee_team_id) {
+        const list = byTeam.get(grant.grantee_team_id) ?? [];
+        list.push(entry);
+        byTeam.set(grant.grantee_team_id, list);
+      } else {
+        direct.push(entry);
+      }
+    }
+    return { direct, byTeam };
+  }, [filtered]);
 
   const [busyGrantId, setBusyGrantId] = useState<string | null>(null);
 
@@ -197,10 +256,42 @@ export default function CoachScreen() {
         </Card>
       )}
 
+      {/* Comparaison multi-sportifs (F16, miroir frontend `/app/coach/compare`). */}
+      <Card onPress={() => router.push('/settings/coach/compare')}>
+        <View style={styles.compareRow}>
+          <Ionicons name="swap-horizontal" size={18} color={colors.volt} />
+          <View style={styles.profileInfo}>
+            <Text style={[styles.profileName, { color: colors.foreground }]}>
+              {t('settings.coach.compare.entry')}
+            </Text>
+            <Text style={[styles.profileBio, { color: colors.mutedForeground }]}>
+              {t('settings.coach.compare.entryDescription')}
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={16} color={colors.mutedForeground} />
+        </View>
+      </Card>
+
       {/* Sportifs suivis ---------------------------------------------------- */}
       <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
         {t('settings.coach.myAthletes')}
       </Text>
+
+      {/* Recherche + filtre par type d'accès (miroir frontend). */}
+      <TextField
+        value={search}
+        onChangeText={setSearch}
+        placeholder={t('settings.coach.searchPlaceholder')}
+        autoCorrect={false}
+        returnKeyType="search"
+      />
+      <ChoiceChips<AccessFilter>
+        options={filterOptions}
+        value={filter}
+        onChange={setFilter}
+        ariaLabel={t('settings.coach.filterLabel')}
+      />
+
       {isLoading ? (
         <LoadingState message={t('common.loading')} />
       ) : entries.length === 0 ? (
@@ -209,10 +300,45 @@ export default function CoachScreen() {
           title={t('settings.coach.noAthletes')}
           description={t('settings.coach.noAthletesMessage')}
         />
+      ) : filtered.length === 0 ? (
+        <Text style={[styles.noMatches, { color: colors.mutedForeground }]}>
+          {t('settings.coach.noMatches')}
+        </Text>
       ) : (
-        entries.map((entry) => (
-          <AthleteCard key={entry.row.athlete.id} entry={entry} locale={locale} />
-        ))
+        <>
+          {groups.direct.length > 0 ? (
+            <>
+              <Text style={[styles.groupTitle, { color: colors.mutedForeground }]}>
+                {t('settings.coach.groupDirect')}
+              </Text>
+              {groups.direct.map((entry) => (
+                <AthleteCard
+                  key={entry.row.athlete.id}
+                  entry={entry}
+                  locale={locale}
+                  teamNames={teamNames.data}
+                />
+              ))}
+            </>
+          ) : null}
+          {[...groups.byTeam.entries()].map(([teamId, teamEntries]) => (
+            <View key={teamId}>
+              <Text style={[styles.groupTitle, { color: colors.mutedForeground }]}>
+                {t('settings.coach.groupTeam', {
+                  name: teamNames.data?.get(teamId) ?? teamId.slice(0, 8),
+                })}
+              </Text>
+              {teamEntries.map((entry) => (
+                <AthleteCard
+                  key={entry.row.athlete.id}
+                  entry={entry}
+                  locale={locale}
+                  teamNames={teamNames.data}
+                />
+              ))}
+            </View>
+          ))}
+        </>
       )}
 
       {/* Invitations en attente ---------------------------------------------- */}
@@ -249,8 +375,17 @@ export default function CoachScreen() {
   );
 }
 
-/** Carte d'un sportif suivi : identité, scopes, activité récente (synthèse). Tap → fiche coach. */
-function AthleteCard({ entry, locale }: { entry: CoachAthleteEntry; locale: string }) {
+/** Carte d'un sportif suivi : identité, scopes, accès, activité récente (synthèse). Tap → fiche coach. */
+function AthleteCard({
+  entry,
+  locale,
+  teamNames,
+}: {
+  entry: CoachAthleteEntry;
+  locale: string;
+  /** Noms des équipes par id (miroir de la colonne « Accès » frontend). */
+  teamNames?: Map<string, string>;
+}) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const router = useRouter();
@@ -260,12 +395,20 @@ function AthleteCard({ entry, locale }: { entry: CoachAthleteEntry; locale: stri
   const scopes = asScopes(row.grant.scopes);
   const sessions = summary?.sessions;
   const lastSession = sessions?.last_session;
+  const formatDate = (iso: string) =>
+    new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(iso));
   const lastDate = lastSession
-    ? new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(
-        new Date(lastSession.started_at ?? lastSession.created_at),
-      )
+    ? formatDate(lastSession.started_at ?? lastSession.created_at)
     : null;
   const attention = sessions?.attention_count ?? 0;
+
+  // Type d'accès : partage direct ou via une équipe (nom résolu, sinon id
+  // tronqué — défensif comme le frontend : le schéma ne garantit pas non-null).
+  const teamGrantId =
+    row.grant.grantee_type === 'team' && row.grant.grantee_team_id
+      ? row.grant.grantee_team_id
+      : null;
+  const teamName = teamGrantId ? (teamNames?.get(teamGrantId) ?? teamGrantId.slice(0, 8)) : null;
 
   return (
     <Card onPress={() => router.push(`/settings/coach/${row.athlete.id}`)}>
@@ -275,6 +418,8 @@ function AthleteCard({ entry, locale }: { entry: CoachAthleteEntry; locale: stri
         </Text>
         {attention > 0 ? (
           <Badge label={t('settings.coach.attention', { n: attention })} tone="warning" />
+        ) : summary && !summaryError ? (
+          <Badge label={t('settings.coach.alertsNone')} tone="neutral" />
         ) : null}
       </View>
 
@@ -282,29 +427,53 @@ function AthleteCard({ entry, locale }: { entry: CoachAthleteEntry; locale: stri
         <ScopeChips scopes={scopes} />
       </View>
 
+      {/* Accès : type de partage + expiration (colonne « Accès » frontend). */}
+      <Text style={[styles.accessLine, { color: colors.mutedForeground }]}>
+        {teamName
+          ? t('settings.coach.teamGrant', { name: teamName })
+          : t('settings.coach.directGrant')}
+        {' · '}
+        {row.grant.expires_at
+          ? t('settings.coach.expiresOn', { date: formatDate(row.grant.expires_at) })
+          : t('settings.coach.expiryNever')}
+      </Text>
+
       {summaryError ? (
         <Text style={[styles.summaryError, { color: colors.mutedForeground }]}>
           {t('settings.coach.summaryUnavailable')}
         </Text>
       ) : summary ? (
-        <View style={styles.statsRow}>
-          <View style={styles.stat}>
-            <Text style={[styles.statValue, { color: colors.foreground }]}>
-              {sessions?.count_30d ?? 0}
-            </Text>
-            <Text style={[styles.statLabel, { color: colors.mutedForeground }]}>
-              {t('settings.coach.sessions30d')}
-            </Text>
+        <>
+          <View style={styles.statsRow}>
+            <View style={styles.stat}>
+              <Text style={[styles.statValue, { color: colors.foreground }]}>
+                {`${sessions?.count_7d ?? 0} / ${sessions?.count_30d ?? 0} / ${sessions?.count_90d ?? 0}`}
+              </Text>
+              <Text style={[styles.statLabel, { color: colors.mutedForeground }]}>
+                {t('settings.coach.sessionsRange')}
+              </Text>
+            </View>
+            <View style={styles.stat}>
+              <Text
+                style={[styles.statValue, { color: colors.foreground }]}
+                numberOfLines={1}
+              >
+                {lastDate ?? t('settings.coach.noLastSession')}
+              </Text>
+              <Text style={[styles.statLabel, { color: colors.mutedForeground }]}>
+                {t('settings.coach.lastSession')}
+              </Text>
+            </View>
           </View>
-          <View style={styles.stat}>
-            <Text style={[styles.statValue, { color: colors.foreground }]} numberOfLines={1}>
-              {lastDate ?? '—'}
+          {lastSession?.exercise?.name ? (
+            <Text
+              style={[styles.exerciseName, { color: colors.mutedForeground }]}
+              numberOfLines={1}
+            >
+              {lastSession.exercise.name}
             </Text>
-            <Text style={[styles.statLabel, { color: colors.mutedForeground }]}>
-              {t('settings.coach.lastSession')}
-            </Text>
-          </View>
-        </View>
+          ) : null}
+        </>
       ) : (
         <Text style={[styles.summaryError, { color: colors.mutedForeground }]}>
           {t('common.loading')}
@@ -327,6 +496,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  compareRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
   profileInfo: {
     flex: 1,
   },
@@ -345,6 +519,27 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
+  },
+  groupTitle: {
+    ...typography.caption,
+    fontWeight: '600',
+    marginTop: spacing.md,
+    marginBottom: spacing.sm,
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+  },
+  noMatches: {
+    ...typography.footnote,
+    textAlign: 'center',
+    marginTop: spacing.lg,
+  },
+  accessLine: {
+    ...typography.caption,
+    marginTop: spacing.sm,
+  },
+  exerciseName: {
+    ...typography.caption,
+    marginTop: spacing.sm,
   },
   cardHeader: {
     flexDirection: 'row',

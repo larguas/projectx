@@ -14,6 +14,7 @@ import { ApiError, api, toApiError } from '@/api/client';
 import { queryKeys } from '@/api/queryKeys';
 import { useSessionStore } from '@/auth/sessionStore';
 import { listGrants, type Grant } from '@/features/sharing/sharingApi';
+import { listTeams } from '@/features/teams/teamApi';
 import type { components } from '@/api/schema';
 
 type Schemas = components['schemas'];
@@ -197,6 +198,24 @@ export function useCoachAthletes() {
   const error = athletesQuery.error ?? coachProfile.error ?? grantsQuery.error ?? null;
 
   return { entries, isLoading, error, refetch: athletesQuery.refetch };
+}
+
+/**
+ * Noms des équipes par id (regroupement du tableau de bord coach, F16).
+ * Petit volume — première page uniquement, comme `listTeams` (règle F16 :
+ * agrégations client sur de petits volumes).
+ */
+export function useTeamNames() {
+  return useQuery({
+    queryKey: [...queryKeys.teams, 'names'] as const,
+    queryFn: async () => {
+      const teams = await listTeams();
+      const names = new Map<string, string>();
+      for (const team of teams) names.set(team.id, team.name);
+      return names;
+    },
+    staleTime: 5 * 60 * 1000,
+  });
 }
 
 /**
