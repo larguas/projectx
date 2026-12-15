@@ -17,7 +17,8 @@ import { radius, shadows, spacing } from '@/theme/tokens';
  *
  * Avec `onPress`, la carte devient pressable (retour visuel au tap, rôle
  * « button ») — les cartes du tableau de bord l'utilisent pour ouvrir
- * l'écran lié, comme les cartes web réagissent au survol.
+ * l'écran lié, comme les cartes web réagissent au survol. `onLongPress`
+ * ajoute le maintien du doigt (ex. édition rapide d'une ligne de liste).
  */
 
 export interface CardProps {
@@ -27,9 +28,14 @@ export interface CardProps {
   flush?: boolean;
   /** Rend la carte pressable ; absent = surface inerte. */
   onPress?: () => void;
+  /**
+   * Appui long (maintien du doigt) — ex. édition rapide d'une ligne de liste.
+   * Rend la carte interactive même sans `onPress`.
+   */
+  onLongPress?: () => void;
 }
 
-export function Card({ children, style, flush = false, onPress }: CardProps) {
+export function Card({ children, style, flush = false, onPress, onLongPress }: CardProps) {
   const { colors } = useTheme();
   const cardStyle = [
     styles.card,
@@ -42,11 +48,12 @@ export function Card({ children, style, flush = false, onPress }: CardProps) {
     style,
   ];
 
-  if (onPress) {
+  if (onPress || onLongPress) {
     return (
       <Pressable
         accessibilityRole="button"
         onPress={onPress}
+        onLongPress={onLongPress}
         style={({ pressed }) => [...cardStyle, { opacity: pressed ? 0.8 : 1 }]}
       >
         {children}

@@ -4,9 +4,10 @@
  *
  * Extrait de `app/settings/workouts.tsx` pour être réutilisé tel quel dans
  * le hub « Séances » (segment Programmes) — écran fin, logique dans le
- * dossier feature. Tap sur une carte → détail (`/workout/{id}`) ; balayage
- * de la ligne (convention iOS) → actions Modifier (constructeur) et
- * Supprimer (si le plan est éditable).
+ * dossier feature. Tap sur une carte → détail (`/workout/{id}`) ; maintien
+ * du doigt → feuille d'édition nom/notes (si le plan est éditable) ;
+ * balayage de la ligne (convention iOS) → actions Modifier (constructeur)
+ * et Supprimer (si le plan est éditable).
  */
 
 import {
@@ -38,6 +39,7 @@ import {
   type SwipeAction,
 } from '@/components/ui';
 import { useMyAthlete } from '@/hooks/useMyAthlete';
+import { WorkoutEditSheet } from '@/features/workouts/WorkoutEditSheet';
 import {
   createWorkout,
   deleteWorkout,
@@ -65,6 +67,10 @@ export function WorkoutListPanel({ listRef }: WorkoutListPanelProps) {
   const { athlete } = useMyAthlete();
   const [createVisible, setCreateVisible] = useState(false);
   const [page, setPage] = useState(1);
+  // Plan en cours d'édition (maintien du doigt sur la ligne) — `null` =
+  // feuille fermée. Le panneau de liste porte les mêmes types que le détail
+  // (`results: Workout[]`), la feuille est donc réutilisable telle quelle.
+  const [editingWorkout, setEditingWorkout] = useState<WorkoutListItem | null>(null);
 
   const query = useQuery({
     queryKey: queryKeys.workoutsList(page),
@@ -214,7 +220,14 @@ export function WorkoutListPanel({ listRef }: WorkoutListPanelProps) {
               actions={actions}
               containerStyle={styles.listItem}
             >
-              <Card onPress={() => router.push(`/workout/${item.id}`)} style={{ marginBottom: 0 }}>
+              <Card
+                onPress={() => router.push(`/workout/${item.id}`)}
+                // Maintien du doigt → édition nom/notes (gating confort
+                // `editable` — le backend reste l'autorité, 403 géré par la
+                // feuille). Un plan partagé non éditable : aucun effet.
+                onLongPress={item.editable ? () => setEditingWorkout(item) : undefined}
+                style={{ marginBottom: 0 }}
+              >
                 <View style={styles.row}>
                   <View style={styles.info}>
                     <Text style={[styles.name, { color: colors.foreground }]} numberOfLines={1}>
@@ -241,6 +254,14 @@ export function WorkoutListPanel({ listRef }: WorkoutListPanelProps) {
         athleteId={athlete?.id ?? null}
         onClose={() => setCreateVisible(false)}
         onCreated={() => setCreateVisible(false)}
+      />
+
+      {/* Édition nom/notes (maintien du doigt) — même feuille que le détail ;
+          l'invalidation `workouts` est portée par la feuille elle-même. */}
+      <WorkoutEditSheet
+        visible={editingWorkout !== null}
+        workout={editingWorkout}
+        onClose={() => setEditingWorkout(null)}
       />
     </View>
   );
