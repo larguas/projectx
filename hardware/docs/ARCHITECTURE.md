@@ -130,7 +130,8 @@ assumés par l'assistant ; détail prix/dispo dans [`BOM.md`](./BOM.md)) :
   TVS faible capacité par entrée (valeurs en phase 1/2 — contrainte : fuite < nA pour ne
   pas dégrader l'impédance d'entrée).
 - **ADS1299** (D2) : PGA (gain cible 6–12, à trancher phase 2 selon amplitude au repos vs
-  contraction), taux ≥ 2 kSPS, référence interne 2,4 V, filtre numérique SINC ;
+  contraction), taux ≥ 2 kSPS, référence interne 4,5 V (datasheet TI
+  SBAS499C §9.3.1.3.4), filtre numérique SINC ;
   passe-bande cible **10–500 Hz** (HP anti-dérive/artefacts de mouvement, LP anti-repliement).
 - **Canal 3** : réservé (température peau ou aux) — non peuplé en v1, footprint maintenu.
 - **RLD** : disponible sur l'ADS1299, non requis en bipolaire 2 électrodes (réserve).

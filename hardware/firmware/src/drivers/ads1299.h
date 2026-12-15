@@ -80,8 +80,8 @@ int ads1299_read_sample(const struct device *dev, ads1299_sample_t *sample);
 
 /* Convertit un code 24 bits signé en µV :
  *   µV = code × 4 500 000 / (gain × 2^23)
- * VREF interne = 4,5 V (datasheet §9.3.1.3.4 ; ARCHITECTURE L133 indique
- * « 2,4 V » — contradiction documentée, on garde la valeur du datasheet).
+ * VREF interne = 4,5 V (datasheet §9.3.1.3.4 ; ARCHITECTURE.md §4.2
+ * corrigée le 2026-12-15 — indiquait à tort « 2,4 V »).
  * Le résultat est borné à [-32768, 32767] : la plage int16 µV du wire
  * (±32,767 mV) ne couvre pas la pleine échelle ADC (±750 mV à gain ×6)
  * — ouverture O6, à valider. */
