@@ -117,3 +117,4 @@ mobile formate et affiche.
 | UX-g | Balayage iOS des lignes programmes (`SwipeableRow`) — Modifier / Supprimer | `fd9f252` |
 | UX-h | Maintien du doigt sur une ligne programme → édition nom/notes (`WorkoutEditSheet`) | `1d51341` |
 | UX-i | Thème clair épuré : volt lime profond (`#4d7c0f`, ~5:1) + texte blanc, bordures adoucies, halo CTA neutre en clair — écart assumé vs palette frontend | `65cc2cd` |
+| UX-j | Thème clair affinée (retour utilisateur) : CTA = `primary` quasi-noir premium (texte blanc), le vert lime profond devient un accent DISCRET (icônes, onglets, sélections, marqueurs) ; thème sombre inchangé | `1a30bd0` |
