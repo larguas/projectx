@@ -6,12 +6,12 @@
  *
  * Identité : discipline Apple (espace, hiérarchie, matérialité) + signature
  * fitness « volt », déclinée selon le thème :
- * - **sombre** : volt électrique (`#a3e635`) — l'énergie de la nuit ; le
- *   texte posé dessus est quasi-noir ;
- * - **clair** : lime profond (`#4d7c0f`, ~5:1 sur blanc) — le volt
- *   électrique vibrerait sur fond clair (éblouissant, illisible en icône) ;
- *   la même famille de teintes (lime-700/800) que les liens et l'anneau de
- *   focus garde l'identité, et le texte posé dessus est blanc.
+ * - **sombre** : volt électrique (`#a3e635`) — l'énergie de la nuit ; le CTA
+ *   porte le volt lui-même, le texte posé dessus est quasi-noir ;
+ * - **clair** : CTA quasi-noir premium (`primary` `#101114`, texte blanc) —
+ *   le vert se fait DISCRET : accent lime profond (`#4d7c0f`, ~5:1 sur
+ *   blanc) réservé aux icônes, onglets, sélections et pastilles ; le lime
+ *   électrique vibrerait sur fond clair.
  *
  * Écart assumé vs `frontend/src/styles/tokens.css` : la déclinaison claire
  * mobile est affinée à la demande utilisateur (déc. 2026) — le frontend
@@ -67,12 +67,15 @@ export interface ThemeColors {
   cardForeground: string;
   popover: string;
   popoverForeground: string;
-  /** Accent : clair = quasi-noir premium ; sombre = volt électrique. */
+  /** Accent : clair = quasi-noir premium (CTA) ; sombre = volt électrique. */
   primary: string;
   primaryForeground: string;
   /** Texte interactif (liens). */
   link: string;
-  /** Signature fitness : volt électrique (fonds, dégradés, halos). */
+  /**
+   * Vert signature : clair = accent discret (icônes, onglets, sélections) ;
+   * sombre = volt électrique (fonds, halos).
+   */
   volt: string;
   voltStrong: string;
   voltForeground: string;
@@ -103,15 +106,19 @@ export const lightColors: ThemeColors = {
   cardForeground: '#16171c',
   popover: '#ffffff',
   popoverForeground: '#16171c',
+  // CTA clair = quasi-noir premium (style Apple/Whoop) : pilule noire au
+  // texte blanc, très épuré ; le vert se fait alors discret (icônes, tabs).
   primary: '#101114',
   primaryForeground: '#ffffff',
   link: '#3f6212',
-  // Signature « volt » déclinée claire : lime PROFOND (lime-700) plutôt que
-  // le lime électrique du thème sombre — ~5:1 sur blanc (lisible en icône et
-  // en texte, CTA apaisés), même famille que `link`/`ring` (lime-800).
+  // Vert « signature » décliné clair : accent lime PROFOND (lime-700, ~5:1
+  // sur blanc) — réservé aux icônes, onglets, sélections et pastilles. Le
+  // CTA clair, lui, porte `primary` (quasi-noir premium) ; le lime
+  // électrique vibrerait sur fond clair. Même famille que `link`/`ring`
+  // (lime-800), l'ensemble reste cohérent.
   volt: '#4d7c0f',
   voltStrong: '#3f6212',
-  // Texte posé sur le volt clair = blanc (contraste ~5:1 sur lime-700).
+  // Texte posé sur le vert clair = blanc (contraste ~5:1 sur lime-700).
   voltForeground: '#ffffff',
   secondary: '#e9ebf1',
   secondaryForeground: '#16171c',

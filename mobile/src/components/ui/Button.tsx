@@ -13,8 +13,9 @@ import { glow, glowLight, radius, shadows, spacing, typography } from '@/theme/t
 /**
  * Bouton principal — style Apple : pilule pleine, graisse 600, halo adapté au
  * thème sur le CTA « signature » (volt électrique + halo lime en sombre,
- * lime profond + ombre neutre en clair). Variantes : primary, secondary
- * (gris), ghost (texte seul), destructive (rouge).
+ * quasi-noir premium + ombre neutre en clair — le CTA porte `primary`, pas
+ * `volt`). Variantes : primary, secondary (gris), ghost (texte seul),
+ * destructive (rouge).
  */
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'destructive';
@@ -55,7 +56,7 @@ export function Button({
     borderColor: variant === 'secondary' ? colors.border : 'transparent',
     backgroundColor:
       variant === 'primary'
-        ? colors.volt
+        ? colors.primary
         : variant === 'secondary'
           ? colors.card
           : variant === 'destructive'
@@ -64,7 +65,8 @@ export function Button({
     opacity: isDisabled ? 0.5 : 1,
     ...(fullWidth ? { alignSelf: 'stretch' } : null),
     // Halo du CTA : lime électrique en sombre (énergie), ombre neutre douce
-    // en clair (le lime profond se suffit — un halo lime ternirait le fond).
+    // en clair (la pilule quasi-noir se suffit — un halo coloré ternirait le
+    // fond clair).
     ...(variant === 'primary' && !isDisabled
       ? scheme === 'dark'
         ? glow
@@ -80,7 +82,7 @@ export function Button({
 
   const textColor =
     variant === 'primary'
-      ? colors.voltForeground
+      ? colors.primaryForeground
       : variant === 'destructive'
         ? colors.destructiveForeground
         : variant === 'secondary'
@@ -103,7 +105,7 @@ export function Button({
       {loading ? (
         <ActivityIndicator
           size="small"
-          color={variant === 'primary' ? colors.voltForeground : colors.foreground}
+          color={variant === 'primary' ? colors.primaryForeground : colors.foreground}
         />
       ) : (
         <>
