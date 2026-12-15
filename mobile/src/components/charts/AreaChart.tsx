@@ -38,6 +38,11 @@ export interface AreaChartProps {
   zeroBased?: boolean;
   /** Affiche un point sur chaque valeur (petites séries). */
   showDots?: boolean;
+  /**
+   * Ligne de référence horizontale pointillée (objectif — miroir du
+   * `ReferenceLine` du frontend). Incluse dans l'échelle Y pour rester visible.
+   */
+  referenceValue?: number;
   /** Sélection tactile → index du point le plus proche (à chaque changement). */
   onSelect?: (index: number) => void;
   /** Nombre max de repères X affichés (même sémantique que `BarChart`). */
@@ -59,6 +64,7 @@ export function AreaChart({
   accent: accentProp,
   zeroBased = true,
   showDots = false,
+  referenceValue,
   onSelect,
   maxLabels = 4,
   formatValue = (value) => String(value),
@@ -77,6 +83,9 @@ export function AreaChart({
   const geometry = useMemo(() => {
     if (points.length === 0 || width <= PAD * 2) return null;
     const values = points.map((p) => p.value);
+    // La ligne de référence élargit l'échelle : l'objectif reste visible même
+    // hors de la plage des pesées (miroir du ReferenceLine Recharts).
+    if (referenceValue != null) values.push(referenceValue);
     const rawMax = Math.max(...values);
     const rawMin = Math.min(...values);
     const max = zeroBased ? Math.max(rawMax, 1) : rawMax;
@@ -94,8 +103,12 @@ export function AreaChart({
     if (!first || !last) return null;
     const line = coords.map((c, i) => `${i === 0 ? 'M' : 'L'}${c.x.toFixed(2)} ${c.y.toFixed(2)}`).join(' ');
     const area = `${line} L${last.x.toFixed(2)} ${height - PAD} L${first.x.toFixed(2)} ${height - PAD} Z`;
-    return { coords, line, area };
-  }, [points, width, height, zeroBased]);
+    const refY =
+      referenceValue != null
+        ? PAD + innerHeight - ((referenceValue - min) / span) * innerHeight
+        : null;
+    return { coords, line, area, refY };
+  }, [points, width, height, zeroBased, referenceValue]);
 
   /** Sélectionne le point le plus proche horizontalement d'un contact. */
   const selectAt = (locationX: number) => {
@@ -154,6 +167,18 @@ export function AreaChart({
               </LinearGradient>
             </Defs>
             <Path d={geometry.area} fill={`url(#${gradientId})`} />
+            {/* Ligne de référence pointillée (objectif) — sous la courbe. */}
+            {geometry.refY !== null ? (
+              <Line
+                x1={PAD}
+                y1={geometry.refY}
+                x2={width - PAD}
+                y2={geometry.refY}
+                stroke={colors.mutedForeground}
+                strokeWidth={1}
+                strokeDasharray="5 4"
+              />
+            ) : null}
             <Path
               d={geometry.line}
               stroke={accent}

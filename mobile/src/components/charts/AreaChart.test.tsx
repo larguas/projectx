@@ -21,7 +21,10 @@ const points = [
   { label: '22 nov.', value: 20 },
 ];
 
-function renderChart(onSelect?: (index: number) => void) {
+function renderChart(
+  onSelect?: (index: number) => void,
+  referenceValue?: number,
+) {
   // RTL 14 : `render` (et `fireEvent`) sont asynchrones.
   return render(
     <ThemeProvider>
@@ -29,6 +32,7 @@ function renderChart(onSelect?: (index: number) => void) {
         testID="chart"
         points={points}
         maxLabels={0}
+        referenceValue={referenceValue}
         formatValue={(value) => `${value} min`}
         onSelect={onSelect}
       />
@@ -80,5 +84,47 @@ describe('AreaChart (infobulle au toucher)', () => {
     expect(onSelect).toHaveBeenLastCalledWith(1);
     await fireEvent(chart, 'touchMove', { nativeEvent: { locationX: 294 } });
     expect(onSelect).toHaveBeenLastCalledWith(2);
+  });
+});
+
+/**
+ * Régression « ligne d'objectif » (F22 mobile) : la référence pointillée
+ * (miroir du `ReferenceLine` Recharts du frontend) n'apparaît que si fournie,
+ * et élargit l'échelle Y pour rester visible même hors de la plage des pesées.
+ */
+describe('AreaChart (ligne de référence)', () => {
+  type Container = Awaited<ReturnType<typeof render>>['container'];
+
+  /**
+   * Éléments pointillés dessinés (la ligne de référence uniquement). La valeur
+   * est normalisée par react-native-svg (`'5 4'` → `'5,4'`) : on compare donc
+   * après avoir rétabli des virgules.
+   */
+  function referenceLines(container: Container) {
+    return container.queryAll(
+      (node) => String(node.props.strokeDasharray ?? '').replace(/\s+/g, ',') === '5,4',
+    );
+  }
+
+  it('n’affiche aucune ligne de référence par défaut', async () => {
+    const { container, getByTestId } = await renderChart();
+    await measure(getByTestId('chart'));
+    expect(referenceLines(container)).toHaveLength(0);
+  });
+
+  it('trace une ligne pointillée quand la référence est fournie', async () => {
+    const { container, getByTestId } = await renderChart(undefined, 25);
+    await measure(getByTestId('chart'));
+    expect(referenceLines(container)).toHaveLength(1);
+  });
+
+  it('inclut la référence dans l’échelle Y (visible hors plage des points)', async () => {
+    // Points 10–30, référence 80 : min=10, max=80 → la ligne tombe à PAD (6),
+    // en haut de la zone de dessin — sans elle, hors échelle, elle serait masquée.
+    const { container, getByTestId } = await renderChart(undefined, 80);
+    await measure(getByTestId('chart'));
+    const reference = referenceLines(container)[0];
+    expect(reference?.props.y1).toBe(6);
+    expect(reference?.props.y2).toBe(6);
   });
 });
