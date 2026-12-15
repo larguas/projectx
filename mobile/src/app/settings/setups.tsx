@@ -4,7 +4,6 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
 
-import { api, toApiError } from '@/api/client';
 import { queryKeys } from '@/api/queryKeys';
 import { errorKeyFromApiError } from '@/lib/apiErrors';
 import {
@@ -16,35 +15,33 @@ import {
   ErrorState,
   EmptyState,
 } from '@/components/ui';
+import { AthleteContextBar } from '@/features/athletes/AthleteContextBar';
+import { useActiveAthlete } from '@/features/athletes/useActiveAthlete';
+import { listCurrentSetups, type SensorSetup, type SetupChannel } from '@/features/setups/setupApi';
 import { useTheme } from '@/theme/ThemeProvider';
 import { spacing, typography } from '@/theme/tokens';
-import type { components } from '@/api/schema';
-
-type SensorSetup = components['schemas']['SensorSetup'];
-type SetupChannel = components['schemas']['SetupChannel'];
 
 /**
- * Écran « Placements capteurs » : setups (versionnés) du sportif courant avec
- * leurs canaux déclarés (muscle, côté, position). Lecture seule — l'édition
- * passe par le web ; la version courante sert de référence à l'acquisition.
+ * Écran « Placements capteurs » (F09) : versions courantes des setups du sportif
+ * CONSULTÉ avec leurs canaux déclarés (muscle, côté, position). Cible = athlète
+ * actif (F07), sinon propre profil — miroir du frontend.
+ *
+ * Lecture seule : l'édition (création, nouvelle version, canaux) passe par le
+ * web pour l'instant ; la version courante sert de référence à l'acquisition.
  */
 export default function SetupsScreen() {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const { viewedAthleteId, isLoading, isError, error, refetch } = useActiveAthlete();
 
   const query = useQuery({
-    queryKey: queryKeys.setups(),
-    queryFn: async () => {
-      const { data, error, response } = await api.GET('/api/v1/setups/', {
-        params: { query: { page_size: 50 } },
-      });
-      if (error) throw toApiError(response.status, error);
-      return (data?.results ?? []) as SensorSetup[];
-    },
+    queryKey: queryKeys.athleteSetupsCurrent(viewedAthleteId ?? ''),
+    enabled: viewedAthleteId != null,
+    queryFn: () => listCurrentSetups(viewedAthleteId as string),
   });
 
-  if (query.isPending) {
+  if (isLoading) {
     return (
       <Screen>
         <ScreenHeader title={t('navigation.screens.setups')} />
@@ -53,20 +50,32 @@ export default function SetupsScreen() {
     );
   }
 
-  if (query.isError) {
+  if (isError) {
     return (
       <Screen>
         <ScreenHeader title={t('navigation.screens.setups')} />
         <ErrorState
-          message={t(`errors.${errorKeyFromApiError(query.error)}`)}
-          onRetry={() => void query.refetch()}
+          message={error ? t(`errors.${errorKeyFromApiError(error)}`) : t('errors.generic')}
+          onRetry={() => void refetch()}
           retryLabel={t('common.retry')}
         />
       </Screen>
     );
   }
 
-  const setups = query.data ?? [];
+  // Aucun athlète cible (compte neuf, aucun profil) : état dédié (miroir frontend).
+  if (viewedAthleteId == null) {
+    return (
+      <Screen>
+        <ScreenHeader title={t('navigation.screens.setups')} />
+        <EmptyState
+          title={t('settings.setups.selectAthleteTitle')}
+          description={t('settings.setups.selectAthleteMessage')}
+          icon={<Ionicons name="grid-outline" size={40} color={colors.mutedForeground} />}
+        />
+      </Screen>
+    );
+  }
 
   return (
     <Screen padded={false}>
@@ -74,75 +83,116 @@ export default function SetupsScreen() {
         title={t('navigation.screens.setups')}
         subtitle={t('settings.setups.subtitle')}
       />
-      <FlatList
-        contentContainerStyle={styles.list}
-        data={setups}
-        keyExtractor={(item) => item.id}
-        refreshControl={
-          <RefreshControl
-            refreshing={query.isRefetching}
-            tintColor={colors.volt}
-            onRefresh={() => void query.refetch()}
-          />
-        }
-        ListEmptyComponent={
-          <EmptyState
-            title={t('settings.setups.empty')}
-            description={t('settings.setups.emptyMessage')}
-            icon={<Ionicons name="grid-outline" size={40} color={colors.mutedForeground} />}
-          />
-        }
-        renderItem={({ item }) => {
-          const expanded = expandedId === item.id;
-          return (
-            <Card>
-              <Pressable
-                onPress={() => setExpandedId(expanded ? null : item.id)}
-                style={styles.row}
-              >
-                <View style={styles.info}>
-                  <View style={styles.nameRow}>
-                    <Text style={[styles.name, { color: colors.foreground }]}>{item.name}</Text>
-                    <Text style={[styles.meta, { color: colors.mutedForeground }]}>
-                      v{item.version}
-                    </Text>
-                  </View>
-                  {item.used_at ? (
-                    <Text style={[styles.meta, { color: colors.mutedForeground }]}>
-                      {t('settings.setups.usedAt')} :{' '}
-                      {new Date(item.used_at).toLocaleDateString(undefined, {
-                        dateStyle: 'short',
-                      })}
-                    </Text>
-                  ) : null}
-                </View>
-                {item.is_current ? (
-                  <Badge label={t('settings.setups.current')} tone="volt" />
-                ) : null}
-                <Ionicons
-                  name={expanded ? 'chevron-up' : 'chevron-down'}
-                  size={16}
-                  color={colors.mutedForeground}
-                />
-              </Pressable>
-              {expanded ? (
-                <View style={styles.channels}>
-                  {item.channels.length === 0 ? (
-                    <Text style={[styles.meta, { color: colors.mutedForeground }]}>
-                      {t('settings.setups.noChannels')}
-                    </Text>
-                  ) : (
-                    item.channels.map((channel) => (
-                      <SetupChannelRow key={channel.id} channel={channel} />
-                    ))
-                  )}
-                </View>
-              ) : null}
-            </Card>
-          );
-        }}
-      />
+      {/* Contexte athlète (F07) : bannière + sélecteur. */}
+      <View style={styles.contextBar}>
+        <AthleteContextBar />
+      </View>
+      {query.isPending ? (
+        <LoadingState message={t('common.loading')} />
+      ) : query.isError ? (
+        <ErrorState
+          message={t(`errors.${errorKeyFromApiError(query.error)}`)}
+          onRetry={() => void query.refetch()}
+          retryLabel={t('common.retry')}
+        />
+      ) : (
+        <FlatList
+          contentContainerStyle={styles.list}
+          data={query.data ?? []}
+          keyExtractor={(item) => item.id}
+          refreshControl={
+            <RefreshControl
+              refreshing={query.isRefetching}
+              tintColor={colors.volt}
+              onRefresh={() => void query.refetch()}
+            />
+          }
+          ListEmptyComponent={
+            <EmptyState
+              title={t('settings.setups.empty')}
+              description={t('settings.setups.emptyMessage')}
+              icon={<Ionicons name="grid-outline" size={40} color={colors.mutedForeground} />}
+            />
+          }
+          renderItem={({ item }) => (
+            <SetupCard
+              setup={item}
+              expanded={expandedId === item.id}
+              onToggle={() => setExpandedId(expandedId === item.id ? null : item.id)}
+            />
+          )}
+        />
+      )}
     </Screen>
+  );
+}
+
+/** Carte d'un placement : identité, badges (figé, niveau, courant), canaux dépliables. */
+function SetupCard({
+  setup,
+  expanded,
+  onToggle,
+}: {
+  setup: SensorSetup;
+  expanded: boolean;
+  onToggle: () => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const { colors } = useTheme();
+
+  const levelLabel =
+    setup.detail_level === 'detailed'
+      ? t('settings.setups.levelDetailed')
+      : t('settings.setups.levelSimple');
+
+  return (
+    <Card>
+      <Pressable onPress={onToggle} style={styles.row}>
+        <View style={styles.info}>
+          <View style={styles.nameRow}>
+            <Text style={[styles.name, { color: colors.foreground }]} numberOfLines={1}>
+              {setup.name}
+            </Text>
+            {setup.is_current ? <Badge label={t('settings.setups.current')} tone="volt" /> : null}
+            {setup.is_used ? <Badge label={t('settings.setups.frozen')} tone="warning" /> : null}
+          </View>
+          <Text style={[styles.meta, { color: colors.mutedForeground }]}>
+            {`v${setup.version}`}
+            {' · '}
+            {levelLabel}
+            {' · '}
+            {t('settings.setups.channelCount', {
+              count: setup.channels.length,
+              n: setup.channels.length,
+            })}
+          </Text>
+          {setup.used_at ? (
+            <Text style={[styles.meta, { color: colors.mutedForeground }]}>
+              {t('settings.setups.usedAt')} :{' '}
+              {new Intl.DateTimeFormat(i18n.language, { dateStyle: 'short' }).format(
+                new Date(setup.used_at),
+              )}
+            </Text>
+          ) : null}
+        </View>
+        <Ionicons
+          name={expanded ? 'chevron-up' : 'chevron-down'}
+          size={16}
+          color={colors.mutedForeground}
+        />
+      </Pressable>
+      {expanded ? (
+        <View style={styles.channels}>
+          {setup.channels.length === 0 ? (
+            <Text style={[styles.meta, { color: colors.mutedForeground }]}>
+              {t('settings.setups.noChannels')}
+            </Text>
+          ) : (
+            setup.channels.map((channel) => <SetupChannelRow key={channel.id} channel={channel} />)
+          )}
+        </View>
+      ) : null}
+    </Card>
   );
 }
 
@@ -178,6 +228,10 @@ function SetupChannelRow({ channel }: { channel: SetupChannel }) {
 }
 
 const styles = StyleSheet.create({
+  contextBar: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+  },
   list: {
     padding: spacing.lg,
     paddingBottom: spacing.xxxl,
@@ -192,12 +246,14 @@ const styles = StyleSheet.create({
   },
   nameRow: {
     flexDirection: 'row',
-    alignItems: 'baseline',
+    alignItems: 'center',
     gap: spacing.sm,
+    flexWrap: 'wrap',
   },
   name: {
     ...typography.callout,
     fontWeight: '600',
+    flexShrink: 1,
   },
   meta: {
     ...typography.footnote,
