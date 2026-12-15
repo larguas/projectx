@@ -1,11 +1,12 @@
 /** Settings hub: grouping of secondary features. */
 export const settings = {
   title: 'Settings',
-  subtitle: 'All application features',
+  subtitle: 'Sensors, library and other settings',
   library: 'Library',
   tracking: 'Tracking',
   sectionAccount: 'Account',
   sectionPrivacy: 'Privacy',
+  sectionCoach: 'Coach',
   other: 'Other',
 
   /** "Devices" screen. */

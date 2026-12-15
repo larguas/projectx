@@ -1,11 +1,12 @@
 /** Hub « Réglages » : regroupement des fonctionnalités secondaires. */
 export const settings = {
   title: 'Réglages',
-  subtitle: 'Toutes les fonctionnalités de l’application',
+  subtitle: 'Capteurs, bibliothèque et autres réglages',
   library: 'Bibliothèque',
   tracking: 'Suivi',
   sectionAccount: 'Compte',
   sectionPrivacy: 'Confidentialité',
+  sectionCoach: 'Coach',
   other: 'Autres',
 
   /** Écran « Capteurs ». */
