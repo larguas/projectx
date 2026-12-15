@@ -8,6 +8,11 @@ export const sessions = {
   // ne sont plus résolus depuis i18next v25).
   count_one: '{{n}} séance',
   count_other: '{{n}} séances',
+  /** Hub « Séances » (onglet) : segments séances et programmes. */
+  hub: {
+    segmentSessions: 'Séances',
+    segmentPrograms: 'Programmes',
+  },
   types: {
     training: 'Entraînement',
     calibration: 'Calibration',

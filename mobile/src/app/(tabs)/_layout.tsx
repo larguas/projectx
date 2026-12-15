@@ -7,10 +7,12 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { radius } from '@/theme/tokens';
 
 /**
- * Coque à onglets (style Apple × fitness) : Accueil, Exercices, Capturer
- * (bouton d'action central volt — acquisition live), Progression, Profil.
- * Les listes « Séances » et les détails (séance, exercice) sont des routes
- * de pile (retour natif), pas des onglets.
+ * Coque à onglets (style Apple × fitness) : Accueil, Séances (hub : liste des
+ * séances + programmes), Capturer (bouton d'action central volt — acquisition
+ * live), Progression, Profil.
+ *
+ * La bibliothèque d'exercices et les détails (séance, exercice, plan) sont des
+ * routes de pile (retour natif), pas des onglets.
  *
  * Garde d'authentification : redirection vers le login si aucune session.
  */
@@ -45,12 +47,12 @@ export default function TabsLayout() {
           }}
         />
         <Tabs.Screen
-          name="exercises"
+          name="sessions"
           options={{
-            title: t('navigation.tabs.exercises'),
+            title: t('navigation.tabs.sessions'),
             tabBarIcon: ({ color, size, focused }) => (
               <Ionicons
-                name={focused ? 'barbell' : 'barbell-outline'}
+                name={focused ? 'pulse' : 'pulse-outline'}
                 color={color as string}
                 size={size}
               />

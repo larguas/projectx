@@ -56,6 +56,8 @@ export const settings = {
     nameRequired: 'Name is required.',
     exerciseCount_one: '{{n}} exercise',
     exerciseCount_other: '{{n}} exercises',
+    visibleCount_one: '{{n}} program visible',
+    visibleCount_other: '{{n}} programs visible',
     deleteConfirm: {
       title: 'Delete workout',
       message: 'Delete "{{name}}"? This action is permanent.',

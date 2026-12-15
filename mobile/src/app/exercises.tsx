@@ -32,10 +32,13 @@ interface FacetFilters {
 }
 
 /**
- * Onglet « Exercices » : bibliothèque explorlable façon openGym — recherche,
+ * Écran « Exercices » : bibliothèque explorlable façon openGym — recherche,
  * filtres (type de mouvement + facettes zone / équipement / catégorie), cartes
  * avec démo animée. Le détail (consignes, muscles, body map) vit dans
  * `exercise/[id]`.
+ *
+ * Route de pile (depuis l'onglet Séances devenu hub d'activité) : le retour
+ * natif remplace l'onglet — l'accès rapide vit dans le tableau de bord.
  */
 export default function ExercisesScreen() {
   const { t } = useTranslation();
@@ -90,6 +93,8 @@ export default function ExercisesScreen() {
       <ScreenHeader
         title={t('exercises.title')}
         subtitle={t('exercises.subtitle')}
+        onBack={() => router.back()}
+        backLabel={t('common.back')}
       />
 
       <View style={styles.searchWrap}>

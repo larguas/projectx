@@ -56,6 +56,8 @@ export const settings = {
     nameRequired: 'Le nom est requis.',
     exerciseCount_one: '{{n}} exercice',
     exerciseCount_other: '{{n}} exercices',
+    visibleCount_one: '{{n}} programme visible',
+    visibleCount_other: '{{n}} programmes visibles',
     deleteConfirm: {
       title: 'Supprimer l’entraînement',
       message: 'Supprimer « {{name}} » ? Cette action est définitive.',

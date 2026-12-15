@@ -8,6 +8,11 @@ export const sessions = {
   // longer resolved since i18next v25).
   count_one: '{{n}} session',
   count_other: '{{n}} sessions',
+  /** « Sessions » hub (tab): sessions and programs segments. */
+  hub: {
+    segmentSessions: 'Sessions',
+    segmentPrograms: 'Programs',
+  },
   types: {
     training: 'Training',
     calibration: 'Calibration',

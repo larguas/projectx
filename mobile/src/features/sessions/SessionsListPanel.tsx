@@ -1,5 +1,23 @@
-import { useMemo, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+/**
+ * Panneau « Séances » : liste paginée (Précédent/Suivant — miroir du frontend)
+ * avec filtre par statut (puces défilantes : « échouées » inclus) et création
+ * manuelle. Une séance mène à son détail (analyse, signaux, annotations).
+ * Aucune action d'état depuis la liste (parité frontend) : annulation etc.
+ * vivent dans le détail.
+ *
+ * Extrait de l'ancien écran de pile `app/sessions.tsx` pour le hub à onglets
+ * « Séances » (segment Séances) — écran fin, logique dans le dossier feature.
+ */
+
+import { useMemo, useState, type RefObject } from 'react';
+import {
+  FlatList,
+  Pressable,
+  RefreshControl,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useRouter } from 'expo-router';
@@ -11,8 +29,6 @@ import { errorKeyFromApiError } from '@/lib/apiErrors';
 import { useMyAthlete } from '@/hooks/useMyAthlete';
 import { SessionCreateSheet } from '@/features/sessions/SessionCreateSheet';
 import {
-  Screen,
-  ScreenHeader,
   Badge,
   Button,
   ChoiceChips,
@@ -38,13 +54,15 @@ const STATUS_VALUES: readonly Exclude<StatusFilter, 'all'>[] = [
   'failed',
 ];
 
-/**
- * Écran « Séances » : liste paginée (Précédent/Suivant — miroir du frontend)
- * avec filtre par statut (puces défilantes : « échouées » inclus). Une séance
- * mène à son détail (analyse, signaux, annotations). Aucune action d'état
- * depuis la liste (parité frontend) : annulation etc. vivent dans le détail.
- */
-export default function SessionsScreen() {
+export interface SessionsListPanelProps {
+  /**
+   * Ref optionnelle de la liste défilante — branchée par le hub sur
+   * `useScrollToTopOnTabPress` (re-tap sur l'onglet = retour en haut).
+   */
+  listRef?: RefObject<FlatList<SessionList> | null>;
+}
+
+export function SessionsListPanel({ listRef }: SessionsListPanelProps) {
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
   const router = useRouter();
@@ -99,13 +117,7 @@ export default function SessionsScreen() {
   const language = i18n.language;
 
   return (
-    <Screen padded={false}>
-      <ScreenHeader
-        title={t('navigation.screens.sessionList')}
-        onBack={() => router.back()}
-        backLabel={t('common.back')}
-      />
-
+    <View style={styles.root}>
       {/* Filtre statut : puces défilantes (7 options — trop dense pour un
           SegmentedControl sur téléphone ; adaptation mobile documentée). */}
       <View style={styles.chipWrap}>
@@ -165,6 +177,7 @@ export default function SessionsScreen() {
           </View>
 
           <FlatList
+            ref={listRef}
             data={sessions}
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.list}
@@ -213,7 +226,7 @@ export default function SessionsScreen() {
           void queryClient.invalidateQueries({ queryKey: ['sessions'] });
         }}
       />
-    </Screen>
+    </View>
   );
 }
 
@@ -279,6 +292,9 @@ function SessionRow({
 }
 
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
   chipWrap: {
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.md,
