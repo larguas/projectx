@@ -1,5 +1,6 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import type { ScrollViewInstance } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -21,6 +22,7 @@ import {
   type StatCardState,
 } from '@/features/dashboard';
 import { AthleteContextBar } from '@/features/athletes/AthleteContextBar';
+import { useScrollToTopOnTabPress } from '@/hooks/useScrollToTopOnTabPress';
 import { useActiveAthlete } from '@/features/athletes/useActiveAthlete';
 import { useSessionStore } from '@/auth/sessionStore';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -94,10 +96,13 @@ export default function DashboardScreen() {
   );
 
   const firstName = user?.first_name || user?.email?.split('@')[0] || '';
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  useScrollToTopOnTabPress(scrollRef);
 
   return (
     <Screen>
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={styles.scroll}
         refreshControl={
           <RefreshControl refreshing={isRefreshing} tintColor={colors.volt} onRefresh={refetch} />

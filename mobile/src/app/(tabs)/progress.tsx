@@ -1,10 +1,13 @@
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import type { ScrollViewInstance } from 'react-native';
+import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Screen, ScreenHeader, Card, LoadingState, ErrorState } from '@/components/ui';
 import { ProgressCard } from '@/features/progress/ProgressCard';
 import { useDashboardSummary } from '@/features/dashboard';
 import { AthleteContextBar } from '@/features/athletes/AthleteContextBar';
+import { useScrollToTopOnTabPress } from '@/hooks/useScrollToTopOnTabPress';
 import { useActiveAthlete } from '@/features/athletes/useActiveAthlete';
 import { errorKeyFromApiError } from '@/lib/apiErrors';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -42,12 +45,16 @@ export default function ProgressScreen() {
     void refetchAthlete();
   };
 
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  useScrollToTopOnTabPress(scrollRef);
+
   return (
     <Screen>
       <ScreenHeader title={t('navigation.screens.progress')} />
       {/* Contexte athlète (F07) : bannière + sélecteur. */}
       <AthleteContextBar />
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={styles.scroll}
         refreshControl={
           <RefreshControl refreshing={isRefreshing} tintColor={colors.volt} onRefresh={refetch} />

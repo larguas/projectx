@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import type { ScrollViewInstance } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -16,6 +17,7 @@ import {
   Badge,
   type SettingsItem,
 } from '@/components/ui';
+import { useScrollToTopOnTabPress } from '@/hooks/useScrollToTopOnTabPress';
 import { useAuth } from '@/auth/useAuth';
 import { useMyAthlete } from '@/hooks/useMyAthlete';
 import { setLanguage, type AppLanguage } from '@/i18n';
@@ -39,6 +41,8 @@ export default function ProfileScreen() {
   const { athlete } = useMyAthlete();
   const router = useRouter();
   const [loggingOut, setLoggingOut] = useState(false);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  useScrollToTopOnTabPress(scrollRef);
 
   // Navigation des lignes du hub (SettingsGroup est présentationnel).
   const navigate = (href: string) => router.push(href as never);
@@ -93,7 +97,7 @@ export default function ProfileScreen() {
   return (
     <Screen>
       <ScreenHeader title={t('navigation.tabs.profile')} />
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView ref={scrollRef} contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         {/* Identité */}
         <Card>
           <View style={styles.identityRow}>

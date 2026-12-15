@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -15,6 +15,8 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
 import { api, toApiError } from '@/api/client';
+import type { ScrollViewInstance } from 'react-native';
+import { useScrollToTopOnTabPress } from '@/hooks/useScrollToTopOnTabPress';
 import { queryKeys } from '@/api/queryKeys';
 import { useSessionStore } from '@/auth/sessionStore';
 import { Screen, ScreenHeader, Button, Card, Badge, SegmentedControl } from '@/components/ui';
@@ -63,6 +65,8 @@ function LiveAcquisition() {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const acq = useAcquisition();
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  useScrollToTopOnTabPress(scrollRef);
   useDisposeAcquisition();
 
   const user = useSessionStore((s) => s.user);
@@ -190,7 +194,7 @@ function LiveAcquisition() {
   return (
     <Screen>
       <ScreenHeader title={t('live.title')} />
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView ref={scrollRef} contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         {body}
       </ScrollView>
 
