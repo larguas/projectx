@@ -25,7 +25,8 @@ mobile formate et affiche.
 | Séances — canaux (création) | ✅ | Déclaration manuelle à la création (`ChannelRowsEditor`) : appareil (connectés), n° ≥ 1, muscle, côté, type, unités ; uniquement sans placement (règle croisée backend). Édition après création : non-objectif assumé (voir plus bas). |
 | Acquisition live | ✅ | Détection capteur, muscles/côté explicites au démarrage (aucun défaut trompeur), outbox SQLite, upload par blocs. |
 | Builder d'entraînements | ⬜ | Phase 7 (openGym, XL) — le frontend a le builder le plus riche. |
-| Setups (édition) | ⬜ | Phase 6. |
+| Setups — liste (placements) | ✅ | Versions courantes du sportif CONSULTÉ (`/athletes/{id}/setups/current/`, cible = athlète actif F07 + `AthleteContextBar`), canaux dépliables, badges « Figé » (`is_used`) / niveau (`simple`\|`detailed`) / courant, compteur de canaux, état dédié « aucun athlète » (`aa05832`). Pagination frontend reportée (page unique, volume petit). |
+| Setups — édition | ⬜ | Phase 6 : détail enrichi + guides de placement (6b), création/édition/nouvelle version/suppression (6c), calibrations + comparaison (6d). En attendant, l'édition passe par le web. Éditeur canvas visuel = non-objectif (DOM couplé). |
 | Comparaisons (F14) | 🔶 | 3 vues (comparer / progression / équilibre), comparabilité + réserves du backend, athlète consulté (F07), deep link `?view=` (raccourcis coach). Restent : filtres exercice/groupe/période, graphique de progression (liste actuelle ; le graphique vit dans l'onglet Progression) — audit phase 8. |
 
 ## Coach & athlète
@@ -94,4 +95,5 @@ mobile formate et affiche.
 | 5d | Comparaison multi-sportifs (F16) : `settings/coach/compare`, règle « pas de classement », cache F14 partagé | `5d3006a` |
 | 5e | Tableau de bord coach étendu : recherche, filtres accès, regroupement équipes, 7/30/90 j, expiration | `b20d529` |
 | 5f | Détail séance : onglet Intégrité (placeholder miroir frontend) + `SegmentedControl` défilable | `c34441f` |
-| 6+ | Setups (édition), builder, divers | à venir |
+| 6a | Setups — liste : cible athlète actif (F07) + contexte, badges figé/niveau, `setupApi` socle lecture | `aa05832` |
+| 6+ | Setups (détail/édition/calibrations), builder, divers | à venir |
