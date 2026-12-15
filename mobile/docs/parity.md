@@ -35,8 +35,8 @@ mobile formate et affiche.
 | Athlète actif (sélecteur/bannière) | ✅ | Store Zustand persisté (ID seul, validation au chargement → retour sur soi), feuille de sélection « Moi » + sportifs partagés avec badge d'accès, bannière « vous consultez les données de… ». Consommation (F07) : tableau de bord, onglet Progression, Comparaisons et Rapports — avec bannière + sélecteur sur chacun (`features/athletes/`, écrans concernés). Adaptation : sélecteur rendu par écran hôte (pas de barre supérieure globale côté mobile). |
 | Espace coach — tableau de bord | 🔶 | Sportifs suivis (scopes, activité 30 j, dernière séance, alertes) + invitations en attente (accepter/refuser) (`settings/coach.tsx`). Restent : recherche/filtres, regroupement par équipe, compteurs 7/90 j, date d'expiration — phase 6. |
 | Espace coach — fiche athlète | ✅ | `settings/coach/[athleteId]` : athlète actif à l'entrée, bannière « données d'un autre utilisateur » + niveau d'accès (`ScopeChips`), raccourcis Séances/Progression/Équilibre/Rapports grisés selon scopes (confort — backend autorité), état 404 « partage révoqué », rapports sur la dernière séance terminée (`SessionReportActions` partagé) (`7f0e31d`). |
-| Espace coach — comparaison multi-sportifs | ⬜ | Frontend `CoachComparisonPanel` : N sportifs, carte par sportif, aucune comparaison inter-sportifs. À portér — phase 6. |
-| Profil coach — activation/édition | ⬜ | Mobile : lecture seule (organisation + bio). Frontend : formulaire d'activation (`POST /coaches/`) et d'édition (`PATCH /coaches/{id}/`) — phase 6. |
+| Espace coach — comparaison multi-sportifs | ✅ | `settings/coach/compare` : indicateur commun, sélection N sportifs (présélection des 2 premiers), carte par sportif (dernière valeur, référence, équilibre G/D + badge, réserves backend), encart « Pas de classement » (règle F14), cache partagé avec Comparaisons (`5d3006a`). |
+| Profil coach — activation/édition | ✅ | `settings/coach` : 404 → formulaire d'activation (`POST /coaches/`), carte profil → édition inline (`PATCH /coaches/{id}/`), erreurs stables (409/403/404) mappées, 404 à l'édition → retour activation, `coachProfileRules` + 8 tests (`e666c52`). |
 | Assistant IA (coach) | ✅ | Cartes dépliables inline (UX native assumée, voir `AGENTS.md`). Cible l'athlète consulté (F07) ; apply/undo des propositions réservés au propriétaire (`3f4686b`). |
 
 ## Divers
@@ -87,4 +87,6 @@ mobile formate et affiche.
 | 4 | Athlète actif (F07) : store persisté + validation, sélecteur (feuille), bannière, dashboard | `fe821dd`, `45e4b28` |
 | 5a | F07 consommation : comparaisons, rapports, progression, coach IA (athlète consulté + bannière/sélecteur) | `c6da94d`, `3f4686b` |
 | 5b | Espace coach (F16) : fiche athlète (bannière, scopes, raccourcis, rapports) + `SessionReportActions`/`ScopeChips` partagés | `7f0e31d` |
-| 6+ | Comparaison multi-sportifs, profil coach (formulaire), dashboard coach étendu, setups, builder, divers | à venir |
+| 5c | Profil coach : activation (`POST /coaches/`) + édition inline (`PATCH`), erreurs stables, `coachProfileRules` | `e666c52` |
+| 5d | Comparaison multi-sportifs (F16) : `settings/coach/compare`, règle « pas de classement », cache F14 partagé | `5d3006a` |
+| 6+ | Dashboard coach étendu (recherche/filtres/équipes/7-90j/expiration), setups, builder, divers | à venir |
