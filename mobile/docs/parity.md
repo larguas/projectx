@@ -20,8 +20,9 @@ mobile formate et affiche.
 
 | Fonctionnalité | État | Détail |
 | --- | --- | --- |
-| Séances — liste | 🔶 | Pagination + filtre « échouées » + annulation + création manuelle : phase 3. |
-| Séances — chaînes | 🔶 | Édition des canaux (`ChannelRowsEditor` du frontend) : phase 3. |
+| Séances — liste | ✅ | Pagination Précédent/Suivant (miroir frontend), filtre statut complet en puces défilantes (dont « échouées »), dates Intl, source en libellé i18n, création manuelle + bouton « Nouvelle séance » (`app/sessions.tsx`). |
+| Séances — détail | ✅ | Annulation (`POST .../cancel/`) dans l'onglet Résumé : gating `session.editable` && (créée \| enregistrement), confirmation native, 409/403 gérés, invalidation détail + liste. Start/complete/pause : voir non-objectifs. |
+| Séances — canaux (création) | ✅ | Déclaration manuelle à la création (`ChannelRowsEditor`) : appareil (connectés), n° ≥ 1, muscle, côté, type, unités ; uniquement sans placement (règle croisée backend). Édition après création : non-objectif assumé (voir plus bas). |
 | Acquisition live | ✅ | Détection capteur, muscles/côté explicites au démarrage (aucun défaut trompeur), outbox SQLite, upload par blocs. |
 | Builder d'entraînements | ⬜ | Phase 7 (openGym, XL) — le frontend a le builder le plus riche. |
 | Setups (édition) | ⬜ | Phase 6. |
@@ -55,6 +56,16 @@ mobile formate et affiche.
 - Graphe multi-séries des mensurations : adaptation mobile = une courbe par
   série (tap sur une ligne de suivi → détail AreaChart), plutôt que le
   popover à cases à cocher du frontend. Les séries/deltas viennent du backend.
+- Édition des canaux après création d'une séance (`PUT .../channels/`) : le
+  frontend web ne câble cet endpoint dans AUCUNE interface — le mobile
+  n'ajoute pas d'UI pour un endpoint non utilisé (parité assumée). La
+  déclaration manuelle vit dans le formulaire de création uniquement.
+- Démarrer/Terminer/Pause/Reprendre depuis le détail de séance : l'enregistrement
+  passe par le flux live BLE mobile (`app/(tabs)/live.tsx`) — le mobile se
+  connecte au capteur sans relais PC, ces commandes relay relèvent de ce flux.
+- Sélecteur multi-athlètes à la création de séance : le sportif est figé sur
+  son propre profil (`useMyAthlete`) ; l'espace coach (phase 5) apportera la
+  sélection comme sur le frontend.
 - Guide du module PC.
 
 ## Historique des phases
@@ -64,4 +75,6 @@ mobile formate et affiche.
 | 0 | Hygiène (dead code, tokens, i18n `{{n}}`) + muscle/côté live explicites | `9e6d1d4`, `71b007b`, `2fa14da` |
 | 1 | F22 poids : parité complète | `3795982`, `9dff3f9` |
 | 2 | F24 mensurations : parité complète (+ `lib/isoForm` partagé) | `127826a` |
-| 3+ | Séances, coach, setups, builder, divers | à venir |
+| 3a | Séances — liste : pagination, filtre statut (puces), Intl, i18n source | `aa725f5` |
+| 3b | Séances — création manuelle (`SessionCreateSheet`, `ChannelRowsEditor`, `sessionCreate.ts`) + annulation détail + `ChoiceChips` | `51ddba3` |
+| 4+ | Athlète actif, coach, setups, builder, divers | à venir |
