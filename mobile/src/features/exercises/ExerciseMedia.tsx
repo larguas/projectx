@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   StyleSheet,
   View,
@@ -22,7 +22,9 @@ import { resolveMediaUrl } from './exerciseApi';
  * RN) : boucle d'animation en lecture continue quand elle existe
  * (`animation_url`, muette — comme sur le frontend), photo originale sinon
  * (`image_url`), placeholder neutre (haltère) quand l'exercice n'a aucun
- * média — aucune image inventée.
+ * média — aucune image inventée. Si la démo échoue au chargement (serveur
+ * injoignable, fichier corrompu), on retombe sur la photo puis le
+ * placeholder.
  *
  * Les URLs du backend sont relatives (`/media/...`) : résolues contre
  * l'origine de l'API via `resolveMediaUrl`.
@@ -51,35 +53,44 @@ export function ExerciseMedia({
   const { t } = useTranslation();
   const { colors } = useTheme();
   const label = t('exercises.detail.imageAlt', { name });
+  // Échec de chargement de la démo (serveur injoignable, fichier corrompu…) :
+  // on retombe sur la photo originale, puis sur le placeholder.
+  const [videoFailed, setVideoFailed] = useState(false);
+  const handleVideoError = useCallback(() => setVideoFailed(true), []);
 
-  if (animationUrl) {
-    const uri = resolveMediaUrl(animationUrl, env.apiBaseUrl);
-    if (uri) {
-      return (
-        <LoopVideo uri={uri} label={label} style={style} contentFit={contentFit} />
-      );
-    }
+  const animationUri = animationUrl
+    ? resolveMediaUrl(animationUrl, env.apiBaseUrl)
+    : null;
+  const imageUri = imageUrl ? resolveMediaUrl(imageUrl, env.apiBaseUrl) : null;
+
+  if (animationUri && !videoFailed) {
+    return (
+      <LoopVideo
+        uri={animationUri}
+        label={label}
+        style={style}
+        contentFit={contentFit}
+        onError={handleVideoError}
+      />
+    );
   }
 
-  if (imageUrl) {
-    const uri = resolveMediaUrl(imageUrl, env.apiBaseUrl);
-    if (uri) {
-      return (
-        <Image
-          source={{ uri }}
-          // Le style partagé est un ViewStyle ; expo-image attend un
-          // ImageStyle — les clés utilisées (dimension, rayon, overflow)
-          // sont compatibles, le cast est sûr.
-          style={[styles.base, style] as StyleProp<ImageStyle>}
-          contentFit={contentFit}
-          transition={200}
-          accessibilityLabel={label}
-        />
-      );
-    }
+  if (imageUri) {
+    return (
+      <Image
+        source={{ uri: imageUri }}
+        // Le style partagé est un ViewStyle ; expo-image attend un
+        // ImageStyle — les clés utilisées (dimension, rayon, overflow)
+        // sont compatibles, le cast est sûr.
+        style={[styles.base, style] as StyleProp<ImageStyle>}
+        contentFit={contentFit}
+        transition={200}
+        accessibilityLabel={label}
+      />
+    );
   }
 
-  // Placeholder neutre : aucun média fourni par le backend.
+  // Placeholder neutre : aucun média fourni par le backend, ou démo en échec.
   return (
     <View
       style={[
@@ -101,11 +112,14 @@ function LoopVideo({
   label,
   style,
   contentFit,
+  onError,
 }: {
   uri: string;
   label: string;
   style?: StyleProp<ViewStyle>;
   contentFit: 'cover' | 'contain';
+  /** Notifie un échec de chargement (l'appelant retombe sur la photo). */
+  onError?: () => void;
 }) {
   const player = useVideoPlayer(uri, (p) => {
     p.loop = true;
@@ -117,6 +131,21 @@ function LoopVideo({
   useEffect(() => {
     player.play();
   }, [player]);
+
+  // Signalement des erreurs : si la source ne peut être lue (serveur
+  // injoignable, fichier corrompu…), le player passe au statut `error` —
+  // l'appelant retombe alors sur la photo, puis sur le placeholder.
+  useEffect(() => {
+    if (!onError) {
+      return;
+    }
+    const subscription = player.addListener('statusChange', ({ status }) => {
+      if (status === 'error') {
+        onError();
+      }
+    });
+    return () => subscription.remove();
+  }, [player, onError]);
 
   return (
     <VideoView
