@@ -4,11 +4,13 @@
  *
  * Extrait de `app/settings/workouts.tsx` pour être réutilisé tel quel dans
  * le hub « Séances » (segment Programmes) — écran fin, logique dans le
- * dossier feature. Tap sur une carte → détail (`/workout/{id}`, édition et
- * suppression incluses).
+ * dossier feature. Tap sur une carte → détail (`/workout/{id}`) ; balayage
+ * de la ligne (convention iOS) → actions Modifier (constructeur) et
+ * Supprimer (si le plan est éditable).
  */
 
 import {
+  Alert,
   FlatList,
   Modal,
   Pressable,
@@ -32,9 +34,16 @@ import {
   LoadingState,
   ErrorState,
   EmptyState,
+  SwipeableRow,
+  type SwipeAction,
 } from '@/components/ui';
 import { useMyAthlete } from '@/hooks/useMyAthlete';
-import { createWorkout, listWorkouts, type PaginatedWorkoutList } from '@/features/workouts/workoutApi';
+import {
+  createWorkout,
+  deleteWorkout,
+  listWorkouts,
+  type PaginatedWorkoutList,
+} from '@/features/workouts/workoutApi';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing, typography } from '@/theme/tokens';
 
@@ -52,6 +61,7 @@ export function WorkoutListPanel({ listRef }: WorkoutListPanelProps) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { athlete } = useMyAthlete();
   const [createVisible, setCreateVisible] = useState(false);
   const [page, setPage] = useState(1);
@@ -60,6 +70,30 @@ export function WorkoutListPanel({ listRef }: WorkoutListPanelProps) {
     queryKey: queryKeys.workoutsList(page),
     queryFn: () => listWorkouts(page),
   });
+
+  // Suppression depuis la liste (balayage) — même mutation/invalidation que
+  // le détail ; le backend reste l'autorité (403/404 gérés par le client).
+  const deleteMutation = useMutation({
+    mutationFn: (workoutId: string) => deleteWorkout(workoutId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['workouts'] });
+    },
+  });
+
+  const confirmDelete = (workout: WorkoutListItem) => {
+    Alert.alert(
+      t('settings.workouts.deleteConfirm.title'),
+      t('settings.workouts.deleteConfirm.message', { name: workout.name }),
+      [
+        { text: t('common.cancel'), style: 'cancel' },
+        {
+          text: t('common.delete'),
+          style: 'destructive',
+          onPress: () => deleteMutation.mutate(workout.id),
+        },
+      ],
+    );
+  };
 
   if (query.isPending) {
     return (
@@ -142,25 +176,64 @@ export function WorkoutListPanel({ listRef }: WorkoutListPanelProps) {
             </View>
           )
         }
-        renderItem={({ item }) => (
-          <Card onPress={() => router.push(`/workout/${item.id}`)}>
-            <View style={styles.row}>
-              <View style={styles.info}>
-                <Text style={[styles.name, { color: colors.foreground }]} numberOfLines={1}>
-                  {item.name}
-                </Text>
-                <Text style={[styles.meta, { color: colors.mutedForeground }]}>
-                  {t('settings.workouts.exerciseCount', {
-                    count: item.exercises.length,
-                    n: item.exercises.length,
-                  })}
-                  {item.athlete !== null ? ` · ${item.athlete.sport || '—'}` : ''}
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={16} color={colors.mutedForeground} />
-            </View>
-          </Card>
-        )}
+        renderItem={({ item }) => {
+          // Actions de la ligne (convention iOS — balayage vers la gauche) :
+          // « Modifier » mène au constructeur (miroir de la liste frontend),
+          // « Supprimer » seulement si le plan est éditable (confort ; le
+          // backend reste l'autorité).
+          const actions: SwipeAction[] = [
+            {
+              key: 'edit',
+              label: t('common.edit'),
+              icon: <Ionicons name="pencil-outline" size={20} color={colors.foreground} />,
+              onPress: () => router.push(`/workout/${item.id}/builder`),
+            },
+          ];
+          if (item.editable) {
+            actions.push({
+              key: 'delete',
+              label: t('common.delete'),
+              icon: (
+                <Ionicons
+                  name="trash-outline"
+                  size={20}
+                  color={colors.destructiveForeground}
+                />
+              ),
+              tone: 'destructive',
+              onPress: () => confirmDelete(item),
+            });
+          }
+          return (
+            // L'espacement entre lignes vit sur le conteneur (et non sur la
+            // carte) : la rangée d'actions révélée fait alors exactement la
+            // hauteur de la carte, sans déborder dans le vide entre deux
+            // programmes.
+            <SwipeableRow
+              closeLabel={t('common.close')}
+              actions={actions}
+              containerStyle={styles.listItem}
+            >
+              <Card onPress={() => router.push(`/workout/${item.id}`)} style={{ marginBottom: 0 }}>
+                <View style={styles.row}>
+                  <View style={styles.info}>
+                    <Text style={[styles.name, { color: colors.foreground }]} numberOfLines={1}>
+                      {item.name}
+                    </Text>
+                    <Text style={[styles.meta, { color: colors.mutedForeground }]}>
+                      {t('settings.workouts.exerciseCount', {
+                        count: item.exercises.length,
+                        n: item.exercises.length,
+                      })}
+                      {item.athlete !== null ? ` · ${item.athlete.sport || '—'}` : ''}
+                    </Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={16} color={colors.mutedForeground} />
+                </View>
+              </Card>
+            </SwipeableRow>
+          );
+        }}
       />
 
       <CreateWorkoutModal
@@ -277,6 +350,11 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     paddingTop: 0,
     paddingBottom: spacing.xxxl,
+  },
+  // Espacement entre les lignes de la liste (vit sur le conteneur balayable,
+  // PAS sur la carte : les actions révélées font la hauteur exacte de carte).
+  listItem: {
+    marginBottom: spacing.lg,
   },
   row: {
     flexDirection: 'row',
