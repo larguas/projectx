@@ -1,0 +1,60 @@
+/*
+ * myox_nrf52840.dts — carte custom MyoX (nRF52840 QIAA)
+ *
+ * CARTE PLACEHOLDER (décisions O1/O3, ARCHITECTURE.md) : le pinmap
+ * définitif est celui du PCB MyoX, pas encore disponible. Cette
+ * définition minimale reprend le câblage de la nRF52840 DK pour la
+ * console UART, afin que la carte soit exploitable en développement.
+ *
+ * La carte de DÉVELOPPEMENT officielle reste nrf52840dk/nrf52840
+ * (voir README § « Build ») ; l'application s'y compile sans ce
+ * répertoire boards/ (il suffit de passer -DBOARD_ROOT pour la carte
+ * custom).
+ */
+
+/dts-v1/;
+
+#include <nordic/nrf52840_qiaa.dtsi>
+
+/ {
+	model = "MyoX sEMG+IMU sensor board (nRF52840 — PCB placeholder)";
+	compatible = "myox,myox_nrf52840";
+
+	chosen {
+		zephyr,console = &uart0;
+	};
+};
+
+&pinctrl {
+	/* Console UART — broches DK (P0.05–P0.08) en placeholder, à
+	 * recâbler selon le PCB MyoX final.
+	 */
+	uart0_default: uart0_default {
+		group1 {
+			psels = <NRF_PSEL(UART_TX, 0, 6)>,
+				<NRF_PSEL(UART_RTS, 0, 5)>;
+		};
+
+		group2 {
+			psels = <NRF_PSEL(UART_RX, 0, 8)>,
+				<NRF_PSEL(UART_CTS, 0, 7)>;
+			bias-pull-up;
+		};
+	};
+};
+
+&uart0 {
+	status = "okay";
+	current-speed = <115200>;
+	pinctrl-0 = <&uart0_default>;
+	pinctrl-names = "default";
+};
+
+/*
+ * Régulateur principal REG1 en mode DCDC (capteur sur batterie —
+ * efficacité énergétique). Équivalent DT de l'ancien
+ * CONFIG_BOARD_ENABLE_DCDC (n'existe plus dans Zephyr 4.x).
+ */
+&reg1 {
+	regulator-initial-mode = <NRF5X_REG_MODE_DCDC>;
+};

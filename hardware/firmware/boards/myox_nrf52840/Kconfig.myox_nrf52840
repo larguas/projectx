@@ -1,0 +1,11 @@
+#
+# myox_nrf52840 — carte custom MyoX
+#
+# Les symboles BOARD_MYOX_NRF52840 et BOARD_MYOX_NRF52840_NRF52840 sont
+# auto-générés par le système de build Zephyr (boards/Kconfig.v2, via
+# normalize_upper) : ce fichier n'ajoute que la sélection du SoC, sur le
+# pattern de boards/nordic/nrf52840dk/Kconfig.nrf52840dk.
+#
+
+config BOARD_MYOX_NRF52840
+	select SOC_NRF52840_QIAA if BOARD_MYOX_NRF52840_NRF52840

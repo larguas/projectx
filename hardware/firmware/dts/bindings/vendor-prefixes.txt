@@ -1,0 +1,10 @@
+# Préfixes fournisseur propres à l'application MyoX.
+#
+# Ce fichier est fusionné avec celui de Zephyr
+# (dts/bindings/vendor-prefixes.txt) : le système de build passe chaque
+# fichier vendor-prefixes.txt trouvé dans un DTS_ROOT (dont le
+# répertoire de l'application) à gen_edt.py via --vendor-prefixes.
+#
+# Format : <préfixe>\t<description>, une entrée par ligne.
+
+myox	MyoX (capteur sEMG + IMU, projet ProjectX)

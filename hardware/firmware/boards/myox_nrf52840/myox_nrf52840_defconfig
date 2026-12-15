@@ -1,0 +1,27 @@
+#
+# myox_nrf52840_defconfig — carte custom MyoX (module capteur nRF52840)
+#
+# Carte CIBLE du produit ; la carte de DÉVELOPPEMENT reste
+# nrf52840dk/nrf52840 (voir README § « Build »). Cette définition est
+# minimaliste : elle reprend l'essentiel du defconfig de la DK, le
+# pinmap définitif étant celui du PCB MyoX (décisions O1/O3,
+# ARCHITECTURE.md).
+#
+# Remarques :
+#  - la sélection du SoC (SOC_NRF52840_QIAA) est faite par le
+#    « select » de Kconfig.myox_nrf52840, pas ici (pattern DK) ;
+#  - le mode DCDC du régulateur se configure en devicetree
+#    (&reg1, regulator-initial-mode) dans myox_nrf52840.dts — il
+#    n'existe plus de CONFIG_BOARD_ENABLE_DCDC dans Zephyr 4.x ;
+#  - CORTEX_M_SYSTICK est déjà « default y » sur Cortex-M4.
+#
+
+CONFIG_ARM_MPU=y
+
+# GPIO
+CONFIG_GPIO=y
+
+# Pilote UART + console
+CONFIG_SERIAL=y
+CONFIG_CONSOLE=y
+CONFIG_UART_CONSOLE=y

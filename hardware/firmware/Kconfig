@@ -1,0 +1,38 @@
+#
+# Kconfig — options applicatives MyoX
+#
+# Ce fichier devient automatiquement le KCONFIG_ROOT du build (Zephyr le
+# détecte dans le répertoire de l'application) : il doit donc sourcer
+# l'arborescence Kconfig de Zephyr en fin de fichier, comme dans le modèle
+# officiel (doc/develop/application/application-kconfig.include). Les
+# chemins des 'source' sont relatifs à $srctree (= $ZEPHYR_BASE).
+#
+
+mainmenu "MyoX capteur sEMG+IMU"
+
+menu "MyoX capteur — options applicatives"
+
+config MYOX_GAP_NAME_PREFIX
+	string "Préfixe du nom GAP annoncé"
+	default "MYOX"
+	help
+	  Nom GAP = préfixe + «-» + 6 chiffres hexadécimaux dérivés de
+	  l'identifiant série FICR du nRF52840 (SENSOR-WIRE.md §1.1).
+
+config MYOX_LOG_FILENAME
+	string "Chemin du fichier de log (littlefs)"
+	default "/log/session.bin"
+	help
+	  Fichier unique append-only recevant les trames pendant l'état
+	  LOGGING (SENSOR-WIRE.md §6). Le répertoire /log est celui du
+	  montage littlefs automatiquement monté depuis la NAND (app.overlay).
+
+config MYOX_BATTERY_POLL_S
+	int "Période de poll batterie (s)"
+	default 10
+
+endmenu
+
+# Source l'arborescence Kconfig complète de Zephyr (requis : ce fichier est
+# la racine Kconfig du build). Relatif à $srctree (= $ZEPHYR_BASE).
+source "Kconfig.zephyr"

@@ -1,0 +1,14 @@
+#
+# myox_nrf52840 — valeurs par défaut de la carte custom MyoX
+#
+# Chargé en premier par Kconfig.zephyr (osource Kconfig.defconfig) afin
+# de pouvoir surcharger les defaults — pattern nrf52840dk.
+#
+
+if BOARD_MYOX_NRF52840
+
+# Protection de pile (comme la DK).
+config HW_STACK_PROTECTION
+	default ARCH_HAS_STACK_PROTECTION
+
+endif # BOARD_MYOX_NRF52840

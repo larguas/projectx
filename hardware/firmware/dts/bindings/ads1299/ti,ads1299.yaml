@@ -1,0 +1,57 @@
+# ti,ads1299.yaml — binding devicetree du TI ADS1299 (projet MyoX)
+#
+# Le ADS1299 n'est pas supporté par un driver mainline Zephyr : le driver
+# dédié vit dans `src/drivers/ads1299.c` (spécifique à l'application).
+# Ce fichier est fourni par l'application : Zephyr scanne automatiquement
+# `dts/bindings/` du répertoire de l'application (DTS_ROOT inclut toujours
+# APPLICATION_SOURCE_DIR — voir cmake/modules/pre_dt.cmake).
+
+description: |
+  TI ADS1299 — AFE biopotentiel 8 canaux, ADC 24 bits ΔΣ, PGA intégré.
+  Usage MyoX : 2 canaux (ch0/ch1), PGA ×6, 2000 SPS, référence interne 4,5 V.
+  Datasheet : SBAS499C (TI).
+
+compatible: "ti,ads1299"
+
+include: [spi-device.yaml]
+
+properties:
+  drdy-gpios:
+    type: phandle-array
+    required: true
+    description: |
+      Pin DRDY (data ready, actif bas). Relié à une GPIO du nRF52840
+      configurée en interruption sur front actif par le driver. Une
+      interruption DRDY signale qu'une trame de 27 octets (3 o de statut +
+      8 canaux × 3 o) est lisible en mode RDATAC.
+
+  start-gpios:
+    type: phandle-array
+    required: true
+    description: |
+      Pin START (actif haut). Tirer ce pin à l'état haut (≥ 2 tCLK) lance
+      les conversions. Le driver utilise le pin hardware (et non la command
+      SPI START 0x08) conformément à la spec MyoX.
+
+  reset-gpios:
+    type: phandle-array
+    required: true
+    description: |
+      Pin RESET (actif bas). Impulsion hardware pour remettre les registres
+      à leur valeur par défaut.
+
+  pwdn-gpios:
+    type: phandle-array
+    required: true
+    description: |
+      Pin PWDN (power down, actif bas). Maintenir haut pour sortir du mode
+      veille ; le wake-up complet (oscillateur + référence interne) prend
+      jusqu'à 150 ms avant le premier DRDY.
+
+  spi-max-frequency:
+    type: int
+    default: 4000000
+    description: |
+      Fréquence SCLK. Le ADS1299 tourne avec un oscillateur interne de
+      2,048 MHz ; 4 MHz est la valeur nominale MyoX (minimale ~432 kHz à
+      2000 SPS, 8 canaux × 24 bits). À valider sur matériel (OC1).

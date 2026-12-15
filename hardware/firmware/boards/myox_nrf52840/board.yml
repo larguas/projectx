@@ -1,0 +1,6 @@
+board:
+  name: myox_nrf52840
+  full_name: MyoX sEMG+IMU sensor board
+  vendor: myox
+  socs:
+  - name: nrf52840

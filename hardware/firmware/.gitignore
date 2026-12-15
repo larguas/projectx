@@ -1,0 +1,14 @@
+# Artefacts de build (west build hors dépôt par défaut, mais au cas où)
+build/
+build-myox*/
+
+# Tests unitaires hôte
+tests/build/
+
+# Objets / binaires
+*.o
+*.a
+*.elf
+*.map
+*.bin
+*.hex
