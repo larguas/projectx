@@ -15,7 +15,8 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { ApiError } from '@/api/client';
 import { queryKeys } from '@/api/queryKeys';
-import { useMyAthlete } from '@/hooks/useMyAthlete';
+import { AthleteContextBar } from '@/features/athletes/AthleteContextBar';
+import { useActiveAthlete } from '@/features/athletes/useActiveAthlete';
 import {
   useCoachAiStatus,
   useCoachAiDisclosure,
@@ -66,8 +67,10 @@ export default function CoachAiScreen() {
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
   const queryClient = useQueryClient();
-  const { athlete } = useMyAthlete();
-  const athleteId = athlete?.id ?? null;
+  // Athlète consulté (F07) : l'athlète actif s'il est partagé, sinon soi —
+  // miroir du CoachAiPanel frontend (`useActiveAthleteId`). Le backend
+  // reste l'autorité des droits sur le profil ciblé.
+  const { viewedAthleteId: athleteId, ownProfileId } = useActiveAthlete();
 
   const statusQuery = useCoachAiStatus();
   const status = statusQuery.data;
@@ -98,8 +101,9 @@ export default function CoachAiScreen() {
 
   // Langue de rédaction : celle de l'interface (fr/en), bornée par le backend.
   const lang: CoachAiLang = (i18n.resolvedLanguage ?? 'fr').startsWith('en') ? 'en' : 'fr';
-  // Le Coach IA cible toujours le profil sportif « à soi » : propriétaire.
-  const isOwner = true;
+  // Propriétaire du profil ciblé : apply/undo des propositions réservés au
+  // propriétaire (miroir frontend).
+  const isOwner = athleteId !== null && athleteId === ownProfileId;
 
   // --- Reprise d'un travail en cours après rechargement -----------------------
   useEffect(() => {
@@ -273,6 +277,9 @@ export default function CoachAiScreen() {
         title={t('navigation.screens.coachAi')}
         subtitle={t('settings.coachAi.description')}
       />
+
+      {/* Contexte athlète (F07) : bannière + sélecteur. */}
+      <AthleteContextBar />
 
       {/* Consentement versionné ------------------------------------------------ */}
       {consentRequired ? (
