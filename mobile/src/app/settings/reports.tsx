@@ -5,7 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
 
 import { queryKeys } from '@/api/queryKeys';
-import { useMyAthlete } from '@/hooks/useMyAthlete';
+import { AthleteContextBar } from '@/features/athletes/AthleteContextBar';
+import { useActiveAthlete } from '@/features/athletes/useActiveAthlete';
 import { errorKeyFromApiError } from '@/lib/apiErrors';
 import {
   listReports,
@@ -40,20 +41,23 @@ function statusLabel(t: (key: string) => string, status: ReportStatus | undefine
 }
 
 /**
- * Écran « Rapports » : rapports de séance du sportif (liste + téléchargement
- * natif). La génération se lance depuis le détail d'une séance.
+ * Écran « Rapports » : rapports de séance de l'athlète consulté (liste +
+ * téléchargement natif). La génération se lance depuis le détail d'une séance.
+ *
+ * Athlète consulté (F07) : l'athlète actif s'il est partagé, sinon soi —
+ * miroir de la page Rapports du frontend.
  */
 export default function ReportsScreen() {
   const { t } = useTranslation();
   const { colors } = useTheme();
-  const { athlete, isLoading, isError, error, refetch } = useMyAthlete();
+  const { viewedAthleteId, isLoading, isError, error, refetch } = useActiveAthlete();
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
 
   const query = useQuery({
-    queryKey: queryKeys.reports(athlete?.id ?? ''),
-    enabled: athlete != null,
-    queryFn: () => listReports(athlete?.id as string),
+    queryKey: queryKeys.reports(viewedAthleteId ?? ''),
+    enabled: viewedAthleteId != null,
+    queryFn: () => listReports(viewedAthleteId as string),
   });
 
   const onDownload = async (item: ReportListItem) => {
@@ -77,7 +81,7 @@ export default function ReportsScreen() {
     );
   }
 
-  if (isError || !athlete) {
+  if (isError || viewedAthleteId == null) {
     return (
       <Screen>
         <ScreenHeader title={t('navigation.screens.reports')} />
@@ -96,6 +100,10 @@ export default function ReportsScreen() {
         title={t('navigation.screens.reports')}
         subtitle={t('settings.reports.subtitle')}
       />
+      {/* Contexte athlète (F07) : bannière + sélecteur. */}
+      <View style={styles.contextBar}>
+        <AthleteContextBar />
+      </View>
       {query.isPending ? (
         <LoadingState message={t('common.loading')} />
       ) : query.isError ? (
@@ -170,6 +178,10 @@ export default function ReportsScreen() {
 }
 
 const styles = StyleSheet.create({
+  contextBar: {
+    paddingHorizontal: spacing.lg,
+    marginBottom: spacing.sm,
+  },
   list: {
     padding: spacing.lg,
     paddingBottom: spacing.xxxl,

@@ -14,7 +14,8 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { api, toApiError } from '@/api/client';
 import { queryKeys } from '@/api/queryKeys';
-import { useMyAthlete } from '@/hooks/useMyAthlete';
+import { AthleteContextBar } from '@/features/athletes/AthleteContextBar';
+import { useActiveAthlete } from '@/features/athletes/useActiveAthlete';
 import { errorKeyFromApiError } from '@/lib/apiErrors';
 import {
   canShowDifference,
@@ -67,11 +68,13 @@ function levelTone(level: ComparabilityLevel): 'success' | 'info' | 'warning' | 
 export default function ComparisonsScreen() {
   const { t } = useTranslation();
   const { colors } = useTheme();
-  const { athlete } = useMyAthlete();
+  // Athlète consulté (F07) : l'athlète actif s'il est partagé, sinon soi —
+  // miroir du frontend (`useComparisonAthleteId` → athlète actif).
+  const { viewedAthleteId } = useActiveAthlete();
   const [view, setView] = useState<ViewMode>('compare');
   const [metric, setMetric] = useState<MetricId>('rms');
 
-  const athleteId = athlete?.id ?? null;
+  const athleteId = viewedAthleteId;
 
   const viewOptions = useMemo(
     () => [
@@ -88,6 +91,10 @@ export default function ComparisonsScreen() {
         title={t('navigation.screens.comparisons')}
         subtitle={t('settings.comparisons.description')}
       />
+      {/* Contexte athlète (F07) : bannière + sélecteur. */}
+      <View style={styles.contextBar}>
+        <AthleteContextBar />
+      </View>
       <View style={styles.segmentWrap}>
         <SegmentedControl<ViewMode>
           options={viewOptions}
@@ -777,6 +784,10 @@ function ConditionRow({ ok, label }: { ok: boolean; label: string }) {
 }
 
 const styles = StyleSheet.create({
+  contextBar: {
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.sm,
+  },
   segmentWrap: {
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.sm,

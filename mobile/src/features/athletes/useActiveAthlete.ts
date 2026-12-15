@@ -26,6 +26,8 @@ export interface ActiveAthleteContext {
   viewingShared: boolean;
   isLoading: boolean;
   isError: boolean;
+  /** Erreur de chargement de la liste des sportifs autorisés (sinon `null`). */
+  error: Error | null;
   refetch: () => void;
 }
 
@@ -57,6 +59,7 @@ export function useActiveAthlete(): ActiveAthleteContext {
     viewingShared: sharedAthlete !== null,
     isLoading: athletesQuery.isPending,
     isError: athletesQuery.isError,
+    error: athletesQuery.error ?? null,
     refetch: () => void athletesQuery.refetch(),
   };
 }

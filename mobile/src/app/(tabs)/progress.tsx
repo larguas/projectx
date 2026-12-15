@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { Screen, ScreenHeader, Card, LoadingState, ErrorState } from '@/components/ui';
 import { ProgressCard } from '@/features/progress/ProgressCard';
 import { useDashboardSummary } from '@/features/dashboard';
-import { useMyAthlete } from '@/hooks/useMyAthlete';
+import { AthleteContextBar } from '@/features/athletes/AthleteContextBar';
+import { useActiveAthlete } from '@/features/athletes/useActiveAthlete';
 import { errorKeyFromApiError } from '@/lib/apiErrors';
 import { useTheme } from '@/theme/ThemeProvider';
 import { spacing, typography } from '@/theme/tokens';
@@ -23,11 +24,17 @@ export default function ProgressScreen() {
   const { t } = useTranslation();
   const { colors } = useTheme();
 
-  const { athlete, isLoading: athleteLoading, isError: athleteError, refetch: refetchAthlete } =
-    useMyAthlete();
+  // Athlète consulté (F07) : l'athlète actif s'il est partagé, sinon soi —
+  // miroir des vues « progression » du frontend (athlète actif).
+  const {
+    viewedAthleteId,
+    isLoading: athleteLoading,
+    isError: athleteError,
+    refetch: refetchAthlete,
+  } = useActiveAthlete();
   // Synthèse par défaut (month/rms) : seuls les compteurs d'activité servent
   // ici ; la requête partage le cache de l'accueil.
-  const summaryQuery = useDashboardSummary(athlete?.id ?? null);
+  const summaryQuery = useDashboardSummary(viewedAthleteId);
 
   const isRefreshing = summaryQuery.isRefetching;
   const refetch = () => {
@@ -38,6 +45,8 @@ export default function ProgressScreen() {
   return (
     <Screen>
       <ScreenHeader title={t('navigation.screens.progress')} />
+      {/* Contexte athlète (F07) : bannière + sélecteur. */}
+      <AthleteContextBar />
       <ScrollView
         contentContainerStyle={styles.scroll}
         refreshControl={
@@ -76,7 +85,7 @@ export default function ProgressScreen() {
             </Card>
 
             {/* Courbe de progression (indicateur + période, détail du point). */}
-            <ProgressCard athleteId={athlete?.id ?? null} />
+            <ProgressCard athleteId={viewedAthleteId} />
           </>
         )}
       </ScrollView>
