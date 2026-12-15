@@ -149,7 +149,10 @@ export default function WorkoutsScreen() {
                 <View style={styles.info}>
                   <Text style={[styles.name, { color: colors.foreground }]}>{item.name}</Text>
                   <Text style={[styles.meta, { color: colors.mutedForeground }]}>
-                    {t('settings.workouts.exerciseCount', { count: item.exercises.length })}
+                    {t('settings.workouts.exerciseCount', {
+                      count: item.exercises.length,
+                      n: item.exercises.length,
+                    })}
                   </Text>
                 </View>
                 <Ionicons

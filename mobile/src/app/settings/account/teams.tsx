@@ -299,7 +299,7 @@ function TeamDetail({
     <Screen padded={false}>
       <ScreenHeader
         title={team.name}
-        subtitle={t('settings.account.teams.memberCount', { count: members.length })}
+        subtitle={t('settings.account.teams.memberCount', { count: members.length, n: members.length })}
         right={
           <Button title={t('common.back')} size="sm" variant="ghost" onPress={onBack} />
         }

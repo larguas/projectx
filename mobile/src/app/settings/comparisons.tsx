@@ -351,6 +351,7 @@ function CompareView({ athleteId, metric }: { athleteId: string | null; metric: 
               {view.calibrationCountA + view.calibrationCountB > 0
                 ? t('settings.comparisons.compare.calibrationCount', {
                     count: view.calibrationCountA + view.calibrationCountB,
+                    n: view.calibrationCountA + view.calibrationCountB,
                   })
                 : t('settings.comparisons.compare.calibrationNone')}
             </Text>

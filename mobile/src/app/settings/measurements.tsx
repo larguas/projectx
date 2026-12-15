@@ -344,7 +344,7 @@ function SeriesRow({
             {item.side ? ` · ${sideLabel(item.side)}` : ''}
           </Text>
           <Text style={[styles.seriesMeta, { color: colors.mutedForeground }]}>
-            {t('settings.measurements.sessions', { count: item.sessions })}
+            {t('settings.measurements.sessions', { count: item.sessions, n: item.sessions })}
           </Text>
         </View>
         <View style={styles.seriesValues}>

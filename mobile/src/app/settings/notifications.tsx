@@ -41,11 +41,19 @@ function notificationHref(notification: Notification): string | null {
   return null;
 }
 
-/** Icône par type de notification. */
+/**
+ * Icône par type de notification — map exhaustive : un nouveau type du
+ * backend (`TypeE97Enum`) cassera le typecheck au lieu de tomber en silence
+ * dans un repli.
+ */
+const TYPE_ICONS: Record<Notification['type'], 'analytics' | 'share' | 'scale'> = {
+  analysis: 'analytics',
+  grant: 'share',
+  weight_checkin: 'scale',
+};
+
 function typeIcon(type: Notification['type']): 'analytics' | 'share' | 'scale' {
-  if (type === 'analysis') return 'analytics';
-  if (type === 'grant') return 'share';
-  return 'scale';
+  return TYPE_ICONS[type];
 }
 
 /**
@@ -141,7 +149,10 @@ export default function NotificationsScreen() {
         title={t('navigation.screens.notifications')}
         subtitle={
           hasUnread
-            ? t('settings.notifications.unreadSummary', { count: unreadQuery.data ?? 0 })
+            ? t('settings.notifications.unreadSummary', {
+                count: unreadQuery.data ?? 0,
+                n: unreadQuery.data ?? 0,
+              })
             : t('settings.notifications.allRead')
         }
         right={

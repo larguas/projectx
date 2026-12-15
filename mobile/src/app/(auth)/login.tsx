@@ -164,7 +164,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: 2,
     marginBottom: spacing.xl,
-    color: '#a3e635',
   },
   title: {
     ...typography.title,

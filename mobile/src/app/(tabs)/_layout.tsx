@@ -16,7 +16,7 @@ import { radius } from '@/theme/tokens';
  */
 export default function TabsLayout() {
   const { t } = useTranslation();
-  const { colors, scheme } = useTheme();
+  const { colors } = useTheme();
 
   return (
     <RequireAuth>
@@ -26,7 +26,7 @@ export default function TabsLayout() {
           tabBarActiveTintColor: colors.volt,
           tabBarInactiveTintColor: colors.mutedForeground,
           tabBarStyle: {
-            backgroundColor: scheme === 'dark' ? '#0d0f15' : '#ffffff',
+            backgroundColor: colors.card,
             borderTopColor: colors.border,
           },
           tabBarLabelStyle: {
