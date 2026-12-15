@@ -21,7 +21,7 @@ mobile formate et affiche.
 | Fonctionnalité | État | Détail |
 | --- | --- | --- |
 | Séances — liste | 🔶 | Pagination Précédent/Suivant (miroir frontend), filtre statut en puces défilantes (dont « échouées »), dates Intl, source en libellé i18n, création manuelle + bouton « Nouvelle séance » (`app/sessions.tsx`). Restent à portér : filtres avancés (sportif, type, exercice, appareil, période, placement non déclaré) et tri — i18n déjà en place, phase 8. |
-| Séances — détail | ✅ | Annulation (`POST .../cancel/`) dans l'onglet Résumé : gating `session.editable` && (créée \| enregistrement), confirmation native, 409/403 gérés, invalidation détail + liste. Start/complete/pause : voir non-objectifs. |
+| Séances — détail | ✅ | Annulation (`POST .../cancel/`) dans l'onglet Résumé : gating `session.editable` && (créée \| enregistrement), confirmation native, 409/403 gérés, invalidation détail + liste. Onglets au nombre du frontend (Résumé/Analyse/Insights/Signaux/Annotations/Intégrité) — `Intégrité` = placeholder miroir (vue de données à venir, comme le frontend). `SegmentedControl` rendu défilable (6 onglets). Start/complete/pause : voir non-objectifs. |
 | Séances — canaux (création) | ✅ | Déclaration manuelle à la création (`ChannelRowsEditor`) : appareil (connectés), n° ≥ 1, muscle, côté, type, unités ; uniquement sans placement (règle croisée backend). Édition après création : non-objectif assumé (voir plus bas). |
 | Acquisition live | ✅ | Détection capteur, muscles/côté explicites au démarrage (aucun défaut trompeur), outbox SQLite, upload par blocs. |
 | Builder d'entraînements | ⬜ | Phase 7 (openGym, XL) — le frontend a le builder le plus riche. |
@@ -56,8 +56,11 @@ mobile formate et affiche.
 
 - Notifications push, WebSocket realtime (le mobile rafraîchit à la demande).
 - Pages marketing/légales, retour de checkout.
-- Onglet intégrité, visionneuse de signaux complète (enveloppes min/max
-  SVG seulement — voir `AGENTS.md`).
+- Vue de données « Intégrité des données » (onglet présent des deux côtés en
+  placeholder — le frontend comme le mobile n'affichent aucune donnée
+  inventée ; le branchement de `GET .../ingestion/` reste à faire).
+  Visionneuse de signaux complète : enveloppes min/max SVG seulement — voir
+  `AGENTS.md`.
 - Cartes inline de l'assistant IA côté coach (UX native).
 - Graphe multi-séries des mensurations : adaptation mobile = une courbe par
   série (tap sur une ligne de suivi → détail AreaChart), plutôt que le

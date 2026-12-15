@@ -2,12 +2,22 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
 import { api, toApiError } from '@/api/client';
 import { queryKeys } from '@/api/queryKeys';
 import { errorKeyFromApiError } from '@/lib/apiErrors';
-import { Screen, ScreenHeader, Badge, ErrorState, LoadingState, SegmentedControl } from '@/components/ui';
+import {
+  Screen,
+  ScreenHeader,
+  Badge,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  SegmentedControl,
+} from '@/components/ui';
+import { useTheme } from '@/theme/ThemeProvider';
 import { AnalysisTab } from '@/features/analytics/AnalysisTab';
 import { InsightsTab } from '@/features/insights/InsightsTab';
 import { SignalsTab } from '@/features/signals/SignalsTab';
@@ -18,21 +28,22 @@ import type { components } from '@/api/schema';
 
 type SessionDetail = components['schemas']['SessionDetail'];
 
-/** Onglets du détail de séance (ordre d'affichage). */
-const TABS = ['summary', 'analysis', 'insights', 'signals', 'annotations'] as const;
+/** Onglets du détail de séance (ordre d'affichage, miroir du frontend). */
+const TABS = ['summary', 'analysis', 'insights', 'signals', 'annotations', 'integrity'] as const;
 type Tab = (typeof TABS)[number];
 
 /**
  * Écran de détail d'une séance : onglets Résumé / Analyse / Insights /
- * Signaux / Annotations. Chaque vue affiche les données du backend telles
- * quelles (règle de contenu scientifique : jamais de recalcul ni de
- * différence affichée quand le backend interdit la comparaison).
+ * Signaux / Annotations / Intégrité. Chaque vue affiche les données du
+ * backend telles quelles (règle de contenu scientifique : jamais de
+ * recalcul ni de différence affichée quand le backend interdit la comparaison).
  */
 export default function SessionDetailScreen() {
   const { t } = useTranslation();
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const [tab, setTab] = useState<Tab>('summary');
+  const { colors } = useTheme();
 
   const query = useQuery({
     queryKey: queryKeys.session(id),
@@ -112,6 +123,15 @@ export default function SessionDetailScreen() {
         {tab === 'signals' ? <SignalsTab sessionId={session.id} session={session} /> : null}
         {tab === 'annotations' ? (
           <AnnotationsTab sessionId={session.id} session={session} />
+        ) : null}
+        {tab === 'integrity' ? (
+          // Miroir du frontend : emplacement prêt, aucune donnée inventée
+          // (l'endpoint d'ingestion existe mais la vue reste à brancher).
+          <EmptyState
+            icon={<Ionicons name="shield-checkmark-outline" size={40} color={colors.mutedForeground} />}
+            title={t('sessions.placeholders.integrityTitle')}
+            description={t('sessions.placeholders.integrityMessage')}
+          />
         ) : null}
       </ScrollView>
     </Screen>
