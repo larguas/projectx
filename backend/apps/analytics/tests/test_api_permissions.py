@@ -1,13 +1,17 @@
 """Permissions (scope ``analytics:read``) et signaux décimés (min/max par bucket)."""
 
+import numpy as np
+
 from apps.accounts.tests.factories import UserFactory
 from apps.accounts.tests.helpers import auth_headers
 from apps.analytics.tests.helpers import complete, completed_emg_session, ingest
 from apps.audit.models import AuditEvent
 from apps.devices.tests.factories import DeviceFactory
+from apps.measurements.models import RawFile
 from apps.measurements.tests.helpers import imu_device, make_block, setup_session
 from apps.sessions.models import Session
 from apps.teams.tests.factories import AccessGrantFactory
+from core.storage import get_raw_store
 
 
 class TestPermissions:
@@ -213,3 +217,61 @@ class TestSignalsLiveSession:
         assert stream["data_type"] == "imu_accel"
         assert [c["channel"] for c in stream["channels"]] == [1, 2, 3]
         assert [c["label"] for c in stream["channels"]] == ["x", "y", "z"]
+
+
+class TestSignalsRawDataUnavailable:
+    """Fichiers bruts consolidés absents/corrompus (bug serveur : 500 ``server_error``).
+
+    La cause remontait en 500 NU (``SignalError`` non catché de ``load_npz``) :
+    aucune piste de diagnostic côté client. L'endpoint doit répondre une erreur
+    STRUCTURÉE (code stable ``raw_data_unavailable`` + message portant le chemin
+    du fichier fautif) — diagnostiquable sans accès aux logs serveur.
+    """
+
+    def _raw_file_path(self, session):
+        rf = RawFile.objects.get(session=session)
+        return rf, get_raw_store().root / rf.storage_path
+
+    def _assert_structured_error(self, response, rf):
+        assert response.status_code == 500, response.data
+        body = response.json()
+        assert body["error"]["code"] == "raw_data_unavailable", body
+        # Le message porte la clé de stockage du fichier fautif (diagnostic).
+        assert rf.storage_path in body["error"]["message"], body
+
+    def test_missing_consolidated_file(self, client):
+        """Fichier consolidé ABSENT sous ``RAW_STORAGE_ROOT`` : 500 structuré."""
+        user, session = completed_emg_session(client)
+        rf, path = self._raw_file_path(session)
+        path.unlink()
+
+        response = client.get(f"/api/v1/sessions/{session.pk}/signals/", **auth_headers(user))
+
+        self._assert_structured_error(response, rf)
+
+    def test_corrupt_consolidated_file(self, client):
+        """Fichier consolidé CORROMPU (octets non lisibles) : 500 structuré."""
+        user, session = completed_emg_session(client)
+        rf, path = self._raw_file_path(session)
+        path.write_bytes(b"ceci-n-est-pas-un-npz")
+
+        response = client.get(f"/api/v1/sessions/{session.pk}/signals/", **auth_headers(user))
+
+        self._assert_structured_error(response, rf)
+
+    def test_consolidated_file_without_expected_data_type(self, client):
+        """NPZ valide mais SANS la clé ``data_type`` attendue : 500 structuré."""
+        user, session = completed_emg_session(client)
+        rf, path = self._raw_file_path(session)
+        np.savez(
+            path,
+            emg_other=np.zeros((2, 10), dtype=np.float64),
+            emg_other_sample_rate=np.array(500.0),
+        )
+
+        response = client.get(f"/api/v1/sessions/{session.pk}/signals/", **auth_headers(user))
+
+        assert response.status_code == 500, response.data
+        body = response.json()
+        assert body["error"]["code"] == "raw_data_unavailable", body
+        assert "emg_raw" in body["error"]["message"], body

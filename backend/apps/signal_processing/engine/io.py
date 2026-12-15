@@ -20,6 +20,7 @@ deux conventions sont reconnues :
 from __future__ import annotations
 
 import csv
+import zipfile
 from pathlib import Path
 
 import numpy as np
@@ -144,12 +145,17 @@ def load_npz(path: str | Path) -> dict[str, Signal]:
 
     Chaque clé ``K`` accompagnée de sa fréquence (conventions dans le docstring du
     module) est interprétée comme un signal de type ``K``. Lève
-    :class:`SignalError` si aucun signal n'est reconnu.
+    :class:`SignalError` (avec le chemin du fichier) si le fichier est absent,
+    illisible ou corrompu, ou si aucun signal n'y est reconnu.
     """
     path = Path(path)
     try:
         archive = np.load(path, allow_pickle=False)
-    except OSError as exc:
+    except (OSError, ValueError, zipfile.BadZipFile) as exc:
+        # Fichier absent, illisible ou CORROMPU : le ValueError de numpy sur un
+        # fichier poubelle (« pickled data ») et le BadZipFile d'un zip tronqué
+        # échappaient au seul ``OSError`` — le SignalError portait alors un
+        # message opaque SANS le chemin du fichier fautif (diagnostic impossible).
         raise SignalError(f"impossible d'ouvrir {path} : {exc}") from exc
 
     with archive:

@@ -29,7 +29,9 @@ from apps.accounts.tests.factories import UserFactory
 from apps.accounts.tests.helpers import auth_headers
 from apps.analytics.models import AnalysisRun
 from apps.analytics.tests.helpers import completed_emg_session
+from apps.measurements.models import RawFile
 from apps.teams.tests.factories import AccessGrantFactory
+from core.storage import get_raw_store
 
 from .helpers import assert_error
 
@@ -211,6 +213,38 @@ class TestExportPermissions:
         for kind in ("metrics", "signals"):
             response = client.get(_export_url(kind, session.pk), **auth_headers(owner))
             assert response.status_code == 200
+
+
+class TestSignalsCsvRawDataUnavailable:
+    """``signals.csv`` avec fichier brut consolidé absent : 500 STRUCTURÉ.
+
+    Même service que ``GET /sessions/{id}/signals/`` (``get_session_signals``) :
+    un ``SignalError`` non catché de ``load_npz`` remontait en 500 ``server_error``
+    nu — l'export doit porter le code stable ``raw_data_unavailable`` et le
+    chemin du fichier fautif dans le message.
+    """
+
+    def test_missing_raw_file_returns_structured_error(self, client):
+        owner, session = _analyzed_session(client)
+        rf = RawFile.objects.get(session=session)
+        (get_raw_store().root / rf.storage_path).unlink()
+
+        response = client.get(_export_url("signals", session.pk), **auth_headers(owner))
+
+        assert response.status_code == 500, response.data
+        body = response.json()
+        assert body["error"]["code"] == "raw_data_unavailable", body
+        assert rf.storage_path in body["error"]["message"], body
+
+    def test_metrics_export_unaffected(self, client):
+        """L'export ``metrics.csv`` ne lit PAS les fichiers bruts : inchangé."""
+        owner, session = _analyzed_session(client)
+        rf = RawFile.objects.get(session=session)
+        (get_raw_store().root / rf.storage_path).unlink()
+
+        response = client.get(_export_url("metrics", session.pk), **auth_headers(owner))
+
+        assert response.status_code == 200
 
 
 class TestUnknownOrInvisibleSession:

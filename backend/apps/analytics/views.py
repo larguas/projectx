@@ -36,6 +36,9 @@ _ERROR_STATUS = {
     "invalid_criteria": status.HTTP_400_BAD_REQUEST,
     "invalid_context": status.HTTP_400_BAD_REQUEST,
     "forbidden": status.HTTP_403_FORBIDDEN,
+    # Fichiers bruts consolidés absents/corrompus : 500 assumé mais ERREUR
+    # STRUCTURÉE (code stable + message diagnostiquable), jamais un 500 nu.
+    "raw_data_unavailable": status.HTTP_500_INTERNAL_SERVER_ERROR,
 }
 
 

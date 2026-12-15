@@ -974,6 +974,10 @@ def get_session_signals(
     ``recording`` (relecture des segments d'ingestion — aperçu de la séance EN
     COURS, à l'instant où les blocs ont été reçus ; une séance encore vierge
     renvoie ``streams: []``, pas d'erreur). Tout autre statut : 409.
+
+    Fichiers bruts absents ou corrompus (consolidés illisibles) :
+    ``AnalyticsServiceError("raw_data_unavailable")`` — erreur structurée et
+    journalisée, jamais un 500 nu.
     """
     import numpy as np
     from django.conf import settings
@@ -990,8 +994,28 @@ def get_session_signals(
         max_points = settings.ANALYTICS_DECIMATE_DEFAULT_POINTS
     max_points = max(1, min(int(max_points), settings.ANALYTICS_DECIMATE_MAX_POINTS_LIMIT))
 
+    try:
+        streams = load_streams_for(session)
+    except (SignalError, OSError, KeyError, ValueError) as exc:
+        # Fichiers bruts consolidés absents ou corrompus (ou segments d'ingestion
+        # illisibles en séance ``recording``) : erreur STRUCTURÉE + journalisée.
+        # Le ``SignalError`` non catché remontait en 500 ``server_error`` opaque
+        # (bug signalé sur toutes les séances terminées d'un serveur) ; la
+        # traduction porte le détail (chemin du fichier fautif) dans le message,
+        # diagnostiquable sans accès aux logs serveur.
+        logger.exception(
+            "analytics.signals_raw_unreadable",
+            session_id=str(session.pk),
+            session_status=session.status,
+            error=str(exc),
+        )
+        raise AnalyticsServiceError(
+            "raw_data_unavailable",
+            f"Fichiers bruts de la séance illisibles (consolidation absente ou corrompue) : {exc}",
+        ) from exc
+
     streams_out = []
-    for stream in load_streams_for(session):
+    for stream in streams:
         channels_out = []
         labels = stream.signal.channel_ids or tuple(
             f"channel_{i}" for i in range(stream.signal.n_channels)

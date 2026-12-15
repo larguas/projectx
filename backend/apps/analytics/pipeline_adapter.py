@@ -24,7 +24,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from apps.signal_processing.engine.io import load_npz
-from apps.signal_processing.engine.types import Signal
+from apps.signal_processing.engine.types import Signal, SignalError
 from core.storage import get_raw_store
 
 _CHANNEL_RE = re.compile(r"^ch_(\d+)$")
@@ -84,6 +84,11 @@ def load_streams(session) -> list[Stream]:
     L'ordre des lignes de chaque fichier est l'ordre des canaux DÉCLARÉS
     (finalisation feature 07) : chaque ligne est mappée sur le
     ``SessionChannel.channel_id`` correspondant.
+
+    Lève :class:`SignalError` si un fichier consolidé est absent, corrompu ou
+    ne porte pas le ``data_type`` attendu — l'appelant décide de la traduction
+    (``execute_run`` marque le run ``failed`` ; ``get_session_signals`` répond
+    une erreur structurée).
     """
     from apps.measurements.models import RawFile
     from apps.sessions.models import SessionChannel
@@ -98,7 +103,15 @@ def load_streams(session) -> list[Stream]:
     for rf in raw_files:
         path = store.root / rf.storage_path
         signals = load_npz(path)
-        signal = signals[rf.data_type]
+        signal = signals.get(rf.data_type)
+        if signal is None:
+            # Clé absente du fichier consolidé : erreur EXPLICITE (un ``KeyError``
+            # nu remonterait en 500 opaque — même famille que le bug « fichiers
+            # bruts absents » ; le message porte le chemin et les clés présentes).
+            raise SignalError(
+                f"{path} : signal {rf.data_type!r} absent du fichier consolidé "
+                f"(clés disponibles : {sorted(signals)})"
+            )
         declared = list(
             SessionChannel.objects.filter(
                 session=session, device_id=rf.device_id, data_type=rf.data_type

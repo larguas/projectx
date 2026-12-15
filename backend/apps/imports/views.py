@@ -488,6 +488,9 @@ class SessionMetricsExportView(generics.GenericAPIView):
 _SIGNALS_ERROR_STATUS = {
     "not_found": status.HTTP_404_NOT_FOUND,
     "session_not_completed": status.HTTP_409_CONFLICT,
+    # Fichiers bruts consolidés absents/corrompus : 500 structuré (code stable,
+    # message diagnostiquable) — même traduction que ``SessionSignalsView``.
+    "raw_data_unavailable": status.HTTP_500_INTERNAL_SERVER_ERROR,
 }
 
 
