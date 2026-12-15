@@ -120,6 +120,55 @@ export const settings = {
     deleteDescription:
       '“{{name}}” (version {{version}}) and its channels will be permanently deleted. This action cannot be undone.',
 
+    /** Tabs of the “Placements” screen (mirrors the frontend tabs). */
+    tab: {
+      placements: 'Placements',
+      compare: 'Compare',
+      calibrations: 'Calibrations',
+    },
+
+    /** Comparison of two placements (level + reasons come from the backend, never recomputed). */
+    compareHint:
+      'Compare two placements: the comparability level and its reasons are provided by the backend.',
+    compareSetupA: 'First placement',
+    compareSetupB: 'Second placement',
+    compareSelectBoth: 'Select both placements to run the comparison.',
+    compareResultLabel: 'Comparability level',
+    compareReasonsTitle: 'Reasons',
+
+    /** Calibration types (backend values). */
+    calibrationTypes: {
+      mvc: 'MVC',
+      rest_baseline: 'Rest baseline',
+    },
+
+    /** Calibrations section (review + invalidation — see `CalibrationsSection`). */
+    calibrations: {
+      explainer:
+        'A calibration (MVC, rest baseline) is only valid for a specific placement. It is performed by the PC module; here you can review it and invalidate it.',
+      filterSetup: 'Placement',
+      filterType: 'Type',
+      filterApplicable: 'Status',
+      filterAll: 'All',
+      applicable: 'Applicable',
+      notApplicable: 'Not applicable',
+      expired: 'Expired',
+      invalidationLabel: 'Invalidated',
+      invalidationReason: 'Reason: {{reason}}',
+      emptyTitle: 'No calibration',
+      emptyMessage:
+        'Calibrations performed by the PC module will appear here, linked to their placement and channel.',
+      validFrom: 'Valid from',
+      validUntil: 'Valid until',
+      invalidate: 'Invalidate',
+      invalidateTitle: 'Invalidate the calibration',
+      invalidateDescription:
+        'This action is irreversible: the calibration will no longer apply to sessions. A reason is required and kept for audit.',
+      invalidateReasonLabel: 'Invalidation reason',
+      invalidateReasonPlaceholder: 'E.g.: electrodes moved, skin insufficiently prepared…',
+      forbidden: 'You do not have write access to this athlete to invalidate a calibration.',
+    },
+
     /** Write forms (create / edit / channels sheets). */
     form: {
       nameLabel: 'Placement name',

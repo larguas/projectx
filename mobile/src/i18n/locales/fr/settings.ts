@@ -121,6 +121,57 @@ export const settings = {
     deleteDescription:
       '« {{name}} » (version {{version}}) et ses canaux seront définitivement supprimés. Cette action est irréversible.',
 
+    /** Onglets de l'écran « Placements » (miroir des onglets frontend). */
+    tab: {
+      placements: 'Placements',
+      compare: 'Comparer',
+      calibrations: 'Calibrations',
+    },
+
+    /** Comparaison de deux placements (niveau + raisons = backend, jamais recalculés). */
+    compareHint:
+      'Comparez deux placements : le niveau de comparabilité et ses raisons sont fournis par le backend.',
+    compareSetupA: 'Premier placement',
+    compareSetupB: 'Deuxième placement',
+    compareSelectBoth: 'Sélectionnez les deux placements pour lancer la comparaison.',
+    compareResultLabel: 'Niveau de comparabilité',
+    compareReasonsTitle: 'Raisons',
+
+    /** Types de calibration (valeurs backend). */
+    calibrationTypes: {
+      mvc: 'MVC',
+      rest_baseline: 'Baseline au repos',
+    },
+
+    /** Section calibrations (consultation + invalidation — voir `CalibrationsSection`). */
+    calibrations: {
+      explainer:
+        'Une calibration (MVC, baseline au repos) n’est valable que pour un placement précis. Elle est réalisée par le module PC ; ici vous pouvez la consulter et l’invalider.',
+      filterSetup: 'Placement',
+      filterType: 'Type',
+      filterApplicable: 'État',
+      filterAll: 'Tous',
+      applicable: 'Applicable',
+      notApplicable: 'Non applicable',
+      expired: 'Expirée',
+      invalidationLabel: 'Invalidée',
+      invalidationReason: 'Motif : {{reason}}',
+      emptyTitle: 'Aucune calibration',
+      emptyMessage:
+        'Les calibrations réalisées par le module PC apparaîtront ici, associées à leur placement et à leur canal.',
+      validFrom: 'Valide depuis',
+      validUntil: 'Valide jusqu’à',
+      invalidate: 'Invalider',
+      invalidateTitle: 'Invalider la calibration',
+      invalidateDescription:
+        'Cette action est irréversible : la calibration ne sera plus applicable aux séances. Un motif est demandé et conservé pour l’audit.',
+      invalidateReasonLabel: 'Motif de l’invalidation',
+      invalidateReasonPlaceholder:
+        'Ex. : électrodes déplacées, peau insuffisamment préparée…',
+      forbidden:
+        'Vous n’avez pas les droits d’écriture sur ce sportif pour invalider une calibration.',
+    },
+
     /** Formulaires d'écriture (création / édition / canaux). */
     form: {
       nameLabel: 'Nom du placement',
