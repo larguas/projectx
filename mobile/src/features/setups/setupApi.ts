@@ -19,6 +19,12 @@ export type SetupChannel = components['schemas']['SetupChannel'];
 export type DetailLevel = components['schemas']['DetailLevelEnum'];
 export type Side = components['schemas']['SideEnum'];
 
+/**
+ * Comparaison de deux placements (`GET /setups/compare/`) : niveau et raisons
+ * fournis par le backend — affichés tels quels, jamais recalculés.
+ */
+export type SetupComparison = components['schemas']['SetupComparison'];
+
 /** Corps de création d'un setup (`CreateSetupRequest`) : `athlete` est requis. */
 export type CreateSetupInput = components['schemas']['CreateSetupRequest'];
 
@@ -192,4 +198,13 @@ export function createNewVersion(id: string, placement_unchanged: boolean): Prom
       body: { placement_unchanged },
     }),
   );
+}
+
+/**
+ * Comparaison de deux versions (`GET /setups/compare/?a=&b=`) : niveau et
+ * raisons viennent du backend. Un setup absent ou illisible renvoie `unknown`
+ * (l'existence n'est jamais révélée — afficher en l'état).
+ */
+export function compareSetups(a: string, b: string): Promise<SetupComparison> {
+  return call(() => api.GET('/api/v1/setups/compare/', { params: { query: { a, b } } }));
 }

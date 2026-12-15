@@ -8,6 +8,7 @@ import { api } from '@/api/client';
 import { env } from '@/lib/env';
 
 import {
+  compareSetups,
   createNewVersion,
   createSetup,
   deleteSetup,
@@ -230,5 +231,16 @@ describe('createNewVersion', () => {
       body: { placement_unchanged: true },
     });
     expect(created.version).toBe(2);
+  });
+});
+
+describe('compareSetups', () => {
+  it('demande la comparaison avec les deux versions en query', async () => {
+    mockGet.mockResolvedValue(okResult({ level: 'equivalent', reasons: [] }));
+    const comparison = await compareSetups('setup-a', 'setup-b');
+    expect(mockGet).toHaveBeenCalledWith('/api/v1/setups/compare/', {
+      params: { query: { a: 'setup-a', b: 'setup-b' } },
+    });
+    expect(comparison.level).toBe('equivalent');
   });
 });

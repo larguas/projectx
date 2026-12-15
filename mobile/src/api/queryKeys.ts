@@ -55,9 +55,21 @@ export const queryKeys = {
   setup: (id: string) => ['setups', id] as const,
   /** Lignée d'un setup (chaîne `parent` remontée côté client, plafond 50). */
   setupLineage: (id: string) => ['setups', id, 'lineage'] as const,
+  /** Comparaison de deux versions (`/setups/compare/?a=&b=`). */
+  setupsCompare: (a: string, b: string) => ['setups', 'compare', a, b] as const,
   /** Guide de placement d'un muscle (404 = pas de guide, géré en service). */
   placementGuide: (muscleId: string) => ['muscles', muscleId, 'placement-guide'] as const,
   calibrations: (athleteId: string) => ['athletes', athleteId, 'calibrations'] as const,
+  /**
+   * Page de calibrations d'un sportif (filtres SERVEUR dans la clé — ordre de
+   * construction stable côté appelant). Le préfixe `calibrations(athleteId)`
+   * couvre toutes les pages/filtres pour l'invalidation.
+   */
+  calibrationList: (
+    athleteId: string,
+    page: number,
+    filters: { setup?: string; type?: string; applicable?: boolean },
+  ) => ['athletes', athleteId, 'calibrations', page, filters] as const,
 
   /** Poids de corps et mensurations. */
   bodyWeight: (athleteId: string) => ['athletes', athleteId, 'body-weight'] as const,
