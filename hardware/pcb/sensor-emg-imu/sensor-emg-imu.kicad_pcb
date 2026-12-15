@@ -1442,7 +1442,7 @@
 	(footprint "R_0402_1005Metric"
 		(layer "F.Cu")
 		(uuid "1eaa5abf-26f9-4348-9695-026c5e55db3a")
-		(at 0.795 13.024999 90)
+		(at 1.8 17.7 90)
 		(descr "Resistor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 72, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)")
 		(tags "resistor")
 		(property "Reference" "R3"
@@ -2863,7 +2863,7 @@
 	(footprint "C_0402_1005Metric"
 		(layer "F.Cu")
 		(uuid "3f4dddcc-d9cd-41d9-bbeb-7e55f2218835")
-		(at 0.785 9.67 90)
+		(at 1.8 5.8 90)
 		(descr "Capacitor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 76, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)")
 		(tags "capacitor")
 		(property "Reference" "C23"
@@ -3155,7 +3155,7 @@
 	(footprint "MyoX_SnapPad_2pins_P5mm"
 		(layer "F.Cu")
 		(uuid "42868273-8fa0-498d-9ae1-e0a80fc84c54")
-		(at 5 20.2)
+		(at 1.5 11 90)
 		(descr "Connecteur snap electrode bipolaire - 2 pastilles D1.0 pas 5.0 (placement au coin bas-gauche, style Cometa, paire de pastilles horizontale ; piège provisoire : le piège du snap réel 10 mm est à valider phase 2 avec la mécanique)")
 		(tags "snap electrode")
 		(property "Reference" "J1"
@@ -4840,7 +4840,7 @@
 	(footprint "TQFP-64_10x10mm_P0.5mm"
 		(layer "F.Cu")
 		(uuid "5a06e256-6856-4786-8e39-158f7917f9e6")
-		(at 8 11.7)
+		(at 8.95 11.7)
 		(descr "TQFP, 64 Pin (JEITA/EIAJ ED-7311A (variation 64-001-TCA) / JEDEC MS-026 (variation ACD), 1.00mm body thickness, https://www.jeita.or.jp/japanese/standard/book/ED-7311A/#target/page_no=30, https://www.jedec.org/document_search?search_api_views_fulltext=MS-026)")
 		(tags "TQFP QFP P-TQFP064-10.00x10.00-0.50 P-TQFP064-1010-0.50")
 		(property "Reference" "U1"
@@ -5738,7 +5738,7 @@
 	(footprint "C_0402_1005Metric"
 		(layer "F.Cu")
 		(uuid "5a365cf7-5fff-48bf-85bb-30a07921e6e5")
-		(at 15.635 12.885)
+		(at 39.9 12.2 0)
 		(descr "Capacitor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 76, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)")
 		(tags "capacitor")
 		(property "Reference" "C5"
@@ -10961,7 +10961,7 @@
 	(footprint "R_0402_1005Metric"
 		(layer "F.Cu")
 		(uuid "bf2f89ba-b8bb-4dd8-beb6-3679b26c8776")
-		(at 0.815 14.954999 90)
+		(at 2.6 19.6 90)
 		(descr "Resistor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 72, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)")
 		(tags "resistor")
 		(property "Reference" "R26"
@@ -13297,7 +13297,7 @@
 	(footprint "R_0402_1005Metric"
 		(layer "F.Cu")
 		(uuid "f98bbabe-0894-45a0-b5be-e174bd63418e")
-		(at 0.795 7.76 90)
+		(at 19.4 7.5 90)
 		(descr "Resistor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 72, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)")
 		(tags "resistor")
 		(property "Reference" "R20"
