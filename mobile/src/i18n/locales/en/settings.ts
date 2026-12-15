@@ -775,6 +775,27 @@ export const settings = {
     sessions30d: 'Sessions (30 d)',
     lastSession: 'Last session',
     summaryUnavailable: 'Activity unavailable',
+    /** Multi-athlete comparison (mirror of frontend `coachSpace.compare`). */
+    compare: {
+      entry: 'Compare athletes',
+      entryDescription: 'Common metrics, series by series — no ranking between athletes.',
+      title: 'Athlete comparison',
+      description:
+        'Chosen metrics for several athletes, with the caveats of each measurement series.',
+      selectAthletes: 'Athletes to compare',
+      noAthleteSelected: 'Select at least two athletes to compare.',
+      metricLabel: 'Metric',
+      latestValue: 'Latest value:',
+      baselineDate: 'Reference: {{date}}',
+      sessionsCount: '{{n}} analyzed session(s)',
+      balanceComparable: 'Measurable balance',
+      balanceNotComparable: 'Not comparable balance',
+      noRankingTitle: 'No ranking',
+      noRankingMessage:
+        'Athletes are not ranked: without identical setups and calibrations, a numeric comparison between them would be misleading. Each value remains readable within its own series.',
+      crossCaveat:
+        'Cross-athlete comparison: measurement conditions (placement, calibration) may differ from one athlete to another.',
+    },
     /** Coach profile: activation (POST) and edit (PATCH, owner only). */
     profile: {
       edit: 'Edit',
