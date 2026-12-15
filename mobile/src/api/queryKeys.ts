@@ -53,6 +53,10 @@ export const queryKeys = {
   /** Versions courantes des setups d'un sportif (`/athletes/{pk}/setups/current/`). */
   athleteSetupsCurrent: (athleteId: string) => ['athletes', athleteId, 'setups-current'] as const,
   setup: (id: string) => ['setups', id] as const,
+  /** Lignée d'un setup (chaîne `parent` remontée côté client, plafond 50). */
+  setupLineage: (id: string) => ['setups', id, 'lineage'] as const,
+  /** Guide de placement d'un muscle (404 = pas de guide, géré en service). */
+  placementGuide: (muscleId: string) => ['muscles', muscleId, 'placement-guide'] as const,
   calibrations: (athleteId: string) => ['athletes', athleteId, 'calibrations'] as const,
 
   /** Poids de corps et mensurations. */

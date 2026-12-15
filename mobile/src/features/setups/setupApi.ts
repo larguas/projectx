@@ -11,6 +11,7 @@
  */
 
 import { api, ApiError, toApiError } from '@/api/client';
+import { env } from '@/lib/env';
 import type { components } from '@/api/schema';
 
 export type SensorSetup = components['schemas']['SensorSetup'];
@@ -48,4 +49,38 @@ export async function listCurrentSetups(athleteId: string): Promise<SensorSetup[
     }),
   );
   return data.results;
+}
+
+/** Détail d'une version de setup (`GET /setups/{id}/`), canaux inclus. */
+export async function getSetup(id: string): Promise<SensorSetup> {
+  return call(() => api.GET('/api/v1/setups/{id}/', { params: { path: { id } } }));
+}
+
+/** Plafond de la remontée de lignée (miroir du frontend). */
+const MAX_LINEAGE_DEPTH = 50;
+
+/**
+ * Lignée d'un setup (de la plus ancienne à la plus récente) : la chaîne `parent`
+ * est remontée côté client — le backend n'expose pas d'endpoint lignée dédié
+ * (N × `GET /setups/{id}/`). Plafond à 50 versions (miroir du frontend).
+ */
+export async function getSetupLineage(setupId: string): Promise<SensorSetup[]> {
+  const chain: SensorSetup[] = [];
+  let cursor: string | null = setupId;
+  while (cursor !== null && chain.length < MAX_LINEAGE_DEPTH) {
+    const version = await getSetup(cursor);
+    chain.unshift(version);
+    cursor = version.parent;
+  }
+  return chain;
+}
+
+/**
+ * URL absolue d'un média servi sous `/media/` (photos de placement, images de
+ * guide) : le backend renvoie un chemin relatif ; le mobile n'a pas de proxy
+ * (contrairement au frontend en dev) — base = origine de l'API.
+ */
+export function mediaUrl(path: string | null): string | null {
+  if (path === null || path === '') return null;
+  return `${env.apiBaseUrl}/media/${path.replace(/^\/+/, '')}`;
 }

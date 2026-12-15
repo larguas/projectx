@@ -80,6 +80,32 @@ export const settings = {
     sideLeft: 'Left',
     sideRight: 'Right',
     sideNa: 'N/A',
+
+    /** Setup detail screen (`app/setup/[id].tsx`). */
+    detail: {
+      version: 'Version {{version}}',
+      createdOn: 'Created on {{date}}',
+      frozenBanner:
+        'This placement is used by a session: it is frozen. Any change creates a new version.',
+      channelsHeading: 'Channels',
+      channelNumber: 'Channel {{number}}',
+      noDevice: 'No specific sensor',
+      positionNote: 'Position note',
+      distance: 'Inter-electrode distance',
+      distanceValue: '{{value}} mm',
+      skinPrep: 'Skin preparation done',
+      photoLabel: 'Placement photo — {{muscle}}',
+      lineageTitle: 'Version history',
+      currentVersion: 'Current',
+      noLineage: 'First version: no earlier version.',
+      guidesTitle: 'Placement guides',
+      guide: {
+        title: 'Placement guide',
+        none: 'No guide for this muscle.',
+        reference: 'Ref.: {{reference}}',
+        imageLabel: 'Guide illustration — {{muscle}}',
+      },
+    },
   },
 
   /** "Body weight" screen (F22). */

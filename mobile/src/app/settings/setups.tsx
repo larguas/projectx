@@ -1,8 +1,8 @@
-import { useState } from 'react';
-import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 
 import { queryKeys } from '@/api/queryKeys';
 import { errorKeyFromApiError } from '@/lib/apiErrors';
@@ -17,7 +17,7 @@ import {
 } from '@/components/ui';
 import { AthleteContextBar } from '@/features/athletes/AthleteContextBar';
 import { useActiveAthlete } from '@/features/athletes/useActiveAthlete';
-import { listCurrentSetups, type SensorSetup, type SetupChannel } from '@/features/setups/setupApi';
+import { listCurrentSetups, type SensorSetup } from '@/features/setups/setupApi';
 import { useTheme } from '@/theme/ThemeProvider';
 import { spacing, typography } from '@/theme/tokens';
 
@@ -32,7 +32,7 @@ import { spacing, typography } from '@/theme/tokens';
 export default function SetupsScreen() {
   const { t } = useTranslation();
   const { colors } = useTheme();
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const router = useRouter();
   const { viewedAthleteId, isLoading, isError, error, refetch } = useActiveAthlete();
 
   const query = useQuery({
@@ -115,11 +115,7 @@ export default function SetupsScreen() {
             />
           }
           renderItem={({ item }) => (
-            <SetupCard
-              setup={item}
-              expanded={expandedId === item.id}
-              onToggle={() => setExpandedId(expandedId === item.id ? null : item.id)}
-            />
+            <SetupCard setup={item} onOpen={() => router.push(`/setup/${item.id}`)} />
           )}
         />
       )}
@@ -127,16 +123,8 @@ export default function SetupsScreen() {
   );
 }
 
-/** Carte d'un placement : identité, badges (figé, niveau, courant), canaux dépliables. */
-function SetupCard({
-  setup,
-  expanded,
-  onToggle,
-}: {
-  setup: SensorSetup;
-  expanded: boolean;
-  onToggle: () => void;
-}) {
+/** Carte d'un placement : nom, badges (courant, figé), version · niveau · canaux. Tap → détail. */
+function SetupCard({ setup, onOpen }: { setup: SensorSetup; onOpen: () => void }) {
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
 
@@ -146,8 +134,8 @@ function SetupCard({
       : t('settings.setups.levelSimple');
 
   return (
-    <Card>
-      <Pressable onPress={onToggle} style={styles.row}>
+    <Card onPress={onOpen}>
+      <View style={styles.row}>
         <View style={styles.info}>
           <View style={styles.nameRow}>
             <Text style={[styles.name, { color: colors.foreground }]} numberOfLines={1}>
@@ -175,55 +163,9 @@ function SetupCard({
             </Text>
           ) : null}
         </View>
-        <Ionicons
-          name={expanded ? 'chevron-up' : 'chevron-down'}
-          size={16}
-          color={colors.mutedForeground}
-        />
-      </Pressable>
-      {expanded ? (
-        <View style={styles.channels}>
-          {setup.channels.length === 0 ? (
-            <Text style={[styles.meta, { color: colors.mutedForeground }]}>
-              {t('settings.setups.noChannels')}
-            </Text>
-          ) : (
-            setup.channels.map((channel) => <SetupChannelRow key={channel.id} channel={channel} />)
-          )}
-        </View>
-      ) : null}
+        <Ionicons name="chevron-forward" size={16} color={colors.mutedForeground} />
+      </View>
     </Card>
-  );
-}
-
-/** Ligne de canal d'un setup : identifiant, muscle, côté, note de position. */
-function SetupChannelRow({ channel }: { channel: SetupChannel }) {
-  const { t } = useTranslation();
-  const { colors } = useTheme();
-  const sideLabel =
-    channel.side === 'left'
-      ? 'settings.setups.sideLeft'
-      : channel.side === 'right'
-        ? 'settings.setups.sideRight'
-        : 'settings.setups.sideNa';
-
-  return (
-    <View style={styles.channelRow}>
-      <View style={[styles.channelBadge, { backgroundColor: colors.muted }]}>
-        <Text style={[styles.channelBadgeText, { color: colors.foreground }]}>
-          ch_{String(channel.channel_id).padStart(2, '0')}
-        </Text>
-      </View>
-      <View style={styles.channelInfo}>
-        <Text style={[styles.channelName, { color: colors.foreground }]}>
-          {channel.muscle.name}
-        </Text>
-        <Text style={[styles.meta, { color: colors.mutedForeground }]}>
-          {t(sideLabel)}
-          {channel.position_note ? ` · ${channel.position_note}` : ''}
-        </Text>
-      </View>
-    </View>
   );
 }
 
@@ -258,31 +200,5 @@ const styles = StyleSheet.create({
   meta: {
     ...typography.footnote,
     marginTop: 2,
-  },
-  channels: {
-    marginTop: spacing.md,
-    gap: spacing.sm,
-  },
-  channelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  channelBadge: {
-    borderRadius: 6,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-  },
-  channelBadgeText: {
-    fontSize: 11,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-  },
-  channelInfo: {
-    flex: 1,
-  },
-  channelName: {
-    ...typography.footnote,
-    fontWeight: '600',
   },
 });

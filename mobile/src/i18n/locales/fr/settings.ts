@@ -81,6 +81,32 @@ export const settings = {
     sideLeft: 'Gauche',
     sideRight: 'Droite',
     sideNa: 'N/A',
+
+    /** Écran de détail d'un placement (`app/setup/[id].tsx`). */
+    detail: {
+      version: 'Version {{version}}',
+      createdOn: 'Créé le {{date}}',
+      frozenBanner:
+        'Ce placement est utilisé par une séance : il est figé. Toute modification crée une nouvelle version.',
+      channelsHeading: 'Canaux',
+      channelNumber: 'Canal {{number}}',
+      noDevice: 'Sans capteur précis',
+      positionNote: 'Note de position',
+      distance: 'Distance inter-électrodes',
+      distanceValue: '{{value}} mm',
+      skinPrep: 'Préparation cutanée faite',
+      photoLabel: 'Photo de placement — {{muscle}}',
+      lineageTitle: 'Historique des versions',
+      currentVersion: 'Courante',
+      noLineage: 'Première version : aucune version antérieure.',
+      guidesTitle: 'Guides de placement',
+      guide: {
+        title: 'Guide de placement',
+        none: 'Aucun guide pour ce muscle.',
+        reference: 'Réf. : {{reference}}',
+        imageLabel: 'Illustration du guide — {{muscle}}',
+      },
+    },
   },
 
   /** Écran « Poids de corps » (F22). */
