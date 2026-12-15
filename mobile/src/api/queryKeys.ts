@@ -48,6 +48,8 @@ export const queryKeys = {
 
   /** Entraînements et placements. */
   workouts: ['workouts'] as const,
+  /** Plans visibles : liste paginée (`GET /workouts/?page=`). */
+  workoutsList: (page: number) => ['workouts', 'list', page] as const,
   workout: (id: string) => ['workouts', id] as const,
   setups: (athleteId?: string) => ['setups', athleteId] as const,
   /** Versions courantes des setups d'un sportif (`/athletes/{pk}/setups/current/`). */
