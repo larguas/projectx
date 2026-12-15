@@ -118,3 +118,5 @@ mobile formate et affiche.
 | UX-h | Maintien du doigt sur une ligne programme → édition nom/notes (`WorkoutEditSheet`) | `1d51341` |
 | UX-i | Thème clair épuré : volt lime profond (`#4d7c0f`, ~5:1) + texte blanc, bordures adoucies, halo CTA neutre en clair — écart assumé vs palette frontend | `65cc2cd` |
 | UX-j | Thème clair affinée (retour utilisateur) : CTA = `primary` quasi-noir premium (texte blanc), le vert lime profond devient un accent DISCRET (icônes, onglets, sélections, marqueurs) ; thème sombre inchangé | `1a30bd0` |
+| UX-k | Thème clair « Clean Sport » (investigation web : Strava × Apple × Material 3) : surfaces Apple (`#f5f5f7`/`#1d1d1f`/graphite `#6e6e73`), UN seul accent vert sport frais `#15803d` (~5:1, teinte ~140° — ni olive ni électrique) sur CTA, onglets, icônes et sélections ; thème sombre inchangé | `93be8d7` |
+| UX-l | Erreurs contextualisées : la clé i18n `common.error` (inexistante → clé brute affichée, vue dans Signaux séance) remplacée par `errorKeyFromApiError` → `errors.*` dans 5 ErrorState | `5a21861` |
