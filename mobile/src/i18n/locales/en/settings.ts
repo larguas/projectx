@@ -105,9 +105,60 @@ export const settings = {
     },
     /** Actions of the detail screen. */
     editAction: 'Edit',
+    exercisesAction: 'Edit exercises',
     deleteAction: 'Delete',
     noAthlete: 'No athlete',
     nameInvalid: 'The name must be 200 characters maximum.',
+
+    /** Line builder (see `workoutBuilder.ts` + `app/workout/[id]/builder.tsx`). */
+    builder: {
+      title: 'Workout builder',
+      addExercise: 'Add an exercise',
+      alreadyAdded: 'already added',
+      emptyLines: 'No exercise in this plan — add one with “Add an exercise”.',
+      linesListLabel: 'Workout exercises',
+      moveUp: 'Move up',
+      moveDown: 'Move down',
+      removeLine: 'Remove from the plan',
+      targetSets: 'Sets',
+      modeLabel: 'Target',
+      modeReps: 'Reps',
+      modeTime: 'Time',
+      targetReps: 'Reps',
+      targetSeconds: 'Duration (s)',
+      targetWeight: 'Weight (kg)',
+      restSeconds: 'Rest (s)',
+      restDefault: '90 s by default',
+      inCircuitBadge: 'Circuit',
+      unsaved: 'Unsaved changes',
+      save: 'Save',
+      invalidSets: 'Each line must have between 1 and 10 sets.',
+      invalidReps:
+        'Reps must be between 1 and 100 — or left empty (sets only).',
+      invalidSeconds:
+        'Duration must be between 5 and 3600 seconds — or left empty.',
+      invalidBoth: 'A line cannot prescribe both reps and a duration.',
+      invalidWeight:
+        'Weight must be between 0 and 9,999.99 kg — or left empty.',
+      invalidRest:
+        'Rest must be between 0 and 3600 seconds — or left empty.',
+      circuit: {
+        invalidGroup:
+          'A circuit must group at least 2 consecutive exercises — reorder the lines or remove the circuit.',
+      },
+    },
+
+    /** Exercise picker of the builder (server search; facets deferred). */
+    picker: {
+      title: 'Add an exercise',
+      description:
+        'Search the library then pick an exercise: it is appended to the plan.',
+      searchPlaceholder: 'Exercise name…',
+      resultsCount_one: '{{n}} exercise',
+      resultsCount_other: '{{n}} exercises',
+      empty: 'No exercise matches this search.',
+      loadMore: 'Load more',
+    },
   },
 
   /** "Sensor setups" screen. */

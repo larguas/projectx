@@ -28,9 +28,9 @@ import { radius, spacing, typography } from '@/theme/tokens';
  * openGym : cellules pyramidales 0/vide, « max », repos défaut 90 s, poids du
  * corps — voir `workoutDisplay`).
  *
- * Actions : édition (nom + notes) et suppression si `workout.editable`
- * (confort — le backend reste l'autorité, 403/404 gérés). Le constructeur
- * (édition des lignes) arrive en phase 7c.
+ * Actions : édition (nom + notes), constructeur de lignes (`builder.tsx`)
+ * et suppression si `workout.editable` (confort — le backend reste
+ * l'autorité, 403/404 gérés).
  */
 export default function WorkoutDetailScreen() {
   const { t, i18n } = useTranslation();
@@ -117,7 +117,8 @@ export default function WorkoutDetailScreen() {
         backLabel={t('common.back')}
       />
       <ScrollView contentContainerStyle={styles.content}>
-        {/* Actions : édition + suppression (gating confort `editable`). */}
+        {/* Actions : édition (nom/notes), constructeur de lignes, suppression
+            (gating confort `editable`). */}
         {workout.editable ? (
           <View style={styles.actionsRow}>
             <Button
@@ -125,6 +126,12 @@ export default function WorkoutDetailScreen() {
               variant="secondary"
               size="sm"
               onPress={() => setEditVisible(true)}
+            />
+            <Button
+              title={t('settings.workouts.exercisesAction')}
+              variant="secondary"
+              size="sm"
+              onPress={() => router.push(`/workout/${id}/builder`)}
             />
             <Button
               title={t('settings.workouts.deleteAction')}

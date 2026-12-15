@@ -105,9 +105,60 @@ export const settings = {
     },
     /** Actions de l'écran détail. */
     editAction: 'Modifier',
+    exercisesAction: 'Modifier les exercices',
     deleteAction: 'Supprimer',
     noAthlete: 'Sans sportif',
     nameInvalid: 'Le nom doit contenir 200 caractères maximum.',
+
+    /** Constructeur de lignes (voir `workoutBuilder.ts` + `app/workout/[id]/builder.tsx`). */
+    builder: {
+      title: 'Constructeur d’entraînement',
+      addExercise: 'Ajouter un exercice',
+      alreadyAdded: 'déjà ajouté',
+      emptyLines: 'Aucun exercice dans ce plan — ajoutez-en un avec « Ajouter un exercice ».',
+      linesListLabel: 'Exercices du plan',
+      moveUp: 'Monter',
+      moveDown: 'Descendre',
+      removeLine: 'Retirer du plan',
+      targetSets: 'Séries',
+      modeLabel: 'Cible',
+      modeReps: 'Répétitions',
+      modeTime: 'Temps',
+      targetReps: 'Reps',
+      targetSeconds: 'Durée (s)',
+      targetWeight: 'Poids (kg)',
+      restSeconds: 'Repos (s)',
+      restDefault: '90 s par défaut',
+      inCircuitBadge: 'Circuit',
+      unsaved: 'Modifications non enregistrées',
+      save: 'Enregistrer',
+      invalidSets: 'Chaque ligne doit prévoir entre 1 et 10 séries.',
+      invalidReps:
+        'Les répétitions d’une ligne doivent être comprises entre 1 et 100 — ou laissées vides (séries seules).',
+      invalidSeconds:
+        'La durée d’une ligne doit être comprise entre 5 et 3600 secondes — ou laissée vide.',
+      invalidBoth: 'Une ligne ne peut pas prescrire à la fois des répétitions et une durée.',
+      invalidWeight:
+        'Le poids d’une ligne doit être compris entre 0 et 9 999,99 kg — ou laissé vide.',
+      invalidRest:
+        'Le repos d’une ligne doit être compris entre 0 et 3 600 secondes — ou laissé vide.',
+      circuit: {
+        invalidGroup:
+          'Un circuit doit regrouper au moins 2 exercices consécutifs — réordonnez les lignes ou retirez le circuit.',
+      },
+    },
+
+    /** Picker d'exercices du constructeur (recherche serveur ; facettes reportées). */
+    picker: {
+      title: 'Ajouter un exercice',
+      description:
+        'Recherchez dans la bibliothèque puis sélectionnez un exercice : il est ajouté à la fin du plan.',
+      searchPlaceholder: 'Nom de l’exercice…',
+      resultsCount_one: '{{n}} exercice',
+      resultsCount_other: '{{n}} exercices',
+      empty: 'Aucun exercice ne correspond à cette recherche.',
+      loadMore: 'Charger plus',
+    },
   },
 
   /** Écran « Placements capteurs ». */
