@@ -17,7 +17,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { api, toApiError } from '@/api/client';
 import { queryKeys } from '@/api/queryKeys';
 import { useSessionStore } from '@/auth/sessionStore';
-import { Screen, ScreenHeader, Button, Card, Badge } from '@/components/ui';
+import { Screen, ScreenHeader, Button, Card, Badge, SegmentedControl } from '@/components/ui';
 import { useAcquisition, useDisposeAcquisition } from '@/ingestion/useAcquisition';
 import {
   completeSession,
@@ -69,6 +69,11 @@ function LiveAcquisition() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [provisioning, setProvisioning] = useState(false);
   const [provisionError, setProvisionError] = useState<string | null>(null);
+  // Muscle et côté choisis explicitement dans la feuille : les canaux sont
+  // verrouillés au démarrage de la séance (409 ensuite) et le détail mobile
+  // est en lecture seule — aucun choix ne peut être « affiné » après coup.
+  const [muscleId, setMuscleId] = useState<string | null>(null);
+  const [side, setSide] = useState<components['schemas']['SideEnum']>('na');
 
   // Profil sportif « à soi ».
   const athletesQuery = useQuery({
@@ -81,37 +86,39 @@ function LiveAcquisition() {
   });
   const myAthlete = athletesQuery.data?.find((a) => a.email === user?.email);
 
+  // Catalogue des muscles (choix du canal) — chargé à l'ouverture de la feuille.
+  const musclesQuery = useQuery({
+    queryKey: queryKeys.muscleCatalog,
+    queryFn: listMuscles,
+    enabled: sheetOpen,
+  });
+  const muscles = musclesQuery.data ?? [];
+
   const profile = acq.connectedSensor?.profile ?? null;
 
   // ——— Démarrage de séance ————————————————————————————————
 
   const startSession = useCallback(async () => {
-    if (!acq.connectedSensor || !myAthlete || !profile) return;
+    if (!acq.connectedSensor || !myAthlete || !profile || !muscleId) return;
     setProvisioning(true);
     setProvisionError(null);
     try {
       // 1. Provisionne le capteur (Device backend, modèle temporaire).
       const device = await provisionSensor(acq.connectedSensor.name);
 
-      // 2. Choisit le muscle du canal (premier du catalogue par défaut ;
-      //    l'utilisateur peut l'affiner depuis le détail de séance).
-      const muscles = await listMuscles();
-      const muscle = muscles[0];
-      if (!muscle) {
-        setProvisionError(t('errors.generic'));
-        return;
-      }
-
-      // 3. Crée + démarre la séance backend.
+      // 2. Crée + démarre la séance backend avec le muscle et le côté choisis
+      //    dans la feuille (verrouillés au démarrage — voir le commentaire
+      //    d'état plus haut).
       const session = await createAndStartLiveSession({
         athleteId: myAthlete.id,
         deviceId: device.id,
-        muscleId: muscle.id,
+        muscleId,
+        side,
         dataType: profile.dataType,
         units: profile.units,
       });
 
-      // 4. Démarre l'orchestration (BLE → blocs → outbox → upload).
+      // 3. Démarre l'orchestration (BLE → blocs → outbox → upload).
       await acq.startSession({
         sessionId: session.id,
         deviceId: device.id,
@@ -129,7 +136,7 @@ function LiveAcquisition() {
     } finally {
       setProvisioning(false);
     }
-  }, [acq, myAthlete, profile, t]);
+  }, [acq, myAthlete, profile, muscleId, side, t]);
 
   // ——— Rendu selon l'état BLE ———————————————————————————
 
@@ -187,9 +194,12 @@ function LiveAcquisition() {
         {body}
       </ScrollView>
 
-      {/* Feuille de démarrage de séance (confirmation + muscle). */}
+      {/* Feuille de démarrage de séance (confirmation + muscle + côté). */}
       <Modal visible={sheetOpen} transparent animationType="slide" onRequestClose={() => setSheetOpen(false)}>
-        <Pressable style={styles.sheetBackdrop} onPress={() => !provisioning && setSheetOpen(false)} />
+        <Pressable
+          style={[styles.sheetBackdrop, { backgroundColor: colors.overlay }]}
+          onPress={() => !provisioning && setSheetOpen(false)}
+        />
         <View style={[styles.sheet, { backgroundColor: colors.card }]}>
           <Text style={[styles.sheetTitle, { color: colors.foreground }]}>
             {t('live.session.create')}
@@ -197,6 +207,66 @@ function LiveAcquisition() {
           <Text style={[styles.sheetText, { color: colors.mutedForeground }]}>
             {profile ? `${profile.name} · ${profile.units}` : ''}
           </Text>
+
+          {/* Muscle du canal (requis) — verrouillé au démarrage de la séance. */}
+          <Text style={[styles.sheetLabel, { color: colors.mutedForeground }]}>
+            {t('live.session.muscle')}
+          </Text>
+          {musclesQuery.isLoading ? (
+            <ActivityIndicator color={colors.volt} />
+          ) : (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipRow}>
+              {muscles.map((muscle) => {
+                const active = muscle.id === muscleId;
+                return (
+                  <Pressable
+                    key={muscle.id}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    onPress={() => setMuscleId(muscle.id)}
+                    style={[
+                      styles.chip,
+                      {
+                        backgroundColor: active ? colors.volt : colors.muted,
+                        borderColor: active ? colors.volt : colors.border,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.chipText,
+                        { color: active ? colors.voltForeground : colors.foreground },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {muscle.name}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          )}
+          {muscleId === null ? (
+            <Text style={[styles.sheetHint, { color: colors.mutedForeground }]}>
+              {t('live.session.muscleHint')}
+            </Text>
+          ) : null}
+
+          {/* Côté du canal — visible et modifiable (défaut N/A), verrouillé
+              au démarrage comme le muscle. */}
+          <Text style={[styles.sheetLabel, { color: colors.mutedForeground }]}>
+            {t('live.session.side')}
+          </Text>
+          <SegmentedControl
+            value={side}
+            onChange={setSide}
+            options={[
+              { value: 'left', label: t('live.session.sideLeft') },
+              { value: 'right', label: t('live.session.sideRight') },
+              { value: 'na', label: t('live.session.sideNa') },
+            ]}
+          />
+
           {provisionError ? (
             <Text style={[styles.sheetError, { color: colors.destructive }]}>{provisionError}</Text>
           ) : null}
@@ -204,6 +274,7 @@ function LiveAcquisition() {
             title={t('live.session.start')}
             onPress={startSession}
             loading={provisioning}
+            disabled={muscleId === null}
             fullWidth
             size="lg"
           />
@@ -357,7 +428,7 @@ function ConnectedPanel({
         </View>
 
         {profile ? (
-          <View style={styles.specGrid}>
+          <View style={[styles.specGrid, { borderTopColor: colors.border }]}>
             <Spec label={t('live.sensor.sampleRate')} value={`${acq.sampleRateHz || profile.nominalSampleRateHz} Hz`} />
             <Spec label={t('live.sensor.unit')} value={profile.units} />
             <Spec label={t('live.sensor.dataType')} value={profile.dataType} />
@@ -604,7 +675,6 @@ const styles = StyleSheet.create({
     gap: spacing.lg,
     paddingVertical: spacing.md,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: 'rgba(128,128,128,0.2)',
     marginBottom: spacing.lg,
   },
   spec: {
@@ -662,7 +732,6 @@ const styles = StyleSheet.create({
   },
   sheetBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
   },
   sheet: {
     borderTopLeftRadius: radius.lg,
@@ -678,5 +747,28 @@ const styles = StyleSheet.create({
   },
   sheetError: {
     ...typography.footnote,
+  },
+  sheetLabel: {
+    ...typography.footnote,
+    fontWeight: '600',
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+  },
+  sheetHint: {
+    ...typography.footnote,
+  },
+  chipRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  chip: {
+    borderRadius: radius.full,
+    borderWidth: 1,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+  },
+  chipText: {
+    ...typography.callout,
+    fontWeight: '600',
   },
 });

@@ -58,6 +58,13 @@ export const live = {
     selectExercise: 'Sélectionner un exercice',
     setup: 'Placement des capteurs',
     selectSetup: 'Placement (facultatif)',
+    muscle: 'Muscle',
+    muscleHint:
+      'Choisissez le muscle capté : il ne pourra plus être modifié une fois la séance démarrée.',
+    side: 'Côté',
+    sideLeft: 'Gauche',
+    sideRight: 'Droite',
+    sideNa: 'N/A',
     recording: 'Enregistrement en cours',
     paused: 'En pause',
     elapsed: 'Durée',
@@ -83,7 +90,8 @@ export const live = {
   outbox: {
     title: 'File d’attente',
     empty: 'Aucun bloc en attente',
-    pending: '{{count}} bloc(s) en attente',
+    pending_one: '{{n}} bloc en attente',
+    pending_other: '{{n}} blocs en attente',
     retrying: 'Nouvelle tentative…',
   },
 };

@@ -128,6 +128,12 @@ export interface CreateLiveSessionParams {
   athleteId: string;
   deviceId: string;
   muscleId: string;
+  /**
+   * Côté du canal — choisi explicitement à la feuille de démarrage : les
+   * canaux sont verrouillés au démarrage (409 ensuite) et le détail mobile
+   * est en lecture seule, une valeur par défaut invisible serait figée.
+   */
+  side: components['schemas']['SideEnum'];
   dataType: components['schemas']['DataTypeEnum'];
   units: string;
   channelId?: number;
@@ -157,7 +163,7 @@ export async function createAndStartLiveSession(
           device: params.deviceId,
           channel_id: channelId,
           muscle: params.muscleId,
-          side: 'na',
+          side: params.side,
           data_type: params.dataType,
           units: params.units,
         },

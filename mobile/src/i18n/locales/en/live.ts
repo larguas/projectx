@@ -58,6 +58,13 @@ export const live = {
     selectExercise: 'Select an exercise',
     setup: 'Sensor setup',
     selectSetup: 'Setup (optional)',
+    muscle: 'Muscle',
+    muscleHint:
+      'Choose the captured muscle: it cannot be changed once the session has started.',
+    side: 'Side',
+    sideLeft: 'Left',
+    sideRight: 'Right',
+    sideNa: 'N/A',
     recording: 'Recording',
     paused: 'Paused',
     elapsed: 'Duration',
@@ -83,7 +90,8 @@ export const live = {
   outbox: {
     title: 'Queue',
     empty: 'No blocks pending',
-    pending: '{{count}} block(s) pending',
+    pending_one: '{{n}} block pending',
+    pending_other: '{{n}} blocks pending',
     retrying: 'Retrying…',
   },
 };
