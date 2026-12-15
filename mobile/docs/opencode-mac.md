@@ -165,3 +165,24 @@ cd mobile && make check   # typecheck (tsc --noEmit) + lint (eslint --max-warnin
 - [ ] Améliorations design demandées par l'utilisateur, **au fur et à mesure**.
 - [ ] Côté serveur (pas le Mac) : nettoyage `/tmp` (5,6 Go), arrêt du Metro
       serveur quand le Metro Mac prend le relais.
+
+## 10. État de la station Mac après setup (15/12/2026)
+
+Setup §4 fait : Node 26, CocoaPods 1.17, `npm install`, `.env` créé avec
+l'IP LAN (`EXPO_PUBLIC_API_BASE_URL=http://192.168.1.44:8000`), Xcode
+**27.3** actif (`xcode-select` basculé sur `/Applications/Xcode.app`),
+runtime simulateur **iOS 27.3** installé (`xcodebuild -downloadPlatform
+iOS`, ~9 Go). `make check` vert (125 tests jest).
+
+- ⚠️ **Xcode 27 : `Simulator.app` n'existe plus.** L'interface simulateur
+  vit dans **DeviceHub.app** : `open -a DeviceHub` (ou Xcode → Open
+  Developer Tool → Device Hub). Les outils qui appellent `open -a
+  Simulator` échouent.
+- Simulateur de dev créé : **« iPhone 18 Pro »** (iOS 27.3), UDID
+  `B88EC536-376B-43F8-882D-6E609F353824`. Premier build validé via
+  `npx expo run:ios -d <udid>` — **aucune signature requise** en
+  simulateur (compte Apple inutile pour cette voie).
+- Le BLE reste impossible en simulateur : iPhone physique + compte Apple
+  dans Xcode requis le jour du test d'acquisition.
+- Compte de démo vérifié depuis le mobile : `user0@example.com` (données)
+  et `camille.dubois@example.com` (22 séances).
