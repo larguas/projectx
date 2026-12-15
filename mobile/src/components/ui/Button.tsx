@@ -11,11 +11,10 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { glow, glowLight, radius, shadows, spacing, typography } from '@/theme/tokens';
 
 /**
- * Bouton principal — style Apple : pilule pleine, graisse 600, halo adapté au
- * thème sur le CTA « signature » (volt électrique + halo lime en sombre,
- * quasi-noir premium + ombre neutre en clair — le CTA porte `primary`, pas
- * `volt`). Variantes : primary, secondary (gris), ghost (texte seul),
- * destructive (rouge).
+ * Bouton principal — style Apple : pilule pleine, graisse 600. Le CTA porte
+ * `primary` (= l'accent du thème : volt électrique en sombre, vert sport en
+ * clair — recette Strava) avec un halo adapté au thème. Variantes : primary,
+ * secondary (gris), ghost (texte seul), destructive (rouge).
  */
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'destructive';
@@ -65,8 +64,8 @@ export function Button({
     opacity: isDisabled ? 0.5 : 1,
     ...(fullWidth ? { alignSelf: 'stretch' } : null),
     // Halo du CTA : lime électrique en sombre (énergie), ombre neutre douce
-    // en clair (la pilule quasi-noir se suffit — un halo coloré ternirait le
-    // fond clair).
+    // en clair (la pilule verte se suffit — un halo coloré ternirait le fond
+    // clair).
     ...(variant === 'primary' && !isDisabled
       ? scheme === 'dark'
         ? glow

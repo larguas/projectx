@@ -5,13 +5,16 @@
  * Aucune couleur, rayon ou taille « en dur » dans l'interface.
  *
  * Identité : discipline Apple (espace, hiérarchie, matérialité) + signature
- * fitness « volt », déclinée selon le thème :
+ * fitness « vert », déclinée selon le thème :
  * - **sombre** : volt électrique (`#a3e635`) — l'énergie de la nuit ; le CTA
  *   porte le volt lui-même, le texte posé dessus est quasi-noir ;
- * - **clair** : CTA quasi-noir premium (`primary` `#101114`, texte blanc) —
- *   le vert se fait DISCRET : accent lime profond (`#4d7c0f`, ~5:1 sur
- *   blanc) réservé aux icônes, onglets, sélections et pastilles ; le lime
- *   électrique vibrerait sur fond clair.
+ * - **clair** : recette « Strava × Apple » (déc. 2026, après investigation) :
+ *   surfaces calmes (gris Apple `#f5f5f7`, cartes blanches, texte `#1d1d1f`,
+ *   gris graphite `#6e6e73`) + UN SEUL accent — un vert sport frais
+ *   (`#15803d`, ~5:1 sur blanc, texte blanc dessus) — utilisé partout de
+ *   façon cohérente : CTA, onglets actifs, icônes, sélections. Le lime
+ *   électrique vibrerait sur fond clair et le lime foncé tire au olive ;
+ *   le vert « pelouse » (teinte ~140°) reste net et lisible à toute taille.
  *
  * Écart assumé vs `frontend/src/styles/tokens.css` : la déclinaison claire
  * mobile est affinée à la demande utilisateur (déc. 2026) — le frontend
@@ -67,14 +70,15 @@ export interface ThemeColors {
   cardForeground: string;
   popover: string;
   popoverForeground: string;
-  /** Accent : clair = quasi-noir premium (CTA) ; sombre = volt électrique. */
+  /** Accent des CTA (= `volt` dans les deux thèmes) : clair = vert sport, sombre = volt électrique. */
   primary: string;
   primaryForeground: string;
   /** Texte interactif (liens). */
   link: string;
   /**
-   * Vert signature : clair = accent discret (icônes, onglets, sélections) ;
-   * sombre = volt électrique (fonds, halos).
+   * Vert signature : clair = vert sport frais `#15803d` (CTA, onglets,
+   * icônes, sélections — un seul accent, recette Strava) ; sombre = volt
+   * électrique (fonds, halos).
    */
   volt: string;
   voltStrong: string;
@@ -99,43 +103,42 @@ export interface ThemeColors {
 }
 
 export const lightColors: ThemeColors = {
-  // Fonds neutres frais (papier clair) — cartes blanches, texte quasi-noir.
-  background: '#f4f5f9',
-  foreground: '#16171c',
+  // Surfaces calmes « Apple × Strava » : gris Apple signature pour le fond,
+  // cartes blanches, texte quasi-noir, gris graphite pour le secondaire.
+  background: '#f5f5f7',
+  foreground: '#1d1d1f',
   card: '#ffffff',
-  cardForeground: '#16171c',
+  cardForeground: '#1d1d1f',
   popover: '#ffffff',
-  popoverForeground: '#16171c',
-  // CTA clair = quasi-noir premium (style Apple/Whoop) : pilule noire au
-  // texte blanc, très épuré ; le vert se fait alors discret (icônes, tabs).
-  primary: '#101114',
+  popoverForeground: '#1d1d1f',
+  // CTA = l'accent lui-même (recette Strava : un seul accent, partout le
+  // même) — vert sport frais ~5:1 sur blanc, texte blanc.
+  primary: '#15803d',
   primaryForeground: '#ffffff',
-  link: '#3f6212',
-  // Vert « signature » décliné clair : accent lime PROFOND (lime-700, ~5:1
-  // sur blanc) — réservé aux icônes, onglets, sélections et pastilles. Le
-  // CTA clair, lui, porte `primary` (quasi-noir premium) ; le lime
-  // électrique vibrerait sur fond clair. Même famille que `link`/`ring`
-  // (lime-800), l'ensemble reste cohérent.
-  volt: '#4d7c0f',
-  voltStrong: '#3f6212',
-  // Texte posé sur le vert clair = blanc (contraste ~5:1 sur lime-700).
+  link: '#15803d',
+  // Vert « signature » clair : teinte ~140° (vert « pelouse »), ni olive
+  // (lime foncé) ni électrique (lime clair) — lisible en icône comme en
+  // texte, calme en fond ; le sombre garde le volt électrique.
+  volt: '#15803d',
+  voltStrong: '#166534',
+  // Texte posé sur le vert clair = blanc (~5:1, AA tous corpus).
   voltForeground: '#ffffff',
-  secondary: '#e9ebf1',
-  secondaryForeground: '#16171c',
-  muted: '#e9ebf1',
-  mutedForeground: '#575d6b',
-  accent: '#e2e5ec',
-  accentForeground: '#16171c',
+  secondary: '#e9e9ee',
+  secondaryForeground: '#1d1d1f',
+  muted: '#e9e9ee',
+  mutedForeground: '#6e6e73',
+  accent: '#dfdfe5',
+  accentForeground: '#1d1d1f',
   destructive: '#b91c1c',
   destructiveForeground: '#ffffff',
   success: '#166534',
   warning: '#92400e',
-  // Bordures adoucies : la carte se détache par l'ombre, pas par un trait dur.
-  border: '#dfe2e9',
-  input: '#cfd3dc',
-  ring: '#3f6212',
+  // Bordures douces : la carte se détache par l'ombre, pas par un trait dur.
+  border: '#e2e2e7',
+  input: '#d5d5db',
+  ring: '#15803d',
   overlay: 'rgba(0, 0, 0, 0.45)',
-  chartGrid: '#e7e9ef',
+  chartGrid: '#e8e8ec',
   chartTooltip: 'rgba(255, 255, 255, 0.94)',
 };
 
@@ -251,9 +254,9 @@ export const glow = {
 } as const;
 
 /**
- * Halo clair : ombre neutre douce. Le CTA clair est en lime profond (surface
- * calme) — un halo lime sur fond clair ternirait l'ensemble ; la carte se
- * détache par l'ombre, dans l'esprit épuré de la déclinaison claire.
+ * Halo clair : ombre neutre douce. Le CTA clair est en vert sport (surface
+ * déjà vive) — un halo coloré sur fond clair ternirait l'ensemble ; la carte
+ * se détache par l'ombre, dans l'esprit épuré de la déclinaison claire.
  */
 export const glowLight = {
   shadowColor: '#101114',
