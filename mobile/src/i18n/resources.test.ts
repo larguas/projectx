@@ -52,5 +52,12 @@ describe('i18n resources', () => {
     // Bibliothèque d'exercices (onglet Exercices).
     expect(i18n.t('exercises.results', { count: 1, n: 1 })).toBe('1 exercice');
     expect(i18n.t('exercises.results', { count: 12, n: 12 })).toBe('12 exercices');
+    // Progression (onglet Progression).
+    expect(i18n.t('progress.analyzedSessions', { count: 1, n: 1 })).toBe('1 séance analysée');
+    expect(i18n.t('progress.analyzedSessions', { count: 3, n: 3 })).toBe('3 séances analysées');
+    expect(i18n.t('progress.excluded', { count: 2, n: 2 })).toBe(
+      '2 séances exclues de la courbe (artefacts signalés par le serveur)',
+    );
+    expect(i18n.t('progress.baseline', { date: '24 nov. 2026' })).toBe('référence : 24 nov. 2026');
   });
 });

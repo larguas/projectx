@@ -16,7 +16,16 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 
-import { Card, SectionTitle, SegmentedControl, Badge, EmptyState, ErrorState } from '@/components/ui';
+import {
+  Card,
+  SectionTitle,
+  SegmentedControl,
+  Badge,
+  EmptyState,
+  ErrorState,
+  MetricPills,
+  type MetricPillOption,
+} from '@/components/ui';
 import { AreaChart } from '@/components/charts';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing, typography } from '@/theme/tokens';
@@ -83,8 +92,10 @@ export function TrendCard({ athleteId, zone = null, zoneLabel, onZoneClear }: Tr
   }));
 
   // Indicateurs proposés : ceux du catalogue canal (mêmes que le frontend).
-  const metricOptions = CHANNEL_METRICS.map((meta) => ({
-    value: meta.id,
+  // CHANNEL_METRICS ne contient que des indicateurs canal (`MetricId`) — le
+  // narrowing est sûr (les indicateurs de séance n'y figurent pas).
+  const metricOptions: MetricPillOption<MetricId>[] = CHANNEL_METRICS.map((meta) => ({
+    value: meta.id as MetricId,
     label: t(`analytics.metrics.${meta.id}.label`),
   }));
 
@@ -123,7 +134,7 @@ export function TrendCard({ athleteId, zone = null, zoneLabel, onZoneClear }: Tr
       />
 
       {/* Sélecteur d'indicateur : pills (retour à la ligne). */}
-      <MetricPills metricOptions={metricOptions} metricId={metricId} setMetricId={setMetricId} />
+      <MetricPills options={metricOptions} value={metricId} onChange={setMetricId} />
 
       {isPending ? (
         <View style={[styles.skeleton, { backgroundColor: colors.muted, borderRadius: radius.sm }]} />
@@ -157,50 +168,6 @@ export function TrendCard({ athleteId, zone = null, zoneLabel, onZoneClear }: Tr
   );
 }
 
-/** Pills d'indicateurs (retour à la ligne — pas de défilement masqué). */
-function MetricPills({
-  metricOptions,
-  metricId,
-  setMetricId,
-}: {
-  metricOptions: { value: string; label: string }[];
-  metricId: MetricId;
-  setMetricId: (id: MetricId) => void;
-}) {
-  const { colors } = useTheme();
-  return (
-    <View style={styles.metricRow} accessibilityRole="tablist">
-      {metricOptions.map((option) => {
-        const selected = option.value === metricId;
-        return (
-          <Pressable
-            key={option.value}
-            accessibilityRole="tab"
-            accessibilityState={{ selected }}
-            onPress={() => setMetricId(option.value as MetricId)}
-            style={[
-              styles.metricPill,
-              {
-                backgroundColor: selected ? colors.volt : colors.muted,
-                borderRadius: radius.full,
-              },
-            ]}
-          >
-            <Text
-              style={[
-                styles.metricPillLabel,
-                { color: selected ? colors.voltForeground : colors.mutedForeground },
-              ]}
-            >
-              {option.label}
-            </Text>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
@@ -228,20 +195,6 @@ const styles = StyleSheet.create({
   },
   control: {
     marginTop: spacing.md,
-  },
-  metricRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.xs,
-  },
-  metricPill: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-  },
-  metricPillLabel: {
-    ...typography.caption,
-    fontSize: 11,
-    fontWeight: '600',
   },
   skeleton: {
     height: 180,

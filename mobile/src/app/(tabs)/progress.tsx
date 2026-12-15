@@ -1,117 +1,82 @@
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useQuery } from '@tanstack/react-query';
+import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { api, toApiError } from '@/api/client';
-import { queryKeys } from '@/api/queryKeys';
-import { useSessionStore } from '@/auth/sessionStore';
+import { Screen, ScreenHeader, Card, LoadingState, ErrorState } from '@/components/ui';
+import { ProgressCard } from '@/features/progress/ProgressCard';
+import { useDashboardSummary } from '@/features/dashboard';
+import { useMyAthlete } from '@/hooks/useMyAthlete';
 import { errorKeyFromApiError } from '@/lib/apiErrors';
-import { Screen, ScreenHeader, Card, LoadingState, ErrorState, EmptyState, SectionTitle } from '@/components/ui';
 import { useTheme } from '@/theme/ThemeProvider';
 import { spacing, typography } from '@/theme/tokens';
-import type { components } from '@/api/schema';
-
-type AthleteSummary = components['schemas']['AthleteSummary'];
-type AthleteProfile = components['schemas']['AthleteProfile'];
 
 /**
- * Écran « Progression » : tendance d'activité et répartition musculaire de
- * l'athlète courant. Les indicateurs viennent du backend (`summary`) — jamais
- * recalculés ni interprétés cliniquement côté client.
+ * Onglet « Progression » : la courbe d'indicateur sur la période choisie
+ * (`GET /athletes/{pk}/progress/` — un point par séance terminée ET analysée),
+ * avec un rappel d'activité en tête (compteurs 7/30/90 jours de la synthèse,
+ * déjà en cache depuis l'accueil).
+ *
+ * Les valeurs, niveaux de comparabilité, baseline et réserves viennent
+ * UNIQUEMENT du backend : le mobile affine et affiche, il ne recalcule rien
+ * (règles F12/F14 portées du frontend).
  */
 export default function ProgressScreen() {
   const { t } = useTranslation();
   const { colors } = useTheme();
-  const user = useSessionStore((s) => s.user);
 
-  const athletesQuery = useQuery({
-    queryKey: queryKeys.athletes,
-    queryFn: async () => {
-      const { data, error, response } = await api.GET('/api/v1/athletes/');
-      if (error) throw toApiError(response.status, error);
-      return (data?.results ?? []) as AthleteProfile[];
-    },
-  });
-  const myAthlete = athletesQuery.data?.find((a) => a.email === user?.email);
+  const { athlete, isLoading: athleteLoading, isError: athleteError, refetch: refetchAthlete } =
+    useMyAthlete();
+  // Synthèse par défaut (month/rms) : seuls les compteurs d'activité servent
+  // ici ; la requête partage le cache de l'accueil.
+  const summaryQuery = useDashboardSummary(athlete?.id ?? null);
 
-  const summaryQuery = useQuery({
-    queryKey: myAthlete ? queryKeys.athleteSummary(myAthlete.id) : ['summary', 'none'],
-    enabled: !!myAthlete,
-    queryFn: async () => {
-      const { data, error, response } = await api.GET('/api/v1/athletes/{athlete_pk}/summary/', {
-        params: { path: { athlete_pk: myAthlete!.id } },
-      });
-      if (error) throw toApiError(response.status, error);
-      return data as AthleteSummary;
-    },
-  });
-
-  if (athletesQuery.isPending || summaryQuery.isPending) {
-    return (
-      <Screen>
-        <ScreenHeader title={t('navigation.screens.progress')} />
-        <LoadingState message={t('common.loading')} />
-      </Screen>
-    );
-  }
-
-  if (athletesQuery.isError || summaryQuery.isError) {
-    return (
-      <Screen>
-        <ScreenHeader title={t('navigation.screens.progress')} />
-        <ErrorState
-          message={t(`errors.${errorKeyFromApiError(athletesQuery.error ?? summaryQuery.error)}`)}
-          onRetry={() => {
-            void athletesQuery.refetch();
-            void summaryQuery.refetch();
-          }}
-          retryLabel={t('common.retry')}
-        />
-      </Screen>
-    );
-  }
-
-  const summary = summaryQuery.data;
-  const trend = summary?.trend;
+  const isRefreshing = summaryQuery.isRefetching;
+  const refetch = () => {
+    void summaryQuery.refetch();
+    void refetchAthlete();
+  };
 
   return (
     <Screen>
       <ScreenHeader title={t('navigation.screens.progress')} />
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        {!summary ? (
-          <EmptyState title={t('navigation.screens.progress')} />
+      <ScrollView
+        contentContainerStyle={styles.scroll}
+        refreshControl={
+          <RefreshControl refreshing={isRefreshing} tintColor={colors.volt} onRefresh={refetch} />
+        }
+        showsVerticalScrollIndicator={false}
+      >
+        {athleteLoading || summaryQuery.isPending ? (
+          <LoadingState message={t('common.loading')} />
+        ) : athleteError || summaryQuery.isError ? (
+          <ErrorState
+            message={t(`errors.${errorKeyFromApiError(athleteError ?? summaryQuery.error)}`)}
+            onRetry={refetch}
+            retryLabel={t('common.retry')}
+          />
         ) : (
           <>
-            {/* Activité 7 / 30 / 90 jours */}
-            <SectionTitle>{t('navigation.tabs.progress')}</SectionTitle>
-            <Card>
-              <View style={styles.row}>
-                <Metric label="7 j" value={String(summary.sessions.count_7d)} />
-                <Metric label="30 j" value={String(summary.sessions.count_30d)} />
-                <Metric label="90 j" value={String(summary.sessions.count_90d)} />
+            {/* Rappel d'activité (compteurs backend, fenêtre glissante). */}
+            <Card flush style={styles.activityCard}>
+              <View style={styles.activityRow}>
+                <ActivityStat
+                  label={t('dashboard.stats.sessionsLast7Days')}
+                  value={summaryQuery.data?.sessions.count_7d ?? 0}
+                />
+                <View style={[styles.activityDivider, { backgroundColor: colors.border }]} />
+                <ActivityStat
+                  label={t('dashboard.stats.sessionsLast30Days')}
+                  value={summaryQuery.data?.sessions.count_30d ?? 0}
+                />
+                <View style={[styles.activityDivider, { backgroundColor: colors.border }]} />
+                <ActivityStat
+                  label={t('dashboard.stats.sessionsLast90Days')}
+                  value={summaryQuery.data?.sessions.count_90d ?? 0}
+                />
               </View>
             </Card>
 
-            {/* Tendance */}
-            {trend && trend.points.length > 0 ? (
-              <>
-                <SectionTitle>
-                  {t('navigation.screens.progress')} · {trend.metric}
-                </SectionTitle>
-                <Card>
-                  {trend.caveats.length > 0 ? (
-                    <Text style={[styles.caveat, { color: colors.warning }]}>
-                      {trend.caveats.join(' · ')}
-                    </Text>
-                  ) : null}
-                  <Text style={[styles.hint, { color: colors.mutedForeground }]}>
-                    {trend.points.length} {t('live.session.samples')}
-                  </Text>
-                </Card>
-              </>
-            ) : (
-              <EmptyState title={t('navigation.screens.progress')} description={t('live.session.noSensorMessage')} />
-            )}
+            {/* Courbe de progression (indicateur + période, détail du point). */}
+            <ProgressCard athleteId={athlete?.id ?? null} />
           </>
         )}
       </ScrollView>
@@ -119,13 +84,15 @@ export default function ProgressScreen() {
   );
 }
 
-/** Metric compacte (valeur + label). */
-function Metric({ label, value }: { label: string; value: string }) {
+/** Compteur d'activité compact (valeur + libellé court). */
+function ActivityStat({ label, value }: { label: string; value: number }) {
   const { colors } = useTheme();
   return (
-    <View style={styles.metric}>
-      <Text style={[styles.metricValue, { color: colors.foreground }]}>{value}</Text>
-      <Text style={[styles.metricLabel, { color: colors.mutedForeground }]}>{label}</Text>
+    <View style={styles.activityStat}>
+      <Text style={[styles.activityValue, { color: colors.foreground }]}>{value}</Text>
+      <Text style={[styles.activityLabel, { color: colors.mutedForeground }]} numberOfLines={2}>
+        {label}
+      </Text>
     </View>
   );
 }
@@ -134,25 +101,29 @@ const styles = StyleSheet.create({
   scroll: {
     paddingBottom: spacing.xxxl,
   },
-  row: {
+  activityCard: {
+    marginBottom: spacing.lg,
+  },
+  activityRow: {
     flexDirection: 'row',
-    justifyContent: 'space-around',
+    alignItems: 'stretch',
   },
-  metric: {
+  activityStat: {
+    flex: 1,
     alignItems: 'center',
+    paddingVertical: spacing.md,
+    gap: 2,
   },
-  metricValue: {
-    ...typography.heading,
+  activityDivider: {
+    width: StyleSheet.hairlineWidth,
+    marginVertical: spacing.sm,
   },
-  metricLabel: {
-    ...typography.footnote,
-    marginTop: 2,
+  activityValue: {
+    ...typography.title,
   },
-  caveat: {
-    ...typography.footnote,
-    marginBottom: spacing.sm,
-  },
-  hint: {
-    ...typography.footnote,
+  activityLabel: {
+    ...typography.caption,
+    fontSize: 11,
+    textAlign: 'center',
   },
 });

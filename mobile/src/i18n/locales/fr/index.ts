@@ -8,6 +8,7 @@ import { exercises } from './exercises';
 import { insights } from './insights';
 import { live } from './live';
 import { navigation } from './navigation';
+import { progress } from './progress';
 import { screens } from './screens';
 import { sessions } from './sessions';
 import { settings } from './settings';
@@ -33,5 +34,6 @@ export const fr = {
     signals,
     dashboard,
     exercises,
+    progress,
   },
 };

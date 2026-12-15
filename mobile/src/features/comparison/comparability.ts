@@ -23,7 +23,8 @@ export type ComparabilityLevel =
   | 'different'
   | 'unknown';
 
-const KNOWN_LEVELS: ReadonlySet<string> = new Set<ComparabilityLevel>([
+/** Niveaux connus du backend — toute autre valeur est traitée comme `unknown`. */
+export const KNOWN_LEVELS: ReadonlySet<string> = new Set<ComparabilityLevel>([
   'identical',
   'equivalent',
   'approximate',

@@ -5,6 +5,7 @@ export const dashboard = {
   stats: {
     sessionsLast7Days: 'Sessions · 7 days',
     sessionsLast30Days: 'Sessions · 30 days',
+    sessionsLast90Days: 'Sessions · 90 days',
     totalDuration: 'Total duration',
     attention: 'Needs review',
     attentionSub: 'of {{total}} sessions · 30 d',
