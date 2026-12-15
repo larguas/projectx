@@ -1,7 +1,6 @@
 import mimetypes
 
 from django.conf import settings
-from django.conf.urls.static import static
 from django.contrib import admin
 from django.contrib.staticfiles.urls import staticfiles_urlpatterns
 from django.urls import include, path
@@ -11,6 +10,7 @@ from rest_framework.permissions import AllowAny
 from apps.analytics import views as analytics_views
 from apps.measurements import views as measurements_views
 from core import views
+from core.media import media_urlpatterns
 
 urlpatterns = [
     # Santé du service (app, base de données, Redis).
@@ -117,4 +117,9 @@ mimetypes.add_type("image/webp", ".webp")
 # assets 404 (page cassée) et /media/ est inaccessible depuis le port 8000.
 if settings.DEBUG:
     urlpatterns += staticfiles_urlpatterns()
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+    # ``static()`` (django.views.static.serve) ignore les requêtes Range :
+    # iOS (expo-video/AVFoundation) ne sait alors pas lire les MP4 de démo
+    # (« byte range length mismatch »). On sert donc /media/ via
+    # core/media.py, qui répond 206 Partial Content — en production, Nginx
+    # s'en charge déjà nativement (F21).
+    urlpatterns += media_urlpatterns()
