@@ -10,6 +10,8 @@ export const queryKeys = {
 
   /** Athlètes autorisés (soi + sportifs partagés). */
   athletes: ['athletes'] as const,
+  /** Sportifs autorisés (propre profil + partages actifs — F07). */
+  athletesAuthorized: ['athletes', 'authorized'] as const,
   athlete: (id: string) => ['athletes', id] as const,
   athleteSummary: (id: string) => ['athletes', id, 'summary'] as const,
   athleteProgress: (id: string, params?: unknown) =>

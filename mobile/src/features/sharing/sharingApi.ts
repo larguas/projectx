@@ -88,3 +88,8 @@ export function scopeLabelKey(scope: string): string | null {
   };
   return keys[scope] ?? null;
 }
+
+/** Le lot de scopes inclut-il un accès en écriture ? (badge du sélecteur F07.) */
+export function hasWriteAccess(scopes: readonly string[]): boolean {
+  return scopes.some((scope) => scope.endsWith(':write'));
+}
