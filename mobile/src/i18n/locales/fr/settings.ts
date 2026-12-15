@@ -784,6 +784,39 @@ export const settings = {
     sessions30d: 'Séances (30 j)',
     lastSession: 'Dernière séance',
     summaryUnavailable: 'Activité indisponible',
+    /** Fiche d'un sportif pour son coach (F16, miroir `coachSpace.detail`). */
+    detail: {
+      banner:
+        'Vous consultez les données de {{name}} — ce sont celles d’un autre utilisateur.',
+      accessLevel: 'Niveau d’accès',
+      noGrantFound: 'Aucun partage actif ne correspond à ce sportif.',
+      revokedTitle: 'Accès indisponible',
+      revokedMessage:
+        'Le partage avec ce sportif a peut-être été révoqué ou expiré. Revenez à votre tableau de bord coach.',
+      backToDashboard: 'Retour au tableau de bord',
+      shortcutsTitle: 'Raccourcis',
+      sessions: {
+        title: 'Séances',
+        description: 'Liste filtrable des séances et détail complet (signaux, analyse).',
+      },
+      progression: {
+        title: 'Progression',
+        description: 'Évolution des indicateurs séance par séance.',
+      },
+      balance: {
+        title: 'Équilibre G/D',
+        description: 'Moyennes gauche/droite et conditions de mesure.',
+      },
+      reports: {
+        title: 'Rapports',
+        description: 'Vues de synthèse pour préparer un retour au sportif.',
+      },
+      reportsSectionTitle: 'Rapports & exports',
+      latestSessionLabel: 'Dernière séance terminée',
+      noCompletedSession:
+        'Aucune séance terminée pour ce sportif : les rapports et exports apparaîtront après une première séance.',
+      missingScope: 'Requiert le droit « {{scope}} », non accordé par ce partage.',
+    },
   },
 
   /** Import CSV sans capteur (F17). */

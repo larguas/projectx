@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
 import { api, toApiError } from '@/api/client';
@@ -71,7 +72,12 @@ export default function ComparisonsScreen() {
   // Athlète consulté (F07) : l'athlète actif s'il est partagé, sinon soi —
   // miroir du frontend (`useComparisonAthleteId` → athlète actif).
   const { viewedAthleteId } = useActiveAthlete();
-  const [view, setView] = useState<ViewMode>('compare');
+  // Deep link depuis un raccourci coach (`?view=progress|balance`) ; défaut :
+  // la vue comparaison (miroir des onglets URL-partageables du frontend).
+  const params = useLocalSearchParams<{ view?: string }>();
+  const [view, setView] = useState<ViewMode>(
+    params.view === 'progress' || params.view === 'balance' ? params.view : 'compare',
+  );
   const [metric, setMetric] = useState<MetricId>('rms');
 
   const athleteId = viewedAthleteId;

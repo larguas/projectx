@@ -63,16 +63,6 @@ export function useIsCoach(): boolean {
   return data !== undefined;
 }
 
-/** Libellé d'affichage d'un athlète : `display_name` fourni par le backend, sinon ID tronqué. */
-export function athleteDisplayName(athlete: {
-  display_name?: string | null;
-  id: string;
-}): string {
-  const displayName = athlete.display_name?.trim();
-  if (displayName) return displayName;
-  return athlete.id.slice(0, 8);
-}
-
 /** Une ligne du tableau de bord coach : sportif + le partage actif qui m'accorde l'accès. */
 export interface FollowedAthleteRow {
   athlete: AthleteProfile;
@@ -97,6 +87,28 @@ async function getAthleteSummary(athleteId: string): Promise<AthleteSummary> {
   return data as AthleteSummary;
 }
 
+/** Liste des sportifs autorisés (cache partagé avec `useMyAthlete`). */
+async function fetchAuthorizedAthletes(): Promise<AthleteProfile[]> {
+  const { data, error, response } = await api.GET('/api/v1/athletes/');
+  if (error) throw toApiError(response.status, error);
+  return (data?.results ?? []) as AthleteProfile[];
+}
+
+/**
+ * Partages actifs qui m'adressent l'accès en tant que coach : bénéficiaire =
+ * mon profil coach (`grantee_coach_id`) ou une de mes équipes
+ * (`grantee_type === 'team'` — le backend ne retourne déjà que les partages
+ * d'équipes dont je suis membre).
+ */
+async function fetchCoachActiveGrants(myCoachId: string): Promise<Grant[]> {
+  const grants = await listGrants();
+  return grants.filter(
+    (grant) =>
+      grant.status === 'active' &&
+      (grant.grantee_type === 'team' || grant.grantee_coach_id === myCoachId),
+  );
+}
+
 /**
  * Sportifs suivis par le coach : profils partagés actifs + partage associé.
  * Le propre profil est exclu : l'espace coach suit les AUTRES utilisateurs.
@@ -112,24 +124,13 @@ export function useCoachAthletes() {
 
   const athletesQuery = useQuery({
     queryKey: queryKeys.athletes,
-    queryFn: async () => {
-      const { data, error, response } = await api.GET('/api/v1/athletes/');
-      if (error) throw toApiError(response.status, error);
-      return (data?.results ?? []) as AthleteProfile[];
-    },
+    queryFn: fetchAuthorizedAthletes,
   });
 
   const grantsQuery = useQuery({
     queryKey: [...queryKeys.accessGrants(), 'coach-active', myCoachId ?? 'anonymous'],
     enabled: myCoachId !== null,
-    queryFn: async () => {
-      const grants = await listGrants();
-      return grants.filter(
-        (grant) =>
-          grant.status === 'active' &&
-          (grant.grantee_type === 'team' || grant.grantee_coach_id === myCoachId),
-      );
-    },
+    queryFn: () => fetchCoachActiveGrants(myCoachId as string),
   });
 
   // Lignes = sportifs autorisés (hors mon profil) dont un partage actif
@@ -183,5 +184,72 @@ export function useCoachPendingGrants() {
           grant.granted_by_id !== user?.id,
       );
     },
+  });
+}
+
+/**
+ * Le partage actif qui m'accorde l'accès à UN sportif (fiche athlète coach,
+ * F16). Mêmes requêtes que `useCoachAthletes` (clés partagées) : aucun
+ * fetch supplémentaire quand on vient du tableau de bord coach.
+ */
+export function useCoachGrantForAthlete(athleteId: string | null) {
+  const coachProfile = useMyCoachProfile();
+  const myCoachId = coachProfile.data?.id ?? null;
+
+  const athletesQuery = useQuery({
+    queryKey: queryKeys.athletes,
+    queryFn: fetchAuthorizedAthletes,
+  });
+  const grantsQuery = useQuery({
+    queryKey: [...queryKeys.accessGrants(), 'coach-active', myCoachId ?? 'anonymous'],
+    enabled: myCoachId !== null,
+    queryFn: () => fetchCoachActiveGrants(myCoachId as string),
+  });
+
+  const grant = (grantsQuery.data ?? []).find((g) => g.athlete_id === athleteId) ?? null;
+  return {
+    grant,
+    isLoading: athletesQuery.isPending || (myCoachId === null && coachProfile.isPending),
+    error: athletesQuery.error ?? coachProfile.error ?? grantsQuery.error ?? null,
+  };
+}
+
+/** Séance terminée (ligne de liste `GET /sessions/`). */
+export type SessionListItem = components['schemas']['SessionList'];
+
+/**
+ * Dernière séance terminée d'un sportif (fiche athlète coach, F16) : une
+ * seule page, tri côté serveur — comme le frontend.
+ */
+async function fetchLatestCompletedSession(athleteId: string): Promise<SessionListItem | null> {
+  const { data, error, response } = await api.GET('/api/v1/sessions/', {
+    params: {
+      query: {
+        athlete: athleteId,
+        status: 'completed',
+        sort_by: 'started_at',
+        order: 'desc',
+        page: 1,
+        page_size: 1,
+      },
+    },
+  });
+  if (error) throw toApiError(response.status, error);
+  return data?.results[0] ?? null;
+}
+
+/** La dernière séance terminée d'un sportif (`null` si aucune). */
+export function useLatestCompletedSession(athleteId: string | null) {
+  return useQuery({
+    queryKey: queryKeys.sessions({
+      athlete: athleteId ?? '',
+      status: 'completed',
+      sort_by: 'started_at',
+      order: 'desc',
+      page: 1,
+      page_size: 1,
+    }),
+    enabled: athleteId !== null,
+    queryFn: () => fetchLatestCompletedSession(athleteId as string),
   });
 }

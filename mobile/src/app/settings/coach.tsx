@@ -10,10 +10,11 @@ import {
   useCoachAthletes,
   useCoachPendingGrants,
   useMyCoachProfile,
-  athleteDisplayName,
   type CoachAthleteEntry,
 } from '@/features/coaches/coachApi';
-import { acceptGrant, denyGrant, scopeLabelKey, type Grant } from '@/features/sharing/sharingApi';
+import { athleteDisplayName } from '@/features/athletes/athleteDisplay';
+import { acceptGrant, denyGrant, asScopes, type Grant } from '@/features/sharing/sharingApi';
+import { ScopeChips } from '@/features/sharing/ScopeChips';
 import {
   Screen,
   ScreenHeader,
@@ -214,13 +215,15 @@ export default function CoachScreen() {
   );
 }
 
-/** Carte d'un sportif suivi : identité, scopes, activité récente (synthèse). */
+/** Carte d'un sportif suivi : identité, scopes, activité récente (synthèse). Tap → fiche coach. */
 function AthleteCard({ entry, locale }: { entry: CoachAthleteEntry; locale: string }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
+  const router = useRouter();
   const { row, summary, summaryError } = entry;
 
-  const scopes = Array.isArray(row.grant.scopes) ? (row.grant.scopes as string[]) : [];
+  // `scopes` est `unknown` au schéma : garde runtime (liste de chaînes backend).
+  const scopes = asScopes(row.grant.scopes);
   const sessions = summary?.sessions;
   const lastSession = sessions?.last_session;
   const lastDate = lastSession
@@ -231,7 +234,7 @@ function AthleteCard({ entry, locale }: { entry: CoachAthleteEntry; locale: stri
   const attention = sessions?.attention_count ?? 0;
 
   return (
-    <Card>
+    <Card onPress={() => router.push(`/settings/coach/${row.athlete.id}`)}>
       <View style={styles.cardHeader}>
         <Text style={[styles.athleteName, { color: colors.foreground }]} numberOfLines={1}>
           {athleteDisplayName(row.athlete)}
@@ -242,16 +245,7 @@ function AthleteCard({ entry, locale }: { entry: CoachAthleteEntry; locale: stri
       </View>
 
       <View style={styles.scopes}>
-        {scopes.map((scope) => {
-          const key = scopeLabelKey(scope);
-          return (
-            <View key={scope} style={[styles.scopeChip, { borderColor: colors.border }]}>
-              <Text style={[styles.scopeText, { color: colors.mutedForeground }]}>
-                {key ? t(key) : scope}
-              </Text>
-            </View>
-          );
-        })}
+        <ScopeChips scopes={scopes} />
       </View>
 
       {summaryError ? (
@@ -330,19 +324,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scopes: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.xs,
     marginTop: spacing.sm,
-  },
-  scopeChip: {
-    borderWidth: 1,
-    borderRadius: radius.sm,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
-  },
-  scopeText: {
-    ...typography.caption,
   },
   statsRow: {
     flexDirection: 'row',

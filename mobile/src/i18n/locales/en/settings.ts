@@ -778,6 +778,38 @@ export const settings = {
     sessions30d: 'Sessions (30 d)',
     lastSession: 'Last session',
     summaryUnavailable: 'Activity unavailable',
+    /** Athlete detail for the coach (F16, mirrors `coachSpace.detail`). */
+    detail: {
+      banner: 'You are viewing {{name}}’s data — this belongs to another user.',
+      accessLevel: 'Access level',
+      noGrantFound: 'No active share matches this athlete.',
+      revokedTitle: 'Access unavailable',
+      revokedMessage:
+        'The share with this athlete may have been revoked or expired. Go back to your coach dashboard.',
+      backToDashboard: 'Back to the dashboard',
+      shortcutsTitle: 'Shortcuts',
+      sessions: {
+        title: 'Sessions',
+        description: 'Filterable session list and full detail (signals, analytics).',
+      },
+      progression: {
+        title: 'Progression',
+        description: 'Metric evolution session by session.',
+      },
+      balance: {
+        title: 'Left/right balance',
+        description: 'Left/right averages and measurement conditions.',
+      },
+      reports: {
+        title: 'Reports',
+        description: 'Summary views to prepare feedback for the athlete.',
+      },
+      reportsSectionTitle: 'Reports & exports',
+      latestSessionLabel: 'Latest completed session',
+      noCompletedSession:
+        'No completed session for this athlete yet: reports and exports will appear after the first one.',
+      missingScope: 'Requires the “{{scope}}” right, not granted by this share.',
+    },
   },
 
   /** Sensor-free CSV import (F17). */

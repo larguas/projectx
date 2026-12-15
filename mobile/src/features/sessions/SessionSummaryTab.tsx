@@ -6,21 +6,13 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { api, toApiError, ApiError } from '@/api/client';
 import { queryKeys } from '@/api/queryKeys';
-import {
-  createSessionReport,
-  downloadAndShareReport,
-  useReport,
-  type ReportFormat,
-} from '@/features/reports/reportApi';
-import { Badge, Button, Card, SectionTitle } from '@/components/ui';
+import { SessionReportActions } from '@/features/reports/SessionReportActions';
+import { Button, Card, SectionTitle } from '@/components/ui';
 import { useTheme } from '@/theme/ThemeProvider';
 import { spacing, typography } from '@/theme/tokens';
 import type { components } from '@/api/schema';
 
 type SessionDetail = components['schemas']['SessionDetail'];
-
-/** Formats générables, dans l'ordre d'affichage. */
-const FORMATS: readonly ReportFormat[] = ['json', 'csv', 'pdf'];
 
 /**
  * Onglet « Résumé » du détail de séance : informations générales,
@@ -179,114 +171,6 @@ export function SessionSummaryTab({ session }: { session: SessionDetail }) {
   );
 }
 
-/**
- * Génération + suivi + téléchargement des rapports de séance (F17) : un
- * rapport à la fois, erreur lisible (dont « séance sans analyse »), suivi du
- * dernier rapport demandé tant qu'il est en cours.
- */
-function SessionReportActions({ sessionId }: { sessionId: string }) {
-  const { t } = useTranslation();
-  const { colors } = useTheme();
-  const queryClient = useQueryClient();
-  const [trackedId, setTrackedId] = useState<string | null>(null);
-  const [downloading, setDownloading] = useState(false);
-  const report = useReport(trackedId);
-
-  const generate = useMutation({
-    mutationFn: (format: ReportFormat) => createSessionReport(sessionId, format),
-    onSuccess: (accepted) => {
-      setTrackedId(accepted.id);
-      // Un rapport vient d'être créé : la liste de l'athlète devient obsolète.
-      void queryClient.invalidateQueries({ queryKey: ['reports'] });
-    },
-  });
-
-  // À la fin du traitement, la liste des rapports est rafraîchie.
-  useEffect(() => {
-    if (report.data?.status === 'completed') {
-      void queryClient.invalidateQueries({ queryKey: ['reports'] });
-    }
-  }, [report.data?.status, queryClient]);
-
-  const inFlightFormat = generate.isPending ? (generate.variables ?? null) : null;
-
-  const onDownload = async () => {
-    if (!report.data) return;
-    setDownloading(true);
-    try {
-      await downloadAndShareReport(report.data.id, report.data.format);
-    } catch {
-      // Le partage natif peut être annulé par l'utilisateur : silencieux.
-    } finally {
-      setDownloading(false);
-    }
-  };
-
-  const generationError = generate.isError
-    ? generate.error instanceof ApiError &&
-      generate.error.status === 400 &&
-      generate.error.code === 'no_analysis'
-      ? t('settings.reports.noAnalysis')
-      : generate.error instanceof ApiError && generate.error.status === 403
-        ? t('errors.forbidden')
-        : t('settings.reports.generateError')
-    : null;
-
-  return (
-    <Card>
-      <View style={styles.formatRow}>
-        {FORMATS.map((format) => (
-          <Button
-            key={format}
-            title={
-              inFlightFormat === format
-                ? t('settings.reports.generating')
-                : t(`settings.reports.format.${format}`)
-            }
-            variant="secondary"
-            size="sm"
-            disabled={generate.isPending}
-            onPress={() => generate.mutate(format)}
-            style={{ flex: 1 }}
-          />
-        ))}
-      </View>
-      {generationError ? (
-        <Text style={[styles.reportError, { color: colors.destructive }]}>{generationError}</Text>
-      ) : null}
-
-      {report.data ? (
-        <View style={styles.reportStatusRow}>
-          <Badge
-            label={t(`settings.reports.status.${report.data.status}`)}
-            tone={
-              report.data.status === 'completed'
-                ? 'success'
-                : report.data.status === 'failed'
-                  ? 'destructive'
-                  : 'info'
-            }
-          />
-          {report.data.status === 'completed' ? (
-            <Button
-              title={t('settings.reports.download')}
-              size="sm"
-              icon={<Ionicons name="download-outline" size={16} color={colors.voltForeground} />}
-              loading={downloading}
-              onPress={() => void onDownload()}
-            />
-          ) : null}
-          {report.data.status === 'failed' && report.data.error ? (
-            <Text style={[styles.reportError, { color: colors.destructive }]}>
-              {report.data.error}
-            </Text>
-          ) : null}
-        </View>
-      ) : null}
-    </Card>
-  );
-}
-
 /** Ligne information (label + valeur). */
 function InfoRow({ label, value }: { label: string; value: string }) {
   const { colors } = useTheme();
@@ -326,21 +210,6 @@ const styles = StyleSheet.create({
   warningText: {
     ...typography.footnote,
     flex: 1,
-  },
-  formatRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
-  reportError: {
-    ...typography.footnote,
-    marginTop: spacing.sm,
-  },
-  reportStatusRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    marginTop: spacing.md,
-    flexWrap: 'wrap',
   },
   cancelSection: {
     marginTop: spacing.sm,
