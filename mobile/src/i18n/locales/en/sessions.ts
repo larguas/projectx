@@ -6,8 +6,8 @@ export const sessions = {
     'Your training, calibration and test sessions: status, setup, duration and annotations.',
   // i18next plurals: flat `*_one` / `*_other` keys (nested objects are no
   // longer resolved since i18next v25).
-  count_one: '{{count}} session',
-  count_other: '{{count}} sessions',
+  count_one: '{{n}} session',
+  count_other: '{{n}} sessions',
   types: {
     training: 'Training',
     calibration: 'Calibration',
@@ -57,6 +57,8 @@ export const sessions = {
     seconds: '{{s}} s',
   },
   pageInfo: 'Page {{page}}',
+  previous: 'Previous',
+  next: 'Next',
   emptyTitle: 'No sessions',
   emptyMessage:
     'Connect your sensor via the PC module, or plan a session from this form to get started.',

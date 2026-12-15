@@ -6,8 +6,8 @@ export const sessions = {
     'Vos séances d’entraînement, de calibration et de test : statut, placement, durée et annotations.',
   // Pluriels i18next : clés plates `*_one` / `*_other` (les objets imbriqués
   // ne sont plus résolus depuis i18next v25).
-  count_one: '{{count}} séance',
-  count_other: '{{count}} séances',
+  count_one: '{{n}} séance',
+  count_other: '{{n}} séances',
   types: {
     training: 'Entraînement',
     calibration: 'Calibration',
@@ -57,6 +57,8 @@ export const sessions = {
     seconds: '{{s}} s',
   },
   pageInfo: 'Page {{page}}',
+  previous: 'Précédent',
+  next: 'Suivant',
   emptyTitle: 'Aucune séance',
   emptyMessage:
     'Connectez votre capteur via le module PC, ou planifiez une séance depuis ce formulaire pour commencer.',

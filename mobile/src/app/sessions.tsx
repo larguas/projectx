@@ -1,5 +1,5 @@
-import { useCallback, useMemo, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useRouter } from 'expo-router';
@@ -12,36 +12,49 @@ import {
   Screen,
   ScreenHeader,
   Badge,
+  Button,
   LoadingState,
   ErrorState,
   EmptyState,
-  SegmentedControl,
 } from '@/components/ui';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing, typography } from '@/theme/tokens';
 import type { components } from '@/api/schema';
 
 type SessionList = components['schemas']['SessionList'];
+type PaginatedSessions = components['schemas']['PaginatedSessionListList'];
 
-/** Filtre de statut présenté dans la barre segmentée. */
-type StatusFilter = 'all' | 'completed' | 'recording' | 'cancelled';
+/** Filtre de statut présenté dans les puces (miroir du frontend : 5 statuts). */
+type StatusFilter = 'all' | 'created' | 'recording' | 'completed' | 'cancelled' | 'failed';
+
+const STATUS_VALUES: readonly Exclude<StatusFilter, 'all'>[] = [
+  'created',
+  'recording',
+  'completed',
+  'cancelled',
+  'failed',
+];
 
 /**
- * Écran « Séances » : liste paginée avec filtre par statut. Une séance
- * ouverte mène à son détail (analyse, signaux, annotations).
+ * Écran « Séances » : liste paginée (Précédent/Suivant — miroir du frontend)
+ * avec filtre par statut (puces défilantes : « échouées » inclus). Une séance
+ * mène à son détail (analyse, signaux, annotations). Aucune action d'état
+ * depuis la liste (parité frontend) : annulation etc. vivent dans le détail.
  */
 export default function SessionsScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { colors } = useTheme();
   const router = useRouter();
   const [filter, setFilter] = useState<StatusFilter>('all');
+  const [page, setPage] = useState(1);
 
   const query = useQuery({
-    queryKey: queryKeys.sessions({ status: filter }),
+    queryKey: queryKeys.sessions({ status: filter, page }),
     queryFn: async () => {
       const { data, error, response } = await api.GET('/api/v1/sessions/', {
         params: {
           query: {
+            page,
             sort_by: 'created_at',
             order: 'desc',
             ...(filter !== 'all' ? { status: filter } : {}),
@@ -49,23 +62,32 @@ export default function SessionsScreen() {
         },
       });
       if (error) throw toApiError(response.status, error);
-      return (data?.results ?? []) as SessionList[];
+      return data as PaginatedSessions;
     },
   });
 
-  const refetch = useCallback(() => void query.refetch(), [query]);
+  const changeFilter = (next: StatusFilter) => {
+    setFilter(next);
+    // Tout changement de filtre revient à la page 1 (miroir du frontend).
+    setPage(1);
+  };
+
+  const refetch = () => void query.refetch();
 
   const filterOptions = useMemo(
     () => [
-      { value: 'all' as const, label: t('common.all') },
-      { value: 'completed' as const, label: t('common.sessionStatus.completed') },
-      { value: 'recording' as const, label: t('common.sessionStatus.recording') },
-      { value: 'cancelled' as const, label: t('common.sessionStatus.cancelled') },
+      { value: 'all' as const, label: t('sessions.filterAll') },
+      ...STATUS_VALUES.map((value) => ({
+        value,
+        label: t(`common.sessionStatus.${value}`),
+      })),
     ],
     [t],
   );
 
-  const sessions = query.data ?? [];
+  const sessions = query.data?.results ?? [];
+  const count = query.data?.count ?? 0;
+  const language = i18n.language;
 
   return (
     <Screen padded={false}>
@@ -74,9 +96,43 @@ export default function SessionsScreen() {
         onBack={() => router.back()}
         backLabel={t('common.back')}
       />
-      <View style={styles.header}>
-        <SegmentedControl options={filterOptions} value={filter} onChange={setFilter} />
-      </View>
+
+      {/* Filtre statut : puces défilantes (7 options — trop dense pour un
+          SegmentedControl sur téléphone ; adaptation mobile documentée). */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.chips}
+        accessibilityRole="tablist"
+      >
+        {filterOptions.map((option) => {
+          const selected = option.value === filter;
+          return (
+            <Pressable
+              key={option.value}
+              accessibilityRole="tab"
+              accessibilityState={{ selected }}
+              onPress={() => changeFilter(option.value)}
+              style={[
+                styles.chip,
+                { backgroundColor: selected ? colors.volt : colors.muted },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.chipLabel,
+                  {
+                    color: selected ? colors.voltForeground : colors.mutedForeground,
+                    fontWeight: selected ? '600' : '500',
+                  },
+                ]}
+              >
+                {option.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
 
       {query.isPending ? (
         <LoadingState message={t('common.loading')} />
@@ -87,34 +143,85 @@ export default function SessionsScreen() {
           retryLabel={t('common.retry')}
         />
       ) : (
-        <FlatList
-          data={sessions}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.list}
-          refreshControl={
-            <RefreshControl refreshing={query.isRefetching} tintColor={colors.volt} onRefresh={refetch} />
-          }
-          ListEmptyComponent={
-            <EmptyState
-              title={t('navigation.screens.sessionList')}
-              description={t('live.session.noSensorMessage')}
-              icon={<Ionicons name="calendar-outline" size={40} color={colors.mutedForeground} />}
+        <>
+          {/* Pagination Précédent/Suivant + compteur (miroir du frontend). */}
+          <View style={styles.pagerRow}>
+            <Button
+              title={t('sessions.previous')}
+              variant="ghost"
+              size="sm"
+              disabled={!query.data?.previous}
+              onPress={() => setPage((current) => Math.max(1, current - 1))}
             />
-          }
-          renderItem={({ item }) => (
-            <SessionRow
-              session={item}
-              onPress={() => router.push(`/session/${item.id}`)}
+            <View style={styles.pagerInfo}>
+              <Text style={[styles.pageLabel, { color: colors.foreground }]}>
+                {t('sessions.pageInfo', { page })}
+              </Text>
+              <Text style={[styles.countLabel, { color: colors.mutedForeground }]}>
+                {t('sessions.count', { count, n: count })}
+              </Text>
+            </View>
+            <Button
+              title={t('sessions.next')}
+              variant="ghost"
+              size="sm"
+              disabled={!query.data?.next}
+              onPress={() => setPage((current) => current + 1)}
             />
-          )}
-        />
+          </View>
+
+          <FlatList
+            data={sessions}
+            keyExtractor={(item) => item.id}
+            contentContainerStyle={styles.list}
+            refreshControl={
+              <RefreshControl
+                refreshing={query.isRefetching}
+                tintColor={colors.volt}
+                onRefresh={refetch}
+              />
+            }
+            ListEmptyComponent={
+              filter === 'all' ? (
+                <EmptyState
+                  title={t('sessions.emptyTitle')}
+                  description={t('sessions.emptyMessage')}
+                  icon={<Ionicons name="calendar-outline" size={40} color={colors.mutedForeground} />}
+                />
+              ) : (
+                <EmptyState
+                  title={t('sessions.emptyFilteredTitle')}
+                  description={t('sessions.emptyFilteredMessage')}
+                  icon={<Ionicons name="calendar-outline" size={40} color={colors.mutedForeground} />}
+                  actionLabel={t('sessions.emptyFilteredAction')}
+                  onAction={() => changeFilter('all')}
+                />
+              )
+            }
+            renderItem={({ item }) => (
+              <SessionRow
+                session={item}
+                language={language}
+                onPress={() => router.push(`/session/${item.id}`)}
+              />
+            )}
+          />
+        </>
       )}
     </Screen>
   );
 }
 
-/** Ligne de séance : type, statut, dates, avertissements. */
-function SessionRow({ session, onPress }: { session: SessionList; onPress: () => void }) {
+/** Ligne de séance : type, statut, dates, source (libellé i18n). */
+function SessionRow({
+  session,
+  language,
+  onPress,
+}: {
+  session: SessionList;
+  language: string;
+  onPress: () => void;
+}) {
   const { colors } = useTheme();
   const { t } = useTranslation();
 
@@ -128,12 +235,15 @@ function SessionRow({ session, onPress }: { session: SessionList; onPress: () =>
           ? 'destructive'
           : 'neutral';
 
+  // Date en fuseau local (Intl selon la langue active — pas de toLocale UTC).
   const date = session.started_at ?? session.created_at;
-  const dateLabel = new Date(date).toLocaleDateString(undefined, {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
+  const dateLabel = date
+    ? new Intl.DateTimeFormat(language, {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      }).format(new Date(date))
+    : '—';
 
   return (
     <Pressable
@@ -149,10 +259,12 @@ function SessionRow({ session, onPress }: { session: SessionList; onPress: () =>
       </View>
       <View style={styles.info}>
         <Text style={[styles.type, { color: colors.foreground }]}>
-          {session.exercise?.name ?? session.session_type}
+          {session.exercise?.name ??
+            session.workout?.name ??
+            t(`sessions.types.${session.session_type}`)}
         </Text>
         <Text style={[styles.date, { color: colors.mutedForeground }]}>
-          {dateLabel} · {session.source}
+          {dateLabel} · {t(`sessions.summary.sources.${session.source}`)}
         </Text>
       </View>
       <Badge label={statusLabel} tone={statusTone as never} />
@@ -162,9 +274,36 @@ function SessionRow({ session, onPress }: { session: SessionList; onPress: () =>
 }
 
 const styles = StyleSheet.create({
-  header: {
+  chips: {
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.md,
+    gap: spacing.sm,
+  },
+  chip: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderRadius: radius.full,
+  },
+  chipLabel: {
+    ...typography.footnote,
+  },
+  pagerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.sm,
+  },
+  pagerInfo: {
+    alignItems: 'center',
+  },
+  pageLabel: {
+    ...typography.callout,
+    fontWeight: '600',
+  },
+  countLabel: {
+    ...typography.footnote,
+    marginTop: 2,
   },
   list: {
     padding: spacing.lg,
