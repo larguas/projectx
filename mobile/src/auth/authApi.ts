@@ -39,13 +39,20 @@ export async function login(email: string, password: string): Promise<TokenPair>
   });
   if (error || !data) throw toApiError(response.status, error);
 
-  // Charge le profil pour le store de session (best-effort).
+  // On connecte la session AVANT de charger le profil : le middleware du
+  // client lit le jeton d'accès dans le store — sans lui, le
+  // `GET /users/me/` part sans en-tête `Authorization` (401) et le store
+  // reçoit un profil vide, ce qui rend `useMyAthlete` incapable de retrouver
+  // l'athlète (dashboard à zéro). Ordre identique au frontend (`loginRequest`).
+  await saveRefreshToken(data.refresh);
+  useSessionStore.getState().signIn(data.access, {} as never);
+
+  // Best-effort : le profil alimente la correspondance email de
+  // `useMyAthlete` (le frontend refuse la connexion si ce appel échoue ;
+  // ici la session reste connectée et un redémarrage la restaure proprement).
   const me = await api.GET('/api/v1/users/me/');
   if (me.data) {
-    await establishSession(data, me.data as unknown as RegisterResponse);
-  } else {
-    await saveRefreshToken(data.refresh);
-    useSessionStore.getState().signIn(data.access, {} as never);
+    useSessionStore.getState().setUser(me.data);
   }
   return data;
 }
