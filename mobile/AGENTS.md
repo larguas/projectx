@@ -36,8 +36,8 @@ SQLite (outbox), react-native-svg, jest-expo. Gestionnaire : **npm**.
 - **Visualiseur de signaux simplifié** : enveloppes min/max par canal en
   SVG (`src/features/signals/`), pas de minimap, pas d'export PNG, pas de
   superposition/normalisation d'axes.
-- **Assistant IA (coach)** : UX native mobile (cartes dépliables inline au
-  lieu de dialogues) — voir `src/app/settings/coach-ai.tsx`.
+- **Assistant IA (coach)** : chatbot plein écran natif (bulles, composeur
+  fixe en bas, conversations en feuille) — voir `src/app/settings/coach-ai.tsx`.
 - Jest + jest-expo au lieu de Vitest.
 
 ## Structure
