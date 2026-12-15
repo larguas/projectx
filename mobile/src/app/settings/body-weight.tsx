@@ -16,7 +16,7 @@ import { api, toApiError } from '@/api/client';
 import { queryKeys } from '@/api/queryKeys';
 import { useMyAthlete } from '@/hooks/useMyAthlete';
 import { errorKeyFromApiError } from '@/lib/apiErrors';
-import { parseIsoDateLocal } from '@/features/body-weight/bodyWeightForm';
+import { parseIsoDateLocal } from '@/lib/isoForm';
 import { WeightEntrySheet } from '@/features/body-weight/WeightEntrySheet';
 import { WeightPlanSheet } from '@/features/body-weight/WeightPlanSheet';
 import {

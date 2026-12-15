@@ -19,12 +19,9 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing, typography } from '@/theme/tokens';
 import type { components } from '@/api/schema';
 
-import {
-  parseDecimal,
-  todayIso,
-  validateWeightForm,
-  type FormIssue,
-} from './bodyWeightForm';
+import { parseDecimal, todayIso } from '@/lib/isoForm';
+
+import { validateWeightForm, type FormIssue } from './bodyWeightForm';
 
 type WeightEntry = components['schemas']['WeightEntry'];
 

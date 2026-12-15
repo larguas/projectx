@@ -1,18 +1,14 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Alert,
   FlatList,
-  Modal,
   Pressable,
   RefreshControl,
-  ScrollView,
   StyleSheet,
   Text,
   View,
-  type ScrollViewInstance,
-  type TextInputInstance,
 } from 'react-native';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -20,40 +16,53 @@ import { api, toApiError } from '@/api/client';
 import { queryKeys } from '@/api/queryKeys';
 import { useMyAthlete } from '@/hooks/useMyAthlete';
 import { errorKeyFromApiError } from '@/lib/apiErrors';
+import { parseIsoDateLocal } from '@/lib/isoForm';
 import {
   Screen,
   ScreenHeader,
   Card,
   Button,
-  TextField,
   SegmentedControl,
   LoadingState,
   ErrorState,
   EmptyState,
 } from '@/components/ui';
-import { MeasurementMannequin } from '@/features/measurements/MeasurementMannequin';
+import { MeasurementSessionSheet } from '@/features/measurements/MeasurementSessionSheet';
+import { MeasurementSeriesSheet } from '@/features/measurements/MeasurementSeriesSheet';
 import {
   asSide,
   valueKey,
   type MeasurementGender,
-  type MeasurementSide,
-  type MeasurementView,
 } from '@/features/measurements/measurementPoints';
 import { useTheme } from '@/theme/ThemeProvider';
-import { radius, spacing, typography } from '@/theme/tokens';
+import { spacing, typography } from '@/theme/tokens';
 import type { components } from '@/api/schema';
 
 type MeasurementEntry = components['schemas']['MeasurementEntry'];
 type MeasurementSite = components['schemas']['MeasurementSite'];
 type MeasurementProgress = components['schemas']['MeasurementProgress'];
 type MeasurementSiteSeries = components['schemas']['MeasurementSiteSeries'];
+type PaginatedMeasurementEntryList = components['schemas']['PaginatedMeasurementEntryList'];
 
 type ViewMode = 'history' | 'tracking';
 
+/** Formate une valeur en cm (Intl selon la langue active — jamais de recalcul). */
+function formatCm(value: number, language: string): string {
+  return new Intl.NumberFormat(language, { maximumFractionDigits: 1 }).format(value);
+}
+
+/** Formate une date ISO en fuseau LOCAL (Intl selon la langue active). */
+function formatDate(iso: string, language: string, style: 'medium'): string {
+  const date = parseIsoDateLocal(iso);
+  if (date === null) return iso;
+  return new Intl.DateTimeFormat(language, { dateStyle: style }).format(date);
+}
+
 /**
- * Écran « Mensurations » : catalogue de points de mesure, historique des
- * séances de mensurations et suivi par série (dernière valeur, écart).
- * Les libellés des points viennent du backend (données), pas de l'i18n.
+ * Écran « Mensurations » : catalogue de points de mesure, historique paginé
+ * des séances (création / modification / suppression) et suivi par série
+ * (dernière valeur, écart — ton neutre, tap → détail graphique). Les libellés
+ * des points viennent du backend (données), pas de l'i18n.
  */
 export default function MeasurementsScreen() {
   const { t, i18n } = useTranslation();
@@ -61,7 +70,14 @@ export default function MeasurementsScreen() {
   const queryClient = useQueryClient();
   const { athlete, isLoading, isError, error, refetch } = useMyAthlete();
   const [view, setView] = useState<ViewMode>('history');
-  const [addOpen, setAddOpen] = useState(false);
+  const [sessionSheet, setSessionSheet] = useState<{ open: boolean; entry: MeasurementEntry | null }>({
+    open: false,
+    entry: null,
+  });
+  const [seriesSheet, setSeriesSheet] = useState<{
+    open: boolean;
+    series: MeasurementSiteSeries | null;
+  }>({ open: false, series: null });
 
   const athleteId = athlete?.id ?? null;
   const lang = i18n.language === 'en' ? 'en' : 'fr';
@@ -79,17 +95,25 @@ export default function MeasurementsScreen() {
     },
   });
 
-  const entriesQuery = useQuery({
+  // Historique paginé (50/page) — pages ajoutées par TanStack Query.
+  const entriesQuery = useInfiniteQuery({
     queryKey: queryKeys.bodyMeasurements(athleteId ?? ''),
     enabled: athleteId != null,
-    queryFn: async () => {
+    initialPageParam: 1,
+    queryFn: async ({ pageParam }) => {
       const { data, error: apiError, response } = await api.GET(
         '/api/v1/athletes/{athlete_pk}/body-measurements/',
-        { params: { path: { athlete_pk: athleteId as string }, query: { page_size: 50 } } },
+        {
+          params: {
+            path: { athlete_pk: athleteId as string },
+            query: { page: pageParam, page_size: 50 },
+          },
+        },
       );
       if (apiError) throw toApiError(response.status, apiError);
-      return (data?.results ?? []) as MeasurementEntry[];
+      return data as PaginatedMeasurementEntryList;
     },
+    getNextPageParam: (last, _all, lastPageParam) => (last.next ? lastPageParam + 1 : undefined),
   });
 
   const progressQuery = useQuery({
@@ -114,8 +138,9 @@ export default function MeasurementsScreen() {
       if (apiError) throw toApiError(response.status, apiError);
     },
     onSuccess: () => {
+      // Préfixe commun : couvre la liste, les sites et le suivi.
       void queryClient.invalidateQueries({
-        queryKey: ['athletes', athleteId, 'body-measurements'],
+        queryKey: queryKeys.bodyMeasurements(athleteId ?? ''),
       });
     },
   });
@@ -129,11 +154,19 @@ export default function MeasurementsScreen() {
     return map;
   }, [sitesQuery.data, lang]);
 
+  const siteLabel = (code: string) => siteLabels.get(code) ?? code;
+  const sideLabel = (side: string) =>
+    side === 'left'
+      ? t('settings.measurements.sideLeft')
+      : side === 'right'
+        ? t('settings.measurements.sideRight')
+        : side;
+
   const confirmDelete = (entry: MeasurementEntry) => {
     Alert.alert(
       t('settings.measurements.deleteConfirm.title'),
       t('settings.measurements.deleteConfirm.message', {
-        date: new Date(entry.measured_on).toLocaleDateString(undefined, { dateStyle: 'short' }),
+        date: formatDate(entry.measured_on, lang, 'medium'),
       }),
       [
         { text: t('common.cancel'), style: 'cancel' },
@@ -168,13 +201,8 @@ export default function MeasurementsScreen() {
     );
   }
 
-  const siteLabel = (code: string) => siteLabels.get(code) ?? code;
-  const sideLabel = (side: string) =>
-    side === 'left'
-      ? t('settings.measurements.sideLeft')
-      : side === 'right'
-        ? t('settings.measurements.sideRight')
-        : side;
+  const entries = entriesQuery.data?.pages.flatMap((page) => page.results) ?? [];
+  const defaultGender: MeasurementGender = athlete.sex === 'female' ? 'female' : 'male';
 
   return (
     <Screen padded={false}>
@@ -186,7 +214,7 @@ export default function MeasurementsScreen() {
             title={t('settings.measurements.add')}
             size="sm"
             disabled={(sitesQuery.data ?? []).length === 0}
-            onPress={() => setAddOpen(true)}
+            onPress={() => setSessionSheet({ open: true, entry: null })}
           />
         }
       />
@@ -213,7 +241,7 @@ export default function MeasurementsScreen() {
         ) : (
           <FlatList
             contentContainerStyle={styles.list}
-            data={entriesQuery.data ?? []}
+            data={entries}
             keyExtractor={(item) => item.id}
             refreshControl={
               <RefreshControl
@@ -229,21 +257,43 @@ export default function MeasurementsScreen() {
                 icon={<Ionicons name="resize-outline" size={40} color={colors.mutedForeground} />}
               />
             }
+            ListFooterComponent={
+              entriesQuery.hasNextPage ? (
+                <Button
+                  title={t('settings.measurements.loadMore')}
+                  variant="ghost"
+                  onPress={() => void entriesQuery.fetchNextPage()}
+                  loading={entriesQuery.isFetchingNextPage}
+                  fullWidth
+                />
+              ) : (
+                <View />
+              )
+            }
             renderItem={({ item }) => (
               <Card>
                 <View style={styles.entryRow}>
                   <Text style={[styles.entryDate, { color: colors.foreground }]}>
-                    {new Date(item.measured_on).toLocaleDateString(undefined, {
-                      dateStyle: 'medium',
-                    })}
+                    {formatDate(item.measured_on, lang, 'medium')}
                   </Text>
-                  <Button
-                    title={t('common.delete')}
-                    variant="ghost"
-                    size="sm"
-                    onPress={() => confirmDelete(item)}
-                    disabled={deleteMutation.isPending}
-                  />
+                  <View style={styles.entryActions}>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={t('common.edit')}
+                      hitSlop={8}
+                      onPress={() => setSessionSheet({ open: true, entry: item })}
+                    >
+                      <Ionicons name="pencil-outline" size={18} color={colors.mutedForeground} />
+                    </Pressable>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={t('common.delete')}
+                      hitSlop={8}
+                      onPress={() => confirmDelete(item)}
+                    >
+                      <Ionicons name="trash-outline" size={18} color={colors.destructive} />
+                    </Pressable>
+                  </View>
                 </View>
                 <View style={styles.valueGrid}>
                   {item.values.map((value) => (
@@ -256,7 +306,7 @@ export default function MeasurementsScreen() {
                         {value.side ? ` · ${sideLabel(value.side)}` : ''}
                       </Text>
                       <Text style={[styles.valueCm, { color: colors.foreground }]}>
-                        {value.value_cm.toFixed(1)} cm
+                        {`${formatCm(value.value_cm, lang)} ${t('common.units.centimeters')}`}
                       </Text>
                     </View>
                   ))}
@@ -298,30 +348,46 @@ export default function MeasurementsScreen() {
             />
           }
           renderItem={({ item }) => (
-            <SeriesRow item={item} siteLabel={siteLabel(item.site_code)} sideLabel={sideLabel} />
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setSeriesSheet({ open: true, series: item })}
+            >
+              <SeriesRow
+                item={item}
+                siteLabel={siteLabel(item.site_code)}
+                sideLabel={sideLabel}
+              />
+            </Pressable>
           )}
         />
       )}
 
-      <AddMeasurementModal
-        visible={addOpen}
+      <MeasurementSessionSheet
+        visible={sessionSheet.open}
         athleteId={athlete.id}
+        entry={sessionSheet.entry}
         sites={sitesQuery.data ?? []}
-        lang={lang}
-        defaultGender={athlete.sex === 'female' ? 'female' : 'male'}
-        onClose={() => setAddOpen(false)}
-        onAdded={() => {
-          setAddOpen(false);
+        defaultGender={defaultGender}
+        onClose={() => setSessionSheet({ open: false, entry: null })}
+        onSaved={() => {
+          setSessionSheet({ open: false, entry: null });
+          // Préfixe commun : liste + sites + suivi invalidés d'un coup.
           void queryClient.invalidateQueries({
-            queryKey: ['athletes', athlete.id, 'body-measurements'],
+            queryKey: queryKeys.bodyMeasurements(athlete.id),
           });
         }}
+      />
+      <MeasurementSeriesSheet
+        visible={seriesSheet.open}
+        series={seriesSheet.series}
+        siteLabel={seriesSheet.series ? siteLabel(seriesSheet.series.site_code) : ''}
+        onClose={() => setSeriesSheet({ open: false, series: null })}
       />
     </Screen>
   );
 }
 
-/** Ligne de suivi : point + côté, dernière valeur, écart, nombre de séances. */
+/** Ligne de suivi : point + côté, dernière valeur, écart (neutre), séances. */
 function SeriesRow({
   item,
   siteLabel,
@@ -331,8 +397,9 @@ function SeriesRow({
   siteLabel: string;
   sideLabel: (side: string) => string;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { colors } = useTheme();
+  const lang = i18n.language === 'en' ? 'en' : 'fr';
   const delta = item.delta_cm;
 
   return (
@@ -349,188 +416,16 @@ function SeriesRow({
         </View>
         <View style={styles.seriesValues}>
           <Text style={[styles.seriesLatest, { color: colors.foreground }]}>
-            {item.latest_cm.toFixed(1)} cm
+            {`${formatCm(item.latest_cm, lang)} ${t('common.units.centimeters')}`}
           </Text>
           {delta != null ? (
-            <Text
-              style={[
-                styles.seriesDelta,
-                { color: delta <= 0 ? colors.success : colors.warning },
-              ]}
-            >
-              {`${delta > 0 ? '+' : ''}${delta.toFixed(1)} cm`}
+            <Text style={[styles.seriesDelta, { color: colors.mutedForeground }]}>
+              {`${delta > 0 ? '+' : ''}${formatCm(delta, lang)} ${t('common.units.centimeters')}`}
             </Text>
           ) : null}
         </View>
       </View>
     </Card>
-  );
-}
-
-/** Feuille de saisie d'une séance de mensurations (mannequin + catalogue → champs). */
-function AddMeasurementModal({
-  visible,
-  athleteId,
-  sites,
-  lang,
-  defaultGender,
-  onClose,
-  onAdded,
-}: {
-  visible: boolean;
-  athleteId: string;
-  sites: MeasurementSite[];
-  lang: 'fr' | 'en';
-  /** Silhouette par défaut : sexe de l'athlète (comme le frontend). */
-  defaultGender: MeasurementGender;
-  onClose: () => void;
-  onAdded: () => void;
-}) {
-  const { t } = useTranslation();
-  const { colors } = useTheme();
-  const [values, setValues] = useState<Record<string, string>>({});
-  const [error, setError] = useState<string | null>(null);
-  const [canvasView, setCanvasView] = useState<MeasurementView>('front');
-  // Override du genre (segmented control) : null = suivre le sexe de l'athlète.
-  const [genderOverride, setGenderOverride] = useState<MeasurementGender | null>(null);
-  const gender = genderOverride ?? defaultGender;
-
-  // Navigation marqueur → champ : refs des champs + position des groupes.
-  const scrollRef = useRef<ScrollViewInstance | null>(null);
-  const fieldRefs = useRef<Record<string, TextInputInstance | null>>({});
-  const groupY = useRef<Record<string, number>>({});
-
-  const setField = (key: string, text: string) => {
-    setValues((prev) => ({ ...prev, [key]: text }));
-  };
-
-  /** Appui sur un marqueur du mannequin : descendre au champ ET le focus. */
-  const focusField = (code: string, side: MeasurementSide | '') => {
-    const y = groupY.current[code];
-    if (y !== undefined) {
-      scrollRef.current?.scrollTo({ y: Math.max(0, y - spacing.md), animated: true });
-    }
-    fieldRefs.current[valueKey(code, side)]?.focus();
-  };
-
-  const createMutation = useMutation({
-    mutationFn: async () => {
-      const payload = sites.flatMap((site) => {
-        const sides: readonly (MeasurementSide | '')[] = site.bilateral
-          ? ['left', 'right']
-          : [''];
-        return sides
-          .map((side) => {
-            const raw = values[valueKey(site.code, side)];
-            if (!raw) return null;
-            const parsed = Number(raw.replace(',', '.'));
-            if (!Number.isFinite(parsed) || parsed <= 0) return null;
-            return {
-              site_code: site.code as components['schemas']['MeasurementValueInputRequest']['site_code'],
-              ...(side ? { side } : {}),
-              value_cm: parsed,
-            };
-          })
-          .filter((v): v is NonNullable<typeof v> => v != null);
-      });
-
-      if (payload.length === 0) {
-        setError(t('settings.measurements.valueRequired'));
-        return;
-      }
-
-      const { data, error: apiError, response } = await api.POST(
-        '/api/v1/athletes/{athlete_pk}/body-measurements/',
-        {
-          params: { path: { athlete_pk: athleteId } },
-          body: { values: payload },
-        },
-      );
-      if (apiError || !data) throw toApiError(response.status, apiError);
-      return data;
-    },
-    onSuccess: () => {
-      setValues({});
-      onAdded();
-    },
-    onError: (apiErr) => setError(t(`errors.${errorKeyFromApiError(apiErr)}`)),
-  });
-
-  const submit = () => {
-    setError(null);
-    createMutation.mutate();
-  };
-
-  return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose} />
-      <View style={[styles.sheet, { backgroundColor: colors.card }]}>
-        <Text style={[styles.sheetTitle, { color: colors.foreground }]}>
-          {t('settings.measurements.add')}
-        </Text>
-        <ScrollView
-          ref={scrollRef}
-          style={styles.sheetScroll}
-          keyboardShouldPersistTaps="handled"
-        >
-          <View style={styles.mannequinWrap}>
-            <MeasurementMannequin
-              view={canvasView}
-              onViewChange={setCanvasView}
-              gender={gender}
-              onGenderChange={setGenderOverride}
-              sites={sites}
-              values={values}
-              onMarkerPress={focusField}
-            />
-          </View>
-          {sites.map((site) => {
-            const sides = site.bilateral ? (['left', 'right'] as const) : ([''] as const);
-            return (
-              <View
-                key={site.code}
-                style={styles.siteGroup}
-                onLayout={(event) => {
-                  groupY.current[site.code] = event.nativeEvent.layout.y;
-                }}
-              >
-                <Text style={[styles.siteLabel, { color: colors.foreground }]}>
-                  {lang === 'en' ? site.label_en : site.label_fr}
-                </Text>
-                {sides.map((side) => (
-                  <TextField
-                    key={side}
-                    label={
-                      side === 'left'
-                        ? t('settings.measurements.sideLeft')
-                        : side === 'right'
-                          ? t('settings.measurements.sideRight')
-                          : 'cm'
-                    }
-                    value={values[valueKey(site.code, side)] ?? ''}
-                    onChangeText={(text) => setField(valueKey(site.code, side), text)}
-                    inputRef={(element) => {
-                      fieldRefs.current[valueKey(site.code, side)] = element;
-                    }}
-                    keyboardType="decimal-pad"
-                    autoCapitalize="none"
-                  />
-                ))}
-              </View>
-            );
-          })}
-        </ScrollView>
-        {error ? <Text style={[styles.sheetError, { color: colors.destructive }]}>{error}</Text> : null}
-        <Button
-          title={t('common.create')}
-          onPress={submit}
-          loading={createMutation.isPending}
-          fullWidth
-          size="lg"
-        />
-        <Button title={t('common.cancel')} variant="ghost" onPress={onClose} fullWidth />
-      </View>
-    </Modal>
   );
 }
 
@@ -553,6 +448,11 @@ const styles = StyleSheet.create({
   entryDate: {
     ...typography.callout,
     fontWeight: '600',
+  },
+  entryActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.lg,
   },
   entryNotes: {
     ...typography.footnote,
@@ -601,40 +501,5 @@ const styles = StyleSheet.create({
   seriesDelta: {
     ...typography.footnote,
     marginTop: 2,
-  },
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-  },
-  sheet: {
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg,
-    padding: spacing.xl,
-    gap: spacing.md,
-    maxHeight: '85%',
-  },
-  sheetScroll: {
-    maxHeight: 460,
-  },
-  mannequinWrap: {
-    // Corps centré, largeur contenue (ratio du viewBox ~0,5 → hauteur raisonnable).
-    width: '62%',
-    maxWidth: 240,
-    alignSelf: 'center',
-    marginBottom: spacing.lg,
-  },
-  sheetTitle: {
-    ...typography.heading,
-  },
-  sheetError: {
-    ...typography.footnote,
-  },
-  siteGroup: {
-    marginBottom: spacing.sm,
-  },
-  siteLabel: {
-    ...typography.footnote,
-    fontWeight: '700',
-    marginBottom: spacing.xs,
   },
 });

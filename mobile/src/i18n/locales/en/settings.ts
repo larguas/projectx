@@ -184,6 +184,7 @@ export const settings = {
   },
 
   /** "Measurements" screen. */
+  /** "Measurements" screen (F24). */
   measurements: {
     subtitle: 'Body circumference per measurement site.',
     add: 'New session',
@@ -195,9 +196,16 @@ export const settings = {
     noTrackingMessage: 'Tracking appears after at least two measurement sessions.',
     sessions_one: '{{n}} session',
     sessions_other: '{{n}} sessions',
+    loadMore: 'Load more',
+
+    /** Side selector for bilateral sites (frontend mirror). */
+    sides: {
+      both: 'Both sides',
+      left: 'Left side',
+      right: 'Right side',
+    },
     sideLeft: 'Left',
     sideRight: 'Right',
-    valueRequired: 'Enter at least one valid value (cm).',
     canvas: {
       viewLabel: 'View',
       genderLabel: 'Body shape',
@@ -207,9 +215,41 @@ export const settings = {
       female: 'Female',
       hint: 'Tap a point on the body to enter the measurement.',
     },
+
+    /** Session form (create / edit). */
+    form: {
+      createTitle: 'New measurements',
+      editTitle: 'Edit measurements',
+      description: 'One session per day; future dates are not accepted.',
+      dateLabel: 'Measurement date',
+      datePlaceholder: 'YYYY-MM-DD',
+      dateRequired: 'Enter the measurement date.',
+      dateInvalid: 'Invalid date (expected format: YYYY-MM-DD).',
+      dateFuture: 'The measurement date cannot be in the future.',
+      notes: 'Notes (optional)',
+      notesPlaceholder: 'Context, measuring conditions…',
+      notesTooLong: 'Notes cannot exceed {{max}} characters.',
+      atLeastOne: 'Enter at least one measurement.',
+      valueInvalid: 'Invalid value.',
+      saveChanges: 'Save changes',
+    },
+
+    /** Tracking series detail (one chart per site AND side). */
+    series: {
+      chartTitle: 'Progression — {{site}}',
+      latestLabel: 'Latest value',
+      lastMeasured: 'Last logged: {{date}}',
+      deltaLabel: 'vs previous session',
+      close: 'Close',
+    },
+
     deleteConfirm: {
       title: 'Delete session',
       message: 'Delete the session from {{date}}?',
+    },
+    errors: {
+      entryExists: 'Measurements already exist for this date — edit them from the history.',
+      save: 'Failed to save the measurements. Try again.',
     },
   },
 

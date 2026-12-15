@@ -185,6 +185,7 @@ export const settings = {
   },
 
   /** Écran « Mensurations ». */
+  /** Écran « Mensurations » (F24). */
   measurements: {
     subtitle: 'Tour de corps par point de mesure.',
     add: 'Nouvelle séance',
@@ -196,9 +197,16 @@ export const settings = {
     noTrackingMessage: 'Le suivi apparaît après au moins deux séances de mensuration.',
     sessions_one: '{{n}} séance',
     sessions_other: '{{n}} séances',
+    loadMore: 'Charger plus',
+
+    /** Sélecteur de côté des points bilatéraux (miroir du frontend). */
+    sides: {
+      both: 'Les deux côtés',
+      left: 'Côté gauche',
+      right: 'Côté droit',
+    },
     sideLeft: 'Gauche',
     sideRight: 'Droite',
-    valueRequired: 'Saisissez au moins une valeur valide (cm).',
     canvas: {
       viewLabel: 'Vue',
       genderLabel: 'Silhouette',
@@ -208,9 +216,42 @@ export const settings = {
       female: 'Femme',
       hint: 'Touchez un point du corps pour saisir la mesure.',
     },
+
+    /** Formulaire de séance (création / modification). */
+    form: {
+      createTitle: 'Nouvelles mensurations',
+      editTitle: 'Modifier les mensurations',
+      description: 'Une saisie par jour ; les dates futures ne sont pas acceptées.',
+      dateLabel: 'Date des mensurations',
+      datePlaceholder: 'AAAA-MM-JJ',
+      dateRequired: 'Indiquez la date des mensurations.',
+      dateInvalid: 'Date invalide (format attendu : AAAA-MM-JJ).',
+      dateFuture: 'La date des mensurations ne peut pas être dans le futur.',
+      notes: 'Notes (facultatif)',
+      notesPlaceholder: 'Contexte, conditions de mesure…',
+      notesTooLong: 'Les notes ne peuvent pas dépasser {{max}} caractères.',
+      atLeastOne: 'Saisissez au moins une mensuration.',
+      valueInvalid: 'Valeur invalide.',
+      saveChanges: 'Enregistrer les modifications',
+    },
+
+    /** Détail d'une série de suivi (une courbe par point ET par côté). */
+    series: {
+      chartTitle: 'Progression — {{site}}',
+      latestLabel: 'Dernière valeur',
+      lastMeasured: 'Dernière saisie : {{date}}',
+      deltaLabel: 'vs séance précédente',
+      close: 'Fermer',
+    },
+
     deleteConfirm: {
       title: 'Supprimer la séance',
       message: 'Supprimer la séance du {{date}} ?',
+    },
+    errors: {
+      entryExists:
+        'Des mensurations existent déjà pour cette date — modifiez-les depuis l’historique.',
+      save: 'Échec de l’enregistrement des mensurations. Réessayez.',
     },
   },
 

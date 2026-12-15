@@ -20,9 +20,10 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing, typography } from '@/theme/tokens';
 import type { components } from '@/api/schema';
 
+import { parseDecimal } from '@/lib/isoForm';
+
 import {
   FREQUENCIES,
-  parseDecimal,
   validatePlanForm,
   type FormIssue,
   type WeightFrequency,
