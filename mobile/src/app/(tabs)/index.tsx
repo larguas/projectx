@@ -20,7 +20,8 @@ import {
   useRecentSessions,
   type StatCardState,
 } from '@/features/dashboard';
-import { useMyAthlete } from '@/hooks/useMyAthlete';
+import { AthleteContextBar } from '@/features/athletes/AthleteContextBar';
+import { useActiveAthlete } from '@/features/athletes/useActiveAthlete';
 import { useSessionStore } from '@/auth/sessionStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing, typography } from '@/theme/tokens';
@@ -40,8 +41,13 @@ export default function DashboardScreen() {
   const { colors } = useTheme();
   const router = useRouter();
   const user = useSessionStore((s) => s.user);
-  const { athlete, isLoading: athleteLoading, isError: athleteError, refetch: refetchAthlete } =
-    useMyAthlete();
+  // Athlète consulté (F07) : l'athlète actif s'il est partagé, sinon soi.
+  const {
+    viewedAthleteId,
+    isLoading: athleteLoading,
+    isError: athleteError,
+    refetch: refetchAthlete,
+  } = useActiveAthlete();
 
   // Zone ciblée (code de groupe musculaire) — synchronisée entre le schéma
   // anatomique et la carte Tendance (paramètre `zone` de la synthèse).
@@ -50,8 +56,8 @@ export default function DashboardScreen() {
   // Synthèse par défaut (month/rms, zone globale) : les blocs sessions /
   // daily_activity / heatmap / muscles sont fixes côté serveur ; seule la
   // tendance (TrendCard) varie avec period/metric/zone.
-  const summaryQuery = useDashboardSummary(athlete?.id ?? null);
-  const recentQuery = useRecentSessions(athlete?.id ?? null);
+  const summaryQuery = useDashboardSummary(viewedAthleteId);
+  const recentQuery = useRecentSessions(viewedAthleteId);
 
   const refetch = useCallback(() => {
     void summaryQuery.refetch();
@@ -106,6 +112,9 @@ export default function DashboardScreen() {
           </Text>
         </View>
 
+        {/* Contexte athlète (F07) : bannière « vous consultez… » + sélecteur. */}
+        <AthleteContextBar />
+
         {/* Actions rapides */}
         <View style={styles.quickActions}>
           <QuickAction
@@ -146,7 +155,7 @@ export default function DashboardScreen() {
           onZoneSelect={setZone}
           caveats={muscleCaveats}
         />
-        <TrendCard athleteId={athlete?.id ?? null} zone={zone} zoneLabel={zoneLabel} onZoneClear={() => setZone(null)} />
+        <TrendCard athleteId={viewedAthleteId} zone={zone} zoneLabel={zoneLabel} onZoneClear={() => setZone(null)} />
 
         {/* Activité quotidienne (14 j) + heatmap annuelle (365 j) */}
         <DailyActivityCard days={summary?.daily_activity.days ?? []} />

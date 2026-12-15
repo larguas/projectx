@@ -1,4 +1,5 @@
 import { analytics } from './analytics';
+import { athletes } from './athletes';
 import { auth } from './auth';
 import { caveats } from './caveats';
 import { common } from './common';
@@ -22,6 +23,7 @@ export const en = {
   translation: {
     common,
     auth,
+    athletes,
     errors,
     caveats,
     navigation,

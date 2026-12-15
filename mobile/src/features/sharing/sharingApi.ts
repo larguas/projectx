@@ -93,3 +93,14 @@ export function scopeLabelKey(scope: string): string | null {
 export function hasWriteAccess(scopes: readonly string[]): boolean {
   return scopes.some((scope) => scope.endsWith(':write'));
 }
+
+/**
+ * Garde runtime pour `AccessGrant.scopes` : le schéma OpenAPI le déclare
+ * `unknown` alors que le backend renvoie une liste de chaînes de scopes.
+ * Exception « interface étroite + guard » autorisée par AGENTS.md.
+ */
+export function asScopes(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((scope): scope is string => typeof scope === 'string')
+    : [];
+}
