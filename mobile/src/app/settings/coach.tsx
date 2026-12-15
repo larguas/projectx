@@ -6,12 +6,14 @@ import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
 
 import { ApiError } from '@/api/client';
+import { queryKeys } from '@/api/queryKeys';
 import {
   useCoachAthletes,
   useCoachPendingGrants,
   useMyCoachProfile,
   type CoachAthleteEntry,
 } from '@/features/coaches/coachApi';
+import { CoachProfileForm } from '@/features/coaches/CoachProfileForm';
 import { athleteDisplayName } from '@/features/athletes/athleteDisplay';
 import { acceptGrant, denyGrant, asScopes, type Grant } from '@/features/sharing/sharingApi';
 import { ScopeChips } from '@/features/sharing/ScopeChips';
@@ -29,9 +31,10 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing, typography } from '@/theme/tokens';
 
 /**
- * Écran « Espace coach » (F16) : profil coach, sportifs suivis (partages
- * actifs m'adressant l'accès, avec activité récente) et invitations en
- * attente. Sans profil coach : état honnête + renvoi vers l'abonnement.
+ * Écran « Espace coach » (F16) : profil coach (activation/édition), sportifs
+ * suivis (partages actifs m'adressant l'accès, avec activité récente) et
+ * invitations en attente. Sans profil coach : formulaire d'activation (404) ;
+ * sans abonnement Coach : état honnête + renvoi vers l'abonnement.
  *
  * Les agrégations (activité par sportif) restent client, sur un petit volume
  * — la règle F16. Aucune logique métier dupliquée : scopes et statuts
@@ -54,6 +57,16 @@ export default function CoachScreen() {
     profileQuery.error instanceof ApiError &&
     profileQuery.error.status === 403 &&
     profileQuery.error.code === 'subscription_required';
+
+  // Édition inline du profil (miroir du frontend : formulaire rendu à la place
+  // de la carte). `false` par défaut ; le cache `me` bascule après sauvegarde.
+  const [editingProfile, setEditingProfile] = useState(false);
+
+  /** Profil supprimé côté backend (404 à l'édition) → retour activation. */
+  const backToActivation = () => {
+    setEditingProfile(false);
+    void queryClient.invalidateQueries({ queryKey: queryKeys.myCoachProfile });
+  };
 
   const [busyGrantId, setBusyGrantId] = useState<string | null>(null);
 
@@ -97,22 +110,25 @@ export default function CoachScreen() {
     );
   }
 
-  if (notActivated || subscriptionRequired) {
+  // Pas encore de profil (404) : formulaire d'activation — POST renvoie le
+  // profil complet, le cache `me` bascule en succès et l'écran affiche la carte.
+  if (notActivated) {
+    return (
+      <Screen>
+        <ScreenHeader title={t('navigation.screens.coachSpace')} />
+        <CoachProfileForm profile={null} onGone={backToActivation} />
+      </Screen>
+    );
+  }
+
+  if (subscriptionRequired) {
     return (
       <Screen>
         <ScreenHeader title={t('navigation.screens.coachSpace')} />
         <EmptyState
           icon={<Ionicons name="ribbon-outline" size={40} color={colors.mutedForeground} />}
-          title={
-            notActivated
-              ? t('settings.coach.notCoach')
-              : t('settings.coach.subscriptionRequired')
-          }
-          description={
-            notActivated
-              ? t('settings.coach.notCoachMessage')
-              : t('settings.coach.subscriptionRequiredMessage')
-          }
+          title={t('settings.coach.subscriptionRequired')}
+          description={t('settings.coach.subscriptionRequiredMessage')}
           actionLabel={t('settings.coach.viewBilling')}
           onAction={() => router.push('/settings/account/billing')}
         />
@@ -144,24 +160,42 @@ export default function CoachScreen() {
         subtitle={t('settings.coach.subtitle')}
       />
 
-      {/* Profil coach ------------------------------------------------------ */}
-      <Card>
-        <View style={styles.profileRow}>
-          <View style={[styles.profileIcon, { backgroundColor: colors.muted }]}>
-            <Ionicons name="ribbon" size={20} color={colors.volt} />
-          </View>
-          <View style={styles.profileInfo}>
-            <Text style={[styles.profileName, { color: colors.foreground }]}>
-              {profile?.organization_name?.trim() || t('settings.coach.coachProfile')}
-            </Text>
-            {profile?.bio?.trim() ? (
-              <Text style={[styles.profileBio, { color: colors.mutedForeground }]}>
-                {profile.bio}
+      {/* Profil coach (édition inline, miroir frontend) ---------------------- */}
+      {editingProfile && profile ? (
+        // `key` : valeurs initialisées au montage (comme le frontend, qui
+        // remonte le formulaire après activation).
+        <CoachProfileForm
+          key={profile.id}
+          profile={profile}
+          onSaved={() => setEditingProfile(false)}
+          onGone={backToActivation}
+        />
+      ) : (
+        <Card>
+          <View style={styles.profileRow}>
+            <View style={[styles.profileIcon, { backgroundColor: colors.muted }]}>
+              <Ionicons name="ribbon" size={20} color={colors.volt} />
+            </View>
+            <View style={styles.profileInfo}>
+              <Text style={[styles.profileName, { color: colors.foreground }]}>
+                {profile?.organization_name?.trim() || t('settings.coach.coachProfile')}
               </Text>
-            ) : null}
+              {profile?.bio?.trim() ? (
+                <Text style={[styles.profileBio, { color: colors.mutedForeground }]}>
+                  {profile.bio}
+                </Text>
+              ) : null}
+            </View>
+            <Button
+              title={t('settings.coach.profile.edit')}
+              variant="ghost"
+              size="sm"
+              icon={<Ionicons name="pencil-outline" size={14} color={colors.mutedForeground} />}
+              onPress={() => setEditingProfile(true)}
+            />
           </View>
-        </View>
-      </Card>
+        </Card>
+      )}
 
       {/* Sportifs suivis ---------------------------------------------------- */}
       <Text style={[styles.sectionTitle, { color: colors.foreground }]}>

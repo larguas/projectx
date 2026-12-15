@@ -758,9 +758,6 @@ export const settings = {
   /** Espace coach (F16). */
   coach: {
     subtitle: 'Les sportifs qui vous ont accordé accès à leurs données.',
-    notCoach: 'Vous n’êtes pas coach',
-    notCoachMessage:
-      'Un abonnement Coach actif est nécessaire pour suivre des sportifs depuis l’application mobile.',
     subscriptionRequired: 'Abonnement Coach requis',
     subscriptionRequiredMessage:
       'Votre profil coach n’est pas actif : souscrivez à un abonnement Coach pour suivre des sportifs.',
@@ -784,6 +781,32 @@ export const settings = {
     sessions30d: 'Séances (30 j)',
     lastSession: 'Dernière séance',
     summaryUnavailable: 'Activité indisponible',
+    /** Profil coach : activation (POST) et édition (PATCH propriétaire). */
+    profile: {
+      edit: 'Modifier',
+      editTitle: 'Profil coach',
+      editDescription: 'Votre carte dans l’annuaire des coachs.',
+      activateTitle: 'Activer votre profil coach',
+      activateMessage:
+        'Créez votre carte pour être trouvé par les sportifs et recevoir leurs partages de données.',
+      activateButton: 'Activer mon profil coach',
+      activeBadge: 'Profil actif',
+      save: 'Enregistrer',
+      saving: 'Enregistrement…',
+      form: {
+        organizationLabel: 'Structure / organisation',
+        organizationPlaceholder: 'ex. Performance Studio',
+        bioLabel: 'Bio',
+        bioPlaceholder: 'Décrivez votre pratique et votre approche…',
+      },
+      errors: {
+        conflict: 'Un profil coach existe déjà pour votre compte.',
+        forbidden: 'Seul le propriétaire peut modifier ce profil.',
+        subscriptionRequired:
+          'Un abonnement Coach actif est nécessaire pour utiliser votre profil coach.',
+        generic: 'Échec de l’enregistrement. Vérifiez votre connexion.',
+      },
+    },
     /** Fiche d'un sportif pour son coach (F16, miroir `coachSpace.detail`). */
     detail: {
       banner:

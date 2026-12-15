@@ -47,6 +47,38 @@ export function useMyCoachProfile() {
   });
 }
 
+/** Corps d'activation/édition du profil coach (`CoachProfileRequest`). */
+export type CoachProfileRequest = Schemas['CoachProfileRequest'];
+
+/**
+ * Activation du propre profil coach (`POST /coaches/`, corps optionnel).
+ * Réponses stables : 409 `conflict` (déjà activé), 403 `subscription_required`
+ * (abonnement Coach requis).
+ */
+export async function createCoachProfile(
+  payload: CoachProfileRequest,
+): Promise<CoachProfile> {
+  const { data, error, response } = await api.POST('/api/v1/coaches/', { body: payload });
+  if (error || !data) throw toApiError(response.status, error);
+  return data as CoachProfile;
+}
+
+/**
+ * Édition du profil coach par son propriétaire (`PATCH /coaches/{id}/`).
+ * 404 : le profil n'existe plus → retour au mode activation.
+ */
+export async function updateCoachProfile(
+  id: string,
+  payload: CoachProfileRequest,
+): Promise<CoachProfile> {
+  const { data, error, response } = await api.PATCH('/api/v1/coaches/{id}/', {
+    params: { path: { id } },
+    body: payload,
+  });
+  if (error || !data) throw toApiError(response.status, error);
+  return data as CoachProfile;
+}
+
 /**
  * `true` si l'utilisateur a un profil coach utilisable (état de chargement :
  * `false`). Les 404 / 403 `subscription_required` sont des états stables, pas

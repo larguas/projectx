@@ -753,9 +753,6 @@ export const settings = {
   /** Coach space (F16). */
   coach: {
     subtitle: 'Athletes who granted you access to their data.',
-    notCoach: 'You are not a coach',
-    notCoachMessage:
-      'An active Coach subscription is required to follow athletes from the mobile app.',
     subscriptionRequired: 'Coach subscription required',
     subscriptionRequiredMessage:
       'Your coach profile is not active: subscribe to a Coach plan to follow athletes.',
@@ -778,6 +775,32 @@ export const settings = {
     sessions30d: 'Sessions (30 d)',
     lastSession: 'Last session',
     summaryUnavailable: 'Activity unavailable',
+    /** Coach profile: activation (POST) and edit (PATCH, owner only). */
+    profile: {
+      edit: 'Edit',
+      editTitle: 'Coach profile',
+      editDescription: 'Your card in the coaches directory.',
+      activateTitle: 'Activate your coach profile',
+      activateMessage:
+        'Create your card to be found by athletes and receive their data shares.',
+      activateButton: 'Activate my coach profile',
+      activeBadge: 'Active profile',
+      save: 'Save',
+      saving: 'Saving…',
+      form: {
+        organizationLabel: 'Organization',
+        organizationPlaceholder: 'e.g. Performance Studio',
+        bioLabel: 'Bio',
+        bioPlaceholder: 'Describe your practice and approach…',
+      },
+      errors: {
+        conflict: 'A coach profile already exists for your account.',
+        forbidden: 'Only the owner can update this profile.',
+        subscriptionRequired:
+          'An active Coach subscription is required to use your coach profile.',
+        generic: 'Unable to save. Check your connection.',
+      },
+    },
     /** Athlete detail for the coach (F16, mirrors `coachSpace.detail`). */
     detail: {
       banner: 'You are viewing {{name}}’s data — this belongs to another user.',
