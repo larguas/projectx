@@ -1,0 +1,11 @@
+(sym_lib_table
+	(version 7)
+	(lib (name "myox")(type "KiCad")(uri "${KIPRJMOD}/../myox.kicad_sym")(options "")(descr "Librairie symboles custom MyoX (TPS7A02, BQ25101, MAX17048, LSM6DSO, GD5F4GQ6UE, +AVDD)"))
+	(lib (name "Analog_ADC")(type "KiCad")(uri "/home/larguema/Applications/AppDir/usr/share/kicad/symbols/Analog_ADC.kicad_symdir")(options "")(descr "ADS1299"))
+	(lib (name "RF_Module")(type "KiCad")(uri "/home/larguema/Applications/AppDir/usr/share/kicad/symbols/RF_Module.kicad_symdir")(options "")(descr "MDBT50Q-1MV2 (nRF52840)"))
+	(lib (name "Regulator_Switching")(type "KiCad")(uri "/home/larguema/Applications/AppDir/usr/share/kicad/symbols/Regulator_Switching.kicad_symdir")(options "")(descr "TPS61200DRC"))
+	(lib (name "Connector")(type "KiCad")(uri "/home/larguema/Applications/AppDir/usr/share/kicad/symbols/Connector.kicad_symdir")(options "")(descr "TestPoint, Conn_01x02_Socket"))
+	(lib (name "Device")(type "KiCad")(uri "/home/larguema/Applications/AppDir/usr/share/kicad/symbols/Device.kicad_symdir")(options "")(descr "R, C, L, D_TVS, Battery, Thermistor_NTC"))
+	(lib (name "power")(type "KiCad")(uri "/home/larguema/Applications/AppDir/usr/share/kicad/symbols/power.kicad_symdir")(options "")(descr "GND, +3V0, PWR_FLAG"))
+	(lib (name "Mechanical")(type "KiCad")(uri "/home/larguema/Applications/AppDir/usr/share/kicad/symbols/Mechanical.kicad_symdir")(options "")(descr "MountingHole"))
+)

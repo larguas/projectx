@@ -1,0 +1,49 @@
+(footprint "MyoX_SnapPad_2pins_P5mm"
+	(version 20260206)
+	(generator "MyoX-phase1")
+	(layer "F.Cu")
+	(descr "Connecteur snap electrode bipolaire - 2 pastilles D1.0 pas 5.0 (piège provisoire : le piège du snap réel 10 mm est à valider phase 2 avec la mécanique ; D1.0 évite le pont de masque entre J1/J2 espacés de 6,5 mm)")
+	(tags "snap electrode")
+	(property "Reference" "REF**"
+		(at 0 -3.0 0)
+		(layer "F.SilkS")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Value" "MyoX_SnapPad_2pins_P5mm"
+		(at 0 3.0 0)
+		(layer "F.Fab")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(attr smd)
+	(duplicate_pad_numbers_are_jumpers no)
+	(pad "1" smd circle
+		(at -2.5 0)
+		(size 1.0 1.0)
+		(layers "F.Cu" "F.Mask")
+	)
+	(pad "2" smd circle
+		(at 2.5 0)
+		(size 1.0 1.0)
+		(layers "F.Cu" "F.Mask")
+	)
+	(fp_circle
+		(center 0 0)
+		(end 5 0)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+	)
+	(embedded_fonts no)
+)
