@@ -1,86 +1,45 @@
 import { useState } from 'react';
-import {
-  Alert,
-  FlatList,
-  Modal,
-  Pressable,
-  RefreshControl,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { FlatList, Modal, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 
-import { api, toApiError } from '@/api/client';
 import { queryKeys } from '@/api/queryKeys';
-import { useMyAthlete } from '@/hooks/useMyAthlete';
 import { errorKeyFromApiError } from '@/lib/apiErrors';
 import {
   Screen,
   ScreenHeader,
-  Card,
   Button,
+  Card,
   TextField,
   LoadingState,
   ErrorState,
   EmptyState,
 } from '@/components/ui';
+import { useMyAthlete } from '@/hooks/useMyAthlete';
+import { createWorkout, listWorkouts } from '@/features/workouts/workoutApi';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing, typography } from '@/theme/tokens';
-import type { components } from '@/api/schema';
-
-type Workout = components['schemas']['Workout'];
-type WorkoutExercise = components['schemas']['WorkoutExercise'];
 
 /**
- * Écran « Entraînements » : modèles d'entraînement (enchaînement d'exercices
- * avec cibles). Création, consultation du détail et suppression.
+ * Écran « Entraînements » (F08) : plans d'entraînement visibles (propres +
+ * sportifs partagés). Liste paginée (Précédent/Suivant — miroir frontend),
+ * tap → écran détail (`app/workout/[id]`, édition/suppression incluses).
+ * Création mobile (feuille dédiée) ; le constructeur de lignes arrive en 7c.
  */
 export default function WorkoutsScreen() {
   const { t } = useTranslation();
   const { colors } = useTheme();
-  const queryClient = useQueryClient();
+  const router = useRouter();
   const { athlete } = useMyAthlete();
-  const [createOpen, setCreateOpen] = useState(false);
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [createVisible, setCreateVisible] = useState(false);
+  const [page, setPage] = useState(1);
 
   const query = useQuery({
-    queryKey: queryKeys.workouts,
-    queryFn: async () => {
-      const { data, error, response } = await api.GET('/api/v1/workouts/', {
-        params: { query: { page_size: 100 } },
-      });
-      if (error) throw toApiError(response.status, error);
-      return (data?.results ?? []) as Workout[];
-    },
+    queryKey: queryKeys.workoutsList(page),
+    queryFn: () => listWorkouts(page),
   });
-
-  const deleteMutation = useMutation({
-    mutationFn: async (workoutId: string) => {
-      const { error, response } = await api.DELETE('/api/v1/workouts/{id}/', {
-        params: { path: { id: workoutId } },
-      });
-      if (error) throw toApiError(response.status, error);
-    },
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['workouts'] }),
-  });
-
-  const confirmDelete = (workout: Workout) => {
-    Alert.alert(
-      t('settings.workouts.deleteConfirm.title'),
-      t('settings.workouts.deleteConfirm.message', { name: workout.name }),
-      [
-        { text: t('common.cancel'), style: 'cancel' },
-        {
-          text: t('common.delete'),
-          style: 'destructive',
-          onPress: () => deleteMutation.mutate(workout.id),
-        },
-      ],
-    );
-  };
 
   if (query.isPending) {
     return (
@@ -104,7 +63,8 @@ export default function WorkoutsScreen() {
     );
   }
 
-  const workouts = query.data ?? [];
+  const data = query.data;
+  const workouts = data?.results ?? [];
 
   return (
     <Screen padded={false}>
@@ -116,7 +76,7 @@ export default function WorkoutsScreen() {
             title={t('settings.workouts.create')}
             size="sm"
             disabled={!athlete}
-            onPress={() => setCreateOpen(true)}
+            onPress={() => setCreateVisible(true)}
           />
         }
       />
@@ -138,89 +98,61 @@ export default function WorkoutsScreen() {
             icon={<Ionicons name="list-outline" size={40} color={colors.mutedForeground} />}
           />
         }
-        renderItem={({ item }) => {
-          const expanded = expandedId === item.id;
-          return (
-            <Card>
-              <Pressable
-                onPress={() => setExpandedId(expanded ? null : item.id)}
-                style={styles.row}
-              >
-                <View style={styles.info}>
-                  <Text style={[styles.name, { color: colors.foreground }]}>{item.name}</Text>
-                  <Text style={[styles.meta, { color: colors.mutedForeground }]}>
-                    {t('settings.workouts.exerciseCount', {
-                      count: item.exercises.length,
-                      n: item.exercises.length,
-                    })}
-                  </Text>
-                </View>
-                <Ionicons
-                  name={expanded ? 'chevron-up' : 'chevron-down'}
-                  size={16}
-                  color={colors.mutedForeground}
-                />
-              </Pressable>
-              {expanded ? (
-                <View style={styles.detail}>
-                  {item.exercises.map((we) => (
-                    <WorkoutExerciseRow key={we.id} workoutExercise={we} />
-                  ))}
-                  {item.notes ? (
-                    <Text style={[styles.notes, { color: colors.mutedForeground }]}>
-                      {item.notes}
-                    </Text>
-                  ) : null}
-                  {item.editable ? (
-                    <Button
-                      title={t('common.delete')}
-                      variant="ghost"
-                      size="sm"
-                      onPress={() => confirmDelete(item)}
-                      disabled={deleteMutation.isPending}
-                    />
-                  ) : null}
-                </View>
-              ) : null}
-            </Card>
-          );
-        }}
+        ListFooterComponent={
+          workouts.length === 0 ? undefined : (
+            <View style={styles.pager}>
+              <Button
+                title={t('sessions.previous')}
+                variant="secondary"
+                size="sm"
+                disabled={!data?.previous}
+                onPress={() => setPage((current) => Math.max(1, current - 1))}
+              />
+              <Text style={[styles.pageLabel, { color: colors.foreground }]}>
+                {t('sessions.pageInfo', { page })}
+              </Text>
+              <Button
+                title={t('common.next')}
+                variant="secondary"
+                size="sm"
+                disabled={!data?.next}
+                onPress={() => setPage((current) => current + 1)}
+              />
+            </View>
+          )
+        }
+        renderItem={({ item }) => (
+          <Card onPress={() => router.push(`/workout/${item.id}`)}>
+            <View style={styles.row}>
+              <View style={styles.info}>
+                <Text style={[styles.name, { color: colors.foreground }]} numberOfLines={1}>
+                  {item.name}
+                </Text>
+                <Text style={[styles.meta, { color: colors.mutedForeground }]}>
+                  {t('settings.workouts.exerciseCount', {
+                    count: item.exercises.length,
+                    n: item.exercises.length,
+                  })}
+                  {item.athlete !== null ? ` · ${item.athlete.sport || '—'}` : ''}
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={16} color={colors.mutedForeground} />
+            </View>
+          </Card>
+        )}
       />
 
       <CreateWorkoutModal
-        visible={createOpen}
+        visible={createVisible}
         athleteId={athlete?.id ?? null}
-        onClose={() => setCreateOpen(false)}
-        onCreated={() => {
-          setCreateOpen(false);
-          void queryClient.invalidateQueries({ queryKey: ['workouts'] });
-        }}
+        onClose={() => setCreateVisible(false)}
+        onCreated={() => setCreateVisible(false)}
       />
     </Screen>
   );
 }
 
-/** Ligne d'exercice dans le détail d'un entraînement. */
-function WorkoutExerciseRow({ workoutExercise: we }: { workoutExercise: WorkoutExercise }) {
-  const { colors } = useTheme();
-  const targets: string[] = [];
-  if (we.target_reps != null) targets.push(`${we.target_reps} reps`);
-  if (we.target_seconds != null) targets.push(`${we.target_seconds}s`);
-  if (we.target_weight != null) targets.push(`${we.target_weight} kg`);
-
-  return (
-    <View style={styles.weRow}>
-      <Text style={[styles.weName, { color: colors.foreground }]}>{we.exercise.name}</Text>
-      <Text style={[styles.weTarget, { color: colors.mutedForeground }]}>
-        {`${we.target_sets}× `}
-        {targets.join(' · ')}
-        {we.rest_seconds != null ? ` · ${we.rest_seconds}s` : ''}
-      </Text>
-    </View>
-  );
-}
-
-/** Feuille de création d'entraînement (nom + notes). */
+/** Feuille de création d'entraînement (nom + notes — miroir `WorkoutFormDialog` frontend). */
 function CreateWorkoutModal({
   visible,
   athleteId,
@@ -234,21 +166,17 @@ function CreateWorkoutModal({
 }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
+  const queryClient = useQueryClient();
   const [name, setName] = useState('');
   const [notes, setNotes] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   const createMutation = useMutation({
-    mutationFn: async () => {
-      const { data, error: apiError, response } = await api.POST('/api/v1/workouts/', {
-        body: {
-          name: name.trim(),
-          athlete: athleteId,
-          notes: notes.trim(),
-        },
-      });
-      if (apiError || !data) throw toApiError(response.status, apiError);
-      return data;
+    mutationFn: () =>
+      createWorkout({ name: name.trim(), athlete: athleteId, notes: notes.trim() }),
+    // Invalidation systématique (miroir du pattern 6c : rien de périmé côté client).
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ['workouts'] });
     },
     onSuccess: () => {
       setName('');
@@ -259,8 +187,13 @@ function CreateWorkoutModal({
   });
 
   const submit = () => {
-    if (name.trim().length === 0) {
+    const trimmed = name.trim();
+    if (trimmed.length === 0) {
       setError(t('settings.workouts.nameRequired'));
+      return;
+    }
+    if (trimmed.length > 200) {
+      setError(t('settings.workouts.nameInvalid'));
       return;
     }
     setError(null);
@@ -288,7 +221,9 @@ function CreateWorkoutModal({
           multiline
           autoCapitalize="sentences"
         />
-        {error ? <Text style={[styles.sheetError, { color: colors.destructive }]}>{error}</Text> : null}
+        {error ? (
+          <Text style={[styles.sheetError, { color: colors.destructive }]}>{error}</Text>
+        ) : null}
         <Button
           title={t('common.create')}
           onPress={submit}
@@ -318,31 +253,20 @@ const styles = StyleSheet.create({
   name: {
     ...typography.callout,
     fontWeight: '600',
+    flexShrink: 1,
   },
   meta: {
     ...typography.footnote,
     marginTop: 2,
   },
-  detail: {
+  pager: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     marginTop: spacing.md,
     gap: spacing.sm,
   },
-  notes: {
-    ...typography.footnote,
-    fontStyle: 'italic',
-  },
-  weRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'baseline',
-    gap: spacing.sm,
-  },
-  weName: {
-    ...typography.footnote,
-    fontWeight: '600',
-    flexShrink: 1,
-  },
-  weTarget: {
+  pageLabel: {
     ...typography.footnote,
   },
   backdrop: {

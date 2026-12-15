@@ -60,6 +60,54 @@ export const settings = {
       title: 'Supprimer l’entraînement',
       message: 'Supprimer « {{name}} » ? Cette action est définitive.',
     },
+
+    /** Écran détail (lecture seule — voir `app/workout/[id]`). */
+    detail: {
+      subtitle: '{{athlete}} · {{n}} exercice(s) · mis à jour le {{date}}',
+      exercisesLabel: 'Exercices du plan',
+      empty: 'Aucun exercice dans ce plan — ajoutez-en un depuis le constructeur.',
+      notesLabel: 'Notes',
+      setsOnly: '{{sets}} séries',
+      setsReps: '{{sets}} séries × {{reps}} reps',
+      setsSeconds: '{{sets}} séries × {{seconds}} s',
+      setLabel: 'Série {{n}}',
+      reps: '{{reps}} reps',
+      // Cible PAR tour d'une ligne circuit (séries/repos portés par le circuit).
+      secondsValue: '{{seconds}} s',
+      maxReps: 'Max',
+      weightKg: '{{weight}} kg',
+      bodyweight: 'poids du corps',
+      rest: 'repos {{seconds}} s',
+      restDefault: 'repos 90 s (défaut)',
+    },
+
+    /** Circuits openGym : résumé lisible partagé (badge + détail). */
+    circuit: {
+      mode: {
+        circuit: 'Circuit',
+        emom: 'EMOM',
+        amrap: 'AMRAP',
+      },
+      rounds_one: '{{n}} tour',
+      rounds_other: '{{n}} tours',
+      betweenStations: '{{seconds}} s entre exercices',
+      chained: 'enchaînement',
+      betweenRounds: '{{seconds}} s entre tours',
+      secondsValue: '{{seconds}} s',
+      minutes_one: '{{n}} min',
+      minutes_other: '{{n}} min',
+    },
+
+    /** Feuille d'édition (nom + notes ; rattachement sportif non portés). */
+    edit: {
+      title: 'Modifier l’entraînement',
+      description: 'Nom et notes du plan.',
+    },
+    /** Actions de l'écran détail. */
+    editAction: 'Modifier',
+    deleteAction: 'Supprimer',
+    noAthlete: 'Sans sportif',
+    nameInvalid: 'Le nom doit contenir 200 caractères maximum.',
   },
 
   /** Écran « Placements capteurs ». */

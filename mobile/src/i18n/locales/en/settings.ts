@@ -60,6 +60,54 @@ export const settings = {
       title: 'Delete workout',
       message: 'Delete "{{name}}"? This action is permanent.',
     },
+
+    /** Detail screen (read-only — see `app/workout/[id]`). */
+    detail: {
+      subtitle: '{{athlete}} · {{n}} exercise(s) · updated {{date}}',
+      exercisesLabel: 'Exercises in this plan',
+      empty: 'No exercise in this plan yet — add one from the builder.',
+      notesLabel: 'Notes',
+      setsOnly: '{{sets}} sets',
+      setsReps: '{{sets}} sets × {{reps}} reps',
+      setsSeconds: '{{sets}} sets × {{seconds}} s',
+      setLabel: 'Set {{n}}',
+      reps: '{{reps}} reps',
+      // Per-round target of a circuit line (sets/rest carried by the circuit).
+      secondsValue: '{{seconds}} s',
+      maxReps: 'Max',
+      weightKg: '{{weight}} kg',
+      bodyweight: 'bodyweight',
+      rest: 'rest {{seconds}} s',
+      restDefault: 'rest 90 s (default)',
+    },
+
+    /** OpenGym circuits: readable summary shared (badge + detail). */
+    circuit: {
+      mode: {
+        circuit: 'Circuit',
+        emom: 'EMOM',
+        amrap: 'AMRAP',
+      },
+      rounds_one: '{{n}} round',
+      rounds_other: '{{n}} rounds',
+      betweenStations: '{{seconds}} s between exercises',
+      chained: 'chained',
+      betweenRounds: '{{seconds}} s between rounds',
+      secondsValue: '{{seconds}} s',
+      minutes_one: '{{n}} min',
+      minutes_other: '{{n}} min',
+    },
+
+    /** Edit sheet (name + notes; athlete attachment not ported). */
+    edit: {
+      title: 'Edit workout',
+      description: 'Name and notes of the plan.',
+    },
+    /** Actions of the detail screen. */
+    editAction: 'Edit',
+    deleteAction: 'Delete',
+    noAthlete: 'No athlete',
+    nameInvalid: 'The name must be 200 characters maximum.',
   },
 
   /** "Sensor setups" screen. */
