@@ -81,6 +81,51 @@ export const settings = {
     sideLeft: 'Gauche',
     sideRight: 'Droite',
     sideNa: 'N/A',
+    levelSimpleHint: 'Muscle et côté uniquement — suffisant pour la plupart des séances.',
+    levelDetailedHint:
+      'Position, distance inter-électrodes et préparation cutanée : recommandé quand la comparabilité doit être fine.',
+
+    /** Formulaires d'écriture (création / édition / canaux). */
+    form: {
+      nameLabel: 'Nom du placement',
+      namePlaceholder: 'Ex. : Biceps — position haute',
+      levelLabel: 'Niveau de détail',
+      channelsLabel: 'Canaux (un par électrode)',
+      notesLabel: 'Notes (optionnelles)',
+      notesPlaceholder: 'Consignes de pose, remarques…',
+      channelLabel: 'Canal {{number}}',
+      addChannel: 'Ajouter un canal',
+      removeChannel: 'Retirer',
+      deviceLabel: 'Capteur',
+      deviceNone: 'Sans capteur précis',
+      channelIdLabel: 'Numéro de canal',
+      muscleLabel: 'Muscle',
+      sideLabel: 'Côté',
+      positionNoteLabel: 'Note de position',
+      positionNotePlaceholder: 'Ex. : point le plus saillant du ventre du muscle',
+      distanceLabel: 'Distance inter-électrodes (mm)',
+      skinPrepLabel: 'Préparation cutanée faite',
+    },
+
+    /** Codes d'erreurs stables des écritures (voir `setupErrors.ts`). */
+    errors: {
+      nameRequired: 'Le nom du placement est requis.',
+      nameInvalid: 'Le nom doit contenir 200 caractères maximum.',
+      nameTaken: 'Un placement porte déjà ce nom pour ce sportif (même version).',
+      validation: 'Vérifiez les champs du formulaire : certains sont invalides.',
+      forbidden: 'Vous n’avez pas les droits pour effectuer cette action sur ce placement.',
+      frozen:
+        'Ce placement est utilisé par une séance et est figé : créez une nouvelle version pour le modifier.',
+      deleteFrozen: 'Ce placement est utilisé par une séance : il ne peut pas être supprimé.',
+      deleteNewerVersion:
+        'Ce placement a des versions plus récentes : supprimez d’abord celles-ci.',
+      deleteCalibrations: 'Ce placement porte des calibrations : il ne peut pas être supprimé.',
+      channelMuscleRequired: 'Chaque canal doit référencer un muscle.',
+      channelIdInvalid: 'Le numéro de canal doit être un entier positif.',
+      channelDuplicate:
+        'Doublon : ce capteur et ce numéro de canal sont déjà utilisés par un autre canal.',
+      distanceInvalid: 'La distance inter-électrodes doit être un nombre positif (mm).',
+    },
 
     /** Écran de détail d'un placement (`app/setup/[id].tsx`). */
     detail: {

@@ -80,6 +80,50 @@ export const settings = {
     sideLeft: 'Left',
     sideRight: 'Right',
     sideNa: 'N/A',
+    levelSimpleHint: 'Muscle and side only — enough for most sessions.',
+    levelDetailedHint:
+      'Position, inter-electrode distance and skin preparation: recommended when comparability must be fine.',
+
+    /** Write forms (create / edit / channels sheets). */
+    form: {
+      nameLabel: 'Placement name',
+      namePlaceholder: 'E.g.: Biceps — high position',
+      levelLabel: 'Detail level',
+      channelsLabel: 'Channels (one per electrode)',
+      notesLabel: 'Notes (optional)',
+      notesPlaceholder: 'Positioning instructions, remarks…',
+      channelLabel: 'Channel {{number}}',
+      addChannel: 'Add a channel',
+      removeChannel: 'Remove',
+      deviceLabel: 'Sensor',
+      deviceNone: 'No specific sensor',
+      channelIdLabel: 'Channel number',
+      muscleLabel: 'Muscle',
+      sideLabel: 'Side',
+      positionNoteLabel: 'Position note',
+      positionNotePlaceholder: 'E.g.: most prominent point of the muscle belly',
+      distanceLabel: 'Inter-electrode distance (mm)',
+      skinPrepLabel: 'Skin preparation done',
+    },
+
+    /** Stable error codes for writes (see `setupErrors.ts`). */
+    errors: {
+      nameRequired: 'The placement name is required.',
+      nameInvalid: 'The name must be at most 200 characters.',
+      nameTaken: 'A placement with this name already exists for this athlete (same version).',
+      validation: 'Check the form fields: some are invalid.',
+      forbidden: 'You do not have permission to perform this action on this placement.',
+      frozen:
+        'This placement is used by a session and is frozen: create a new version to modify it.',
+      deleteFrozen: 'This placement is used by a session: it cannot be deleted.',
+      deleteNewerVersion: 'This placement has newer versions: delete those ones first.',
+      deleteCalibrations: 'This placement carries calibrations: it cannot be deleted.',
+      channelMuscleRequired: 'Each channel must reference a muscle.',
+      channelIdInvalid: 'The channel number must be a positive integer.',
+      channelDuplicate:
+        'Duplicate: this sensor and channel number are already used by another channel.',
+      distanceInvalid: 'The inter-electrode distance must be a positive number (mm).',
+    },
 
     /** Setup detail screen (`app/setup/[id].tsx`). */
     detail: {
