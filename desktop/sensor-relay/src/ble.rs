@@ -617,10 +617,9 @@ pub(crate) async fn read_device_information(peripheral: &Peripheral) -> (Option<
 /// lecture échoue ou la valeur sort de 0–100 — jamais inventé.
 pub(crate) async fn read_battery_level(peripheral: &Peripheral) -> Option<u8> {
     let services = peripheral.services();
-    let bas = services.iter().find(|s| s.uuid == parse_uuid(BAS_SERVICE_UUID));
-    let Some(bas) = bas else {
-        return None;
-    };
+    let bas = services
+        .iter()
+        .find(|s| s.uuid == parse_uuid(BAS_SERVICE_UUID))?;
     let char = bas
         .characteristics
         .iter()

@@ -163,8 +163,10 @@ impl RecordingPipeline {
     pub fn new(config: PipelineConfig) -> Self {
         let declared = config.sensor_info.channels.first().map(|c| c.sample_rate).unwrap_or(100.0);
         let groups = build_stream_groups(&config.sensor_info.channels, config.block_duration_ms);
-        let mut q = QualityReport::default();
-        q.declared_frequency_hz = Some(declared);
+        let q = QualityReport {
+            declared_frequency_hz: Some(declared),
+            ..Default::default()
+        };
         Self {
             groups,
             quality: Arc::new(Mutex::new(q)),
