@@ -16,13 +16,19 @@ import {
   LoadingState,
   ErrorState,
   EmptyState,
+  SegmentedControl,
 } from '@/components/ui';
 import { AthleteContextBar } from '@/features/athletes/AthleteContextBar';
 import { useActiveAthlete } from '@/features/athletes/useActiveAthlete';
 import { listCurrentSetups, type SensorSetup } from '@/features/setups/setupApi';
 import { SetupCreateSheet } from '@/features/setups/SetupCreateSheet';
+import { SetupsCompareView } from '@/features/setups/SetupsCompareView';
+import { CalibrationsSection } from '@/features/setups/CalibrationsSection';
 import { useTheme } from '@/theme/ThemeProvider';
 import { spacing, typography } from '@/theme/tokens';
+
+/** Onglet affiché (miroir des onglets frontend placements/comparer/calibrations). */
+type SetupsTab = 'placements' | 'compare' | 'calibrations';
 
 /**
  * Écran « Placements capteurs » (F09) : versions courantes des setups du sportif
@@ -38,6 +44,7 @@ export default function SetupsScreen() {
   const router = useRouter();
   const { viewedAthleteId, isLoading, isError, error, refetch } = useActiveAthlete();
   const [createVisible, setCreateVisible] = useState(false);
+  const [tab, setTab] = useState<SetupsTab>('placements');
 
   const query = useQuery({
     queryKey: queryKeys.athleteSetupsCurrent(viewedAthleteId ?? ''),
@@ -91,45 +98,69 @@ export default function SetupsScreen() {
       <View style={styles.contextBar}>
         <AthleteContextBar />
       </View>
-      {/* Création (miroir frontend : athlete = sportif consulté, pas de photo). */}
-      <View style={styles.createRow}>
-        <Button
-          title={t('settings.setups.createTitle')}
-          size="sm"
-          onPress={() => setCreateVisible(true)}
+      {/* Onglets (miroir frontend) : placements / comparaison / calibrations. */}
+      <View style={styles.tabRow}>
+        <SegmentedControl<SetupsTab>
+          options={[
+            { value: 'placements', label: t('settings.setups.tab.placements') },
+            { value: 'compare', label: t('settings.setups.tab.compare') },
+            { value: 'calibrations', label: t('settings.setups.tab.calibrations') },
+          ]}
+          value={tab}
+          onChange={setTab}
         />
       </View>
-      {query.isPending ? (
-        <LoadingState message={t('common.loading')} />
-      ) : query.isError ? (
-        <ErrorState
-          message={t(`errors.${errorKeyFromApiError(query.error)}`)}
-          onRetry={() => void query.refetch()}
-          retryLabel={t('common.retry')}
-        />
-      ) : (
-        <FlatList
-          contentContainerStyle={styles.list}
-          data={query.data ?? []}
-          keyExtractor={(item) => item.id}
-          refreshControl={
-            <RefreshControl
-              refreshing={query.isRefetching}
-              tintColor={colors.volt}
-              onRefresh={() => void query.refetch()}
+      {tab === 'placements' ? (
+        <>
+          {/* Création (miroir frontend : athlete = sportif consulté, pas de photo). */}
+          <View style={styles.createRow}>
+            <Button
+              title={t('settings.setups.createTitle')}
+              size="sm"
+              onPress={() => setCreateVisible(true)}
             />
-          }
-          ListEmptyComponent={
-            <EmptyState
-              title={t('settings.setups.empty')}
-              description={t('settings.setups.emptyMessage')}
-              icon={<Ionicons name="grid-outline" size={40} color={colors.mutedForeground} />}
+          </View>
+          {query.isPending ? (
+            <LoadingState message={t('common.loading')} />
+          ) : query.isError ? (
+            <ErrorState
+              message={t(`errors.${errorKeyFromApiError(query.error)}`)}
+              onRetry={() => void query.refetch()}
+              retryLabel={t('common.retry')}
             />
-          }
-          renderItem={({ item }) => (
-            <SetupCard setup={item} onOpen={() => router.push(`/setup/${item.id}`)} />
+          ) : (
+            <FlatList
+              contentContainerStyle={styles.list}
+              data={query.data ?? []}
+              keyExtractor={(item) => item.id}
+              refreshControl={
+                <RefreshControl
+                  refreshing={query.isRefetching}
+                  tintColor={colors.volt}
+                  onRefresh={() => void query.refetch()}
+                />
+              }
+              ListEmptyComponent={
+                <EmptyState
+                  title={t('settings.setups.empty')}
+                  description={t('settings.setups.emptyMessage')}
+                  icon={<Ionicons name="grid-outline" size={40} color={colors.mutedForeground} />}
+                />
+              }
+              renderItem={({ item }) => (
+                <SetupCard setup={item} onOpen={() => router.push(`/setup/${item.id}`)} />
+              )}
+            />
           )}
-        />
+        </>
+      ) : tab === 'compare' ? (
+        <View style={styles.tabContent}>
+          <SetupsCompareView setups={query.data ?? []} />
+        </View>
+      ) : (
+        <View style={styles.tabContent}>
+          <CalibrationsSection athleteId={viewedAthleteId} setups={query.data ?? []} />
+        </View>
       )}
 
       <SetupCreateSheet
@@ -196,6 +227,14 @@ const styles = StyleSheet.create({
   createRow: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
+  },
+  tabRow: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+  },
+  tabContent: {
+    padding: spacing.lg,
+    paddingBottom: spacing.xxxl,
   },
   list: {
     padding: spacing.lg,
