@@ -503,6 +503,12 @@ export const settings = {
     sessions_other: '{{n}} sessions',
     loadMore: 'Load more',
 
+    /** Carte « Dernières mensurations » (corps en lecture seule, F24). */
+    latest: {
+      title: 'Latest measurements',
+      description: 'The most recent circumferences logged, by site and by side.',
+    },
+
     /** Side selector for bilateral sites (frontend mirror). */
     sides: {
       both: 'Both sides',

@@ -511,6 +511,12 @@ export const settings = {
     sessions_other: '{{n}} séances',
     loadMore: 'Charger plus',
 
+    /** Carte « Dernières mensurations » (corps en lecture seule, F24). */
+    latest: {
+      title: 'Dernières mensurations',
+      description: 'Les derniers tours de mètre enregistrés, par point et par côté.',
+    },
+
     /** Sélecteur de côté des points bilatéraux (miroir du frontend). */
     sides: {
       both: 'Les deux côtés',

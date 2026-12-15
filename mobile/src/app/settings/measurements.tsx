@@ -29,6 +29,7 @@ import {
 } from '@/components/ui';
 import { MeasurementSessionSheet } from '@/features/measurements/MeasurementSessionSheet';
 import { MeasurementSeriesSheet } from '@/features/measurements/MeasurementSeriesSheet';
+import { LatestMeasurementsCard } from '@/features/measurements/LatestMeasurementsCard';
 import {
   asSide,
   valueKey,
@@ -340,6 +341,19 @@ export default function MeasurementsScreen() {
               onRefresh={() => void progressQuery.refetch()}
             />
           }
+          ListHeaderComponent={
+            // Corps avec les DERNIÈRES valeurs (F24) : la synthèse de
+            // progression porte déjà latest_cm par point/côté (serveur).
+            progressQuery.data !== undefined && progressQuery.data.sites.length > 0 ? (
+              <View style={styles.latestCard}>
+                <LatestMeasurementsCard
+                  progress={progressQuery.data}
+                  sites={sitesQuery.data ?? []}
+                  gender={defaultGender}
+                />
+              </View>
+            ) : undefined
+          }
           ListEmptyComponent={
             <EmptyState
               title={t('settings.measurements.noTracking')}
@@ -479,6 +493,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
+  },
+  latestCard: {
+    marginBottom: spacing.lg,
   },
   seriesInfo: {
     flex: 1,
