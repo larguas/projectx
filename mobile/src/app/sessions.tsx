@@ -8,7 +8,15 @@ import { Ionicons } from '@expo/vector-icons';
 import { api, toApiError } from '@/api/client';
 import { queryKeys } from '@/api/queryKeys';
 import { errorKeyFromApiError } from '@/lib/apiErrors';
-import { Badge, LoadingState, ErrorState, EmptyState, SegmentedControl } from '@/components/ui';
+import {
+  Screen,
+  ScreenHeader,
+  Badge,
+  LoadingState,
+  ErrorState,
+  EmptyState,
+  SegmentedControl,
+} from '@/components/ui';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing, typography } from '@/theme/tokens';
 import type { components } from '@/api/schema';
@@ -60,11 +68,13 @@ export default function SessionsScreen() {
   const sessions = query.data ?? [];
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
+    <Screen padded={false}>
+      <ScreenHeader
+        title={t('navigation.screens.sessionList')}
+        onBack={() => router.back()}
+        backLabel={t('common.back')}
+      />
       <View style={styles.header}>
-        <Text style={[styles.title, { color: colors.foreground }]}>
-          {t('navigation.screens.sessionList')}
-        </Text>
         <SegmentedControl options={filterOptions} value={filter} onChange={setFilter} />
       </View>
 
@@ -99,7 +109,7 @@ export default function SessionsScreen() {
           )}
         />
       )}
-    </View>
+    </Screen>
   );
 }
 
@@ -152,16 +162,9 @@ function SessionRow({ session, onPress }: { session: SessionList; onPress: () =>
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
   header: {
-    padding: spacing.lg,
+    paddingHorizontal: spacing.lg,
     paddingBottom: spacing.md,
-    gap: spacing.md,
-  },
-  title: {
-    ...typography.title,
   },
   list: {
     padding: spacing.lg,

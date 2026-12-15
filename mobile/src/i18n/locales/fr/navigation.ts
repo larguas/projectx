@@ -4,7 +4,7 @@ export const navigation = {
     dashboard: 'Accueil',
     sessions: 'Séances',
     exercises: 'Exercices',
-    live: 'Direct',
+    live: 'Capturer',
     progress: 'Progression',
     profile: 'Profil',
   },

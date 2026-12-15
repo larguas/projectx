@@ -4,6 +4,7 @@ import { caveats } from './caveats';
 import { common } from './common';
 import { dashboard } from './dashboard';
 import { errors } from './errors';
+import { exercises } from './exercises';
 import { insights } from './insights';
 import { live } from './live';
 import { navigation } from './navigation';
@@ -31,5 +32,6 @@ export const fr = {
     sessions,
     signals,
     dashboard,
+    exercises,
   },
 };

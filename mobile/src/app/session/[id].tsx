@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 
 import { api, toApiError } from '@/api/client';
 import { queryKeys } from '@/api/queryKeys';
@@ -31,6 +31,7 @@ type Tab = (typeof TABS)[number];
 export default function SessionDetailScreen() {
   const { t } = useTranslation();
   const { id } = useLocalSearchParams<{ id: string }>();
+  const router = useRouter();
   const [tab, setTab] = useState<Tab>('summary');
 
   const query = useQuery({
@@ -48,7 +49,11 @@ export default function SessionDetailScreen() {
   if (query.isPending) {
     return (
       <Screen>
-        <ScreenHeader title={t('navigation.screens.sessionDetail')} />
+        <ScreenHeader
+          title={t('navigation.screens.sessionDetail')}
+          onBack={() => router.back()}
+          backLabel={t('common.back')}
+        />
         <LoadingState message={t('common.loading')} />
       </Screen>
     );
@@ -57,7 +62,11 @@ export default function SessionDetailScreen() {
   if (query.isError || !query.data) {
     return (
       <Screen>
-        <ScreenHeader title={t('navigation.screens.sessionDetail')} />
+        <ScreenHeader
+          title={t('navigation.screens.sessionDetail')}
+          onBack={() => router.back()}
+          backLabel={t('common.back')}
+        />
         <ErrorState
           message={t(`errors.${errorKeyFromApiError(query.error)}`)}
           onRetry={() => void query.refetch()}
@@ -82,6 +91,8 @@ export default function SessionDetailScreen() {
     <Screen>
       <ScreenHeader
         title={session.exercise?.name ?? t('navigation.screens.sessionDetail')}
+        onBack={() => router.back()}
+        backLabel={t('common.back')}
         right={<Badge label={statusLabel} tone={statusTone as never} />}
       />
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>

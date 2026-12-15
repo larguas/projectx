@@ -49,5 +49,8 @@ describe('i18n resources', () => {
     expect(i18n.t('dashboard.dailyActivity.sessions', { count: 3, n: 3 })).toBe('3 séances');
     expect(i18n.t('dashboard.attention.warningsCount', { count: 1, n: 1 })).toBe('1 avertissement');
     expect(i18n.t('dashboard.attention.warningsCount', { count: 4, n: 4 })).toBe('4 avertissements');
+    // Bibliothèque d'exercices (onglet Exercices).
+    expect(i18n.t('exercises.results', { count: 1, n: 1 })).toBe('1 exercice');
+    expect(i18n.t('exercises.results', { count: 12, n: 12 })).toBe('12 exercices');
   });
 });

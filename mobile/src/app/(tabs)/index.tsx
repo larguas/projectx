@@ -117,12 +117,12 @@ export default function DashboardScreen() {
           <QuickAction
             icon="barbell"
             label={t('navigation.tabs.exercises')}
-            onPress={() => router.push('/settings/exercises')}
+            onPress={() => router.push('/exercises')}
           />
           <QuickAction
             icon="calendar"
             label={t('navigation.tabs.sessions')}
-            onPress={() => router.push('/(tabs)/sessions')}
+            onPress={() => router.push('/sessions')}
           />
         </View>
 

@@ -77,7 +77,8 @@
           "color": "#a3e635"
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      "expo-video"
     ],
     "experiments": {
       "typedRoutes": true,
