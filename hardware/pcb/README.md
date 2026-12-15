@@ -122,8 +122,9 @@ BIAS : commit courant.
   approximatifs J1↔R11/C9 et R11↔R12) ; DRC sans catégorie nouvelle (316
   violations silk + 213 unconnected — dont +4 attendus sur BIASINV/BIASOUT) ;
   ERC 0 erreur / 3 avertissements (baseline).
-- **À faire** : resynchroniser `../mechanical/mockup.scad` (ELEC/ELEC_PINS
-  mid-edge ; mapping mockup_y = 22,5 − kicad_y) + régénérer vues/STL/rendus.
+- **Fait** : `../mechanical/mockup.scad` resynchronisé (ELEC/ELEC_PINS mid-edge ;
+  U1 → 8,95 ; mapping mockup_y = 22,5 − kicad_y) + vues OpenSCAD, STL et rendus
+  régénérés.
 
 ## Environnement
 
@@ -331,18 +332,12 @@ U2 module, U1 DVDD, U3, U4) et SYS → U5 TPS61200 (boost, L1 2,2 µH) →
   GD5F4GQ6UE.
 - **BT1 sans footprint** : symbole seul (la LiPo se soude/clipse directement,
   pas de connecteur à cette phase).
-- **J1/J2 (snaps)** : arbitrage électrodes D25 — J1 (5 ; 20,2), rot 0, au
-  **coin bas-gauche** (paire horizontale) ; J2 (39,5 ; 11), rot 90, au
-  **milieu du bord droit** (paire verticale), validés par `check_placement.py`
-  et synchronisés dans `../mechanical/mockup.scad` ; les pastilles réelles
-  (SnapPad φ1,0 mm **provisoire** — le cercle F.Fab r5 du footprint, guidon
-  du snap réel 10 mm, déborde du contour au coin J1 et chevauche les corps
-  R1/C1) seront validées contre la maquette mécanique en phase 2. Le
-  placement intermédiaire D20 « milieu des bords courts » était impossible :
-  les pastilles de J1 tombaient sous le TQFP-64 de U1 (bande libre 6,7 mm <
-  7 mm requis, toute orientation).
-- **U1 décalé de +0,7 mm en Y** par rapport au bloc mockup pour libérer le
-  courtyard du trou H1.
+- **J1/J2 (snaps)** : mandat mid-edge — J1 (1,5 ; 11) et J2 (39,5 ; 11), rot 90,
+  au milieu de chaque bord court (paires verticales, pas 5 mm), validés par
+  `check_placement.py` et synchronisés dans `../mechanical/mockup.scad` ; les
+  pastilles réelles (SnapPad φ1,0 mm **provisoire** — le cercle F.Fab r5 du
+  footprint, guidon du snap réel 10 mm, déborde du contour) seront validées
+  contre la maquette mécanique en phase 2.
 
 ## À valider (phase routage / revue porteur)
 
