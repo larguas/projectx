@@ -20,7 +20,7 @@ mobile formate et affiche.
 
 | Fonctionnalité | État | Détail |
 | --- | --- | --- |
-| Séances — liste | ✅ | Pagination Précédent/Suivant (miroir frontend), filtre statut complet en puces défilantes (dont « échouées »), dates Intl, source en libellé i18n, création manuelle + bouton « Nouvelle séance » (`app/sessions.tsx`). |
+| Séances — liste | 🔶 | Pagination Précédent/Suivant (miroir frontend), filtre statut en puces défilantes (dont « échouées »), dates Intl, source en libellé i18n, création manuelle + bouton « Nouvelle séance » (`app/sessions.tsx`). Restent à portér : filtres avancés (sportif, type, exercice, appareil, période, placement non déclaré) et tri — i18n déjà en place, phase 8. |
 | Séances — détail | ✅ | Annulation (`POST .../cancel/`) dans l'onglet Résumé : gating `session.editable` && (créée \| enregistrement), confirmation native, 409/403 gérés, invalidation détail + liste. Start/complete/pause : voir non-objectifs. |
 | Séances — canaux (création) | ✅ | Déclaration manuelle à la création (`ChannelRowsEditor`) : appareil (connectés), n° ≥ 1, muscle, côté, type, unités ; uniquement sans placement (règle croisée backend). Édition après création : non-objectif assumé (voir plus bas). |
 | Acquisition live | ✅ | Détection capteur, muscles/côté explicites au démarrage (aucun défaut trompeur), outbox SQLite, upload par blocs. |
@@ -43,6 +43,7 @@ mobile formate et affiche.
 | Édition d'exercice | ⬜ | Phase 8. |
 | Détail de rapport | ⬜ | Phase 8. |
 | Onboarding (checklist) | ⬜ | Phase 8. |
+| Séances — filtres avancés + tri | ⬜ | Phase 8 — athlete/type/exercice/appareil/période/placement non déclaré + tri ; i18n `sessions.filters`/`sessions.sort` déjà portés. |
 | Profil / compte | ✅ | Y compris date de naissance (parse local, pas d'offset UTC). |
 | Notifications (préférences) | ✅ | Centre de notifications + préférences. |
 
