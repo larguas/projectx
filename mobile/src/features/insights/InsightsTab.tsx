@@ -6,6 +6,7 @@ import { ApiError } from '@/api/client';
 import { queryKeys } from '@/api/queryKeys';
 import { useMuscleCatalog } from '@/features/exercises/useMuscleCatalog';
 import { EmptyState, ErrorState, LoadingState, SectionTitle } from '@/components/ui';
+import { errorKeyFromApiError } from '@/lib/apiErrors';
 import { useTheme } from '@/theme/ThemeProvider';
 import { spacing, typography } from '@/theme/tokens';
 
@@ -57,7 +58,7 @@ export function InsightsTab({ sessionId }: { sessionId: string }) {
     }
     return (
       <ErrorState
-        message={t('common.error')}
+        message={t(`errors.${errorKeyFromApiError(error)}`)}
         onRetry={() => void insightsQuery.refetch()}
         retryLabel={t('common.retry')}
       />

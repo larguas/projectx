@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import type { components } from '@/api/schema';
 import { ApiError } from '@/api/client';
 import { Badge, Button, Card, EmptyState, ErrorState, LoadingState, SectionTitle, TextField } from '@/components/ui';
+import { errorKeyFromApiError } from '@/lib/apiErrors';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing, typography } from '@/theme/tokens';
 
@@ -128,7 +129,7 @@ export function AnalysisTab({ sessionId, session }: AnalysisTabProps) {
     }
     return (
       <ErrorState
-        message={t('common.error')}
+        message={t(`errors.${errorKeyFromApiError(currentQuery.error)}`)}
         onRetry={() => void currentQuery.refetch()}
         retryLabel={t('common.retry')}
       />

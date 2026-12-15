@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import type { components } from '@/api/schema';
 import { ApiError } from '@/api/client';
 import { Card, EmptyState, ErrorState, LoadingState } from '@/components/ui';
+import { errorKeyFromApiError } from '@/lib/apiErrors';
 import { useTheme } from '@/theme/ThemeProvider';
 import { chartPalette, spacing, typography } from '@/theme/tokens';
 
@@ -144,7 +145,7 @@ export function SignalsTab({ sessionId, session }: SignalsTabProps) {
     }
     return (
       <ErrorState
-        message={t('common.error')}
+        message={t(`errors.${errorKeyFromApiError(query.error)}`)}
         onRetry={() => void query.refetch()}
         retryLabel={t('common.retry')}
       />

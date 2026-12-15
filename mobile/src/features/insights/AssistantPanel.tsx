@@ -10,6 +10,7 @@ import { useMyAthlete } from '@/hooks/useMyAthlete';
 import { useMuscleCatalog } from '@/features/exercises/useMuscleCatalog';
 import { Badge, Card, ErrorState, SegmentedControl, TextField } from '@/components/ui';
 import { CaveatList } from '@/components/CaveatList';
+import { errorKeyFromApiError } from '@/lib/apiErrors';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing, typography } from '@/theme/tokens';
 
@@ -103,7 +104,7 @@ export function AssistantPanel({ sessionId }: { sessionId: string }) {
     return (
       <Card>
         <ErrorState
-          message={t('common.error')}
+          message={t(`errors.${errorKeyFromApiError(statusQuery.error)}`)}
           onRetry={() => void statusQuery.refetch()}
           retryLabel={t('common.retry')}
         />
