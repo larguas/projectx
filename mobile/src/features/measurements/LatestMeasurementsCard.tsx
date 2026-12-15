@@ -10,14 +10,14 @@
  * Écarts assumés par rapport au frontend :
  * - silhouette FIGÉE sur le sexe du profil (pas de sélecteur) ; seul le choix
  *   Face/Dos reste disponible (les points sont répartis entre les deux vues) ;
- * - les marqueurs sont décoratifs (`accessibilityElementsHidden`, comme la
- *   saisie) ; les valeurs sont énoncées par la liste compacte affichée SOUS
- *   le corps (pas de « sr-only » en React Native → liste visible, utile en
- *   elle-même pour lire les valeurs au détail).
+ * - les marqueurs sont des pastilles adaptatives (valeur > 2 caractères :
+ *   la pastille s'élargit, jamais de troncature) et appellent un appui →
+ *   alerte avec la valeur exacte ; le SVG (corps) reste décoratif
+ *   (`accessibilityElementsHidden`), la liste sous le corps énonce tout.
  */
 
 import { Fragment, useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Path, Svg } from 'react-native-svg';
 import { useTranslation } from 'react-i18next';
 
@@ -93,9 +93,14 @@ export function LatestMeasurementsCard({ progress, sites, gender }: LatestMeasur
       leftPct: number;
       topPct: number;
       text: string;
+      /** Libellé complet (point + côté) — affiché par l'alerte d'appui. */
+      label: string;
+      valueCm: number;
     }[] = [];
     for (const point of pointsForView(view)) {
       const site = siteByCode.get(point.code);
+      const pointLabel =
+        site === undefined ? point.code : lang === 'en' ? site.label_en : site.label_fr;
       const sides: readonly (MeasurementSide | '')[] =
         site?.bilateral === true ? ['left', 'right'] : [''];
       for (const side of sides) {
@@ -104,17 +109,39 @@ export function LatestMeasurementsCard({ progress, sites, gender }: LatestMeasur
         if (entry === undefined) continue;
         const pos = markerPosition(point.code, gender, side);
         if (pos === null) continue;
+        const sideInline =
+          side === 'left'
+            ? ` · ${t('settings.measurements.sideLeft')}`
+            : side === 'right'
+              ? ` · ${t('settings.measurements.sideRight')}`
+              : '';
         list.push({
           code: point.code,
           side,
           leftPct: pos.leftPct,
           topPct: pos.topPct,
           text: formatCm(entry.value, lang),
+          label: `${pointLabel}${sideInline}`,
+          valueCm: entry.value,
         });
       }
     }
     return list;
-  }, [view, gender, siteByCode, valueByKey, lang]);
+  }, [view, gender, siteByCode, valueByKey, lang, t]);
+
+  /**
+   * Appui (ou appui long) sur un marqueur : la valeur EXACTE en clair.
+   * Les pastilles sont compactes ; au-delà de 2–3 caractères le doigt demande
+   * le détail — miroir de la demande « clique ou mets le doigt, je vois le
+   * chiffre ». La liste sous le corps reste la lecture de référence.
+   */
+  const showMarkerValue = (marker: { label: string; valueCm: number }) => {
+    Alert.alert(
+      marker.label,
+      `${formatCm(marker.valueCm, lang)} ${t('common.units.centimeters')}`,
+      [{ text: t('common.close'), style: 'cancel' }],
+    );
+  };
 
   const svgHeight = frame !== null && frame.width > 0 ? (frame.width * box.height) / box.width : 0;
   const muscleFill = withAlpha(colors.mutedForeground, 0.12);
@@ -145,9 +172,13 @@ export function LatestMeasurementsCard({ progress, sites, gender }: LatestMeasur
       <View
         style={styles.canvas}
         onLayout={(event) => setFrame({ width: event.nativeEvent.layout.width })}
-        accessibilityElementsHidden
       >
-        <Svg width="100%" height={svgHeight > 0 ? svgHeight : undefined} viewBox={`${box.x} ${box.y} ${box.width} ${box.height}`}>
+        <Svg
+          width="100%"
+          height={svgHeight > 0 ? svgHeight : undefined}
+          viewBox={`${box.x} ${box.y} ${box.width} ${box.height}`}
+          accessibilityElementsHidden
+        >
           <Path
             d={BODY_OUTLINES[gender][view]}
             stroke={colors.border}
@@ -170,29 +201,34 @@ export function LatestMeasurementsCard({ progress, sites, gender }: LatestMeasur
           ))}
         </Svg>
 
-        {/* Marqueurs lecture seule : valeur au centre, pastille volt. */}
+        {/* Marqueurs lecture seule : pastille volt (largeur adaptative — plus
+            de troncature des valeurs > 2 caractères), appui → valeur exacte.
+            Le centrage passe par translateX(-50 %) : la pastille mesure sa
+            largeur réelle quelle que soit la longueur du texte. */}
         {frame !== null &&
           svgHeight > 0 &&
           markers.map((marker) => (
-            <View
+            <Pressable
               key={valueKey(marker.code, marker.side)}
+              onPress={() => showMarkerValue(marker)}
+              onLongPress={() => showMarkerValue(marker)}
+              accessibilityRole="button"
+              accessibilityLabel={`${marker.label} — ${formatCm(marker.valueCm, lang)} ${t('common.units.centimeters')}`}
+              hitSlop={6}
               style={[
                 styles.marker,
                 {
-                  left: (marker.leftPct / 100) * frame.width - MARKER_SIZE / 2,
+                  left: (marker.leftPct / 100) * frame.width,
                   top: (marker.topPct / 100) * svgHeight - MARKER_SIZE / 2,
                   backgroundColor: colors.volt,
                   borderColor: colors.volt,
                 },
               ]}
             >
-              <Text
-                style={[styles.markerValue, { color: colors.voltForeground }]}
-                numberOfLines={1}
-              >
+              <Text style={[styles.markerValue, { color: colors.voltForeground }]}>
                 {marker.text}
               </Text>
-            </View>
+            </Pressable>
           ))}
       </View>
 
@@ -250,13 +286,17 @@ const styles = StyleSheet.create({
   },
   marker: {
     position: 'absolute',
-    width: MARKER_SIZE,
+    // Largeur adaptative (pastille) : minWidth conserve le cercle pour les
+    // valeurs courtes, le texte long élargit la pastille sans troncature.
+    minWidth: MARKER_SIZE,
     height: MARKER_SIZE,
     borderRadius: radius.full,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 2,
+    paddingHorizontal: 4,
+    // Centrage sur le point de mesure quelle que soit la largeur réelle.
+    transform: [{ translateX: '-50%' }],
   },
   markerValue: {
     ...typography.caption,

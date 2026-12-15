@@ -222,7 +222,10 @@ export function MeasurementMannequin({
                 style={[
                   styles.marker,
                   {
-                    left: (marker.leftPct / 100) * frame.width - MARKER_SIZE / 2,
+                    // Centrage translateX(-50 %) : la pastille adaptative
+                    // (minWidth) reste centrée sur le point, quelle que soit
+                    // la largeur du texte (plus de troncature > 2 caractères).
+                    left: (marker.leftPct / 100) * frame.width,
                     top: (marker.topPct / 100) * svgHeight - MARKER_SIZE / 2,
                     backgroundColor: filled ? colors.volt : withAlpha(colors.mutedForeground, 0.18),
                     borderColor: filled ? colors.volt : withAlpha(colors.mutedForeground, 0.35),
@@ -230,10 +233,7 @@ export function MeasurementMannequin({
                 ]}
               >
                 {filled ? (
-                  <Text
-                    style={[styles.markerValue, { color: colors.voltForeground }]}
-                    numberOfLines={1}
-                  >
+                  <Text style={[styles.markerValue, { color: colors.voltForeground }]}>
                     {marker.value}
                   </Text>
                 ) : null}
@@ -265,13 +265,17 @@ const styles = StyleSheet.create({
   },
   marker: {
     position: 'absolute',
-    width: MARKER_SIZE,
+    // Largeur adaptative (pastille) : le cercle minWidth conserve le rendu
+    // pour les valeurs courtes ; « 100 » ou « 100.5 » élargissent sans être
+    // tronqués. Centrage par translateX(-50 %) (style inline du marqueur).
+    minWidth: MARKER_SIZE,
     height: MARKER_SIZE,
     borderRadius: radius.full,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 2,
+    paddingHorizontal: 4,
+    transform: [{ translateX: '-50%' }],
   },
   markerValue: {
     ...typography.caption,

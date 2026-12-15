@@ -70,7 +70,7 @@ export default function MeasurementsScreen() {
   const { colors } = useTheme();
   const queryClient = useQueryClient();
   const { athlete, isLoading, isError, error, refetch } = useMyAthlete();
-  const [view, setView] = useState<ViewMode>('history');
+  const [view, setView] = useState<ViewMode>('tracking');
   const [sessionSheet, setSessionSheet] = useState<{ open: boolean; entry: MeasurementEntry | null }>({
     open: false,
     entry: null,
@@ -224,12 +224,15 @@ export default function MeasurementsScreen() {
           value={view}
           onChange={setView}
           options={[
-            { value: 'history', label: t('settings.measurements.history') },
+            // Suivi en premier : l'état actuel des mesures avant l'historique.
             { value: 'tracking', label: t('settings.measurements.tracking') },
+            { value: 'history', label: t('settings.measurements.history') },
           ]}
         />
       </View>
 
+      {/* L'ordre des segments place le Suivi en premier ; le ternaire garde
+          le contenu historique dans sa branche `history`. */}
       {view === 'history' ? (
         entriesQuery.isPending ? (
           <LoadingState message={t('common.loading')} />
