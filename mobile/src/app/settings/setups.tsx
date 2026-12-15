@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -9,6 +10,7 @@ import { errorKeyFromApiError } from '@/lib/apiErrors';
 import {
   Screen,
   ScreenHeader,
+  Button,
   Card,
   Badge,
   LoadingState,
@@ -18,6 +20,7 @@ import {
 import { AthleteContextBar } from '@/features/athletes/AthleteContextBar';
 import { useActiveAthlete } from '@/features/athletes/useActiveAthlete';
 import { listCurrentSetups, type SensorSetup } from '@/features/setups/setupApi';
+import { SetupCreateSheet } from '@/features/setups/SetupCreateSheet';
 import { useTheme } from '@/theme/ThemeProvider';
 import { spacing, typography } from '@/theme/tokens';
 
@@ -26,14 +29,15 @@ import { spacing, typography } from '@/theme/tokens';
  * CONSULTÉ avec leurs canaux déclarés (muscle, côté, position). Cible = athlète
  * actif (F07), sinon propre profil — miroir du frontend.
  *
- * Lecture seule : l'édition (création, nouvelle version, canaux) passe par le
- * web pour l'instant ; la version courante sert de référence à l'acquisition.
+ * Création mobile (feuille dédiée) ; édition / canaux / nouvelle version /
+ * suppression : écran de détail.
  */
 export default function SetupsScreen() {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const router = useRouter();
   const { viewedAthleteId, isLoading, isError, error, refetch } = useActiveAthlete();
+  const [createVisible, setCreateVisible] = useState(false);
 
   const query = useQuery({
     queryKey: queryKeys.athleteSetupsCurrent(viewedAthleteId ?? ''),
@@ -87,6 +91,14 @@ export default function SetupsScreen() {
       <View style={styles.contextBar}>
         <AthleteContextBar />
       </View>
+      {/* Création (miroir frontend : athlete = sportif consulté, pas de photo). */}
+      <View style={styles.createRow}>
+        <Button
+          title={t('settings.setups.createTitle')}
+          size="sm"
+          onPress={() => setCreateVisible(true)}
+        />
+      </View>
       {query.isPending ? (
         <LoadingState message={t('common.loading')} />
       ) : query.isError ? (
@@ -119,6 +131,13 @@ export default function SetupsScreen() {
           )}
         />
       )}
+
+      <SetupCreateSheet
+        visible={createVisible}
+        athleteId={viewedAthleteId}
+        onClose={() => setCreateVisible(false)}
+        onCreated={() => setCreateVisible(false)}
+      />
     </Screen>
   );
 }
@@ -171,6 +190,10 @@ function SetupCard({ setup, onOpen }: { setup: SensorSetup; onOpen: () => void }
 
 const styles = StyleSheet.create({
   contextBar: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+  },
+  createRow: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
   },

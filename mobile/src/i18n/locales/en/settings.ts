@@ -66,7 +66,7 @@ export const settings = {
   setups: {
     subtitle: 'Versioned sensor placements and declared channels.',
     empty: 'No placement yet',
-    emptyMessage: 'Placements are created from the web app or guided acquisition.',
+    emptyMessage: 'Create a first placement to declare your sensor channels.',
     current: 'Current',
     frozen: 'Frozen',
     levelSimple: 'Simple',
@@ -83,6 +83,12 @@ export const settings = {
     levelSimpleHint: 'Muscle and side only — enough for most sessions.',
     levelDetailedHint:
       'Position, inter-electrode distance and skin preparation: recommended when comparability must be fine.',
+
+    /** Create sheet (see `SetupCreateSheet`). */
+    createTitle: 'New placement',
+    createDescription:
+      'Declare the placement once: it will be reused by sessions, without repositioning electrodes “blindly”.',
+    submit: 'Create placement',
 
     /** Write forms (create / edit / channels sheets). */
     form: {

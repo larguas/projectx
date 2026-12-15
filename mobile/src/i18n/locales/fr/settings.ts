@@ -66,7 +66,7 @@ export const settings = {
   setups: {
     subtitle: 'Placements capteurs versionnés et canaux déclarés.',
     empty: 'Aucun placement',
-    emptyMessage: 'Les placements sont créés depuis le web ou l’acquisition guidée.',
+    emptyMessage: 'Créez un premier placement pour déclarer vos canaux capteurs.',
     current: 'Actuel',
     frozen: 'Figé',
     levelSimple: 'Simple',
@@ -84,6 +84,12 @@ export const settings = {
     levelSimpleHint: 'Muscle et côté uniquement — suffisant pour la plupart des séances.',
     levelDetailedHint:
       'Position, distance inter-électrodes et préparation cutanée : recommandé quand la comparabilité doit être fine.',
+
+    /** Feuille de création (voir `SetupCreateSheet`). */
+    createTitle: 'Nouveau placement',
+    createDescription:
+      'Déclarez le placement une fois : il sera réutilisé par les séances, sans avoir à reposer les électrodes « à l’aveugle ».',
+    submit: 'Créer le placement',
 
     /** Formulaires d'écriture (création / édition / canaux). */
     form: {
