@@ -75,24 +75,112 @@ export const settings = {
     sideNa: 'N/A',
   },
 
-  /** Écran « Poids de corps ». */
+  /** Écran « Poids de corps » (F22). */
   bodyWeight: {
     subtitle: 'Suivi des pesées et objectif de poids.',
     add: 'Ajouter une pesée',
-    current: 'Actuel',
-    target: 'Objectif',
-    trendPerWeek: 'kg / sem.',
-    checkInDue: 'Pesée à effectuer',
-    overdue_one: '{{days}} j de retard',
-    overdue_other: '{{days}} j de retard',
+
+    /** Synthèse (valeurs serveur — rien n'est recalculé côté client). */
+    summaryCurrent: 'Poids actuel',
+    summaryTarget: 'Objectif',
+    summaryTrend: 'Tendance',
+    lastLogged: 'Dernière pesée : {{date}}',
+    noEntry: 'Aucune pesée enregistrée',
+    goalNoTarget: 'Aucun objectif défini',
+    goalReached: 'Objectif atteint',
+    toLose: '{{kg}} kg à perdre',
+    toGain: '{{kg}} kg à prendre',
+    trendPerWeek: 'par semaine',
+    trendPercentPerWeek: '{{percent}} par semaine',
+    trendNeedMore: 'Au moins deux pesées nécessaires',
+    trendBasedOn_one: 'Sur {{n}} pesée',
+    trendBasedOn_other: 'Sur {{n}} pesées',
+
+    /** Check-in — état fourni par le backend (`progress.check_in`). */
+    checkInTitle: 'C’est l’heure de se peser',
+    checkInDue: 'Votre pesée est due selon votre fréquence de pesée.',
+    checkInOverdue_one: 'Pesée due depuis {{n}} jour.',
+    checkInOverdue_other: 'Pesée due depuis {{n}} jours.',
+    checkInAction: 'Enregistrer ma pesée',
+
+    /** Courbe de progression (points serveur + ligne d'objectif). */
+    chartTitle: 'Progression du poids',
+    chartDescription:
+      'Chaque pesée enregistrée ; l’objectif est tracé en pointillé. Indicateur indicatif, sans interprétation médicale.',
+    chartEmpty: 'Aucune pesée pour le moment.',
+
+    /** Plan de suivi (GET/PUT `body-weight/plan/`). */
+    plan: {
+      title: 'Plan de suivi',
+      description:
+        'Objectif visé, fréquence de pesée et invitations à peser. Le suivi reste personnel.',
+      targetLabel: 'Objectif de poids',
+      targetPlaceholder: 'Sans objectif',
+      frequencyLabel: 'Fréquence de pesée',
+      frequencies: {
+        daily: 'Quotidien',
+        weekly: 'Hebdomadaire',
+        biweekly: 'Bimensuelle',
+        monthly: 'Mensuelle',
+        custom: 'Personnalisée',
+      },
+      intervalLabel: 'Intervalle entre deux pesées',
+      intervalUnit: 'jours',
+      remindersLabel: 'Invitations à peser',
+      remindersOn: 'Activées',
+      remindersOff: 'Désactivées',
+      summaryTarget: 'Objectif {{kg}} kg',
+      summaryNoTarget: 'Sans objectif',
+      summaryFrequency: '{{frequency}} (tous les {{days}} jours)',
+      summaryRemindersOff: ' · invitations désactivées',
+      configure: 'Configurer',
+      save: 'Enregistrer le plan',
+      errors: {
+        targetInvalid: 'Indiquez un poids valide.',
+        targetTooLow: 'L’objectif doit être d’au moins {{min}} kg.',
+        targetTooHigh: 'L’objectif doit rester sous {{max}} kg.',
+        intervalRequired: 'Indiquez l’intervalle pour une fréquence personnalisée.',
+        intervalInt: 'L’intervalle doit être un nombre de jours entier.',
+        intervalTooLow: 'L’intervalle minimal est de {{min}} jours.',
+        intervalTooHigh: 'L’intervalle maximal est de {{max}} jours.',
+        validation: 'Le plan comporte des valeurs invalides.',
+        save: 'Échec de l’enregistrement du plan. Réessayez.',
+      },
+    },
+
+    /** Formulaire de pesée (création / modification). */
+    form: {
+      createTitle: 'Enregistrer une pesée',
+      editTitle: 'Modifier la pesée',
+      description: 'Une pesée par jour ; les dates futures ne sont pas acceptées.',
+      dateLabel: 'Date de la pesée',
+      datePlaceholder: 'AAAA-MM-JJ',
+      dateRequired: 'Indiquez la date de la pesée.',
+      dateInvalid: 'Date invalide (format attendu : AAAA-MM-JJ).',
+      dateFuture: 'La date de pesée ne peut pas être dans le futur.',
+      weight: 'Poids (kg)',
+      weightRequired: 'Indiquez votre poids.',
+      weightTooLow: 'Le poids doit être d’au moins {{min}} kg.',
+      weightTooHigh: 'Le poids doit rester sous {{max}} kg.',
+      notes: 'Notes (facultatif)',
+      notesPlaceholder: 'Contexte, conditions de mesure…',
+      notesTooLong: 'Les notes ne peuvent pas dépasser {{max}} caractères.',
+      saveChanges: 'Enregistrer les modifications',
+    },
+
+    /** Historique. */
+    history: 'Historique des pesées',
     empty: 'Aucune pesée',
     emptyMessage: 'Enregistrez votre première pesée pour suivre votre progression.',
-    weight: 'Poids',
-    notes: 'Notes',
-    weightRequired: 'Saisissez un poids valide (kg).',
     deleteConfirm: {
       title: 'Supprimer la pesée',
       message: 'Supprimer la pesée du {{date}} ?',
+    },
+    errors: {
+      entryExists:
+        'Une pesée existe déjà pour cette date — modifiez-la depuis l’historique.',
+      validation: 'Les données saisies sont invalides.',
+      save: 'Échec de l’enregistrement de la pesée. Réessayez.',
     },
   },
 

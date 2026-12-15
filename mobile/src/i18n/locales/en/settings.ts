@@ -75,24 +75,111 @@ export const settings = {
     sideNa: 'N/A',
   },
 
-  /** "Body weight" screen. */
+  /** "Body weight" screen (F22). */
   bodyWeight: {
     subtitle: 'Weigh-in tracking and weight goal.',
     add: 'Add weigh-in',
-    current: 'Current',
-    target: 'Goal',
-    trendPerWeek: 'kg / week',
-    checkInDue: 'Weigh-in due',
-    overdue_one: '{{days}} d overdue',
-    overdue_other: '{{days}} d overdue',
+
+    /** Summary (server values — nothing is recomputed client-side). */
+    summaryCurrent: 'Current weight',
+    summaryTarget: 'Goal',
+    summaryTrend: 'Trend',
+    lastLogged: 'Last weigh-in: {{date}}',
+    noEntry: 'No weigh-in recorded',
+    goalNoTarget: 'No goal set',
+    goalReached: 'Goal reached',
+    toLose: '{{kg}} kg to lose',
+    toGain: '{{kg}} kg to gain',
+    trendPerWeek: 'per week',
+    trendPercentPerWeek: '{{percent}} per week',
+    trendNeedMore: 'At least two weigh-ins needed',
+    trendBasedOn_one: 'Based on {{n}} weigh-in',
+    trendBasedOn_other: 'Based on {{n}} weigh-ins',
+
+    /** Check-in — state provided by the backend (`progress.check_in`). */
+    checkInTitle: 'Time to weigh in',
+    checkInDue: 'Your weigh-in is due according to your weighing frequency.',
+    checkInOverdue_one: 'Weigh-in due for {{n}} day.',
+    checkInOverdue_other: 'Weigh-in due for {{n}} days.',
+    checkInAction: 'Log my weigh-in',
+
+    /** Progression chart (server points + goal line). */
+    chartTitle: 'Weight progression',
+    chartDescription:
+      'Each logged weigh-in; the goal is drawn dashed. Indicative indicator, no medical interpretation.',
+    chartEmpty: 'No weigh-ins yet.',
+
+    /** Tracking plan (GET/PUT `body-weight/plan/`). */
+    plan: {
+      title: 'Tracking plan',
+      description:
+        'Target weight, weighing frequency and weigh-in invitations. Tracking stays personal.',
+      targetLabel: 'Target weight',
+      targetPlaceholder: 'No goal',
+      frequencyLabel: 'Weighing frequency',
+      frequencies: {
+        daily: 'Daily',
+        weekly: 'Weekly',
+        biweekly: 'Biweekly',
+        monthly: 'Monthly',
+        custom: 'Custom',
+      },
+      intervalLabel: 'Interval between weigh-ins',
+      intervalUnit: 'days',
+      remindersLabel: 'Weigh-in invitations',
+      remindersOn: 'Enabled',
+      remindersOff: 'Disabled',
+      summaryTarget: 'Goal {{kg}} kg',
+      summaryNoTarget: 'No goal',
+      summaryFrequency: '{{frequency}} (every {{days}} days)',
+      summaryRemindersOff: ' · invitations disabled',
+      configure: 'Configure',
+      save: 'Save plan',
+      errors: {
+        targetInvalid: 'Enter a valid weight.',
+        targetTooLow: 'The goal must be at least {{min}} kg.',
+        targetTooHigh: 'The goal must stay under {{max}} kg.',
+        intervalRequired: 'Enter the interval for a custom frequency.',
+        intervalInt: 'The interval must be a whole number of days.',
+        intervalTooLow: 'The minimum interval is {{min}} days.',
+        intervalTooHigh: 'The maximum interval is {{max}} days.',
+        validation: 'The plan contains invalid values.',
+        save: 'Failed to save the plan. Try again.',
+      },
+    },
+
+    /** Weigh-in form (create / edit). */
+    form: {
+      createTitle: 'Log a weigh-in',
+      editTitle: 'Edit weigh-in',
+      description: 'One weigh-in per day; future dates are not accepted.',
+      dateLabel: 'Weigh-in date',
+      datePlaceholder: 'YYYY-MM-DD',
+      dateRequired: 'Enter the weigh-in date.',
+      dateInvalid: 'Invalid date (expected format: YYYY-MM-DD).',
+      dateFuture: 'The weigh-in date cannot be in the future.',
+      weight: 'Weight (kg)',
+      weightRequired: 'Enter your weight.',
+      weightTooLow: 'Weight must be at least {{min}} kg.',
+      weightTooHigh: 'Weight must stay under {{max}} kg.',
+      notes: 'Notes (optional)',
+      notesPlaceholder: 'Context, measuring conditions…',
+      notesTooLong: 'Notes cannot exceed {{max}} characters.',
+      saveChanges: 'Save changes',
+    },
+
+    /** History. */
+    history: 'Weigh-in history',
     empty: 'No weigh-in yet',
     emptyMessage: 'Log your first weigh-in to track your progress.',
-    weight: 'Weight',
-    notes: 'Notes',
-    weightRequired: 'Enter a valid weight (kg).',
     deleteConfirm: {
       title: 'Delete weigh-in',
       message: 'Delete the weigh-in from {{date}}?',
+    },
+    errors: {
+      entryExists: 'A weigh-in already exists for this date — edit it from the history.',
+      validation: 'The entered data is invalid.',
+      save: 'Failed to save the weigh-in. Try again.',
     },
   },
 
