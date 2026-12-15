@@ -4,6 +4,11 @@
 et du module PC **ne s'appliquent pas** ici. Ce fichier mirror les conventions
 du frontend (`frontend/AGENTS.md`) adaptées au portage Expo/React Native.
 
+> **Station Mac** (builds iOS, dev client, BLE) : lire d'abord
+> [`docs/opencode-mac.md`](docs/opencode-mac.md) — briefing d'intégration
+> (setup, répartition des rôles avec le serveur Linux, scénarios de test BLE,
+> état du projet).
+
 ## Règles de travail
 
 - **Ne pas modifier `backend/` ni `shared/`.** Si le backend manque d'un
