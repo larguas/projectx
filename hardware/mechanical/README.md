@@ -17,6 +17,7 @@
 | `vue_desous.png` | vue de dessous : pastilles gel Ø9 + pastilles pogo P1–P4 |
 | `vue_cote.png` | coupe latérale orthographique (hauteurs de la pile) |
 | `rendu_blender.py` | rendus produit EEVEE depuis les STL (3 vues studio) |
+| `apercu_blender.py` | ouvre la scène dans la GUI Blender sans rendu (exploration libre) |
 | `rendus/` | `myox_hero.png`, `myox_dessous.png`, `myox_explose.png` |
 | `stl/` | STL intermédiaires `myox_{case,pcb,comps,electrodes,lipo}.stl` — **non versionnés** (régénérables) |
 
