@@ -18,7 +18,8 @@
 | `vue_cote.png` | coupe latérale orthographique (hauteurs de la pile) |
 | `rendu_blender.py` | rendus produit EEVEE depuis les STL (3 vues studio) |
 | `apercu_blender.py` | ouvre la scène dans la GUI Blender sans rendu (exploration libre) |
-| `rendus/` | `myox_hero.png`, `myox_dessous.png`, `myox_explose.png` |
+| `video_blender.py` | animation 3D : assemblage depuis la vue explosée + turntable 360° (96 frames à 24 fps) |
+| `rendus/` | `myox_hero.png`, `myox_dessous.png`, `myox_explose.png`, `myox_video.mp4` |
 | `stl/` | STL intermédiaires `myox_{case,pcb,comps,electrodes,lipo}.stl` — **non versionnés** (régénérables) |
 
 ## Géométrie (validée 2026-12-15)
@@ -77,6 +78,20 @@ done
 ```sh
 xvfb-run -a blender -b -P rendu_blender.py   # → rendus/myox_{hero,dessous,explose}.png
 ```
+
+## Régénérer la vidéo 3D
+
+```sh
+xvfb-run -a blender -b -P video_blender.py   # → /tmp/opencode/video/frames/frame_%04d.png
+ffmpeg -y -framerate 24 -i frame_%04d.png -c:v libx264 \
+    -pix_fmt yuv420p -crf 18 -movflags +faststart rendus/myox_video.mp4
+```
+
+Assemblage depuis la vue explosée (40 % premières frames, smoothstep) puis tour
+complet avec dolly-in ; les lumières suivent l'azimut de la caméra. Sur cette
+machine l'encodage embarqué de Blender est filtré en mode headless (enum
+« FFMPEG » inaccessible hors GUI) → ffmpeg externe requis (binaire statique ou
+paquetage système) ; `MYOX_N=6` rend 6 frames pour tester le cadrage.
 
 Notes environnement (Blender 5.0.1 headless, testé) :
 
