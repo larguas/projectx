@@ -81,6 +81,8 @@ Refonte complète du placement des composants (validée par l'utilisateur) :
   (contrainte RF dure) et la diagonale inversée bloque les broches pogo +
   U9 + H1. Pour libérer les pastilles de J1 au coin : C1 → (6,2 ; 21,3) et
   C31 → (9,5 ; 20,4) (décales de ~1 mm, carte non routée sans impact).
+  *— remplacé : le mandat PicoX a rétabli le mid-edge (voir section
+  « Mid-edge électrodes + réseau BIAS » ci-dessus).*
 - **Redistribution de 18 passifs** : colonne droite x=39,9 (C4, R5, R6, C24),
   rangée sous U1 (C21, C18, R23), chaîne CH1 en bas à gauche (C1) + rangée
   C31 (découplage SYS), couloir central (C20, C25, C12, C13, R7, R9),
@@ -91,6 +93,37 @@ Refonte complète du placement des composants (validée par l'utilisateur) :
   signalait les pastilles 1/55 de U2 dans leur propre keep-out).
 - `../mechanical/mockup.scad` resynchronisé (électrodes, U2, keep-out
   antenne, interférence LiPo) ; vues OpenSCAD et rendus Blender régénérés.
+
+## Mid-edge électrodes + réseau BIAS (2026-12-15)
+
+Mandat PicoX — électrodes au milieu de chaque bord court du PCB — et
+achèvement du réseau BIAS de l'ADS1299. Mid-edge : commit `cc2e926` ; réseau
+BIAS : commit courant.
+
+- **J1 → (1,5 ; 11) rot 90 et J2 → (39,5 ; 11) rot 90** : miroir l'un de
+  l'autre, au milieu de chaque bord court (remplace le placement au coin
+  bas-gauche de D25) ; pastilles S1P/S1N Ø1 mm, pas 5 mm. L'obstacle « J1
+  impossible » de D20 (pastilles sous U1) est levé par le recul de +0,95 mm
+  de U1.
+- **U1 → (8,95 ; 11,7)** : +0,95 mm seulement — limite géométrique (pastilles
+  J1 Ø1 mm + jeu 0,2 mm + CrtYd de U3 à x=15,65).
+- **Cascade** (recherche avec courtyards — pads + crt + zones + pogo) :
+  C23 → (1,8 ; 5,8), R26 → (2,6 ; 19,6), R3 → (1,8 ; 17,7), R20 →
+  (19,4 ; 7,5), C5 → (39,9 ; 12,2).
+- **Réseau BIAS** (SBAS499C §9.3.2.4.5, Fig. 38) : R11 (1 MΩ) ∥ C9 (1,5 nF)
+  entre BIASINV (U1.61) et BIASOUT (U1.63) ; BIASREF (60) et BIASIN (62)
+  tie-GND ; U1.64 RESERVED → no_connect. Schéma : R11 (154,94 ; 60,96), C9
+  (154,94 ; 49,53) — colonne libre à droite de U1. PCB : R11 (1,3 ; 7,3), C9
+  (1,3 ; 11,0) — bande gauche (broches 61/63 de U1 cernées par les courtyards
+  U1/C22/H1, aucune position valide plus proche). Valeurs typiques TI —
+  **à valider** en revue analogique. Firmware O6 : garder PD_BIAS=0 (aucune
+  électrode de pilotage en v1).
+- Validation : `check_placement.py` 0 erreur / 30 avertissements (+ 3 corps
+  approximatifs J1↔R11/C9 et R11↔R12) ; DRC sans catégorie nouvelle (316
+  violations silk + 213 unconnected — dont +4 attendus sur BIASINV/BIASOUT) ;
+  ERC 0 erreur / 3 avertissements (baseline).
+- **À faire** : resynchroniser `../mechanical/mockup.scad` (ELEC/ELEC_PINS
+  mid-edge ; mapping mockup_y = 22,5 − kicad_y) + régénérer vues/STL/rendus.
 
 ## Environnement
 
@@ -135,7 +168,7 @@ restarts jitterés (600 seeds) + balayage grille 0,05 mm, injection du bloc
 ## Résultat ERC — 0 erreur, 3 avertissements
 
 ```
-ERC report (2026-12-15T04:00:39, Encoding UTF8)
+ERC report (2026-12-15T19:01:52, Encoding UTF8)
 Report includes: Errors, Warnings, Exclusions
 
 ***** Sheet /
@@ -173,39 +206,38 @@ de `kicad-cli sch erc` (la CLI ne charge ni fp-lib-table ni sym-lib-table et
 ne résout pas les footprints) ; ils disparaissent dans KiCad GUI où les
 footprints sont résolus.
 
-## Résultat DRC — 0 erreur, 285 avertissements + 209 pads non connectés
+## Résultat DRC — 0 erreur, 316 avertissements + 213 pads non connectés
 
-Rapport final du re-layout D20 + arbitrage électrodes D25 (2026-12-15), dans
+État courant — mid-edge électrodes + réseau BIAS (2026-12-15), dans
 l'environnement projet (`.kicad_pro` : `min_copper_edge_clearance` 0,075 mm) :
 
 ```
 ** Drc report for sensor-emg-imu.kicad_pcb **
-** Created on 2026-12-15T16:08:39 **
+** Created on 2026-12-15T18:59:52 **
 
-** Found 285 DRC violations **
-** Found 209 unconnected pads **
+** Found 316 DRC violations **
+** Found 213 unconnected pads **
 ** Found 0 Footprint errors **
 ```
 
 | Type | Nb | Sévérité | Justification |
 |------|----|----------|---------------|
-| `unconnected_items` | 209 | warning | carte **non routée** (phase suivante) — pads comptés séparément des 285 violations |
-| `silk_over_copper` | 149 | warning | ink sur cuivre nu (masque stripé) — bénin, lecture possible |
-| `silk_overlap` | 123 | warning | densité : chevauchements d'ink silkscreen entre références voisines |
-| `silk_edge_clearance` | 13 | warning | ink de référence tronqué par le bord de carte |
+| `unconnected_items` | 213 | warning | carte **non routée** (phase suivante) — pads comptés séparément des 316 violations ; dont +4 attendus sur BIASINV/BIASOUT (réseau BIAS) |
+| `silk_over_copper` | 169 | warning | ink sur cuivre nu (masque stripé) — bénin, lecture possible |
+| `silk_overlap` | 138 | warning | densité : chevauchements d'ink silkscreen entre références voisines |
+| `silk_edge_clearance` | 9 | warning | ink de référence tronqué par le bord de carte |
 
-Soit 149 + 123 + 13 = 285 violations silk + 209 items unconnected.
-**Aucune catégorie nouvelle vs le baseline Cometa** (347 violations silk) :
-toutes les catégories silk ont diminué au re-layout (+3 au total depuis le
-re-layout intermédiaire, ink de J1/C1/C31 déplacés au coin bas-gauche) ;
-`items_not_allowed` : 0 grâce au drapeau `pads allowed` des zones embarquées
-de U2.
+Soit 169 + 138 + 9 = 316 violations silk + 213 items unconnected.
+**Aucune catégorie nouvelle vs le baseline Cometa** (347 violations silk) ;
+historique : 285 (D20+D25) → 304 (mid-edge, +19 silk : ink J1/C1/C31/R3/R26
+déplacés) → 316 (réseau BIAS, +12 silk : ink R11/C9 près de R12/C23/J1 —
+bande gauche dense, sans solution propre) ; `items_not_allowed` : 0 grâce au
+drapeau `pads allowed` des zones embarquées de U2.
 
-`tools/check_placement.py` : **0 erreur, 27 avertissements** = 23 « corps
-approximatifs » silkscreen/fab à juger visuellement (dont les chevauchements
-du guidon F.Fab r5 de J1 au coin avec R1/C1 — provisoire phase 2) + 4
-« marge contour faible » R24/R25 (0,23 mm < 0,3 mm — arbitrage D21 assumé,
-voir À valider).
+`tools/check_placement.py` : **0 erreur, 30 avertissements** = 26 « corps
+approximatifs » silkscreen/fab à juger visuellement (dont J1↔R11/C9 et
+R11↔R12 du réseau BIAS — bande gauche dense) + 4 « marge contour faible »
+R24/R25 (0,23 mm < 0,3 mm — arbitrage D21 assumé, voir À valider).
 
 **Environnement** : ces chiffres utilisent le `.kicad_pro` projet (edge
 clearance 0,075 mm). Avec les clearance par défaut de KiCad (0,5 mm), le DRC
@@ -332,27 +364,35 @@ U2 module, U1 DVDD, U3, U4) et SYS → U5 TPS61200 (boost, L1 2,2 µH) →
   sur +3V0, cf. warnings `pin_to_pin` ERC) — ce sont des entrées de diagnostic
   du multiplexeur d'entrée (bits BIAS_MEAS / SRB1, datasheet §9.3.1.1) ; à
   confirmer en revue analogique (potentiel de tie-op approprié : +3V0 vs +AVDD).
-- **BIASOUT/BIASINV (U1 broches 63/61)** : nets présents (étiquettes) mais le
-  réseau de feedback R11 (1 MΩ) + C9 (1,5 nF) de la première version validée
-  ERC est absent — à confirmer en revue analogique, d'autant que le firmware
-  (O6) prévoit BIAS actif.
+- **BIASOUT/BIASINV (U1 broches 63/61) — résolu** : réseau de feedback
+  R11 (1 MΩ) ∥ C9 (1,5 nF) ajouté entre BIASINV/BIASOUT (datasheet SBAS499C
+  §9.3.2.4.5, Fig. 38 — valeurs typiques TI, **à valider** en revue
+  analogique). La v1 n'a pas d'électrode de bias (4 pastilles d'électrode
+  seulement) : l'amplificateur de bias reste OFF (CONFIG3 au reset →
+  PD_BIAS=0), BIASREF (60) et BIASIN (62) tie-GND, BIASINV (61)/BIASOUT (63)
+  terminés par R11∥C9 — état déterministe dans toutes les configurations
+  registres. Réseau peuplé mais aucune électrode de pilotage en v1 ; le
+  firmware O6 (« prévoit BIAS actif ») doit garder PD_BIAS=0 ou ajouter une
+  électrode. Placement : R11 (1,3 ; 7,3) et C9 (1,3 ; 11,0) — bande gauche,
+  positions valides les plus proches de U1 (broches 61/63 cernées par les
+  courtyards U1/C22/H1).
 - **Empreinte U3 (IMU)** : `Bosch_LGA-14_3x2.5mm_P0.5mm` (librairie officielle
   KiCad `Package_LGA`, référencée via le BMI160) retenue pour le LSM6DSO —
   même boîtier LGA-14 2,5×3 mm / pas 0,5 mm ; recouper la numérotation des
   broches (symbole ST vs empreinte Bosch) avant routage.
-- **J1 (snap CH1) au coin bas-gauche — résolu (D25)** : J1 restauré au coin
-  Cometa (5 ; 20,2), J2 au milieu du bord droit, C1/C31 écartés de ~1 mm —
-  vérifié : 0 erreur `check_placement.py`, DRC sans catégorie nouvelle.
-  Reste phase 2 : géométrie de l'ouverture Ø10 de la face inférieure du
-  boîtier au coin arrondi (pastille gel Ø9 débordante) et guidon F.Fab r5
-  (chevauche R1/C1 au coin — provisoire).
+- **J1/J2 (snaps CH1/CH2) — milieu des bords courts (mandat PicoX)** : J1
+  (1,5 ; 11) et J2 (39,5 ; 11), rot 90 — au milieu de chaque bord court,
+  miroir l'un de l'autre (commit `cc2e926`) ; pastilles S1P/S1N Ø1 mm, pas
+  5 mm. Vérifié : 0 erreur `check_placement.py`, DRC sans catégorie
+  nouvelle (tout silkscreen). Reste phase 2 : géométrie de l'ouverture Ø10
+  de la face inférieure du boîtier (pastille gel Ø9) et synchronisation du
+  mockup (`mockup.scad`).
 - **R24/R25 (diviseur FB, marge contour 0,23 mm)** : arbitrage assumé du
   re-layout D20 (pas d'alternative sous U5) ; passe le réglage projet
   (`min_copper_edge_clearance` 0,075 mm) mais sous le standard JLCPCB 0,3 mm
   → à valider fab ou à reculer en routage.
-- **C31 (découplage SYS 0,1 µF)** : écartée à (9,5 ; 20,4) par l'arbitrage
-  D25 pour libérer la pastille de J1 au coin bas-gauche ; à rapprocher de
-  U5/U7 au routage.
+- **C31 (découplage SYS 0,1 µF)** : position (9,5 ; 20,4) héritée du
+  re-layout ; à rapprocher de U5/U7 au routage.
 - **`unconnected_items` → error** avant libération (voir DRC ci-dessus).
 
 ## Portabilité
