@@ -93,4 +93,5 @@ mobile formate et affiche.
 | 5c | Profil coach : activation (`POST /coaches/`) + édition inline (`PATCH`), erreurs stables, `coachProfileRules` | `e666c52` |
 | 5d | Comparaison multi-sportifs (F16) : `settings/coach/compare`, règle « pas de classement », cache F14 partagé | `5d3006a` |
 | 5e | Tableau de bord coach étendu : recherche, filtres accès, regroupement équipes, 7/30/90 j, expiration | `b20d529` |
+| 5f | Détail séance : onglet Intégrité (placeholder miroir frontend) + `SegmentedControl` défilable | `c34441f` |
 | 6+ | Setups (édition), builder, divers | à venir |
