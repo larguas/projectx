@@ -31,7 +31,7 @@ mobile formate et affiche.
 
 | Fonctionnalité | État | Détail |
 | --- | --- | --- |
-| Athlète actif (sélecteur/bannière) | ⬜ | Phase 4 — store Zustand `athleteActif` + bannière contexte. |
+| Athlète actif (sélecteur/bannière) | ✅ | Store Zustand persisté (ID seul, validation au chargement → retour sur soi), feuille de sélection « Moi » + sportifs partagés avec badge d'accès, bannière « vous consultez les données de… », dashboard consommant l'athlète consulté (`features/athletes/`, `(tabs)/index.tsx`). Adaptation : sélecteur sur le tableau de bord (pas de barre supérieure globale côté mobile). |
 | Espace coach (détail athlète, comparaison) | 🔶 | Phase 5 — les comparaisons existent ; le détail athlète reste à aligner. |
 | Assistant IA (coach) | ✅ | Cartes dépliables inline (UX native assumée, voir `AGENTS.md`). |
 
@@ -66,6 +66,13 @@ mobile formate et affiche.
 - Sélecteur multi-athlètes à la création de séance : le sportif est figé sur
   son propre profil (`useMyAthlete`) ; l'espace coach (phase 5) apportera la
   sélection comme sur le frontend.
+- Panneau « Mes sportifs » (accès rapide définir l'athlète actif depuis la
+  liste des partageurs) : la gestion des partages vit dans l'écran Partages
+  (`settings/account/sharing.tsx`) et le changement d'athlète dans le
+  sélecteur du tableau de bord — pas de doublon.
+- Consommation de l'athlète actif hors dashboard (assistant IA, setups,
+  espace coach) : reportée aux phases 5/6 concernées — le sélecteur et la
+  bannière existent déjà, seul le branchement écran par écran reste à faire.
 - Guide du module PC.
 
 ## Historique des phases
@@ -77,4 +84,5 @@ mobile formate et affiche.
 | 2 | F24 mensurations : parité complète (+ `lib/isoForm` partagé) | `127826a` |
 | 3a | Séances — liste : pagination, filtre statut (puces), Intl, i18n source | `aa725f5` |
 | 3b | Séances — création manuelle (`SessionCreateSheet`, `ChannelRowsEditor`, `sessionCreate.ts`) + annulation détail + `ChoiceChips` | `51ddba3` |
-| 4+ | Athlète actif, coach, setups, builder, divers | à venir |
+| 4 | Athlète actif (F07) : store persisté + validation, sélecteur (feuille), bannière, dashboard | `fe821dd`, `45e4b28` |
+| 5+ | Coach, setups, builder, divers | à venir |
