@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Alert, StyleSheet, Text, View } from 'react-native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
 
-import { ApiError } from '@/api/client';
+import { api, toApiError, ApiError } from '@/api/client';
+import { queryKeys } from '@/api/queryKeys';
 import {
   createSessionReport,
   downloadAndShareReport,
@@ -29,6 +30,56 @@ const FORMATS: readonly ReportFormat[] = ['json', 'csv', 'pdf'];
 export function SessionSummaryTab({ session }: { session: SessionDetail }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
+  const queryClient = useQueryClient();
+  const [cancelError, setCancelError] = useState<string | null>(null);
+
+  // Annulation (F10) : séance éditable ET dans un état annulable (créée ou
+  // enregistrement) — miroir du gating frontend (`actionsForStatus`). Start /
+  // Terminer / Pause restent au flux live BLE mobile (décision parity.md).
+  const cancellable =
+    session.editable && (session.status === 'created' || session.status === 'recording');
+
+  const cancelMutation = useMutation({
+    mutationFn: async () => {
+      const { error, response } = await api.POST('/api/v1/sessions/{id}/cancel/', {
+        params: { path: { id: session.id } },
+      });
+      if (error) throw toApiError(response.status, error);
+    },
+    onSuccess: () => {
+      setCancelError(null);
+      // Le statut change : le détail (badge) et la liste sont rafraîchis.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.session(session.id) });
+      void queryClient.invalidateQueries({ queryKey: ['sessions'] });
+    },
+    onError: (err) => {
+      if (err instanceof ApiError && err.status === 409) {
+        setCancelError(t('sessions.detail.errors.conflict'));
+        return;
+      }
+      if (err instanceof ApiError && err.status === 403) {
+        setCancelError(t('errors.forbidden'));
+        return;
+      }
+      setCancelError(t('errors.generic'));
+    },
+  });
+
+  // Confirmation native (miroir du dialog frontend `confirm.cancel*`).
+  const confirmCancel = () => {
+    Alert.alert(
+      t('sessions.detail.confirm.cancelTitle'),
+      t('sessions.detail.confirm.cancelMessage'),
+      [
+        { text: t('common.cancel'), style: 'cancel' },
+        {
+          text: t('sessions.detail.actions.cancel'),
+          style: 'destructive',
+          onPress: () => cancelMutation.mutate(),
+        },
+      ],
+    );
+  };
 
   const startedAt = session.started_at ? new Date(session.started_at) : null;
   const endedAt = session.ended_at ? new Date(session.ended_at) : null;
@@ -108,6 +159,22 @@ export function SessionSummaryTab({ session }: { session: SessionDetail }) {
       {/* Rapports & exports (F17). */}
       <SectionTitle>{t('settings.reports.title')}</SectionTitle>
       <SessionReportActions sessionId={session.id} />
+
+      {/* Annulation : dernière section, action destructive confirmée. */}
+      {cancellable ? (
+        <View style={styles.cancelSection}>
+          <Button
+            title={t('sessions.detail.actions.cancel')}
+            variant="destructive"
+            loading={cancelMutation.isPending}
+            onPress={confirmCancel}
+            fullWidth
+          />
+          {cancelError ? (
+            <Text style={[styles.cancelError, { color: colors.destructive }]}>{cancelError}</Text>
+          ) : null}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -274,5 +341,12 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     marginTop: spacing.md,
     flexWrap: 'wrap',
+  },
+  cancelSection: {
+    marginTop: spacing.sm,
+  },
+  cancelError: {
+    ...typography.footnote,
+    marginTop: spacing.sm,
   },
 });

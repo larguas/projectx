@@ -92,6 +92,7 @@ export const sessions = {
     removeChannel: 'Retirer ce canal',
     channelDevice: 'Appareil',
     channelId: 'N° de canal',
+    channelRow: 'Canal {{n}}',
     chooseOption: 'Choisir…',
     noDevices:
       'Aucun capteur en ligne : le choix ne propose que les capteurs connectés au relay. Démarrez le relay et connectez le capteur.',

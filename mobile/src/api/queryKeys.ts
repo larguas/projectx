@@ -48,6 +48,8 @@ export const queryKeys = {
   workouts: ['workouts'] as const,
   workout: (id: string) => ['workouts', id] as const,
   setups: (athleteId?: string) => ['setups', athleteId] as const,
+  /** Versions courantes des setups d'un sportif (`/athletes/{pk}/setups/current/`). */
+  athleteSetupsCurrent: (athleteId: string) => ['athletes', athleteId, 'setups-current'] as const,
   setup: (id: string) => ['setups', id] as const,
   calibrations: (athleteId: string) => ['athletes', athleteId, 'calibrations'] as const,
 

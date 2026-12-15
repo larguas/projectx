@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useQuery } from '@tanstack/react-query';
+import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -8,11 +8,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { api, toApiError } from '@/api/client';
 import { queryKeys } from '@/api/queryKeys';
 import { errorKeyFromApiError } from '@/lib/apiErrors';
+import { useMyAthlete } from '@/hooks/useMyAthlete';
+import { SessionCreateSheet } from '@/features/sessions/SessionCreateSheet';
 import {
   Screen,
   ScreenHeader,
   Badge,
   Button,
+  ChoiceChips,
   LoadingState,
   ErrorState,
   EmptyState,
@@ -45,8 +48,14 @@ export default function SessionsScreen() {
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [filter, setFilter] = useState<StatusFilter>('all');
   const [page, setPage] = useState(1);
+  const [createVisible, setCreateVisible] = useState(false);
+
+  // Sportif « à soi » : figé pour la création manuelle (le sélecteur
+  // multi-athlètes du frontend arrive avec l'espace coach).
+  const { athlete } = useMyAthlete();
 
   const query = useQuery({
     queryKey: queryKeys.sessions({ status: filter, page }),
@@ -99,40 +108,25 @@ export default function SessionsScreen() {
 
       {/* Filtre statut : puces défilantes (7 options — trop dense pour un
           SegmentedControl sur téléphone ; adaptation mobile documentée). */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.chips}
-        accessibilityRole="tablist"
-      >
-        {filterOptions.map((option) => {
-          const selected = option.value === filter;
-          return (
-            <Pressable
-              key={option.value}
-              accessibilityRole="tab"
-              accessibilityState={{ selected }}
-              onPress={() => changeFilter(option.value)}
-              style={[
-                styles.chip,
-                { backgroundColor: selected ? colors.volt : colors.muted },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.chipLabel,
-                  {
-                    color: selected ? colors.voltForeground : colors.mutedForeground,
-                    fontWeight: selected ? '600' : '500',
-                  },
-                ]}
-              >
-                {option.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
+      <View style={styles.chipWrap}>
+        <ChoiceChips
+          options={filterOptions}
+          value={filter}
+          onChange={changeFilter}
+          ariaLabel={t('sessions.filters.status')}
+        />
+      </View>
+
+      {/* Création manuelle (miroir du dialog frontend : athlete figé,
+          source 'mobile', canaux déclarés à la main sans placement). */}
+      <View style={styles.createRow}>
+        <Button
+          title={t('sessions.create.button')}
+          size="sm"
+          disabled={athlete === undefined}
+          onPress={() => setCreateVisible(true)}
+        />
+      </View>
 
       {query.isPending ? (
         <LoadingState message={t('common.loading')} />
@@ -208,6 +202,17 @@ export default function SessionsScreen() {
           />
         </>
       )}
+
+      <SessionCreateSheet
+        visible={createVisible}
+        athleteId={athlete?.id ?? null}
+        onClose={() => setCreateVisible(false)}
+        onCreated={() => {
+          setCreateVisible(false);
+          // Rafraîchit la liste (et tout ce qui vit sous le préfixe 'sessions').
+          void queryClient.invalidateQueries({ queryKey: ['sessions'] });
+        }}
+      />
     </Screen>
   );
 }
@@ -274,18 +279,13 @@ function SessionRow({
 }
 
 const styles = StyleSheet.create({
-  chips: {
+  chipWrap: {
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.md,
-    gap: spacing.sm,
   },
-  chip: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    borderRadius: radius.full,
-  },
-  chipLabel: {
-    ...typography.footnote,
+  createRow: {
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.sm,
   },
   pagerRow: {
     flexDirection: 'row',

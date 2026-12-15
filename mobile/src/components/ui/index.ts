@@ -14,4 +14,5 @@ export {
   type SegmentedOption,
 } from './SegmentedControl';
 export { MetricPills, type MetricPillsProps, type MetricPillOption } from './MetricPills';
+export { ChoiceChips, type ChoiceChipsProps, type ChoiceChipOption } from './ChoiceChips';
 export { SettingsGroup, type SettingsGroupProps, type SettingsItem } from './SettingsList';

@@ -90,6 +90,7 @@ export const sessions = {
     removeChannel: 'Remove this channel',
     channelDevice: 'Device',
     channelId: 'Channel no.',
+    channelRow: 'Channel {{n}}',
     chooseOption: 'Choose…',
     noDevices:
       'No sensor is online: the picker only lists sensors connected to the relay. Start the relay and connect the sensor.',
