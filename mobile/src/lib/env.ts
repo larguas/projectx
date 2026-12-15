@@ -20,11 +20,6 @@ export const env = {
   /** Nom affiché de l'application (placeholder « EMG », comme le frontend). */
   appName: process.env.EXPO_PUBLIC_APP_NAME ?? 'EMG',
   apiBaseUrl: resolveApiBaseUrl(),
-  /** Origine WebSocket déduite de l'API (http→ws, https→wss). */
-  get wsBaseUrl(): string {
-    const base = env.apiBaseUrl.replace(/^http/, 'ws');
-    return `${base}/ws`;
-  },
   /** Version du client d'acquisition (en-tête X-Client-Version, metadata blocs). */
   clientVersion: Constants.expoConfig?.version ?? '1.0.0',
   platform: Platform.OS,
