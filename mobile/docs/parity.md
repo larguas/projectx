@@ -116,3 +116,4 @@ mobile formate et affiche.
 | UX-f | Mensurations : Suivi en premier, marqueurs pastilles adaptatifs + appui → valeur exacte | `6fd9faf` |
 | UX-g | Balayage iOS des lignes programmes (`SwipeableRow`) — Modifier / Supprimer | `fd9f252` |
 | UX-h | Maintien du doigt sur une ligne programme → édition nom/notes (`WorkoutEditSheet`) | `1d51341` |
+| UX-i | Thème clair épuré : volt lime profond (`#4d7c0f`, ~5:1) + texte blanc, bordures adoucies, halo CTA neutre en clair — écart assumé vs palette frontend | `65cc2cd` |
