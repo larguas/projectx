@@ -15,6 +15,13 @@
 /dts-v1/;
 
 #include <nordic/nrf52840_qiaa.dtsi>
+/*
+ * Partitions flash vendor (chosen zephyr,sram / zephyr,flash /
+ * zephyr,code-partition + partitions slot0/slot1/storage) — comme la DK.
+ * Notre application n'utilise pas MCUboot, mais le chosen zephyr,sram est
+ * requis par le linker (RAM_ADDR).
+ */
+#include <nordic/nrf52840_partition.dtsi>
 
 / {
 	model = "MyoX sEMG+IMU sensor board (nRF52840 — PCB placeholder)";
@@ -41,6 +48,70 @@
 			bias-pull-up;
 		};
 	};
+
+	/*
+	 * Groupes SPI/I²C — mêmes broches que la DK (placeholder PCB MyoX,
+	 * décision O1/O3). Requis par app.overlay (qui référence ces
+	 * étiquettes) et par i2c1 ci-dessous.
+	 */
+	i2c1_default: i2c1_default {
+		group1 {
+			psels = <NRF_PSEL(TWIM_SDA, 0, 30)>,
+				<NRF_PSEL(TWIM_SCL, 0, 31)>;
+		};
+	};
+
+	i2c1_sleep: i2c1_sleep {
+		group1 {
+			psels = <NRF_PSEL(TWIM_SDA, 0, 30)>,
+				<NRF_PSEL(TWIM_SCL, 0, 31)>;
+			low-power-enable;
+		};
+	};
+
+	spi2_default: spi2_default {
+		group1 {
+			psels = <NRF_PSEL(SPIM_SCK, 0, 19)>,
+				<NRF_PSEL(SPIM_MOSI, 0, 20)>,
+				<NRF_PSEL(SPIM_MISO, 0, 21)>;
+		};
+	};
+
+	spi2_sleep: spi2_sleep {
+		group1 {
+			psels = <NRF_PSEL(SPIM_SCK, 0, 19)>,
+				<NRF_PSEL(SPIM_MOSI, 0, 20)>,
+				<NRF_PSEL(SPIM_MISO, 0, 21)>;
+			low-power-enable;
+		};
+	};
+
+	spi3_default: spi3_default {
+		group1 {
+			psels = <NRF_PSEL(SPIM_SCK, 1, 15)>,
+				<NRF_PSEL(SPIM_MISO, 1, 14)>,
+				<NRF_PSEL(SPIM_MOSI, 1, 13)>;
+			nordic,drive-mode = <NRF_DRIVE_H0H1>;
+		};
+	};
+
+	spi3_sleep: spi3_sleep {
+		group1 {
+			psels = <NRF_PSEL(SPIM_SCK, 1, 15)>,
+				<NRF_PSEL(SPIM_MISO, 1, 14)>,
+				<NRF_PSEL(SPIM_MOSI, 1, 13)>;
+			low-power-enable;
+		};
+	};
+};
+
+/* I²C1 : pinctrl attribué ici (comme la DK) ; l'activation (status) est
+ * faite par app.overlay.
+ */
+&i2c1 {
+	pinctrl-0 = <&i2c1_default>;
+	pinctrl-1 = <&i2c1_sleep>;
+	pinctrl-names = "default", "sleep";
 };
 
 &uart0 {
@@ -53,8 +124,38 @@
 /*
  * Régulateur principal REG1 en mode DCDC (capteur sur batterie —
  * efficacité énergétique). Équivalent DT de l'ancien
- * CONFIG_BOARD_ENABLE_DCDC (n'existe plus dans Zephyr 4.x).
+ * CONFIG_BOARD_ENABLE_DCDC (n'existe plus dans Zephyr 4.x) : le hook
+ * soc_early_init_hook (soc/nordic/nrf52/soc.c) lit cette propriété et
+ * active le convertisseur DCDC (nrf_power_dcdcen_set).
+ *
+ * REG0 (régulateur haute tension, nordic,nrf52x-regulator-hv) activé
+ * comme sur la DK : requis pour le fonctionnement DCDC sur nRF52840.
  */
+&reg0 {
+	status = "okay";
+};
+
 &reg1 {
 	regulator-initial-mode = <NRF5X_REG_MODE_DCDC>;
+};
+
+/*
+ * GPIO + GPIOTE : désactivés par défaut dans nrf52840.dtsi, activés ici
+ * (comme la DK). Requis par : DRDY/START/RESET/PWDN ADS1299 (gpio0),
+ * CS NAND (gpio1), IRQ LSM6DSO (gpio0), et les interruptions GPIO
+ * (gpiote).
+ *
+ * NOTE : la DK déclare des gpio-reserved-ranges spécifiques à son PCB
+ * (cristal, QSPI flash…). À définir pour le PCB MyoX final (O1/O3).
+ */
+&gpiote {
+	status = "okay";
+};
+
+&gpio0 {
+	status = "okay";
+};
+
+&gpio1 {
+	status = "okay";
 };

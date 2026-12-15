@@ -13,7 +13,8 @@
 #  - le mode DCDC du régulateur se configure en devicetree
 #    (&reg1, regulator-initial-mode) dans myox_nrf52840.dts — il
 #    n'existe plus de CONFIG_BOARD_ENABLE_DCDC dans Zephyr 4.x ;
-#  - CORTEX_M_SYSTICK est déjà « default y » sur Cortex-M4.
+#  - l'horloge système : le nRF52840 utilise NRF_RTC_TIMER (timer RTC2
+#    hal_nordic) — CORTEX_M_SYSTICK n'est pas utilisé sur cette SoC.
 #
 
 CONFIG_ARM_MPU=y
