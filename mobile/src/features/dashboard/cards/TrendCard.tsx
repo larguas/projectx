@@ -29,6 +29,7 @@ import {
 import { AreaChart } from '@/components/charts';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing, typography } from '@/theme/tokens';
+import { shortDateLabel } from '@/lib/chart';
 import { CHANNEL_METRICS } from '@/features/analytics/metrics';
 import type { MetricId } from '@/features/analytics/types';
 
@@ -62,10 +63,12 @@ export function TrendCard({ athleteId, zone = null, zoneLabel, onZoneClear }: Tr
   const isPending = athleteId !== null && summaryQuery.isPending;
   const isError = summaryQuery.isError;
 
+  // Libellés X courts (« 24 nov. ») : la date ISO brute était tronquée en
+  // « 202… » sous les 4 repères du graphe.
   const points = useMemo(
     () =>
       (summaryQuery.data?.trend.points ?? []).map((point) => ({
-        label: point.date,
+        label: shortDateLabel(point.date),
         value: point.value,
       })),
     [summaryQuery.data],

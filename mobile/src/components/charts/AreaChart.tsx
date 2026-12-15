@@ -34,6 +34,8 @@ export interface AreaChartProps {
   showDots?: boolean;
   /** Tap sur le graph → index du point le plus proche. */
   onSelect?: (index: number) => void;
+  /** Nombre max de repères X affichés (même sémantique que `BarChart`). */
+  maxLabels?: number;
 }
 
 /** Marge interne (px) pour que le trait ne soit pas coupé aux bords. */
@@ -46,6 +48,7 @@ export function AreaChart({
   zeroBased = true,
   showDots = false,
   onSelect,
+  maxLabels = 4,
 }: AreaChartProps) {
   const { colors, scheme } = useTheme();
   const [width, setWidth] = useState(0);
@@ -92,10 +95,10 @@ export function AreaChart({
     onSelect(best);
   };
 
-  // Labels X : 4 repères répartis (premier, …, dernier).
+  // Labels X : au plus `maxLabels` repères répartis (premier, …, dernier).
   const xLabels = useMemo(() => {
     if (points.length === 0) return [] as { text: string; align: 'left' | 'center' | 'right' }[];
-    const count = Math.min(4, points.length);
+    const count = Math.min(Math.max(1, maxLabels), points.length);
     const labels: { text: string; align: 'left' | 'center' | 'right' }[] = [];
     for (let i = 0; i < count; i += 1) {
       const index = count === 1 ? 0 : Math.round((i / (count - 1)) * (points.length - 1));
@@ -107,7 +110,7 @@ export function AreaChart({
       });
     }
     return labels;
-  }, [points]);
+  }, [points, maxLabels]);
 
   if (points.length === 0) return null;
 

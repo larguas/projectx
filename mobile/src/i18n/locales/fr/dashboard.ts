@@ -12,8 +12,9 @@ export const dashboard = {
     activeMuscles: 'Groupes actifs',
     topZone: 'Zone la plus sollicitée',
     error: 'Statistiques indisponibles pour le moment.',
-    windowCurrent: '30 j actuels',
-    windowPrevious: '30 j précédents',
+    // Libellés courts (miroir du frontend) : la carte indique déjà « 30 jours ».
+    windowCurrent: 'Actuel',
+    windowPrevious: 'Précédent',
   },
 
   trend: {

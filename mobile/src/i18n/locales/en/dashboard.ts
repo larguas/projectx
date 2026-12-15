@@ -12,8 +12,8 @@ export const dashboard = {
     activeMuscles: 'Active groups',
     topZone: 'Most worked zone',
     error: 'Statistics unavailable right now.',
-    windowCurrent: 'Current 30 d',
-    windowPrevious: 'Previous 30 d',
+    windowCurrent: 'Current',
+    windowPrevious: 'Previous',
   },
 
   trend: {
