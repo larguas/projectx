@@ -2,16 +2,17 @@
 //
 // - Date    : 2026-12-15
 // - Statut  : phase 1 — boîtier arrondi + blocs composants SYNCHRONISÉS sur le
-//             placement KiCad validé (sensor-emg-imu.kicad_pcb : check_placement
-//             0 erreur, DRC 0 erreur, ERC 0 erreur). Boîtier définitif = phase 6.
+//             re-layout KiCad D20 (sensor-emg-imu.kicad_pcb : check_placement
+//             0 erreur ; DRC sans catégorie neuve vs baseline). Boîtier définitif
+//             = phase 6.
 // - Usage   : xvfb-run openscad -o vue.png --imgsize=1600,1200 --camera=... mockup.scad
 //             -D VUE="complete"|"interieur"|"cartes"                    (scène affichée)
 //             -D EXPORT="scene"|"case"|"pcb"|"comps"|"electrodes"|"lipo" (STL pour Blender)
 //
 // Repères : origine = coin inf.-gauche du boîtier ; X = longueur (41), Y = largeur (23).
 // Mapping PCB → mockup : mockup_x = kicad_x ; mockup_y = 22,5 − kicad_y (vue côté
-// peau) — J1 (5 ; 20,2) → (5 ; 2,3) et J2 (36,5 ; 2,75) → (36,5 ; 19,75) :
-// électrodes en coins diagonaux (style Cometa, cf. hardware/pcb/README.md).
+// peau) — J1 (5 ; 20,2) → (5 ; 2,3) au coin bas-gauche (style Cometa) et J2
+// (39,5 ; 11) → (39,5 ; 11,5) au milieu du bord droit (cf. hardware/pcb/README.md).
 // Pile verticale : boîtier bas + électrodes → PCB + composants → LiPo → boîtier haut.
 
 // ---- Paramètres gabarit (mm) ----
@@ -51,7 +52,7 @@ function KY(y) = 22.5 - y;   // kicad_y → mockup_y (vue côté peau)
 // hardware/pcb/sensor-emg-imu/tools/check_placement.py).
 BLOCS = [
     ["U1",   8.00, 11.70, 10.0, 10.0, 1.40, "gray"],      // ADS1299 LQFP-64 (AFE)
-    ["U2",  31.25, 11.00, 11.3, 10.2, 2.20, "silver"],    // MDBT50Q-1MV2 nRF52840 (emprise pads ; crt inclut la marge d'antenne)
+    ["U2",  32.95,  8.05, 10.2, 11.3, 2.20, "silver"],    // MDBT50Q-1MV2 nRF52840 rot 0, antenne vers le bord haut (emprise pads)
     ["U3",  17.50, 10.75,  3.0,  2.5, 0.83, "#333333"],   // LSM6DSO LGA-14 (IMU)
     ["U4",  20.00, 17.00,  8.0,  6.0, 0.75, "black"],     // GD5F4GQ6UE WSON-8 (NAND 256 Mo)
     ["U5",  17.00,  2.80,  3.0,  3.0, 0.90, "black"],     // TPS61200 VSON-10 (boost +AVDD)
@@ -68,9 +69,9 @@ BLOCS = [
 // ---- Électrodes et contacts (coords mockup) ----
 GEL_D = 9;      // Ø pastille gel Ag/AgCl — déborde du contour (collet adhésif, phase 6)
 GEL_H = 2.5;    // épaisseur gel
-ELEC = [[5, 2.3], [36.5, 19.75]];   // J1 / J2 — coins diagonaux (style Cometa)
-ELEC_PINS = [[2.5, 2.3], [7.5, 2.3],     // snaps J1 (pastilles F.Cu ±2,5 mm)
-             [34, 19.75], [39, 19.75]];  // snaps J2
+ELEC = [[5, 2.3], [39.5, 11.5]];  // J1 / J2 — coin bas-gauche + milieu bord droit
+ELEC_PINS = [[2.5, 2.3], [7.5, 2.3],    // snaps J1 au coin (paire horizontale)
+             [39.5, 9.0], [39.5, 14.0]]; // et J2 bord droit (paire verticale pas 5,0)
 POGO = [[26.5, 2.3], [29.5, 2.3], [32.5, 2.3], [35.5, 2.3]];  // P1–P4 — F.Cu !
 // → accès berceau de charge sous la cellule : à trancher phase 6 (README).
 
@@ -120,7 +121,7 @@ module contacts() {
 }
 
 module electrodes() {
-    // pastilles gel Ag/AgCl sous le boîtier bas — coins diagonaux
+    // pastilles gel Ag/AgCl sous le boîtier bas — coin bas-gauche + milieu bord droit
     color("silver") for (p = ELEC)
         translate([p[0], p[1], -GEL_H]) cylinder(d = GEL_D, h = GEL_H);
 }
@@ -129,15 +130,15 @@ module lipo() {
     // cellule au-dessus des composants : la zone module (2,2 mm) est sous la
     // cellule → contre-empreinte/collage à trancher phase 6 (interférence en rouge)
     color("gainsboro", 0.95) translate(LIPO_POS) cube(LIPO_S);
-    // module U2 : mockup x[25,6 ; 36,9] y[6,4 ; 16,6] ∩ cellule x[5,5 ; 35,5] y[1,5 ; 21,5]
+    // module U2 : mockup x[27,85 ; 38,05] y[8,8 ; 20,1] ∩ cellule x[5,5 ; 35,5] y[1,5 ; 21,5]
     color("red", 0.55)
-        translate([25.6, 6.4, Z_LIPO - 0.05]) cube([35.5 - 25.6, 16.6 - 6.4, 0.1]);
+        translate([27.85, 8.8, Z_LIPO - 0.05]) cube([35.5 - 27.85, 20.1 - 8.8, 0.1]);
 }
 
 module keepout_antenne() {
-    // zone carte kicad x[36,5 ; 41] y[5,5 ; 16,5] → mockup x[36,5 ; 41] y[6 ; 17]
+    // zone carte kicad x[27,45 ; 38,45] y[0 ; 4,5] → mockup x[27,45 ; 38,45] y[18 ; 22,5]
     color("red", 0.22)
-        translate([36.5, 6, Z_COMP]) cube([4.5, 11, H_COMP_MAX]);
+        translate([27.45, 18, Z_COMP]) cube([11, 4.5, H_COMP_MAX]);
 }
 
 module boitier(alpha) {

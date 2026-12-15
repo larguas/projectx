@@ -1,9 +1,9 @@
 # `mechanical/` — gabarit et boîtier « MyoX »
 
 - **Date** : 2026-12-15
-- **Statut** : phase 1 — mockup OpenSCAD synchronisé sur le placement KiCad validé
-  (redesign Cometa : outline 41 × 22 coins R3, électrodes J1/J2 en coins diagonaux) ;
-  boîtier définitif en phase 6
+- **Statut** : phase 1 — mockup OpenSCAD synchronisé sur le re-layout KiCad D20
+  (outline 41 × 22 coins R3, électrode J1 au coin bas-gauche, J2 au milieu du
+  bord droit, U2 antenne vers le bord haut) ; boîtier définitif en phase 6
 - **Périmètre** : enveloppe 41 × 23 × 14 mm, pile verticale, blocs-out composants,
   rendus produit Blender
 
@@ -25,9 +25,12 @@
 
 - **Coque** : hull de 8 sphères r3,5 → arêtes et coins arrondis (style PicoX) ;
   ouvertures Ø10 dans la face inférieure pour l'accès aux pastilles gel.
-- **Électrodes** : pastilles gel Ag/AgCl Ø9 en coins **diagonaux** —
-  J1 (5 ; 2,3), J2 (36,5 ; 19,75) en repères mockup (= J1/J2 KiCad via
-  `mockup_y = 22,5 − kicad_y`).
+- **Électrodes** : pastilles gel Ag/AgCl Ø9 — J1 au **coin bas-gauche**, J2 au
+  milieu du **bord droit** : J1 mockup (5 ; 2,3), J2 mockup (39,5 ; 11,5)
+  (= J1 KiCad (5 ; 20,2) et J2 KiCad (39,5 ; 11) via
+  `mockup_y = 22,5 − kicad_y`) ; les pastilles Ø9 débordent du contour (collet
+  adhésif, phase 6) ; au coin, l'ouverture Ø10 de la face inférieure tombe sur
+  le coin arrondi de la coque → géométrie de l'ouverture à trancher phase 2.
 - **Pogo de charge** : P1–P4 en F.Cu sous la cellule (voir tensions ci-dessous).
 - **Pile verticale** : boîtier bas 1,5 + PCB 1,0 + composants 2,2 (module MDBT50Q) +
   LiPo 4,0 + boîtier haut 1,5 = **10,2 mm** → marge 3,8 mm sous 14 mm.
@@ -62,9 +65,9 @@ xvfb-run -a openscad -D 'VUE="cartes"' -o vue_desous.png --imgsize=1600,1000 \
 xvfb-run -a openscad -D 'VUE="interieur"' -o vue_cote.png --imgsize=1600,1000 \
   --projection=o --camera=20.5,11.5,5,90,0,0,100 --colorscheme=Tomorrow mockup.scad
 
-# STL intermédiaires pour Blender (non versionnés)
+# STL intermédiaires pour Blender (non versionnés) — guillemets internes OBLIGATOIRES
 for p in case pcb comps electrodes lipo; do
-  xvfb-run -a openscad -D EXPORT="$p" -o "stl/myox_$p.stl" mockup.scad
+  xvfb-run -a openscad -D "EXPORT=\"$p\"" -o "stl/myox_$p.stl" mockup.scad
 done
 ```
 
