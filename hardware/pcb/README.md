@@ -1,9 +1,11 @@
 # pcb — conception KiCad du capteur MyoX
 
 **État : phase 3 — schéma validé (ERC propre) + placement composants complet
-(80/80), routage à venir.** L'architecture de référence est dans
-[`../docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md) (§4 électronique, §5 budgets,
-§10 risques) ; la nomenclature imposée est dans [`../docs/BOM.md`](../docs/BOM.md).
+(79/79, redesign Cometa validé le 2026-12-15), routage à venir.** L'architecture
+de référence est dans [`../docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md) (§4
+électronique, §5 budgets, §10 risques) ; la nomenclature imposée est dans
+[`../docs/BOM.md`](../docs/BOM.md). Comment faire vérifier la carte sans être
+électricien : [`COMMENT-VERIFIER-LE-PCB.md`](./COMMENT-VERIFIER-LE-PCB.md).
 
 ## Contenu
 
@@ -22,16 +24,38 @@ hardware/pcb/
     ├── sensor-emg-imu.kicad_pro       # règles/netclasses/sévérités DRC
     ├── fp-lib-table / sym-lib-table   # libs custom (relatives ${KIPRJMOD})
     │                                  #   + libs officielles (chemins absolus, voir §Portabilité)
-    └── sensor-emg-imu.kicad_prl
+    ├── sensor-emg-imu.kicad_prl       # état GUI local — ne pas committer
+    └── tools/
+        └── check_placement.py         # vérif géométrique complémentaire au DRC
+                                       #   (contour, keep-outs, accès pogo, courtyards)
 ```
 
 Références conformes BOM : U1=ADS1299, U2=MDBT50Q-1MV2 (nRF52840), U3=LSM6DSO,
 U4=GD5F4GQ6UE (NAND), U5=TPS61200 (boost SYS→+AVDD, rail analogique ADS1299),
 U6=TPS7A02 (LDO SYS→+3V0, rail numérique), U7=BQ25101 (charge LiPo,
 VBUS→SYS), U8=MAX17048 (gauge), U9=NTC 103AT (TS), J1/J2=snaps électrodes,
-P1–P4=pogo dock, H1/H2=trous de montage M2, BT1=LiPo (symbole seul, pas de
-footprint — pas de connecteur à cette phase), D1=TVS, L1=2,2 µH,
-TP1–TP4/TP6=points de test Ø1,0 mm.
+P1–P4=pogo dock, H1=trou de montage M2 (H2 supprimé au redesign Cometa —
+voir ci-dessous), BT1=LiPo (symbole seul, pas de footprint — pas de connecteur
+à cette phase), D1=TVS, L1=2,2 µH, TP1–TP4/TP6=points de test Ø1,0 mm.
+
+## Redesign Cometa (2026-12-15)
+
+Reprise du layout au style Cometa PicoX, validée (DRC 0 erreur, ERC 0 erreur,
+`check_placement.py` 0 erreur) :
+
+- **Outline** : rectangle 41 × 22 mm avec coins arrondis R3 (4 traits + 4 arcs
+  sur Edge.Cuts) ; le PCB reste tangent aux flancs du boîtier 41 × 23 (tension
+  mécanique documentée dans `../mechanical/README.md`).
+- **Électrodes diagonales** : J1 → (5 ; 20,2), J2 → (36,5 ; 2,75) — coins
+  opposés comme sur les dispositifs Cometa (courant de mesure diagonal).
+- **C27 (bulk +AVDD 10 µF)** déplacée en (12,75 ; 20,15) : son ancienne position
+  chevauchait la marge d'accès des pastilles pogo P1–P4 (cas capturé par la
+  règle pogo de `check_placement.py`, même sur le même net GND).
+- **H2 supprimé** (PCB + schéma) : le redesign ne retient qu'un seul trou de
+  montage, H1 (comptage 79 composants au lieu de 80).
+- **Règle pogo intégrée à `check_placement.py`** : tout pad d'un autre
+  composant doit rester à ≥ 0,5 mm des pastilles P1–P4 (`--pogo-margin`,
+  0 désactive ; sévérité error, appliquée aussi en `--propose`).
 
 ## Environnement
 
@@ -57,6 +81,10 @@ kicad-cli sch export netlist sensor-emg-imu.kicad_sch -o "$TMPDIR/myox_v7.net"
 # règles de conception de la carte
 kicad-cli pcb drc sensor-emg-imu.kicad_pcb \
     --format report --severity-all --units mm -o "$TMPDIR/drc.rpt"
+
+# vérification géométrique complémentaire au DRC (contour, keep-outs,
+# accès pogo P1–P4, courtyards, corps) — 0 erreur attendu
+python3 tools/check_placement.py
 
 # plus tard : routage puis fabrication
 kicad-cli pcb export gerbers ... && kicad-cli pcb export drill ...
@@ -110,21 +138,27 @@ de `kicad-cli sch erc` (la CLI ne charge ni fp-lib-table ni sym-lib-table et
 ne résout pas les footprints) ; ils disparaissent dans KiCad GUI où les
 footprints sont résolus.
 
-## Résultat DRC — 0 erreur, 353 avertissements
+## Résultat DRC — 0 erreur, 347 avertissements + 209 pads non connectés
 
 ```
 ** Drc report for sensor-emg-imu.kicad_pcb **
-** Report includes: Errors, Warnings, Exclusions **
+** Created on 2026-12-15T09:48:29 **
 
-** Found 353 DRC violations **
+** Found 347 DRC violations **
+** Found 209 unconnected pads **
+** Found 0 Footprint errors **
 ```
 
 | Type | Nb | Sévérité | Justification |
 |------|----|----------|---------------|
-| `unconnected_items` | 209 | warning | carte **non routée** (phase suivante) |
-| `silk_overlap` | 169 | warning | densité : chevauchements d'ink silkscreen entre références voisines |
-| `silk_over_copper` | 166 | warning | ink sur cuivre nu (masque stripé) — bénin, lecture possible |
-| `silk_edge_clearance` | 18 | warning | ink de référence tronqué par le bord de carte |
+| `unconnected_items` | 209 | warning | carte **non routée** (phase suivante) — pads comptés séparément des 347 violations |
+| `silk_over_copper` | 167 | warning | ink sur cuivre nu (masque stripé) — bénin, lecture possible |
+| `silk_overlap` | 161 | warning | densité : chevauchements d'ink silkscreen entre références voisines |
+| `silk_edge_clearance` | 19 | warning | ink de référence tronqué par le bord de carte |
+
+Soit 167 + 161 + 19 = 347 violations silk + 209 items unconnected.
+`tools/check_placement.py` : **0 erreur, 36 avertissements** (tous des
+« corps approximatifs » silkscreen/fab à juger visuellement).
 
 Sévérités réglées dans `sensor-emg-imu.kicad_pro` :
 `silk_over_copper`, `silk_overlap`, `silk_edge_clearance` → warning (densité
@@ -169,10 +203,8 @@ composant (6 `items_not_allowed`).
 
 ### Trous de montage
 
-H2 décalé de y=2,5 à y=2,3 : le courtyard du trou Ø2,1 (cercle r2,35) doit
-rester sous la zone keep-out embarquée de U2 (y≥4,8) — à y=2,5 le sommet
-(4,85) la chevauchait de 0,05 mm. Le mockup (`mockup.scad`) ne contraint pas
-les trous de montage, le décalage est libre.
+Un seul trou : **H1** (Ø2,1, kicad (2,5 ; 2,5)). H2 a été supprimé au redesign
+Cometa (voir plus haut) ; le mockup ne contraint pas les trous de montage.
 
 ### Passives
 
@@ -209,9 +241,11 @@ U2 module, U1 DVDD, U3, U4) et SYS → U5 TPS61200 (boost, L1 2,2 µH) →
   GD5F4GQ6UE.
 - **BT1 sans footprint** : symbole seul (la LiPo se soude/clipse directement,
   pas de connecteur à cette phase).
-- **J1/J2 (snaps)** : positions indicatives du mockup ; les pastilles réelles
-  seront validées contre la maquette mécanique (pastilles mockup en
-  (10 ; 16) et (10 ; 5), SnapPad φ1,0 mm **provisoire**).
+- **J1/J2 (snaps)** : positions diagonalisées au redesign Cometa — J1
+  (5 ; 20,2), J2 (36,5 ; 2,75), validées par `check_placement.py` et
+  synchronisées dans `../mechanical/mockup.scad` ; les pastilles réelles
+  (SnapPad φ1,0 mm **provisoire**) seront validées contre la maquette
+  mécanique en phase 6.
 - **U1 décalé de +0,7 mm en Y** par rapport au bloc mockup pour libérer le
   courtyard du trou H1.
 
