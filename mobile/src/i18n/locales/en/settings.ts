@@ -927,6 +927,7 @@ export const settings = {
       generic: 'An error occurred. Please retry.',
     },
     jobErrors: {
+      title: 'Processing failed',
       truncated: 'The model response was truncated — retry the request.',
       validationFailed: 'The model response failed validation — retry the request.',
       unavailable: 'The AI service is temporarily unreachable — retry later.',
@@ -936,6 +937,7 @@ export const settings = {
       retryHint: 'Code: {{code}}. Your data is unaffected.',
     },
     refusal: {
+      title: 'Medical request',
       medical:
         'I cannot advise you on pain or a health issue: please consult a healthcare professional. I can however analyze your trainings outside any medical context.',
     },
@@ -955,6 +957,7 @@ export const settings = {
     input: {
       placeholder: 'Ask your question…',
       consentPlaceholder: 'Accept the disclosure to chat.',
+      send: 'Send',
     },
     actions: {
       debrief: 'Session debrief',
@@ -964,6 +967,8 @@ export const settings = {
     disclaimer:
       'The AI Coach relies on your training data and a local model: indicative answers, no medical interpretation, no performance promise.',
     conversations: {
+      title: 'Conversations',
+      switch: 'Conversations',
       new: 'New conversation',
       delete: 'Delete the conversation',
       deleteTitle: 'Delete this conversation?',

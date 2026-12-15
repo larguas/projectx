@@ -939,6 +939,7 @@ export const settings = {
       generic: 'Une erreur est survenue. Réessayez.',
     },
     jobErrors: {
+      title: 'Échec du traitement',
       truncated: 'La réponse du modèle a été coupée — relancez la demande.',
       validationFailed: 'La réponse du modèle n’a pas passé la validation — relancez la demande.',
       unavailable: 'Le service IA est momentanément injoignable — réessayez plus tard.',
@@ -948,6 +949,7 @@ export const settings = {
       retryHint: 'Code : {{code}}. Vos données ne sont pas affectées.',
     },
     refusal: {
+      title: 'Demande médicale',
       medical:
         'Je ne peux pas vous conseiller sur une douleur ou un problème de santé : consultez un professionnel de santé. Je peux en revanche analyser vos entraînements en dehors de tout contexte médical.',
     },
@@ -967,6 +969,7 @@ export const settings = {
     input: {
       placeholder: 'Posez votre question…',
       consentPlaceholder: 'Acceptez la divulgation pour pouvoir discuter.',
+      send: 'Envoyer',
     },
     actions: {
       debrief: 'Débrief de séance',
@@ -976,6 +979,8 @@ export const settings = {
     disclaimer:
       "Le Coach IA s'appuie sur vos données d'entraînement et un modèle local : réponses indicatives, aucune interprétation médicale, aucune promesse de performance.",
     conversations: {
+      title: 'Conversations',
+      switch: 'Conversations',
       new: 'Nouvelle conversation',
       delete: 'Supprimer la conversation',
       deleteTitle: 'Supprimer cette conversation ?',

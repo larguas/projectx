@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
+  type ScrollViewInstance,
 } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -15,6 +17,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { ApiError } from '@/api/client';
 import { queryKeys } from '@/api/queryKeys';
+import { withAlpha } from '@/lib/chart';
 import { AthleteContextBar } from '@/features/athletes/AthleteContextBar';
 import { useActiveAthlete } from '@/features/athletes/useActiveAthlete';
 import {
@@ -31,8 +34,9 @@ import {
   type CoachAiLang,
   type CoachAiExperience,
   type EnqueueInput,
-  type Message,
 } from '@/features/coachAi/coachAiApi';
+import { MessageBubble, WorkingBubble, JobFailureBubble } from '@/features/coachAi/MessageBubble';
+import { ConversationSheet } from '@/features/coachAi/ConversationSheet';
 import { ProposalCard } from '@/features/coachAi/ProposalCard';
 import {
   Screen,
@@ -55,10 +59,15 @@ interface LatestResult {
 }
 
 /**
- * Écran « Coach IA » (F23) : questions libres, débrief, programmes et revue —
- * par un modèle LOCAL exécuté sur le serveur de l'instance (aucune donnée ne
- * quitte l'instance). Consentement versionné exigé avant tout appel ; les
- * propositions (plans/revue) ne sont jamais appliquées sans décision explicite.
+ * Écran « Coach IA » (F23) — VRAI CHATBOT plein écran : fil de discussion
+ * occupant tout l'écran (bulles utilisateur à droite / assistant à gauche avec
+ * avatars), composeur fixe en bas (saisie + actions rapides), conversations
+ * dans une feuille dédiée.
+ *
+ * Questions libres, débrief, programmes et revue — par un modèle LOCAL exécuté
+ * sur le serveur de l'instance (aucune donnée ne quitte l'instance).
+ * Consentement versionné exigé avant tout appel ; les propositions (plans/
+ * revue) ne sont jamais appliquées sans décision explicite.
  *
  * Les travaux sont asynchrones (Celery) : mise en file 202 + polling du job.
  * Reprise d'un travail en cours après rechargement de l'écran.
@@ -78,6 +87,7 @@ export default function CoachAiScreen() {
 
   const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null);
   const [newChat, setNewChat] = useState(false);
+  const [convSheetOpen, setConvSheetOpen] = useState(false);
   const [activeJob, setActiveJob] = useState<{
     id: string;
     conversationId: string | null;
@@ -139,6 +149,14 @@ export default function CoachAiScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jobQuery.data]);
 
+  // --- Défilement automatique : toujours voir le dernier message --------------
+  const threadRef = useRef<ScrollViewInstance>(null);
+  const messages = conversationQuery.data?.messages ?? [];
+  const jobBusy = isJobPending(jobQuery.data);
+  useEffect(() => {
+    threadRef.current?.scrollToEnd({ animated: true });
+  }, [messages.length, jobBusy, latestResult, selectedConversationId]);
+
   // --- Mise en file (ask/debrief/plan/review) ---------------------------------
   const startJob = async (enqueueInput: EnqueueInput) => {
     setSendError(null);
@@ -158,13 +176,11 @@ export default function CoachAiScreen() {
     }
   };
 
-  const jobBusy = isJobPending(jobQuery.data);
   const actionsBusy = jobBusy || enqueue.isPending;
   const consentRequired = status?.consent_required === true;
 
-  /** Suppression de la conversation sélectionnée (confirmation demandée). */
-  const handleDeleteConversation = () => {
-    if (!selectedConversationId) return;
+  /** Suppression d'une conversation (confirmation demandée, depuis la feuille). */
+  const handleDeleteConversation = (conversationId: string) => {
     Alert.alert(
       t('settings.coachAi.conversations.deleteTitle'),
       t('settings.coachAi.conversations.deleteMessage'),
@@ -174,11 +190,13 @@ export default function CoachAiScreen() {
           text: t('settings.coachAi.conversations.delete'),
           style: 'destructive',
           onPress: () => {
-            deleteConversation.mutate(selectedConversationId, {
+            deleteConversation.mutate(conversationId, {
               onSuccess: () => {
-                setSelectedConversationId(null);
-                setNewChat(true);
-                setLatestResult(null);
+                if (conversationId === selectedConversationId) {
+                  setSelectedConversationId(null);
+                  setNewChat(true);
+                  setLatestResult(null);
+                }
               },
             });
           },
@@ -270,12 +288,23 @@ export default function CoachAiScreen() {
     jobQuery.data?.state === 'failed'
       ? ((jobQuery.data.error as { code?: string } | null)?.code ?? undefined)
       : undefined;
+  const currentConversation = (conversationsQuery.data ?? []).find(
+    (conversation) => conversation.id === selectedConversationId,
+  );
 
   return (
-    <Screen>
+    <Screen padded={false}>
       <ScreenHeader
         title={t('navigation.screens.coachAi')}
-        subtitle={t('settings.coachAi.description')}
+        right={
+          <Button
+            title={newChat ? t('settings.coachAi.conversations.new') : currentConversation?.title || t('settings.coachAi.conversations.switch')}
+            variant="ghost"
+            size="sm"
+            icon={<Ionicons name="chatbubbles-outline" size={15} color={colors.mutedForeground} />}
+            onPress={() => setConvSheetOpen(true)}
+          />
+        }
       />
 
       {/* Contexte athlète (F07) : bannière + sélecteur. */}
@@ -283,11 +312,13 @@ export default function CoachAiScreen() {
 
       {/* Consentement versionné ------------------------------------------------ */}
       {consentRequired ? (
-        <ConsentCard
-          version={status.disclosure_version}
-          onAccept={() => consentMutation.mutate(status.disclosure_version)}
-          accepting={consentMutation.isPending}
-        />
+        <View style={styles.topBlock}>
+          <ConsentCard
+            version={status.disclosure_version}
+            onAccept={() => consentMutation.mutate(status.disclosure_version)}
+            accepting={consentMutation.isPending}
+          />
+        </View>
       ) : null}
 
       {/* Proposition en attente (bandeau) -------------------------------------- */}
@@ -295,114 +326,45 @@ export default function CoachAiScreen() {
       typeof pendingProposal.id === 'string' &&
       !newChat &&
       selectedConversationId !== pendingProposal.conversation_id ? (
-        <Card>
-          <View style={styles.bannerRow}>
-            <Text style={[styles.bannerText, { color: colors.foreground }]}>
-              {t('settings.coachAi.gates.pendingProposal')}
-            </Text>
-            <Button
-              title={t('settings.coachAi.gates.openConversation')}
-              variant="secondary"
-              size="sm"
-              onPress={() => {
-                if (typeof pendingProposal.conversation_id === 'string') {
-                  setNewChat(false);
-                  setSelectedConversationId(pendingProposal.conversation_id);
-                  setLatestResult(null);
-                }
-              }}
-            />
-          </View>
-        </Card>
+        <View style={styles.topBlock}>
+          <Card>
+            <View style={styles.bannerRow}>
+              <Text style={[styles.bannerText, { color: colors.foreground }]}>
+                {t('settings.coachAi.gates.pendingProposal')}
+              </Text>
+              <Button
+                title={t('settings.coachAi.gates.openConversation')}
+                variant="secondary"
+                size="sm"
+                onPress={() => {
+                  if (typeof pendingProposal.conversation_id === 'string') {
+                    setNewChat(false);
+                    setSelectedConversationId(pendingProposal.conversation_id);
+                    setLatestResult(null);
+                  }
+                }}
+              />
+            </View>
+          </Card>
+        </View>
       ) : null}
 
-      {/* Conversations ---------------------------------------------------------- */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.conversationsRow}
-        contentContainerStyle={styles.conversationsContent}
-      >
-        <Pressable
-          onPress={() => {
-            setNewChat(true);
-            setSelectedConversationId(null);
-            setLatestResult(null);
-          }}
-          style={[
-            styles.conversationChip,
-            {
-              borderColor: newChat ? colors.volt : colors.border,
-              backgroundColor: newChat ? colors.muted : 'transparent',
-            },
-          ]}
-        >
-          <Ionicons name="add" size={14} color={colors.volt} />
-          <Text
-            style={[
-              styles.conversationChipText,
-              { color: newChat ? colors.foreground : colors.mutedForeground },
-            ]}
-          >
-            {t('settings.coachAi.conversations.new')}
-          </Text>
-        </Pressable>
-        {(conversationsQuery.data ?? []).map((conversation) => {
-          const selected = !newChat && conversation.id === selectedConversationId;
-          return (
-            <Pressable
-              key={conversation.id}
-              onPress={() => {
-                setNewChat(false);
-                setSelectedConversationId(conversation.id);
-                setLatestResult(null);
-              }}
-              style={[
-                styles.conversationChip,
-                {
-                  borderColor: selected ? colors.volt : colors.border,
-                  backgroundColor: selected ? colors.muted : 'transparent',
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.conversationChipText,
-                  { color: selected ? colors.foreground : colors.mutedForeground },
-                ]}
-                numberOfLines={1}
-              >
-                {conversation.title || conversation.id.slice(0, 8)}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
-
-      {/* Fil de discussion ------------------------------------------------------- */}
-      <Card style={styles.chatCard}>
+      {/* Fil de discussion : tout l'espace restant ------------------------------ */}
+      <View style={styles.chatArea}>
         <View style={styles.capRow}>
           <Text style={[styles.capText, { color: colors.mutedForeground }]}>
             {t('settings.coachAi.cap.used', { used: cap?.used ?? 0, limit: cap?.limit ?? '—' })}
           </Text>
-          <View style={styles.capRight}>
-            {status.fixture ? (
-              <Badge label={t('settings.coachAi.fixtureBadge')} tone="neutral" />
-            ) : null}
-            {!newChat && selectedConversationId ? (
-              <Pressable
-                onPress={handleDeleteConversation}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel={t('settings.coachAi.conversations.delete')}
-              >
-                <Ionicons name="trash-outline" size={16} color={colors.mutedForeground} />
-              </Pressable>
-            ) : null}
-          </View>
+          {status.fixture ? <Badge label={t('settings.coachAi.fixtureBadge')} tone="neutral" /> : null}
         </View>
 
-        <ScrollView style={styles.thread} contentContainerStyle={styles.threadContent}>
+        <ScrollView
+          ref={threadRef}
+          style={styles.thread}
+          contentContainerStyle={styles.threadContent}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
           {selectedConversationId !== null && conversationQuery.isPending ? (
             <LoadingState message={t('common.loading')} />
           ) : conversationQuery.isError ? (
@@ -411,9 +373,11 @@ export default function CoachAiScreen() {
               onRetry={() => void conversationQuery.refetch()}
               retryLabel={t('common.retry')}
             />
-          ) : !selectedConversationId || (conversationQuery.data?.messages.length ?? 0) === 0 ? (
+          ) : messages.length === 0 ? (
             <View style={styles.threadEmpty}>
-              <Ionicons name="sparkles-outline" size={32} color={colors.mutedForeground} />
+              <View style={[styles.emptyAvatar, { backgroundColor: withAlpha(colors.volt, 0.14) }]}>
+                <Ionicons name="sparkles" size={26} color={colors.volt} />
+              </View>
               <Text style={[styles.threadEmptyTitle, { color: colors.foreground }]}>
                 {t('settings.coachAi.thread.emptyTitle')}
               </Text>
@@ -422,7 +386,7 @@ export default function CoachAiScreen() {
               </Text>
             </View>
           ) : (
-            (conversationQuery.data?.messages ?? []).map((message) => (
+            messages.map((message) => (
               <MessageBubble
                 key={message.id}
                 message={message}
@@ -431,25 +395,9 @@ export default function CoachAiScreen() {
             ))
           )}
 
-          {jobBusy ? (
-            <View style={styles.workingRow}>
-              <Ionicons name="sync" size={14} color={colors.volt} />
-              <Text style={[styles.workingText, { color: colors.mutedForeground }]}>
-                {t('settings.coachAi.working')}
-              </Text>
-            </View>
-          ) : null}
+          {jobBusy ? <WorkingBubble label={t('settings.coachAi.working')} /> : null}
 
-          {jobFailed ? (
-            <View style={styles.jobFailure}>
-              <Text style={[styles.jobFailureText, { color: colors.destructive }]}>{jobFailed}</Text>
-              {jobFailureCode ? (
-                <Text style={[styles.jobFailureCode, { color: colors.mutedForeground }]}>
-                  {t('settings.coachAi.jobErrors.retryHint', { code: jobFailureCode })}
-                </Text>
-              ) : null}
-            </View>
-          ) : null}
+          {jobFailed ? <JobFailureBubble code={jobFailureCode} message={jobFailed} /> : null}
 
           {followUps.length > 0 && !jobBusy ? (
             <View style={styles.followUps}>
@@ -457,128 +405,70 @@ export default function CoachAiScreen() {
                 <Pressable
                   key={question}
                   onPress={() => sendQuestion(question)}
-                  style={[styles.followUpChip, { borderColor: colors.border }]}
+                  accessibilityRole="button"
+                  style={[styles.followUpChip, { borderColor: colors.volt, backgroundColor: withAlpha(colors.volt, 0.08) }]}
                 >
-                  <Text style={[styles.followUpText, { color: colors.mutedForeground }]}>
-                    {question}
-                  </Text>
+                  <Text style={[styles.followUpText, { color: colors.volt }]}>{question}</Text>
                 </Pressable>
               ))}
             </View>
           ) : null}
         </ScrollView>
+      </View>
 
-        {/* Proposition sélectionnée (message ou bandeau) -------------------------- */}
-        {selectedProposalId && proposalQuery.data ? (
-          <ProposalCard
-            proposal={proposalQuery.data}
-            isOwner={isOwner}
-            onRefine={(proposalId) => setRefineProposalId(proposalId)}
-          />
-        ) : null}
-
-        {/* Formulaire « programme » (intake) -------------------------------------- */}
-        {planOpen ? (
-          <IntakeForm
-            disabled={actionsBusy}
-            onCancel={() => setPlanOpen(false)}
-            onSubmit={(intake) => {
-              void startJob({ kind: 'plan', body: { athlete: athleteId, intake, lang } });
-            }}
-          />
-        ) : null}
-
-        {/* Formulaire « affiner » -------------------------------------------------- */}
-        {refineProposalId ? (
-          <View style={styles.refineBox}>
-            <Text style={[styles.refineTitle, { color: colors.foreground }]}>
-              {t('settings.coachAi.refine.dialogTitle')}
-            </Text>
-            <TextField
-              value={refineText}
-              onChangeText={setRefineText}
-              placeholder={t('settings.coachAi.refine.dialogPlaceholder')}
-              multiline
-            />
-            <View style={styles.refineActions}>
-              <Button
-                title={t('common.cancel')}
-                variant="ghost"
-                onPress={() => {
-                  setRefineProposalId(null);
-                  setRefineText('');
-                }}
-                style={styles.refineButton}
-              />
-              <Button
-                title={t('settings.coachAi.proposal.refine')}
-                disabled={actionsBusy || refineText.trim().length === 0}
-                onPress={() => {
-                  void startJob({
-                    kind: 'plan',
-                    body: {
-                      athlete: athleteId,
-                      refine: { proposal_id: refineProposalId, text: refineText.trim() },
-                      lang,
-                    },
-                  });
-                }}
-                style={styles.refineButton}
-              />
-            </View>
-          </View>
-        ) : null}
-
-        {/* Note de revue optionnelle ------------------------------------------------ */}
-        {reviewOpen ? (
-          <View style={styles.refineBox}>
-            <Text style={[styles.refineTitle, { color: colors.foreground }]}>
-              {t('settings.coachAi.review.dialogTitle')}
-            </Text>
-            <TextField
-              value={reviewNote}
-              onChangeText={setReviewNote}
-              placeholder={t('settings.coachAi.review.dialogPlaceholder')}
-              multiline
-            />
-            <View style={styles.refineActions}>
-              <Button
-                title={t('common.cancel')}
-                variant="ghost"
-                onPress={() => {
-                  setReviewOpen(false);
-                  setReviewNote('');
-                }}
-                style={styles.refineButton}
-              />
-              <Button
-                title={t('settings.coachAi.actions.review')}
-                disabled={actionsBusy}
-                onPress={() => {
-                  void startJob({
-                    kind: 'review',
-                    body: {
-                      athlete: athleteId,
-                      ...(reviewNote.trim() ? { note: reviewNote.trim() } : {}),
-                      lang,
-                    },
-                  });
-                }}
-                style={styles.refineButton}
-              />
-            </View>
-          </View>
-        ) : null}
-
-        {sendError ? (
-          <Text style={[styles.sendError, { color: colors.destructive }]}>{sendError}</Text>
-        ) : null}
-
-        {/* Saisie -------------------------------------------------------------------- */}
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          keyboardVerticalOffset={0}
+      {/* Composeur fixe : actions rapides + saisie ------------------------------- */}
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        keyboardVerticalOffset={0}
+      >
+        <View
+          style={[
+            styles.composer,
+            { backgroundColor: colors.card, borderTopColor: colors.border },
+          ]}
         >
+          {sendError ? (
+            <Text style={[styles.sendError, { color: colors.destructive }]}>{sendError}</Text>
+          ) : null}
+
+          <View style={styles.actionsRow}>
+            <Button
+              title={t('settings.coachAi.actions.debrief')}
+              variant="secondary"
+              size="sm"
+              icon={<Ionicons name="chatbox-ellipses-outline" size={14} color={colors.foreground} />}
+              disabled={actionsBusy || consentRequired}
+              onPress={() => {
+                void startJob({ kind: 'debrief', body: { athlete: athleteId, lang } });
+              }}
+              style={styles.action}
+            />
+            <Button
+              title={t('settings.coachAi.actions.plan')}
+              variant="secondary"
+              size="sm"
+              icon={<Ionicons name="calendar-outline" size={14} color={colors.foreground} />}
+              disabled={actionsBusy || consentRequired}
+              onPress={() => {
+                setPlanOpen(true);
+                setReviewOpen(false);
+              }}
+              style={styles.action}
+            />
+            <Button
+              title={t('settings.coachAi.actions.review')}
+              variant="secondary"
+              size="sm"
+              icon={<Ionicons name="clipboard-outline" size={14} color={colors.foreground} />}
+              disabled={actionsBusy || consentRequired}
+              onPress={() => {
+                setReviewOpen(true);
+                setPlanOpen(false);
+              }}
+              style={styles.action}
+            />
+          </View>
+
           <View style={styles.inputRow}>
             <TextField
               value={input}
@@ -597,6 +487,8 @@ export default function CoachAiScreen() {
               disabled={
                 consentRequired || jobBusy || input.trim().length === 0 || enqueue.isPending
               }
+              accessibilityRole="button"
+              accessibilityLabel={t('settings.coachAi.input.send')}
               style={[
                 styles.sendButton,
                 {
@@ -618,53 +510,220 @@ export default function CoachAiScreen() {
               />
             </Pressable>
           </View>
-        </KeyboardAvoidingView>
 
-        {/* Actions rapides ------------------------------------------------------------ */}
-        <View style={styles.actionsRow}>
-          <Button
-            title={t('settings.coachAi.actions.debrief')}
-            variant="secondary"
-            size="sm"
-            disabled={actionsBusy || consentRequired}
-            onPress={() => {
-              void startJob({ kind: 'debrief', body: { athlete: athleteId, lang } });
+          <Text style={[styles.disclaimer, { color: colors.mutedForeground }]}>
+            {t('settings.coachAi.disclaimer')}
+          </Text>
+        </View>
+      </KeyboardAvoidingView>
+
+      {/* Feuille : conversations -------------------------------------------------- */}
+      <ConversationSheet
+        visible={convSheetOpen}
+        conversations={conversationsQuery.data ?? []}
+        selectedId={selectedConversationId}
+        newChat={newChat}
+        onSelect={(conversationId) => {
+          setNewChat(false);
+          setSelectedConversationId(conversationId);
+          setLatestResult(null);
+          setConvSheetOpen(false);
+        }}
+        onNewChat={() => {
+          setNewChat(true);
+          setSelectedConversationId(null);
+          setLatestResult(null);
+          setConvSheetOpen(false);
+        }}
+        onRequestDelete={handleDeleteConversation}
+        onClose={() => setConvSheetOpen(false)}
+      />
+
+      {/* Feuille : proposition (plan / revue) ------------------------------------- */}
+      <Sheet
+        visible={selectedProposalId !== null && proposalQuery.data !== undefined}
+        onClose={() => setSelectedProposalId(null)}
+      >
+        {proposalQuery.data ? (
+          <ProposalCard
+            proposal={proposalQuery.data}
+            isOwner={isOwner}
+            onRefine={(proposalId) => {
+              setSelectedProposalId(null);
+              setRefineProposalId(proposalId);
             }}
-            style={styles.action}
           />
+        ) : null}
+      </Sheet>
+
+      {/* Feuille : formulaire « programme » (intake) ------------------------------ */}
+      <Sheet visible={planOpen} onClose={() => setPlanOpen(false)}>
+        <IntakeForm
+          disabled={actionsBusy}
+          onCancel={() => setPlanOpen(false)}
+          onSubmit={(intake) => {
+            void startJob({ kind: 'plan', body: { athlete: athleteId, intake, lang } });
+          }}
+        />
+      </Sheet>
+
+      {/* Feuille : note de revue optionnelle -------------------------------------- */}
+      <Sheet visible={reviewOpen} onClose={() => setReviewOpen(false)}>
+        <Text style={[styles.sheetTitle, { color: colors.foreground }]}>
+          {t('settings.coachAi.review.dialogTitle')}
+        </Text>
+        <TextField
+          value={reviewNote}
+          onChangeText={setReviewNote}
+          placeholder={t('settings.coachAi.review.dialogPlaceholder')}
+          multiline
+        />
+        <View style={styles.sheetActions}>
           <Button
-            title={t('settings.coachAi.actions.plan')}
-            variant="secondary"
-            size="sm"
-            disabled={actionsBusy || consentRequired}
+            title={t('common.cancel')}
+            variant="ghost"
             onPress={() => {
-              setPlanOpen((open) => !open);
               setReviewOpen(false);
+              setReviewNote('');
             }}
-            style={styles.action}
+            style={styles.sheetButton}
           />
           <Button
             title={t('settings.coachAi.actions.review')}
-            variant="secondary"
-            size="sm"
-            disabled={actionsBusy || consentRequired}
+            disabled={actionsBusy}
             onPress={() => {
-              setReviewOpen((open) => !open);
-              setPlanOpen(false);
+              void startJob({
+                kind: 'review',
+                body: {
+                  athlete: athleteId,
+                  ...(reviewNote.trim() ? { note: reviewNote.trim() } : {}),
+                  lang,
+                },
+              });
             }}
-            style={styles.action}
+            style={styles.sheetButton}
           />
         </View>
-      </Card>
+      </Sheet>
 
-      <Text style={[styles.disclaimer, { color: colors.mutedForeground }]}>
-        {t('settings.coachAi.disclaimer')}
-      </Text>
+      {/* Feuille : affinage d'une proposition ------------------------------------- */}
+      <Sheet
+        visible={refineProposalId !== null}
+        onClose={() => {
+          setRefineProposalId(null);
+          setRefineText('');
+        }}
+      >
+        <Text style={[styles.sheetTitle, { color: colors.foreground }]}>
+          {t('settings.coachAi.refine.dialogTitle')}
+        </Text>
+        <TextField
+          value={refineText}
+          onChangeText={setRefineText}
+          placeholder={t('settings.coachAi.refine.dialogPlaceholder')}
+          multiline
+        />
+        <View style={styles.sheetActions}>
+          <Button
+            title={t('common.cancel')}
+            variant="ghost"
+            onPress={() => {
+              setRefineProposalId(null);
+              setRefineText('');
+            }}
+            style={styles.sheetButton}
+          />
+          <Button
+            title={t('settings.coachAi.proposal.refine')}
+            disabled={actionsBusy || refineText.trim().length === 0}
+            onPress={() => {
+              if (refineProposalId === null) return;
+              void startJob({
+                kind: 'plan',
+                body: {
+                  athlete: athleteId,
+                  refine: { proposal_id: refineProposalId, text: refineText.trim() },
+                  lang,
+                },
+              });
+            }}
+            style={styles.sheetButton}
+          />
+        </View>
+      </Sheet>
     </Screen>
   );
 }
 
 // --- Sous-composants -------------------------------------------------------------
+
+/**
+ * Feuille modale bas d'écran (miroir des feuilles de `live.tsx`) : fond
+ * assombri, carte arrondie en bas, contenu défilable. Sert aux conversations,
+ * propositions, intake programme, revue et affinage.
+ */
+function Sheet({
+  visible,
+  onClose,
+  children,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  const { colors } = useTheme();
+  const { t } = useTranslation();
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <Pressable
+        style={[sheetStyles.backdrop, { backgroundColor: colors.overlay }]}
+        onPress={onClose}
+        accessibilityLabel={t('common.cancel')}
+      />
+      <View
+        style={[
+          sheetStyles.sheet,
+          { backgroundColor: colors.card, borderColor: colors.border },
+        ]}
+      >
+        <View
+          style={[
+            sheetStyles.handle,
+            { backgroundColor: withAlpha(colors.mutedForeground, 0.35) },
+          ]}
+        />
+        <ScrollView contentContainerStyle={sheetStyles.content}>{children}</ScrollView>
+      </View>
+    </Modal>
+  );
+}
+
+const sheetStyles = StyleSheet.create({
+  backdrop: {
+    flex: 1,
+  },
+  sheet: {
+    borderTopLeftRadius: radius.lg,
+    borderTopRightRadius: radius.lg,
+    borderWidth: 1,
+    borderBottomWidth: 0,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xxl,
+    maxHeight: '80%',
+  },
+  handle: {
+    alignSelf: 'center',
+    width: 40,
+    height: 4,
+    borderRadius: radius.full,
+    marginBottom: spacing.sm,
+  },
+  content: {
+    padding: spacing.lg,
+    paddingTop: spacing.sm,
+    gap: spacing.sm,
+  },
+});
 
 /** Carte de consentement : divulgation versionnée + acceptation. */
 function ConsentCard({
@@ -731,108 +790,6 @@ function ConsentCard({
   );
 }
 
-/** Bulle d'un message (rôle user/assistant, kind, refus médical, sources). */
-function MessageBubble({
-  message,
-  onOpenProposal,
-}: {
-  message: Message;
-  onOpenProposal: (proposalId: string) => void;
-}) {
-  const { t } = useTranslation();
-  const { colors } = useTheme();
-  const isUser = message.role === 'user';
-  const meta = message.meta as Record<string, unknown>;
-  const refused = meta.refused === true;
-
-  // Libellé par kind plutôt qu'une bulle vide.
-  const kindLabel =
-    message.kind === 'debrief'
-      ? t('settings.coachAi.userKinds.debrief')
-      : message.kind === 'plan'
-        ? t('settings.coachAi.userKinds.plan')
-        : message.kind === 'review'
-          ? t('settings.coachAi.userKinds.review')
-          : null;
-
-  return (
-    <View style={[styles.bubbleRow, isUser ? styles.bubbleRowUser : styles.bubbleRowAssistant]}>
-      <View
-        style={[
-          styles.bubble,
-          {
-            backgroundColor: isUser ? colors.volt : colors.muted,
-          },
-        ]}
-      >
-        {kindLabel ? (
-          <Text
-            style={[
-              styles.bubbleKind,
-              { color: isUser ? colors.voltForeground : colors.mutedForeground },
-            ]}
-          >
-            {kindLabel}
-          </Text>
-        ) : null}
-        {refused ? (
-          // Refus médical : rendu sans appel au modèle (le backend a tranché).
-          <Text style={[styles.bubbleText, { color: colors.foreground }]}>
-            {t('settings.coachAi.refusal.medical')}
-          </Text>
-        ) : (
-          <Text
-            style={[
-              styles.bubbleText,
-              { color: isUser ? colors.voltForeground : colors.foreground },
-            ]}
-          >
-            {message.content}
-          </Text>
-        )}
-        {message.kind === 'debrief' && !refused && typeof meta.score === 'number' ? (
-          <Text
-            style={[
-              styles.bubbleScore,
-              { color: isUser ? colors.voltForeground : colors.mutedForeground },
-            ]}
-          >
-            {t('settings.coachAi.debrief.score', { score: meta.score })}
-          </Text>
-        ) : null}
-        {typeof meta.proposal_id === 'string' ? (
-          <Pressable
-            onPress={() => onOpenProposal(meta.proposal_id as string)}
-            style={[
-              styles.proposalChip,
-              { borderColor: isUser ? colors.voltForeground : colors.border },
-            ]}
-          >
-            <Text
-              style={[
-                styles.proposalChipText,
-                { color: isUser ? colors.voltForeground : colors.foreground },
-              ]}
-            >
-              {t('settings.coachAi.proposal.openProposal')}
-            </Text>
-          </Pressable>
-        ) : null}
-        {message.sources.length > 0 ? (
-          <Text
-            style={[
-              styles.bubbleSources,
-              { color: isUser ? colors.voltForeground : colors.mutedForeground },
-            ]}
-          >
-            {t('settings.coachAi.message.sources')}: {message.sources.join(', ')}
-          </Text>
-        ) : null}
-      </View>
-    </View>
-  );
-}
-
 /** Formulaire d'intake « programme » (objectifs, expérience, volume). */
 function IntakeForm({
   disabled,
@@ -886,8 +843,8 @@ function IntakeForm({
   };
 
   return (
-    <View style={styles.refineBox}>
-      <Text style={[styles.refineTitle, { color: colors.foreground }]}>
+    <View style={styles.intakeForm}>
+      <Text style={[styles.sheetTitle, { color: colors.foreground }]}>
         {t('settings.coachAi.intake.title')}
       </Text>
       <TextField
@@ -907,6 +864,7 @@ function IntakeForm({
             <Pressable
               key={value}
               onPress={() => setExperience(value)}
+              accessibilityRole="button"
               style={[
                 styles.experienceChip,
                 {
@@ -952,13 +910,13 @@ function IntakeForm({
         placeholder={t('settings.coachAi.intake.limitsPlaceholder')}
       />
       {error ? <Text style={[styles.intakeError, { color: colors.destructive }]}>{error}</Text> : null}
-      <View style={styles.refineActions}>
-        <Button title={t('common.cancel')} variant="ghost" onPress={onCancel} style={styles.refineButton} />
+      <View style={styles.sheetActions}>
+        <Button title={t('common.cancel')} variant="ghost" onPress={onCancel} style={styles.sheetButton} />
         <Button
           title={t('settings.coachAi.intake.submit')}
           disabled={disabled}
           onPress={submit}
-          style={styles.refineButton}
+          style={styles.sheetButton}
         />
       </View>
     </View>
@@ -1029,6 +987,10 @@ function jobFailureMessage(code: string | undefined, t: ReturnType<typeof useTra
 }
 
 const styles = StyleSheet.create({
+  topBlock: {
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.sm,
+  },
   bannerRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1039,54 +1001,40 @@ const styles = StyleSheet.create({
     ...typography.footnote,
     flex: 1,
   },
-  conversationsRow: {
-    marginBottom: spacing.sm,
-  },
-  conversationsContent: {
-    gap: spacing.xs,
-  },
-  conversationChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    borderWidth: 1,
-    borderRadius: radius.full,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    maxWidth: 200,
-  },
-  conversationChipText: {
-    ...typography.footnote,
-  },
-  chatCard: {
-    padding: 0,
+  chatArea: {
+    flex: 1,
   },
   capRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.md,
-  },
-  capRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.sm,
   },
   capText: {
     ...typography.caption,
   },
   thread: {
-    maxHeight: 420,
+    flex: 1,
   },
   threadContent: {
-    padding: spacing.md,
+    padding: spacing.lg,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xl,
     gap: spacing.sm,
   },
   threadEmpty: {
     alignItems: 'center',
-    paddingVertical: spacing.xl,
+    paddingVertical: spacing.xxxl,
     gap: spacing.sm,
+  },
+  emptyAvatar: {
+    width: 56,
+    height: 56,
+    borderRadius: radius.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.xs,
   },
   threadEmptyTitle: {
     ...typography.subheading,
@@ -1095,29 +1043,7 @@ const styles = StyleSheet.create({
   threadEmptyMessage: {
     ...typography.footnote,
     textAlign: 'center',
-  },
-  workingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    alignSelf: 'flex-start',
-    backgroundColor: 'transparent',
-  },
-  workingText: {
-    ...typography.footnote,
-  },
-  jobFailure: {
-    borderWidth: 1,
-    borderColor: 'transparent',
-    borderRadius: radius.sm,
-    padding: spacing.sm,
-  },
-  jobFailureText: {
-    ...typography.footnote,
-  },
-  jobFailureCode: {
-    ...typography.caption,
-    marginTop: 2,
+    maxWidth: 280,
   },
   followUps: {
     flexDirection: 'row',
@@ -1133,77 +1059,32 @@ const styles = StyleSheet.create({
   },
   followUpText: {
     ...typography.caption,
-  },
-  bubbleRow: {
-    flexDirection: 'row',
-  },
-  bubbleRowUser: {
-    justifyContent: 'flex-end',
-  },
-  bubbleRowAssistant: {
-    justifyContent: 'flex-start',
-  },
-  bubble: {
-    maxWidth: '85%',
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-  },
-  bubbleKind: {
-    ...typography.caption,
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-    marginBottom: 2,
-  },
-  bubbleText: {
-    ...typography.callout,
-  },
-  bubbleScore: {
-    ...typography.caption,
-    marginTop: spacing.xs,
-  },
-  proposalChip: {
-    alignSelf: 'flex-start',
-    borderWidth: 1,
-    borderRadius: radius.full,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 4,
-    marginTop: spacing.sm,
-  },
-  proposalChipText: {
-    ...typography.caption,
     fontWeight: '600',
   },
-  bubbleSources: {
-    ...typography.caption,
-    marginTop: spacing.xs,
-  },
-  refineBox: {
+  composer: {
     borderTopWidth: StyleSheet.hairlineWidth,
-    padding: spacing.md,
-    gap: spacing.sm,
-  },
-  refineTitle: {
-    ...typography.callout,
-    fontWeight: '600',
-  },
-  refineActions: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
-  refineButton: {
-    flex: 1,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.sm,
   },
   sendError: {
     ...typography.footnote,
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.xs,
+  },
+  actionsRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.sm,
+  },
+  action: {
+    flex: 1,
   },
   inputRow: {
     flexDirection: 'row',
     alignItems: 'flex-end',
     gap: spacing.sm,
-    padding: spacing.md,
+    paddingHorizontal: spacing.lg,
   },
   input: {
     flex: 1,
@@ -1216,19 +1097,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  actionsRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.md,
-    paddingBottom: spacing.md,
-  },
-  action: {
-    flex: 1,
-  },
   disclaimer: {
     ...typography.caption,
-    marginTop: spacing.md,
     textAlign: 'center',
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.xs,
+  },
+  sheetTitle: {
+    ...typography.callout,
+    fontWeight: '600',
+  },
+  sheetActions: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  sheetButton: {
+    flex: 1,
   },
   consentCard: {
     borderWidth: 1,
@@ -1268,6 +1152,9 @@ const styles = StyleSheet.create({
   },
   consentButton: {
     marginTop: spacing.md,
+  },
+  intakeForm: {
+    gap: spacing.sm,
   },
   intakeLabel: {
     ...typography.footnote,
