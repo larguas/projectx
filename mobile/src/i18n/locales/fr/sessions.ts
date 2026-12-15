@@ -116,6 +116,9 @@ export const sessions = {
     notFoundTitle: 'Séance introuvable',
     notFoundMessage: 'Cette séance n’existe pas ou vous n’y avez pas accès.',
     titleFallback: 'Séance du {{date}}',
+    workout: 'Programme',
+    viewWorkout: 'Voir le programme',
+    exercise: 'Exercice',
     tabs: {
       ariaLabel: 'Sections du détail de la séance',
       summary: 'Résumé',

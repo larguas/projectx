@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -7,6 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { api, toApiError, ApiError } from '@/api/client';
 import { queryKeys } from '@/api/queryKeys';
 import { SessionReportActions } from '@/features/reports/SessionReportActions';
+import { SessionWorkoutCard } from '@/features/sessions/SessionWorkoutCard';
 import { Button, Card, SectionTitle } from '@/components/ui';
 import { useTheme } from '@/theme/ThemeProvider';
 import { spacing, typography } from '@/theme/tokens';
@@ -111,7 +112,13 @@ export function SessionSummaryTab({ session }: { session: SessionDetail }) {
         {session.notes ? (
           <InfoRow label={t('screens.sessionDetail.notes')} value={session.notes} />
         ) : null}
+        {session.exercise !== null ? (
+          <InfoRow label={t('sessions.detail.exercise')} value={session.exercise.name} />
+        ) : null}
       </Card>
+
+      {/* Programme rattaché : exercices du plan + drill-down (F08). */}
+      {session.workout !== null ? <SessionWorkoutCard session={session} /> : null}
 
       {/* Avertissements backend */}
       {session.warnings.length > 0 ? (
