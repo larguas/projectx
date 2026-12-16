@@ -3,6 +3,11 @@
 État final de la mission de routage (A → Z), décisions D25 à D106.
 Remplace `RAPPORT_ROUTAGE_draft.md` (périmé, arrêtait à D43).
 
+> **Révision A.1 (décembre 2026)** : les sections 1–3 décrivent l'état commité
+> `e14a18e`. La carte a depuis fait l'objet d'une révision de layout (corridors
+> I2C rouverts, IN2N et pont SDA routés) — décisions D107 → D132, état final et
+> chiffres mis à jour en **§9**. La carte commitée est désormais la carte A.1.
+
 ## 1. État final de la carte
 
 | Élément | Valeur |
@@ -48,7 +53,7 @@ Le net SCL forme **3 îlots** : A = {U2.16 + R19.1} (reliés, piste F.Cu), B = {
 | #2 bis | SCL — U3.13 (17,5 ; 9,7375) | BFS complet : poche **86 nœuds F.Cu uniquement** (bbox x[16,95–18,15] y[8,85–10,75]), **0 via légal** à proximité, îlot A inatteignable | **D105 — scellé** |
 | #3 | GPIO3 — U1.45 (14,6125 ; 9,45) | poche BFS 78 nœuds ; **borne supérieure rip-up** : même en supprimant complètement la piste GPIO4 bloquante (écart 3,1 µm : d = 0,2239 vs 0,2270 requis), la poche ne s'étend que de 78 → 80 nœuds — scellage structurel (pads QFN pas 0,5, gaps 0,2 < 0,454 requis, via GPIO2 immobile) | **D104 — scellé** |
 
-**Conséquence** : le bus I2C SCL (maître U2 + esclaves U3 fuel gauge et U8 IMU) est **structurellement inconnectable** dans cette géométrie, et GPIO3 (U1.45 ↔ R15.1) aussi. Ces 3 pastilles restent unconnected.
+**Conséquence** : le bus I2C SCL (maître U2 + esclaves U3 IMU LSM6DSO et U8 jauge MAX17048) est **structurellement inconnectable** dans cette géométrie, et GPIO3 (U1.45 ↔ R15.1) aussi. Ces 3 pastilles restent unconnected. *(Correction D122 : les rôles étaient inversés dans une version précédente — la schématique `sensor-emg-imu.kicad_sch` fait de U3 le LSM6DSO (IMU, LGA-14) et de U8 le MAX17048G+ (jauge batterie, TDFN-8).)*
 
 **Pourquoi aucune chirurgie ne peut les fermer** :
 
@@ -141,7 +146,7 @@ Le net SCL forme **3 îlots** : A = {U2.16 + R19.1} (reliés, piste F.Cu), B = {
 
 ## 7. Limites connues (résumé exécutif)
 
-1. **3 pastilles unconnected** (SCL U8.7, SCL U3.13, GPIO3 U1.45) — scellées structurellement (D102/D104/D105), révision future requise pour le bus I2C et GPIO3.
+1. **3 pastilles unconnected** (SCL U8.7, SCL U3.13, GPIO3 U1.45) — scellées structurellement (D102/D104/D105), révision future requise pour le bus I2C et GPIO3. *(Révision A.1, §9 : SCL U8.7 et SDA IMU refermés au routage ; il reste 2 pastilles flottantes documentées — SCL U3.13 (D130, IMU sans horloge → inopérante) et GPIO3 (D120).)*
 2. **Remplissage GND fragmenté** — conséquence directe de la densité du routage (1 240 pistes) sous clearance 0,2 mm ; les plans In1/In2 restent les plus continus ; îlots de cuivre conservés (`island_removal_mode 0`, choix pour1).
 3. **KiCad 10 ne signale pas les shorts** et son DRC sous-reporte en zone dense — toute validation de cette carte doit passer par `clearance_check.py` (oracle micron) + DRC, jamais l'un seul.
 4. **1 `starved_thermal`** (U1.51) et **2 `items_not_allowed`** (0,05 mm, GND, préexistants) — documentés, assumés.
@@ -162,3 +167,141 @@ pcbnew.SaveBoard('sensor-emg-imu.kicad_pcb', b)"
 ```
 
 **Oracle maison (non committé, règle d'hygiène projet)** : `clearance_check.py` vit dans l'environnement de travail du routage. C'est le seul outil qui détecte les **courts-circuits** (KiCad 10 ne les reporte jamais, D89) et le seul fiable en zone dense (le DRC sous-report, D83) : il recalcule toutes les distances piste/via/pastille au micron, avec le modèle Minkowski des pads et l'override `(clearance X)` par footprint. État de référence de cette carte : **minimum global 0,1386 mm ≥ 0,127 requis, 0 violation, 0 chevauchement**. Toute modification de la carte doit être re-vérifiée par DRC **et** oracle avant fabrication.
+
+## 9. Révision A.1 (décembre 2026) — D107 → D132
+
+### 9.1 Contexte
+
+La carte commitée `e14a18e` laissait 3 pastilles unconnected (SCL U8.7↔U3.13,
+SDA îlot IMU, GPIO3). Le §3 les qualifiait de scellées structurellement et
+recommandait une « révision de layout ». La révision A.1 applique cette
+recommandation : déplacement de L1, rip-ups ciblés, re-routage des corridors
+ouverts, puis fermeture des trous restants un par un.
+
+### 9.2 Déplacement et rip-ups (D107–D116)
+
+- D107–D115 : stratégie de révision — move L1 (0 ; −0,2), rip-ups O1/O2 SDA,
+  IN2N1 In2 ; SANS move C30 (testé, rejeté).
+- D116 : recette v3 verrouillée et validée au DRC réel — `board_a1_v3` :
+  0 violation clearance/short/courtyard/mask-bridge, 7 trous unconnected.
+
+### 9.3 Pass 1 et fix SYS (D117–D119)
+
+- D117/D118 : pass 1 (exact_router depuis les trous DRC) → 3/4 nets routés
+  (SYS×2, îlot A↔U8.7 34 seg + 3 vias) → `board_a1_v3_r1` (5 trous) ;
+  IN2N échoué (« start bloqué ») ; `route_a1_p2.sx` REJETÉ (bug routeur
+  inter-couches — jamais importé).
+- D119 : fix résidu SYS = via-in-pad (21,115 ; 3,765) size 0,6/foret 0,4 net
+  SYS dans le pad L1.1 → `board_a1_sysfix` : DRC = 4 unconnected, 0 nouvelle
+  violation. Nouvelle base de travail.
+
+### 9.4 GPIO3 déclaré mort (D120)
+
+- D120 : preuve d'infaisabilité GPIO3 (`r15/R15_RESULT.md`) — flood 258 nœuds
+  U1.45 vs 975 821 nœuds R15.1, intersection 0 ; scan 9 072 vias = 0 légal ;
+  kicad-cli best effort = +2 shorts GPIO3↔SDA. GPIO3 reste flottant, documenté.
+
+### 9.5 Diagnostics et topologie (D121–D124)
+
+- D121 : diagnostics Round 5 (r5a/r5b, fineflood custom) NON fiables —
+  oracle kicad-cli à chaque étape.
+- D122 : étiquettes U3/U8 inversées dans les docs — la schématique (source de
+  vérité) donne U3 = LSM6DSO (IMU, LGA-14), U8 = MAX17048G+ (jauge batterie,
+  TDFN-8). §3 corrigé.
+- D123 : SCL IMU (U3.13) présumée scellée — scan vias 0 légal, A* épuisé
+  400 001 expansions. (Révisée par D126/D130 — voir ci-dessous.)
+- D124 : topologie I2C cartographiée (`net_dump`) — SDA îlot E complet
+  (U2.19 maître + U8.8 jauge + R20.1 pull-up) ; seul U3.14 (IMU SDA) isolé.
+  L'IMU U3 était déconnectée des deux lignes I2C.
+
+### 9.6 IN2N — recette T2b (D125–D127)
+
+- D125 : recette T2b appliquée — 17 segments In2 w=0,25 depuis le stub libre
+  (13,9668 ; 8,3866) jusqu'au via E existant (17,892 ; 4,461), ~6,3 mm,
+  générés par `gen_in2n_sx.py` → `board_a1_in2n`.
+- D126 : découverte — le couloir x=17,60 est LIBRE (le routage SCL du pass 1
+  contourne par la droite : via (21,825 ; 3,225) → In1 → (29,025 ; 15,675)) ;
+  le via obstacle « projeté (15,05 ; 6,95) » de la recette n'existait pas.
+- D127 : DRC `board_a1_in2n` (v1) = IN2N connecté mais 1 violation clearance
+  0,1155 < 0,127 (segment (17,30 ; 5,20)→(17,65 ; 5,05) In2 vs nœud ALRT
+  (17,6373 ; 5,4531)). Redessin du tracé sous le nœud ALRT
+  ((17,30 ; 5,05)→(17,60 ; 4,80)→(17,85 ; 4,58)→via E), pré-contrôle
+  géométrique = marge 0,1397 mm → `board_a1_in2n_v2` : DRC = 3 unconnected
+  (SCL IMU, SDA IMU, GPIO3), 0 violation clearance/courtyard/short.
+
+### 9.7 Pont SDA (D129) et piège multi-lignes (D128)
+
+- D129 : pont SDA îlot O (U3.14 IMU) ↔ îlot E (bus U2.19+U8.8+R20.1) routé
+  par exact_router (A*, 12 segments F.Cu w=0,2, 0 via) entre les extrémités
+  libres (15,6464 ; 7,7742) et (17,6346 ; 7,12) → `board_a1_sda` :
+  DRC = 2 unconnected (SCL U3.13, GPIO3), 0 violation ; oracle micron
+  `clearance_check` = 0 paire < 0,127, minimum global 0,1287 (paire existante
+  pass 1 DRDY↔via SCL). `track_dangling` 4 → 2.
+- D128 : **piège majeur** — exact_router (et `clearance_check`) parsent
+  segments/vias avec des regex mono-ligne ; sur une carte au format canonique
+  multi-lignes (sortie pcbnew `SaveBoard`), ils ignorent SILENCIEusement
+  pistes et vias (seuls les pads sont chargés). Tout routage exact_router doit
+  partir d'une carte normalisée mono-ligne (`normalize_oneline.py`) ; sinon
+  faux positifs (chemins traversant le cuivre existant). Détecté via expansion
+  counts identiques sur deux boards différents ; le pont SDA a survécu car sa
+  fenêtre était réellement libre (validé au DRC + oracle).
+
+### 9.8 SCL IMU U3.13 — verdict final : flottant (D130)
+
+Triple preuve indépendante :
+
+1. A* complet (exact_router, EX_MAXEXP=2 000 000) sur `board_a1_sda_filled_1l`
+   normalisée (314 pads / 1 312 pistes / 183 vias chargés — source mono-ligne
+   conforme D128) : le tas A* est vidé à **658 775 expansions** (pas le cap) —
+   la composante connexe libre entière a été explorée, U3.13 jamais atteinte ;
+2. flood cuivre (D105) : U3.13 dans une poche de 86 nœuds scellée ;
+3. scan vias (D123) : 0 position légale.
+
+Les fichiers `scl_a1.sx` / v2 (27 segments) = rebut D128 (faux « succès » du
+routeur sur carte multi-lignes), jamais importés.
+
+**Conséquence fonctionnelle** : l'IMU U3 (LSM6DSO) n'a pas d'horloge SCL →
+**inopérante sur cette révision** (note banc + « à valider » §9.10).
+Précédent documenté : GPIO3 (D120).
+
+### 9.9 Restauration `.kicad_pro`, fill et rip-ups finaux (D131–D132)
+
+- D131 : le `.kicad_pro` du repo avait été rétrogradé 0,127 → 0,2 dans
+  l'arbre de travail (session GUI périmée, fichier verrouillé `.lck`) —
+  restauration à HEAD (0,127, D90). Tous les DRC de la révision ont utilisé
+  `board.kicad_pro` == HEAD.
+- D132 : le fill de `board_a1_sda_filled` donnait une marge GND→cuivre non-GND
+  de 0,1275 mm (vs 0,2005 commité). Enquête : re-fill de la carte COMMITÉE avec
+  le même outil dans le répertoire de travail → 0,1275 ; dans un répertoire
+  isolé (sans `.kicad_pro`) → 0,2005 exactement. Mécanisme : le filler KiCad
+  hérite du clearance netclass du `.kicad_pro` sibling (0,127, D90) et retombe
+  sur le défaut 0,2 sans projet. Ni dégradation de la carte ni bug de routage.
+  **Décision** : le fill final A.1 est refait en répertoire isolé → marge
+  **0,2005 mm**, cohérente avec la référence D106.
+- Rip-ups finaux : les 2 `track_dangling` SYS restants
+  ((22,3625 ; 4,25)→(22,8625 ; 3,75) et (18,4375 ; 3,8)→(18,8875 ; 4,25),
+  F.Cu) sont des stubs d'un segment chacun, bout libre ↔ via SYS
+  (22,8625 ; 3,75, déjà relié au cuivre In2) / pad U5.6. Rip-up chirurgical
+  des 2 segments (1 312 → 1 310 pistes) ; DRC confirme : `track_dangling`
+  2 → 0, aucune nouvelle violation.
+
+### 9.10 État final A.1
+
+| Élément | Valeur |
+|---|---|
+| Carte livrée | `sensor-emg-imu.kicad_pcb` (= `board_a1_final` : recette v3 + pass 1 + fix SYS via-in-pad + IN2N T2b v2 + pont SDA + rip-ups stubs, fill isolé D132) |
+| Comptages | **1 310 pistes / 183 vias** / 314 pastilles ; zone GND 4 couches re-fillée |
+| Oracle micron | minimum global **0,1287 mm** ≥ 0,127 requis ; **0 paire < 0,127** ; 0 chevauchement |
+| Fill GND | marge GND→cuivre non-GND = **0,2005 mm** (référence D106 restaurée) |
+| DRC kicad-cli | 318 violations = 168 `silk_over_copper` + 138 `silk_overlap` + 9 `silk_edge_clearance` + 2 `items_not_allowed` + 1 `starved_thermal` (U1.51, accepté) + 2 `unconnected_items` ; **`track_dangling` 0** ; 0 violation clearance/courtyard/short/mask-bridge |
+| Identity géométrique | pistes/vias identiques avant/après fill (1 310/183) — le `SaveBoard` pcbnew ne change que le format |
+
+Les 2 unconnected assumés (pastilles flottantes documentées) :
+
+1. **SCL** : U8.7 (20,55 ; 5,8125) ↔ U3.13 (17,5 ; 9,7375) — D130 ; IMU sans
+   horloge → inopérante sur cette révision ;
+2. **GPIO3** : R15.1 (9,11 ; 4,58) ↔ U1.45 (14,6125 ; 9,45) — D120.
+
+À valider au banc (ajouts à §6) : impact du move L1 (0 ; −0,2) et de IN2N1
+rerouté sur les mesures sEMG ; comportement IMU inopérante (pas d'horloge) ;
+pastilles flottantes SCL U3.13 / GPIO3 (préuves D120/D130).
