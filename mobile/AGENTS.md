@@ -26,7 +26,7 @@ du frontend (`frontend/AGENTS.md`) adaptées au portage Expo/React Native.
 
 Expo SDK 58, React Native 0.88, React 19, TypeScript strict (~5.9), Expo
 Router (`src/app`), TanStack Query, Zustand, react-native-ble-plx,
-openapi-fetch (schéma généré), i18next (fr défaut + en), expo-secure-store,
+openapi-fetch (schéma généré), i18next (en source + fr/es/ar, F25), expo-secure-store,
 SQLite (outbox), react-native-svg, jest-expo. Gestionnaire : **npm**.
 
 Écarts assumés par rapport au frontend web :
@@ -86,8 +86,8 @@ mobile/
   `colors.voltMuted` n'existe pas (utiliser `colors.muted`) ; les clés typo
   sont display/title/heading/subheading/body/callout/footnote/caption ;
   `chartPalette` s'importe depuis `tokens.ts` (non exposé par `useTheme()`).
-- **i18n partout** : aucun texte en dur dans les écrans. fr = référence,
-  en = complet. Pluriels via `_one`/`_other` ; éviter `count` comme variable
+- **i18n partout** : aucun texte en dur dans les écrans. en = source (F25),
+  les autres langues complètes. Pluriels via `_one`/`_other` ; éviter `count` comme variable
   d'interpolation (utiliser `n`).
 - **Aucune logique métier dupliquée** : niveau de comparabilité, `caveats`,
   disponibilité d'une calibration, scopes d'accès viennent du backend. Le
