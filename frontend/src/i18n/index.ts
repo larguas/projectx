@@ -17,8 +17,9 @@ const STORAGE_KEY = 'lang'
  * chargement du pack, repli `en`.
  */
 
-/** Chargement paresseux des packs non source (`ar` : brouillon, en attente de relecture). */
+/** Chargement paresseux des packs non source (brouillons, relecture humaine en cours). */
 const LOADERS: Partial<Record<AppLanguage, () => Promise<{ translation: Translation }>>> = {
+  ar: async () => (await import('./ar')).ar,
   es: async () => (await import('./es')).es,
   fr: async () => (await import('./fr')).fr,
 }

@@ -8,9 +8,8 @@ import i18n from '@/i18n'
  * F25 — basculement de langue À L'EXÉCUTION (sélecteur de langue) :
  * react-i18next ne se re-rend que sur `languageChanged` (défauts
  * `bindI18n: 'languageChanged'`, `bindI18nStore: ''`). Ce test vérifie le
- * parcours réel : en ↔ fr ↔ es (packs câblés — `es` est un brouillon en
- * attente de relecture) et le repli `en` pour `ar` (visible dans le registre,
- * pack non câblé).
+ * parcours réel : en ↔ fr ↔ es ↔ ar (tous câblés — `es`/`ar` sont des
+ * brouillons en attente de relecture humaine).
  */
 
 function Probe() {
@@ -50,12 +49,11 @@ describe("basculement de langue à l'exécution (F25)", () => {
     expect(screen.getByTestId('probe')).toHaveTextContent('Fermer')
   })
 
-  it("ar : visible dans le registre, repli `en` tant que le pack n'est pas câblé", async () => {
+  it('ar : pack câblé (brouillon), le texte suit la langue', async () => {
     render(<Probe />)
     await switchLanguage('ar')
-    expect(i18n.language).toBe('ar')
-    expect(i18n.resolvedLanguage).toBe('en')
-    expect(screen.getByTestId('probe')).toHaveTextContent('Close')
+    await waitFor(() => expect(screen.getByTestId('probe')).toHaveTextContent('إغلاق'))
+    expect(i18n.resolvedLanguage).toBe('ar')
 
     await switchLanguage('fr')
     expect(screen.getByTestId('probe')).toHaveTextContent('Fermer')
