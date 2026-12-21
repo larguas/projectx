@@ -95,9 +95,14 @@ identique ou disjoint) :
   (parité de clés + placeholders + pluriels — verts en/fr : 459 clés partagé,
   2 281 web, 1 220 mobile), wiring web (tsconfig `@i18n/*` + alias Vite).
   Wiring mobile reporté en phase 3 (au moment des imports réels).
-- [ ] **Phase 3** — bascule des apps (zéro changement visible). ⚠️ Inclut :
-  passage du web sous namespaces + fusion `partagé + ext` ; adaptation du test
-  de parité mobile ; `SessionsPanel.tsx` → passer `n`.
+- [x] **Phase 3** — bascule des apps : `frontend/src/i18n/{en,fr}/index.ts` et
+  `mobile/src/i18n/locales/{en,fr}/index.ts` deviennent des assembleurs
+  (`partagé ⊕ ext`) ; anciens fichiers de domaines mobile supprimés (devenus
+  redondants) ; sites d'appel web `sessionStatus`/`comparability`/`analysisStatus`
+  préfixés `common.*` (7 sites) ; `SessionsPanel.tsx` passe `n` ; wiring mobile
+  (tsconfig `@i18n/*` + mapper Jest). Validé : web 1 233 tests, mobile 301
+  tests (parité incluse). Seul changement visible assumé : libellés
+  comparabilité fr au féminin côté mobile (canonique F25).
 - [ ] **Phases 4–7** — EN source + lazy loading + sélecteur, traductions es/ar,
   RTL, CI + documentation finale (`i18n/README.md`, `GLOSSARY.md`, AGENTS.md).
 
