@@ -1,0 +1,58 @@
+// Brouillon i18n (es) — relecture humaine obligatoire avant validation (frontend/docs/F25-i18n-multilingue.md). Traduit de frontend/src/i18n/ext/en — REPORTS (es).
+export const reports = {
+  title: 'Informes',
+  description: 'Genera, sigue y descarga informes de las sesiones del atleta consultado.',
+  noAthleteTitle: 'Ningún atleta seleccionado',
+  noAthleteMessage: 'Selecciona un atleta en la barra superior para ver sus informes.',
+  format: {
+    json: 'JSON',
+    csv: 'CSV',
+    pdf: 'PDF',
+  },
+  status: {
+    pending: 'Pendiente',
+    processing: 'Generando',
+    completed: 'Completado',
+    failed: 'Fallido',
+  },
+  list: {
+    emptyTitle: 'Ningún informe todavía',
+    emptyMessage: 'Genera un informe a partir de una sesión completada.',
+    columns: {
+      date: 'Fecha',
+      session: 'Sesión',
+      format: 'Formato',
+      status: 'Estado',
+    },
+    download: 'Descargar',
+  },
+  detail: {
+    title: 'Informe de sesión',
+    notFoundTitle: 'Informe no encontrado o no accesible',
+    notFoundMessage: 'Este informe no existe, ya no tienes acceso a él o su generación ha fallado.',
+    back: 'Volver a los informes',
+    session: 'Sesión',
+    format: 'Formato',
+    status: 'Estado',
+    createdAt: 'Creado el',
+    startedAt: 'Generación iniciada',
+    finishedAt: 'Generación finalizada',
+    errorTitle: 'Generación fallida',
+    download: 'Descargar el informe',
+  },
+  actions: {
+    title: 'Informes y exportaciones',
+    generate: 'Generar un informe',
+    generating: 'Generando…',
+    noAnalysis: 'Esta sesión no tiene ningún análisis exitoso: no se puede generar un informe.',
+    error: 'La generación del informe ha fallado. Inténtalo de nuevo.',
+    forbidden: 'No tienes los permisos necesarios para generar este informe.',
+    trackingTitle: 'Seguimiento de informes',
+    download: 'Descargar el informe',
+    exportsTitle: 'Exportaciones CSV',
+    exportMetrics: 'Métricas (CSV)',
+    exportSignals: 'Señales (CSV)',
+    exportsNote:
+      'La cabecera del archivo indica la versión del algoritmo y los parámetros utilizados.',
+  },
+}

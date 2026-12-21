@@ -1,0 +1,60 @@
+// Brouillon i18n (es) — relecture humaine obligatoire avant validation (frontend/docs/F25-i18n-multilingue.md). Traduit de frontend/src/i18n/ext/en — DEVICES (es).
+export const devices = {
+  eyebrow: 'Hardware',
+  title: 'Sensores',
+  description:
+    'Tus sensores EMG registrados por el relay de captura; un entrenador ve los sensores de sus atletas autorizados.',
+  count: '{{count}} sensor(es) visible(s)',
+  filter: {
+    statusLabel: 'Filtrar por estado',
+    allStatuses: 'Todos los estados',
+  },
+  status: {
+    active: 'Activo',
+    retired: 'Retirado',
+  },
+  emptyTitle: 'Ningún sensor detectado',
+  emptyMessage:
+    'Los sensores aparecen aquí en cuanto el relay de captura (módulo integrado) los registra.',
+  column: {
+    name: 'Sensor',
+    model: 'Modelo',
+    serial: 'Número de serie',
+    firmware: 'Firmware',
+    lastActivity: 'Última actividad',
+    status: 'Estado',
+    actions: 'Acciones',
+  },
+  neverSeen: 'Nunca conectado',
+  online: 'En línea',
+  offline: 'Sin conexión',
+  battery: 'Batería',
+  acquisition: 'Adquisición',
+  acquisitionIdle: 'Inactivo',
+  acquisitionRecording: 'Grabando',
+  acquisitionPaused: 'En pausa',
+  acquisitionUnknown: 'Estado desconocido',
+  temporaryBadge: 'Sensor temporal (prueba)',
+  temporaryHint:
+    'Marcado como modelo temporal: este sensor se registra sin número de serie — nunca se inventa ningún número de serie.',
+  detail: 'Detalles',
+  retire: 'Retirar',
+  retireTitle: '¿Retirar este sensor?',
+  retireDescription:
+    '{{name}} se marcará como retirado. Esta desactivación es permanente: el sensor no se puede reactivar.',
+  confirmRetire: 'Retirar el sensor',
+  retiring: 'Retirando…',
+  cancel: 'Cancelar',
+  retiredToast: 'Sensor retirado.',
+  pageInfo: 'Página {{page}}',
+  detailDialog: {
+    capabilities: 'Capacidades del modelo',
+    channelsMax: 'Máximo de canales EMG',
+    imu: 'IMU',
+    yes: 'Sí',
+    no: 'No',
+    sampleRates: 'Frecuencias de muestreo (Hz)',
+    resolutionBits: 'Resolución (bits)',
+    connectionTypes: 'Conexiones',
+  },
+}

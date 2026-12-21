@@ -1,0 +1,86 @@
+// Brouillon i18n (es) — relecture humaine obligatoire avant validation (frontend/docs/F25-i18n-multilingue.md). Traduit de frontend/src/i18n/ext/en — BILLING (es).
+export const billing = {
+  description:
+    'Tu plan, tus cuotas y tus acciones. Las lecturas siguen disponibles aunque superes una cuota.',
+  offerCardTitle: 'Plan actual',
+  offerCard: {
+    period: 'Período del {{start}} al {{end}}',
+    periodFrom: 'Período desde el {{start}}',
+    renews: 'Renovación el {{date}}',
+    cancels: 'Cancelación programada para el {{date}}',
+    ended: 'Período finalizado el {{date}}',
+  },
+  quotaTitle: 'Cuotas',
+  quotaDescription:
+    'Seguimiento en tiempo real con un aviso antes de superarlas. Las lecturas siguen disponibles.',
+  gauges: {
+    athletesTitle: 'Atletas',
+    sessionsTitle: 'Sesiones este mes',
+    storageTitle: 'Almacenamiento',
+    unlimitedLabel: 'Ilimitado',
+    unlimitedNote: 'Sin límite en este plan.',
+    warningMessage: 'Te acercas al límite.',
+    exceededMessage: 'Límite alcanzado — las lecturas siguen disponibles.',
+  },
+  actionsTitle: 'Acciones',
+  cancelButton: 'Cancelar la suscripción',
+  cancelLoading: 'Cancelando…',
+  changeOffer: 'Comparar planes',
+  resumeButton: 'Reanudar la suscripción',
+  resumeLoading: 'Reanudando…',
+  resumeConflict: 'No se ha podido reanudar ahora mismo. Revisa tu plan o elige uno nuevo.',
+  resumeErrorLink: 'Comparar planes',
+  offerEnded: 'Tu suscripción ha finalizado. Puedes elegir un plan nuevo.',
+  emptyTitle: 'Ningún plan activo',
+  emptyMessage: 'No hay ningún plan vinculado a tu cuenta. Explora los planes para empezar.',
+  emptyCta: 'Comparar planes',
+  errorTitle: 'No se ha podido cargar',
+  errorMessage: 'No se ha podido cargar tu suscripción ahora mismo.',
+  degradedNotice: 'Tu suscripción tiene incidencias de pago — tus datos siguen siendo legibles.',
+  degraded: {
+    title: 'Suscripción en riesgo',
+    message:
+      'El estado de tu suscripción es {{status}}. Tu cuenta sigue siendo legible, pero deberías resolver tu situación.',
+    link: 'Gestionar mi suscripción',
+  },
+  cancelSuccessToast: 'Suscripción cancelada. Seguirá activa hasta el final del período.',
+  resumeSuccessToast: 'Suscripción reanudada.',
+  cancelConfirmTitle: '¿Cancelar la suscripción?',
+  cancelConfirmMessage:
+    'La suscripción sigue activa hasta el {{date}}. No se cancela nada antes de esa fecha.',
+  cancelConfirmMessageNoDate: 'La suscripción sigue activa hasta el final del período actual.',
+  cancelDialogCancel: 'Mantener mi suscripción',
+  cancelConfirmButton: 'Confirmar la cancelación',
+  upgradePrompt: {
+    badge: 'Aún más',
+    title: 'Desbloquea esto con un plan superior',
+    message: 'Tu plan actual no cubre este acceso.',
+    cta: 'Ver planes',
+  },
+  entitlement: {
+    title: 'Tu plan no incluye esta sección',
+    message: 'El derecho « {{entitlement}} » requiere un plan superior.',
+  },
+  entitlementError: {
+    title: 'Verificación de acceso no disponible',
+    message: 'No se ha podido verificar tu suscripción. Revisa tu conexión e inténtalo de nuevo.',
+  },
+  status: {
+    trialing: 'Período de prueba',
+    active: 'Activa',
+    past_due: 'Pago vencido',
+    canceled: 'Cancelada',
+    expired: 'Caducada',
+  },
+  return: {
+    successTitle: 'Pago en curso',
+    successMessage:
+      'El pago lo gestiona nuestro proveedor: la app no ha procesado nada. Tu plan se actualizará en cuanto se confirme.',
+    successProcessing: 'El pago aún se está procesando.',
+    successNotConfigured: 'El pago aún se está configurando.',
+    successCta: 'Ver mi suscripción',
+    cancelTitle: 'Pago cancelado',
+    cancelMessage: 'No se ha realizado ningún cargo. Puedes volver a precios cuando quieras.',
+    cancelCta: 'Ver precios',
+  },
+}

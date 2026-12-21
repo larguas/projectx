@@ -1,0 +1,222 @@
+// Brouillon i18n (es) — relecture humaine obligatoire avant validation (frontend/docs/F25-i18n-multilingue.md). Traduit de frontend/src/i18n/ext/en — COACHAI (es).
+export const coachAi = {
+  title: 'Entrenador IA',
+  description:
+    'Haz preguntas, valora sesiones y genera programas — a partir de tus datos, con un modelo local.',
+  gates: {
+    notConfiguredTitle: 'Entrenador IA no disponible',
+    notConfiguredMessage:
+      'El servicio de inteligencia artificial no está configurado en esta instancia. Contacta con tu administrador.',
+    noProfileTitle: 'Ningún perfil de atleta',
+    noProfileMessage: 'Crea un perfil de atleta para chatear con el Entrenador IA.',
+    pendingProposal: 'Hay una propuesta del Entrenador IA esperando tu decisión.',
+    openConversation: 'Abrir la conversación',
+  },
+  consent: {
+    title: 'Antes de empezar',
+    description:
+      'El Entrenador IA envía tus datos de entrenamiento a un modelo de lenguaje que se ejecuta en este servidor: ningún dato sale de la instancia. Al continuar, aceptas que las siguientes categorías se le compartan:',
+    provider: 'Proveedor: {{provider}} — ejecución local, sin compartir con terceros.',
+    categoriesTitle: 'Datos compartidos con el modelo',
+    versionNote:
+      'Divulgación versionada {{version}}. Cualquier cambio requiere una nueva aceptación.',
+    disclaimer:
+      'El Entrenador IA es una herramienta de análisis: sus respuestas son indicativas y no sustituyen a un profesional sanitario ni a un seguimiento médico.',
+    accept: 'Acepto',
+    banner:
+      'Tu consentimiento es necesario antes de consultar al Entrenador IA. Los datos compartidos figuran en la divulgación.',
+  },
+  disclosure: {
+    categories: {
+      profile: 'Perfil',
+      training: 'Historial de entrenamiento',
+      insights: 'Insights de sesión',
+      session: 'Última sesión',
+      bodyweight: 'Peso corporal',
+      measurements: 'Medidas',
+      workouts: 'Planes de entrenamiento',
+      exercises: 'Biblioteca de ejercicios',
+      conversation: 'Historial de conversación',
+      meta: 'Contexto técnico',
+    },
+  },
+  errors: {
+    notConfigured: 'El Entrenador IA no está configurado en esta instancia.',
+    consentRequired: 'Tu consentimiento es necesario antes de usar el Entrenador IA.',
+    busy: 'Ya hay una solicitud en curso — espera a que termine.',
+    capReached: 'Cuota diaria alcanzada — inténtalo de nuevo mañana.',
+    ownerOnly: 'Solo el propietario del perfil puede aplicar o deshacer una propuesta.',
+    notFound: 'Elemento no encontrado.',
+    notPending: 'Esta propuesta ya no está pendiente.',
+    stale: 'Esta propuesta está obsoleta — genera una nueva.',
+    noWorkouts: 'Aún no hay ningún entrenamiento visible que revisar.',
+    notUndoable: 'Ya no se puede deshacer esta aplicación.',
+    validation: 'Los datos enviados no son válidos.',
+    consentVersion: 'La versión de la divulgación ha cambiado — revísala y acéptala.',
+    messageTooLong: 'Tu mensaje es demasiado largo.',
+    payloadTooLarge: 'Tus datos superan el tamaño máximo compartible con el modelo.',
+    network: 'Conexión fallida — comprueba tu red.',
+    generic: 'Algo ha ido mal. Inténtalo de nuevo.',
+  },
+  jobErrors: {
+    title: 'El procesamiento ha fallado',
+    truncated: 'La respuesta del modelo se truncó — vuelve a lanzar la solicitud.',
+    validationFailed:
+      'La respuesta del modelo no superó la validación — vuelve a lanzar la solicitud.',
+    unavailable: 'El servicio de IA no está disponible temporalmente — inténtalo más tarde.',
+    timeout: 'El modelo no respondió a tiempo — inténtalo de nuevo.',
+    payloadTooLarge: 'Tus datos superan el tamaño máximo compartible con el modelo.',
+    generic: 'El procesamiento ha fallado — vuelve a lanzar la solicitud.',
+    retryHint: 'Código: {{code}}. Tus datos no se han visto afectados.',
+  },
+  refusal: {
+    title: 'Solicitud médica',
+    medical:
+      'No puedo asesorar sobre dolores o problemas de salud: consulta a un profesional sanitario. En cambio, sí puedo analizar tus entrenamientos fuera de cualquier contexto médico.',
+  },
+  message: {
+    sources: 'Datos utilizados',
+  },
+  working: 'El modelo está analizando tus datos…',
+  threadLabel: 'Hilo de conversación',
+  thread: {
+    emptyTitle: 'Bienvenido al Entrenador IA',
+    emptyMessage:
+      'Haz una pregunta sobre tu entrenamiento, valora una sesión o genera un programa.',
+  },
+  cap: {
+    used: '{{used}}/{{limit}} solicitudes hoy',
+  },
+  fixtureBadge: 'Modo demo (respuestas predefinidas)',
+  input: {
+    label: 'Tu mensaje para el Entrenador IA',
+    placeholder: 'Haz tu pregunta… (Intro para enviar, Mayús+Intro para un salto de línea)',
+    consentPlaceholder: 'Acepta la divulgación para empezar a chatear.',
+    send: 'Enviar',
+  },
+  actions: {
+    debrief: 'Valorar una sesión',
+    plan: 'Generar un programa',
+    review: 'Revisar mi plan',
+  },
+  disclaimer:
+    'El Entrenador IA se basa en tus datos de entrenamiento y un modelo local: respuestas indicativas, sin interpretación médica ni promesas de rendimiento.',
+  conversations: {
+    label: 'Conversaciones',
+    new: 'Nueva conversación',
+    empty: 'Aún no hay ninguna conversación.',
+    delete: 'Eliminar la conversación',
+  },
+  userKinds: {
+    ask: 'Pregunta',
+    debrief: 'Valoración de sesión',
+    plan: 'Solicitud de programa',
+    review: 'Revisión de plan',
+  },
+  intake: {
+    title: 'Generar un programa',
+    description:
+      'Algunos detalles para que se pueda proponer un programa semanal — tú decides si aplicarlo.',
+    goalLabel: 'Objetivo',
+    goalPlaceholder: 'P. ej.: fortalecer la parte inferior del cuerpo, mejorar la resistencia…',
+    goalRequired: 'Describe tu objetivo.',
+    experienceLabel: 'Experiencia',
+    experiences: {
+      beginner: 'Principiante',
+      intermediate: 'Intermedio',
+      advanced: 'Avanzado',
+    },
+    daysLabel: 'Días / semana',
+    daysRequired: 'Indica el número de días.',
+    daysRange: 'Entre {{min}} y {{max}} días.',
+    minutesLabel: 'Minutos / sesión',
+    minutesRequired: 'Indica la duración.',
+    minutesRange: 'Entre {{min}} y {{max}} minutos.',
+    limitsLabel: 'Límites (opcional)',
+    limitsPlaceholder: 'P. ej.: rodilla derecha frágil, sin mancuernas pesadas…',
+    notesLabel: 'Notas (opcional)',
+    tooLong: 'Demasiado largo ({{max}} caracteres como máximo).',
+    cancel: 'Cancelar',
+    submit: 'Generar',
+  },
+  debrief: {
+    title: 'Valorar una sesión',
+    description:
+      'El Entrenador IA revisa la sesión (datos estructurados ya calculados) y extrae una lectura: puntuación, puntos destacados, aspectos a vigilar.',
+    sessionLabel: 'Sesión a valorar',
+    lastSession: 'Última sesión (predeterminado)',
+    submit: 'Lanzar la valoración',
+    score: 'Puntuación: {{score}}/10',
+  },
+  review: {
+    dialogTitle: 'Revisar mi plan',
+    dialogDescription:
+      'Da tus instrucciones (sustituciones, cargas, orden, eliminación…) o deja que el Entrenador IA proponga — no se modifica nada hasta que lo apruebes.',
+    dialogPlaceholder:
+      'P. ej.: sustituye la sentadilla por la sentadilla hack en el entrenamiento A, fija 80 kg en press de banca…',
+    cardTitle: 'Revisión de plan',
+    noChanges: 'No se propone ningún cambio — tu plan es coherente tal cual.',
+    fieldSets: 'series',
+    fieldReps: 'repeticiones',
+    fieldWeight: 'carga',
+    fieldRest: 'descanso',
+    fieldName: 'nuevo nombre',
+    fieldOrders: 'orden',
+    changeTypes: {
+      swap_exercise: 'Sustitución de ejercicio',
+      set_sets: 'Ajuste de series',
+      set_reps: 'Ajuste de repeticiones',
+      set_seconds: 'Ajuste de duración',
+      set_weight: 'Ajuste de carga',
+      set_rest: 'Ajuste de descanso',
+      add_exercise: 'Ejercicio añadido',
+      remove_exercise: 'Ejercicio eliminado',
+      reorder_exercises: 'Reordenación',
+      rename_workout: 'Renombre del entrenamiento',
+      set_notes: 'Nota de sesión',
+      delete_workout: 'Eliminación del entrenamiento',
+      unknown: 'Cambio',
+    },
+  },
+  refine: {
+    dialogTitle: 'Refinar la propuesta',
+    dialogDescription:
+      'Describe el ajuste que quieres: se generará una nueva propuesta (la anterior se descarta).',
+    dialogPlaceholder: 'P. ej.: mantén el mismo volumen pero pasa todo a mancuernas…',
+  },
+  note: {
+    label: 'Tu nota',
+    submit: 'Enviar',
+  },
+  proposal: {
+    kinds: {
+      plan: 'Programa propuesto',
+      review: 'Cambios propuestos',
+    },
+    untitledPlan: 'Programa',
+    statuses: {
+      pending: 'Pendiente',
+      accepted: 'Aplicada',
+      dismissed: 'Descartada',
+      stale: 'Obsoleta',
+    },
+    apply: 'Aplicar',
+    undo: 'Deshacer la aplicación',
+    dismiss: 'Descartar',
+    refine: 'Refinar',
+    expiresAt: 'Válido hasta el {{date}}',
+    weekTitle: 'Semana tipo',
+    progression: 'Progresión',
+    exercisePending: 'Ejercicio…',
+    ownerOnlyHint: 'La aplicación está reservada al propietario del perfil.',
+  },
+  weekdays: {
+    monday: 'Lun',
+    tuesday: 'Mar',
+    wednesday: 'Mié',
+    thursday: 'Jue',
+    friday: 'Vie',
+    saturday: 'Sáb',
+    sunday: 'Dom',
+  },
+}

@@ -1,0 +1,56 @@
+// Brouillon i18n (es) — relecture humaine obligatoire avant validation (frontend/docs/F25-i18n-multilingue.md). Traduit de frontend/src/i18n/ext/en — DEVSTATUS (es).
+export const devStatus = {
+  eyebrow: 'Desarrollo',
+  title: 'Estado del stack de desarrollo',
+  description:
+    'Diagnóstico local: estado del backend, versiones y disponibilidad de endpoints. Solo entorno de desarrollo.',
+  apiSection: 'API',
+  checks: {
+    app: 'Aplicación',
+    database: 'Base de datos',
+    redis: 'Redis',
+  },
+  versionsSection: 'Versiones',
+  schemaVersion: 'Esquema OpenAPI',
+  protocolVersion: 'Protocolo de adquisición',
+  unknownVersion: '—',
+  userSection: 'Usuario conectado',
+  notConnected: 'No has iniciado sesión (no se ha proporcionado ningún token).',
+  tokenLabel: 'Token de acceso (opcional)',
+  tokenHint:
+    'Pega un token de acceso JWT para sondear los endpoints protegidos. Se conserva solo en este navegador y nunca se usa fuera de esta página.',
+  tokenSave: 'Guardar',
+  tokenClear: 'Borrar',
+  endpointsSection: 'Disponibilidad del backend',
+  endpointsHint:
+    'Los endpoints « ausente » corresponden a funcionalidades del backend aún no listas; alimentan la lista de mocks (docs/MOCKS.md).',
+  columns: {
+    endpoint: 'Endpoint',
+    path: 'Ruta',
+    feature: 'Funcionalidad',
+    status: 'Estado',
+  },
+  statuses: {
+    present: 'Presente',
+    absent: 'Ausente',
+    protected: 'Protegido',
+    error: 'Error',
+  },
+  endpoints: {
+    health: 'Estado de la API',
+    usersMe: 'Perfil de usuario',
+    athletes: 'Atletas',
+    coaches: 'Entrenadores',
+    accessGrants: 'Concesiones de acceso',
+    devices: 'Dispositivos',
+    deviceModels: 'Modelos de dispositivo',
+    exercises: 'Ejercicios',
+    muscles: 'Músculos',
+    workouts: 'Entrenamientos',
+    setups: 'Colocaciones',
+    sessions: 'Sesiones',
+  },
+  loading: 'Sondeando el backend…',
+  errorTitle: 'El sondeo ha fallado',
+  retry: 'Reintentar',
+}
