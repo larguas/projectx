@@ -125,7 +125,7 @@ identique ou disjoint) :
   (1 233 tests, build : chunk `fr` séparé 131 kB, absent du HTML initial),
   mobile `npm run check` (301 tests). ⚠️ Les sélecteurs affichent déjà
   es/ar (registre) sans contenu — complété en phase 5.
-- [x] **Phase 5 (partielle)** — packs de traduction :
+- [x] **Phase 5 (web complétée)** — packs de traduction :
   - pack **partagé** es + ar : brouillons LLM (459 clés chacun), `check.mjs`
     vert (relecture humaine obligatoire avant validation) ;
   - extension **web es** : 43 domaines, 2 279 clés — brouillon LLM **câblé**
@@ -134,9 +134,21 @@ identique ou disjoint) :
     en↔fr↔es, repli `en` pour `ar`, règle « fatiga medida » interdite),
     vérification visuelle Playwright (login en→es via le sélecteur, tableau de
     bord desktop/mobile × clair/sombre, persistance `lang` au rechargement) ;
-  - reste : extension web **ar**, extensions **mobile** es/ar + câblage,
-    relecture humaine terminologique (section ci-dessous).
-- [ ] **Phases 6–7** — RTL, CI + documentation finale (`i18n/README.md`,
+  - extension **web ar** : 43 domaines, 2 279 clés + 6 formes plurielles CLDR
+    sur 10 racines (`_zero/_one/_two/_few/_many/_other`, accord numéral arabe) —
+    brouillon LLM **câblé** dans le runtime. Vérifié : `check.mjs` (en/es/ar/fr),
+    Prettier, ESLint, `tsc`, `make check` complet, basculements en↔fr↔es↔ar
+    testés, règle « الإجهاد المقاس » interdite (racine « مقاس » licite hors
+    fatigue), chiffres latins (D6) ;
+  - reste : extensions **mobile** es/ar + câblage mobile, relecture humaine
+    terminologique (section ci-dessous).
+- [~] **Phase 6 (premier jet)** — RTL : le runtime pose `dir=rtl` (registre) et
+  flex/grid se mirrorent automatiquement — vérifié par captures (login +
+  tableau de bord, desktop/mobile, ar). Reste le polissage : ~235 classes
+  physiques Tailwind (`ml-`, `mr-`, `text-left`, `border-l`…) à migrer en
+  logiques (`ms-`, `me-`, `ps-`, `pe-`, `text-start/end`, `border-s/e`) —
+  chantier dédié, sans risque en LTR.
+- [ ] **Phase 7** — CI + documentation finale (`i18n/README.md`,
   `GLOSSARY.md` consolidé après relecture, AGENTS.md complété).
 
 ## Points de relecture terminologique (brouillon es)
@@ -153,6 +165,11 @@ idéalment itérative avec les tests de l'app. Points à trancher :
   mais casse la parité de clés — à arbitrer côté source.
 - `workouts` : title « Entrenamientos », eyebrow « Programas » — aligné
   glossaire + pack partagé (« Programa »), à valider en contexte.
+- ar : « PC module » → « وحدة الحاسوب » (pack partagé ar) alors que le brief
+  réservait l'acronyme `PC` — à trancher ; « Insights » gardé en anglais côté
+  web mais « الرؤى » dans le pack partagé ar — aligner sur l'un des deux ;
+  « AI Coach » → « المدرب الذكي » (nom de produit à préserver ?) ; plan
+  d'abonnement → « باقة » (vs « عرض » proposé par un autre domaine).
 
 ## Hors périmètre
 Backend non localisé (messages d'erreur API) ; « langue du profil »
