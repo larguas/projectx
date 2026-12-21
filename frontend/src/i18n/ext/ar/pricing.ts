@@ -1,0 +1,21 @@
+// Brouillon i18n (ar) — relecture humaine obligatoire avant validation (frontend/docs/F25-i18n-multilingue.md). Traduit de frontend/src/i18n/ext/en — PRICING (ar).
+export const pricing = {
+  title: 'الأسعار',
+  intro: 'باقات لكل حاجة، من المجانية إلى تدريب الفرق.',
+  ctaRegister: 'إنشاء حساب',
+  ctaSubscribe: 'اختيار هذه الباقة',
+  ctaSwitch: 'التبديل إلى {{name}}',
+  ctaCurrent: 'باقتك الحالية',
+  ctaResume: 'استئناف الآن',
+  ctaBilling: 'إدارة اشتراكي',
+  loadErrorTitle: 'تعذّر تحميل الأسعار',
+  loadErrorMessage: 'تعذّر جلب الباقات. حاول مرة أخرى بعد لحظات.',
+  emptyTitle: 'لا توجد باقة متاحة',
+  emptyMessage: 'لا توجد باقة منشورة حاليًا.',
+  finePrint: 'الأسعار باليورو (شاملةً ضريبة القيمة المضافة).',
+  notConfiguredTitle: 'جارٍ إعداد الدفع',
+  notConfiguredMessage: 'الدفع غير متاح بعد في هذا الإصدار. معلوماتك الشخصية لا تُجمع ولا تُرسل.',
+  notConfiguredLink: 'إدارة اشتراكي',
+  checkoutErrorTitle: 'فشلت التفعيل',
+  checkoutErrorMessage: 'تعذّر بدء الدفع في الوقت الحالي. حاول مرة أخرى بعد لحظات.',
+}

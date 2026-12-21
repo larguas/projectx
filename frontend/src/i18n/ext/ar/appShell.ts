@@ -1,0 +1,53 @@
+// Brouillon i18n (ar) — relecture humaine obligatoire avant validation (frontend/docs/F25-i18n-multilingue.md). Traduit de frontend/src/i18n/ext/en — APPSHELL (ar).
+export const appShell = {
+  loading: 'جارٍ تحميل التطبيق…',
+  nav: {
+    label: 'التنقل الرئيسي',
+    dashboard: 'لوحة التحكم',
+    sessions: 'الجلسات',
+    devices: 'الأجهزة',
+    exercises: 'التمارين',
+    workouts: 'البرامج',
+    placements: 'الأوضاع',
+    comparisons: 'المقارنات',
+    bodyWeight: 'الوزن والقياسات',
+    coachAi: 'المدرب الذكي',
+    coach: 'المدرب',
+    reports: 'التقارير',
+    imports: 'الاستيراد',
+    privacy: 'الخصوصية',
+  },
+  sidebar: {
+    collapse: 'طيّ الشريط الجانبي',
+    expand: 'توسيع الشريط الجانبي',
+  },
+  topbar: {
+    openMenu: 'فتح التنقل',
+    signOut: 'تسجيل الخروج',
+    signingOut: 'جارٍ تسجيل الخروج…',
+    appearance: 'المظهر',
+    athleteSelector: {
+      label: 'الرياضي النشط',
+      self: 'أنا',
+      read: 'قراءة',
+      readWrite: 'قراءة / كتابة',
+      choose: 'اختر رياضيًا',
+      empty: 'لا يوجد رياضي مصرَّح له',
+    },
+    notifications: 'الإشعارات',
+    userSpace: 'مساحة المستخدم',
+    themeSystem: 'النظام',
+    themeLight: 'فاتح',
+    themeDark: 'داكن',
+  },
+  unverifiedBanner: {
+    title: 'عنوان بريد إلكتروني غير موثَّق',
+    message: 'تبقى مشاركة البيانات وتصديرها غير متاحين حتى تأكيد عنوانك.',
+    resendButton: 'إعادة إرسال بريد التوثيق',
+    sent: 'تمت إعادة إرسال البريد، تفقّد صندوق الوارد.',
+  },
+  viewingBanner: {
+    message: 'أنت تعرض بيانات {{name}}.',
+    backToSelf: 'العودة إلى بياناتي',
+  },
+}

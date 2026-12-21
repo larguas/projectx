@@ -1,0 +1,32 @@
+// Brouillon i18n (ar) — relecture humaine obligatoire avant validation (frontend/docs/F25-i18n-multilingue.md). Traduit de frontend/src/i18n/ext/en — ACTIVATION (ar).
+export const activation = {
+  title: 'تفويض تطبيق',
+  description:
+    'أدخل الرمز الذي يعرضه التطبيق لمنحه الوصول إلى حسابك. لا يتم طلب كلمة مرورك أبدًا داخل التطبيق.',
+  clientUnknown: 'يطلب أحد التطبيقات الوصول إلى حسابك.',
+  clientKnown: 'تفويض {{name}}؟',
+  clientTypePcAgent: 'وحدة الحاسوب',
+  clientTypeMobile: 'تطبيق الجوال',
+  clientMeta: '{{type}} · v{{version}}',
+  codeLabel: 'رمز التفعيل',
+  codePlaceholder: 'XXXX-XXXX',
+  cancel: 'إلغاء',
+  approve: 'تفويض',
+  deny: 'رفض',
+  approving: 'جارٍ التفويض…',
+  denying: 'جارٍ الرفض…',
+  successTitle: 'تم تفويض التطبيق',
+  successMessage: 'يمكن للتطبيق الآن الاتصال بحسابك. يمكنك إغلاق هذه الصفحة.',
+  deniedTitle: 'تم رفض الطلب',
+  deniedMessage: 'لم يتم تفويض الطلب. يمكن للتطبيق طلب رمز جديد.',
+  retryWithAnotherCode: 'حاول مرة أخرى برمز آخر',
+  errors: {
+    invalidCode: 'هذا الرمز غير صالح أو غير معروف.',
+    expired: 'انتهت صلاحية هذا الرمز. اطلب رمزًا جديدًا من التطبيق، ثم حاول مرة أخرى.',
+    conflict: 'تمت معالجة هذا الطلب بالفعل.',
+    unauthenticated: 'انتهت صلاحية جلستك. سجّل الدخول مرة أخرى وحاول مجددًا.',
+    rateLimited: 'محاولات كثيرة جدًا: حاول مرة أخرى بعد دقيقة.',
+    network: 'تعذّر الوصول إلى الخادم. تحقق من اتصالك وحاول مرة أخرى.',
+    server: 'حدث خطأ في الخادم. حاول مرة أخرى بعد لحظات.',
+  },
+}

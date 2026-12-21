@@ -1,0 +1,32 @@
+// Brouillon i18n (ar) — relecture humaine obligatoire avant validation (frontend/docs/F25-i18n-multilingue.md). Traduit de frontend/src/i18n/ext/en — NOTIFICATIONS (ar).
+export const notifications = {
+  title: 'الإشعارات',
+  description: 'التنبيهات والأحداث المتعلقة بجلساتك ومشاركاتك وتحليلاتك.',
+  emptyTitle: 'لا توجد إشعارات',
+  emptyMessage: 'ستظهر إشعاراتك هنا.',
+  loadErrorTitle: 'الإشعارات غير متاحة',
+  loadErrorMessage: 'تعذّر تحميل الإشعارات. تحقق من اتصالك وحاول مرة أخرى.',
+  reload: 'إعادة المحاولة',
+  markAllRead: 'تعليم الكل كمقروء',
+  markRead: 'تعليم كمقروء',
+  viewAll: 'عرض الكل',
+  viewAllCount: 'عرض الكل ({{count}})',
+  unreadCount: '{{count}} غير مقروء',
+  unreadOnly: 'غير مقروء',
+  unread: 'غير مقروء',
+  viewLink: 'عرض التفاصيل',
+  allRead: 'الكل مقروء',
+  connection: {
+    connected: 'متصل — الاتصال الفوري',
+    connecting: 'جارٍ إعادة الاتصال…',
+    unavailable: 'الاتصال الفوري غير متاح — سيتم استخدام الاستطلاع',
+    closed: 'الاتصال الفوري معطَّل',
+  },
+  types: {
+    analysis: 'التحليل',
+    grant: 'المشاركة',
+    weight_checkin: 'قياس الوزن',
+  },
+  seances: 'جلسة',
+  sharing: 'المشاركة',
+}

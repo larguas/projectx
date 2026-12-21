@@ -1,0 +1,56 @@
+// Brouillon i18n (ar) — relecture humaine obligatoire avant validation (frontend/docs/F25-i18n-multilingue.md). Traduit de frontend/src/i18n/ext/en — DEVSTATUS (ar).
+export const devStatus = {
+  eyebrow: 'التطوير',
+  title: 'حالة حزمة التطوير',
+  description:
+    'تشخيصات محلية: صحة الخادم الخلفي، والإصدارات، وتوفر نقاط النهاية. بيئة التطوير فقط.',
+  apiSection: 'API',
+  checks: {
+    app: 'التطبيق',
+    database: 'قاعدة البيانات',
+    redis: 'Redis',
+  },
+  versionsSection: 'الإصدارات',
+  schemaVersion: 'مخطط OpenAPI',
+  protocolVersion: 'بروتوكول الجمع',
+  unknownVersion: '—',
+  userSection: 'المستخدم المسجَّل الدخول',
+  notConnected: 'لم يتم تسجيل الدخول (لم يُزود برمز).',
+  tokenLabel: 'رمز الوصول (اختياري)',
+  tokenHint:
+    'الصق رمز وصول JWT لفحص نقاط النهاية المحمية. يُحفظ في هذا المتصفح فقط، ولا يُستخدم أبدًا خارج هذه الصفحة.',
+  tokenSave: 'حفظ',
+  tokenClear: 'مسح',
+  endpointsSection: 'توفر الخادم الخلفي',
+  endpointsHint:
+    'نقاط النهاية ذات الحالة «غير متوفر» تقابل ميزات الخادم الخلفي التي لم تصبح جاهزة بعد؛ وهي تُغذي قائمة المحاكاة (docs/MOCKS.md).',
+  columns: {
+    endpoint: 'نقطة النهاية',
+    path: 'المسار',
+    feature: 'الميزة',
+    status: 'الحالة',
+  },
+  statuses: {
+    present: 'متوفر',
+    absent: 'غير متوفر',
+    protected: 'محمي',
+    error: 'خطأ',
+  },
+  endpoints: {
+    health: 'صحة API',
+    usersMe: 'الملف الشخصي للمستخدم',
+    athletes: 'الرياضيون',
+    coaches: 'المدربون',
+    accessGrants: 'أذونات الوصول',
+    devices: 'الأجهزة',
+    deviceModels: 'طرازات الأجهزة',
+    exercises: 'التمارين',
+    muscles: 'العضلات',
+    workouts: 'البرامج',
+    setups: 'الأوضاع',
+    sessions: 'الجلسات',
+  },
+  loading: 'جارٍ فحص الخادم الخلفي…',
+  errorTitle: 'فشل الفحص',
+  retry: 'إعادة المحاولة',
+}
