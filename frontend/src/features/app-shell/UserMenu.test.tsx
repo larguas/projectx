@@ -55,4 +55,17 @@ describe('Menu du compte (UserMenu)', () => {
     expect(screen.queryByRole('menuitem', { name: 'Sportifs' })).toBeNull()
     expect(screen.queryByRole('menuitem', { name: 'Paramètres' })).toBeNull()
   })
+
+  it('n’offre pas de choix de langue (il vit dans « Préférences », F25)', async () => {
+    const user = userEvent.setup()
+    renderMenu()
+
+    await user.click(screen.getByRole('button', { name: /Simple Utilisateur/ }))
+
+    // Le registre LANGUAGES ne doit plus être listé dans le menu utilisateur :
+    // la langue se choisit dans l'espace utilisateur → « Préférences ».
+    expect(screen.queryByRole('menuitemradio', { name: /Français/ })).toBeNull()
+    expect(screen.queryByRole('menuitemradio', { name: /Español/ })).toBeNull()
+    expect(screen.queryByRole('menuitemradio', { name: /العربية/ })).toBeNull()
+  })
 })

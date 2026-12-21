@@ -86,6 +86,11 @@ identique ou disjoint) :
   AsyncStorage `emg.language` (mobile).
 - Sélecteur : menu déroulant listant les 4 langues, itérant le registre
   `LANGUAGES` (D8) — remplace le bouton cyclique web et le segmented control.
+- **Décision UX (2026-12-21, retour utilisateur)** : en app, le choix de la
+  langue vit dans **« Préférences »** (espace utilisateur, `PreferencesPanel`)
+  — retiré du menu utilisateur (`UserMenu`) pour éviter la liste brute de
+  langues dans la card de l'avatar. Les pages publiques gardent
+  `LanguageSwitcher` (utilateurs anonymes).
 
 ## État d'avancement
 - [x] **Phase 0** — audit (constats ci-dessus).
