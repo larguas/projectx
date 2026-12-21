@@ -76,7 +76,10 @@ identique ou disjoint) :
    formes plurielles ; branché dans les CI des deux apps.
 
 ## Conventions
-- Pluriels : `_one`/`_other`, variable d'interpolation **`n`** (jamais `count`).
+- Pluriels : `_one`/`_other`, variable d'interpolation **`n`** (jamais `count`)
+  pour le pack partagé ; l'`ext` web conserve `{{count}}` hérité de sa source
+  en (parité de placeholders imposée par `check.mjs`) — harmonisation
+  ultérieure possible.
 - Espagnol : tutoiement « tú » (D7). Arabe : chiffres latins via
   `ar-u-nu-latn` (D6) ; graphiques conservés LTR (D9).
 - Préférences existantes conservées : localStorage `lang` (web),
@@ -117,8 +120,34 @@ identique ou disjoint) :
   (1 233 tests, build : chunk `fr` séparé 131 kB, absent du HTML initial),
   mobile `npm run check` (301 tests). ⚠️ Les sélecteurs affichent déjà
   es/ar (registre) sans contenu — complété en phase 5.
-- [ ] **Phases 5–7** — traductions es/ar, RTL, CI + documentation finale
-  (`i18n/README.md`, `GLOSSARY.md`, AGENTS.md complété).
+- [x] **Phase 5 (partielle)** — packs de traduction :
+  - pack **partagé** es + ar : brouillons LLM (459 clés chacun), `check.mjs`
+    vert (relecture humaine obligatoire avant validation) ;
+  - extension **web es** : 43 domaines, 2 279 clés — brouillon LLM **câblé**
+    dans le runtime (`LOADERS`). Vérifié : `check.mjs` (parité, placeholders,
+    pluriels), Prettier, ESLint, `tsc`, 1 238 tests web (dont basculement
+    en↔fr↔es, repli `en` pour `ar`, règle « fatiga medida » interdite),
+    vérification visuelle Playwright (login en→es via le sélecteur, tableau de
+    bord desktop/mobile × clair/sombre, persistance `lang` au rechargement) ;
+  - reste : extension web **ar**, extensions **mobile** es/ar + câblage,
+    relecture humaine terminologique (section ci-dessous).
+- [ ] **Phases 6–7** — RTL, CI + documentation finale (`i18n/README.md`,
+  `GLOSSARY.md` consolidé après relecture, AGENTS.md complété).
+
+## Points de relecture terminologique (brouillon es)
+
+Le pack es est un brouillon LLM : relecture humaine native obligatoire (D5),
+idéalment itérative avec les tests de l'app. Points à trancher :
+
+- `marketing.pricing.tiers.*.features` : « fatiga indirecta » (miroir de
+  « indirect fatigue indicators ») vs « indicador indirecto de fatiga » (plus
+  prudent scientifiquement). La carte insights du pack partagé utilise déjà
+  « Indicador de fatiga … indicador indirecto ».
+- Clé `notifications.seances` : nom de clé inhabituel hérité de la source en ;
+  valeur traduite « Sesión ». Renommer la clé (`sessions`) serait plus propre
+  mais casse la parité de clés — à arbitrer côté source.
+- `workouts` : title « Entrenamientos », eyebrow « Programas » — aligné
+  glossaire + pack partagé (« Programa »), à valider en contexte.
 
 ## Hors périmètre
 Backend non localisé (messages d'erreur API) ; « langue du profil »
