@@ -103,8 +103,22 @@ identique ou disjoint) :
   (tsconfig `@i18n/*` + mapper Jest). Validé : web 1 233 tests, mobile 301
   tests (parité incluse). Seul changement visible assumé : libellés
   comparabilité fr au féminin côté mobile (canonique F25).
-- [ ] **Phases 4–7** — EN source + lazy loading + sélecteur, traductions es/ar,
-  RTL, CI + documentation finale (`i18n/README.md`, `GLOSSARY.md`, AGENTS.md).
+- [x] **Phase 4** — EN source + défaut + lazy loading + sélecteur :
+  type `Translation` dérivé de `en` (`fr` redevient une traduction typée) ;
+  défaut/repli `en` des deux apps, détection validée contre le registre
+  (`resolveLanguage`, préférences `lang`/`emg.language` conservées) ; web :
+  `en` statique, `fr` en `import()` + `addResourceBundle` (+ re-résolution
+  `changeLanguage` car i18next ne recalcule pas `resolvedLanguage` sur
+  `added`), `document.documentElement.lang/dir` à chaque changement,
+  `initialLanguageReady` attendu par `src/test/setup.ts` ; sélecteurs :
+  `LanguageSwitcher` (menu déroulant), `UserMenu` et `PreferencesPanel`
+  (registre `LANGUAGES`, noms natifs D8) ; clés `language.*` réduites à
+  `select` ; `index.html` `lang="en"`. Validé : web `make check` complet
+  (1 233 tests, build : chunk `fr` séparé 131 kB, absent du HTML initial),
+  mobile `npm run check` (301 tests). ⚠️ Les sélecteurs affichent déjà
+  es/ar (registre) sans contenu — complété en phase 5.
+- [ ] **Phases 5–7** — traductions es/ar, RTL, CI + documentation finale
+  (`i18n/README.md`, `GLOSSARY.md`, AGENTS.md complété).
 
 ## Hors périmètre
 Backend non localisé (messages d'erreur API) ; « langue du profil »
