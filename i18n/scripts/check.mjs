@@ -131,8 +131,17 @@ for (const famille of FAMILLES) {
                 }
             }
             for (const key of lngKeys.keys()) {
-                if (!refKeys.has(key))
-                    errors.push(`[${famille.nom}/${lng}] clé en trop : ${file}.${key}`)
+                if (refKeys.has(key)) continue
+                // Exception de parité (D6) : l'arabe a jusqu'à 6 formes plurielles
+                // (_zero/_one/_two/_few/_many/_other). Les formes supplémentaires
+                // d'une racine déjà plurielle dans la référence sont autorisées ;
+                // leur contenu (placeholders compris) relève de la relecture humaine.
+                const suffix = PLURAL_SUFFIXES.find((s) => key.endsWith(s))
+                if (suffix) {
+                    const stem = key.slice(0, key.length - suffix.length)
+                    if (PLURAL_SUFFIXES.some((s) => refKeys.has(`${stem}${s}`))) continue
+                }
+                errors.push(`[${famille.nom}/${lng}] clé en trop : ${file}.${key}`)
             }
         }
     }
