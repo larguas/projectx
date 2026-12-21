@@ -11,8 +11,10 @@ const STORAGE_KEY = 'lang'
  * i18n web (F25) : `en` est la langue source — chargée statiquement ; les
  * autres langues sont importées à la demande (`import()` +
  * `addResourceBundle`) : le bundle initial ne contient que `en`. react-i18next
- * se re-rend à l'événement `added` du store : le basculement est fluide, avec
- * repli `en` pendant le chargement du pack.
+ * (défauts `bindI18n: 'languageChanged'`, `bindI18nStore: ''`) ne se re-rend
+ * que sur `languageChanged` : c'est le second `changeLanguage` de
+ * `loadLanguage` (après ajout du pack) qui déclenche le re-rendu. Pendant le
+ * chargement du pack, repli `en`.
  */
 
 /** Chargement paresseux des packs non source (`es`/`ar` : phase 5). */
