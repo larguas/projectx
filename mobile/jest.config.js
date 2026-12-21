@@ -3,9 +3,10 @@
 module.exports = {
   preset: 'jest-expo',
   testPathIgnorePatterns: ['/node_modules/', '/dist/', '/.expo/'],
-  // Alias `@/` du tsconfig (Metro les gère nativement, Jest non) — le
-  // mapper le plus spécifique d'abord (`@/assets/*` vit hors de `src/`).
+  // Alias du tsconfig (Metro les gère nativement, Jest non) — le mapper le plus
+  // spécifique d'abord (`@/assets/*` vit hors de `src/`).
   moduleNameMapper: {
+    '^@i18n/(.*)$': '<rootDir>/../i18n/$1',
     '^@/assets/(.*)$': '<rootDir>/assets/$1',
     '^@/(.*)$': '<rootDir>/src/$1',
   },
