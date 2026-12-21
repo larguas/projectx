@@ -20,9 +20,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useTheme, type ThemePreference } from '@/components/theme/ThemeProvider'
 import { useAuth, type SessionUser } from '@/features/authentication/useAuth'
-import type { AppLanguage } from '@/i18n'
-
-const LANGUAGES: readonly AppLanguage[] = ['fr', 'en']
+import { LANGUAGES, resolveLanguage } from '@i18n/languages'
 
 /** Initiales de l'avatar (prénom + nom, repli sur l'e-mail). */
 function initialsOf(user: SessionUser | null): string {
@@ -46,9 +44,7 @@ export function UserMenu() {
   const { user, logout } = useAuth()
   const [signingOut, setSigningOut] = useState(false)
 
-  const current: AppLanguage = LANGUAGES.includes(i18n.resolvedLanguage as AppLanguage)
-    ? (i18n.resolvedLanguage as AppLanguage)
-    : 'fr'
+  const current = resolveLanguage(i18n.language)
   const nameParts = user ? [user.first_name, user.last_name].filter(Boolean).join(' ') : ''
   const displayName = nameParts || user?.email || ''
 
@@ -113,13 +109,15 @@ export function UserMenu() {
             </DropdownMenuRadioGroup>
           </DropdownMenuSubContent>
         </DropdownMenuSub>
+        {/* Sélecteur de langue : registre partagé (F25/D8), noms natifs. */}
         <DropdownMenuRadioGroup
-          value={current}
+          value={current.code}
           onValueChange={(value) => void i18n.changeLanguage(value)}
+          aria-label={t('language.select')}
         >
-          {LANGUAGES.map((lang) => (
-            <DropdownMenuRadioItem key={lang} value={lang}>
-              {t(`language.${lang}`)}
+          {LANGUAGES.map((language) => (
+            <DropdownMenuRadioItem key={language.code} value={language.code}>
+              {language.label}
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>

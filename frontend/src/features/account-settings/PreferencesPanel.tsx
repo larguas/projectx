@@ -3,9 +3,16 @@ import { useTranslation } from 'react-i18next'
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { SegmentedControl, type SegmentedOption } from '@/components/ui/segmented-control'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
 import { useTheme, type ThemePreference } from '@/components/theme/ThemeProvider'
-import i18n, { type AppLanguage } from '@/i18n'
+import { LANGUAGES, resolveLanguage } from '@i18n/languages'
 
 /**
  * Préférences d'interface (F06), sur cet appareil uniquement : thème via le
@@ -14,7 +21,7 @@ import i18n, { type AppLanguage } from '@/i18n'
  * profil (page Profil) reste indépendante : elle sert aux e-mails et rapports.
  */
 export function PreferencesPanel() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { theme, setTheme } = useTheme()
 
   const themeOptions = useMemo<ReadonlyArray<SegmentedOption<ThemePreference>>>(
@@ -22,14 +29,6 @@ export function PreferencesPanel() {
       { value: 'system', label: t('account.preferences.themeSystem') },
       { value: 'light', label: t('account.preferences.themeLight') },
       { value: 'dark', label: t('account.preferences.themeDark') },
-    ],
-    [t],
-  )
-
-  const languageOptions = useMemo<ReadonlyArray<SegmentedOption<AppLanguage>>>(
-    () => [
-      { value: 'fr', label: t('account.preferences.languageFr') },
-      { value: 'en', label: t('account.preferences.languageEn') },
     ],
     [t],
   )
@@ -65,12 +64,22 @@ export function PreferencesPanel() {
               {t('account.preferences.languageDescription')}
             </p>
           </div>
-          <SegmentedControl
-            options={languageOptions}
-            value={(i18n.language as AppLanguage) || 'fr'}
+          {/* Sélecteur de langue : menu déroulant itérant le registre (F25/D8). */}
+          <Select
+            value={resolveLanguage(i18n.language).code}
             onValueChange={(language) => void i18n.changeLanguage(language)}
-            name="ui-language"
-          />
+          >
+            <SelectTrigger className="w-44" aria-label={t('account.preferences.languageTitle')}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {LANGUAGES.map((language) => (
+                <SelectItem key={language.code} value={language.code}>
+                  {language.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
       </CardContent>
     </Card>

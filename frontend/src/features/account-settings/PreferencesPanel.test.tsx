@@ -36,7 +36,9 @@ describe('préférences d’interface (F06)', () => {
     renderPanel()
 
     expect(screen.getByText('Préférences')).toBeTruthy()
-    await user.click(screen.getByRole('radio', { name: 'English' }))
+    // Sélecteur de langue : menu déroulant itérant le registre (F25/D8).
+    await user.click(screen.getByRole('combobox', { name: /Langue de l’interface/ }))
+    await user.click(await screen.findByRole('option', { name: 'English' }))
 
     // L'interface bascule en anglais et la préférence est mémorisée.
     expect(await screen.findByText('Preferences')).toBeTruthy()

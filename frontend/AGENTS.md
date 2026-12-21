@@ -22,7 +22,7 @@ Chaque feature a son fichier `frontend/docs/Fxx-*.md` : ne traiter que la featur
 
 ## Stack
 
-React, TypeScript (strict), Vite, Tailwind CSS v4, shadcn/ui, React Router, TanStack Query, Zustand, React Hook Form + Zod, Recharts (graphiques de statistiques), uPlot (visualiseur de signaux, voir F12), i18next (fr par défaut, en), Vitest + React Testing Library + MSW, Playwright (E2E et captures), ESLint + Prettier. Gestionnaire de paquets : **pnpm** uniquement.
+React, TypeScript (strict), Vite, Tailwind CSS v4, shadcn/ui, React Router, TanStack Query, Zustand, React Hook Form + Zod, Recharts (graphiques de statistiques), uPlot (visualiseur de signaux, voir F12), i18next (en source + fr/es/ar, F25), Vitest + React Testing Library + MSW, Playwright (E2E et captures), ESLint + Prettier. Gestionnaire de paquets : **pnpm** uniquement.
 Écarts assumés par rapport au spec : Vitest au lieu de Jest (même API, natif Vite) ; uPlot en plus de Recharts pour les signaux haute densité.
 
 ## Structure
@@ -59,7 +59,8 @@ frontend/
 - **Aucune logique métier dupliquée** : le niveau de comparabilité, les `caveats`, la disponibilité d'une calibration, les scopes d'accès viennent du backend. Le frontend les affiche, ne les recalcule pas. Les droits côté interface (boutons grisés) sont du confort : le backend reste l'autorité (gérer proprement les `403`).
 - **Signaux** : ne jamais demander ni stocker d'échantillons bruts dans le navigateur ; uniquement les séries décimées fournies par le backend.
 - Pas de secret dans le code : variables `VITE_*` publiques uniquement (`.env.example` versionné). Jamais de jeton, e-mail ou donnée de santé dans les logs ni dans `localStorage` au-delà du strict nécessaire (voir F05).
-- Textes : toujours via i18n (aucune chaîne en dur dans les composants), fr d'abord.
+- Textes : toujours via i18n (aucune chaîne en dur dans les composants), en
+  d'abord (langue source, F25).
 - Accessibilité : navigation clavier, focus visible, contrastes AA, `prefers-reduced-motion` respecté, libellés ARIA. Responsive mobile d'abord.
 
 ## Règles de design (style Apple, épuré)

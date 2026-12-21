@@ -27,3 +27,14 @@ export function isAppLanguage(value: string): value is AppLanguage {
 export function getLanguage(code: string): LanguageEntry | undefined {
     return LANGUAGES.find((entry) => entry.code === code)
 }
+
+/**
+ * Résout une chaîne libre (`i18n.language`, code navigateur…) vers une entrée
+ * du registre ; repli sur la langue source (`en`) si inconnue. Accepte les
+ * codes régionaux (`fr-FR` → `fr`).
+ */
+export function resolveLanguage(value: string | undefined): LanguageEntry {
+    const base = value?.toLowerCase().split('-')[0] ?? ''
+    // LANGUAGES[0] est la langue source (première entrée du registre).
+    return getLanguage(base) ?? LANGUAGES[0]
+}

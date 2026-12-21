@@ -1,9 +1,13 @@
 import './reset-language'
 import '@testing-library/jest-dom/vitest'
-import '@/i18n'
+import { initialLanguageReady } from '@/i18n'
 import { cleanup } from '@testing-library/react'
 import { afterEach, afterAll } from 'vitest'
 import { server } from './server'
+
+// F25 : les packs non source sont chargés à la demande — on attend celui de la
+// langue épinglée par les tests (`fr`) avant tout rendu, sinon repli `en`.
+await initialLanguageReady
 
 // jsdom n'implémente pas ResizeObserver ; certains composants Radix
 // (popovers, selects…) l'utilisent via @radix-ui/react-use-size.

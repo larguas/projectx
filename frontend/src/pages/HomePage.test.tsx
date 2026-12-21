@@ -85,8 +85,9 @@ describe('Page d’accueil (site vitrine)', () => {
     renderWithProviders(routes)
     await screen.findByRole('heading', { level: 1, name: /effort musculaire/i })
 
-    // Le libellé accessible est « Passer en English » (la langue cible, visible dans le bouton).
-    await user.click(screen.getByRole('button', { name: /passer en english/i }))
+    // Sélecteur de langue : menu déroulant itérant le registre (F25/D8).
+    await user.click(screen.getByRole('button', { name: 'Langue' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'English' }))
 
     expect(await screen.findByRole('heading', { level: 1, name: /muscular effort/i })).toBeVisible()
   })
