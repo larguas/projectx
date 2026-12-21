@@ -1,16 +1,22 @@
 import { describe, expect, it } from 'vitest'
 
 import { en } from './en'
+import { es } from './es'
 import { fr } from './fr'
 
 /**
  * Règle scientifique non négociable (AGENTS.md) : la fatigue est toujours un
- * INDICATEUR INDIRECT. « Fatigue mesurée » / "measured fatigue" sont interdits
- * dans tous les libellés — ce test lit les fichiers de traduction et échoue si
- * l'une des formules interdites y apparaît (quel que soit le contexte).
+ * INDICATEUR INDIRECT. « Fatigue mesurée » / "measured fatigue" / « fatiga
+ * medida » sont interdits dans tous les libellés — ce test lit les fichiers de
+ * traduction (en, fr, es) et échoue si l'une des formules interdites y apparaît
+ * (quel que soit le contexte).
  */
 
-const FORBIDDEN_PHRASES = ['fatigue mesurée', 'measured fatigue'] as const
+const FORBIDDEN_BY_LOCALE = {
+  fr: ['fatigue mesurée'],
+  en: ['measured fatigue'],
+  es: ['fatiga medida', 'fatiga mensurada'],
+} as const
 
 function collectStrings(node: unknown, out: string[] = []): string[] {
   if (typeof node === 'string') {
@@ -27,9 +33,10 @@ describe('libellés i18n — règle « fatigue = indicateur indirect »', () => 
   it.each([
     ['fr', fr.translation],
     ['en', en.translation],
+    ['es', es.translation],
   ] as const)('%s : aucune formule interdite (%s)', (locale, dictionary) => {
     const offenders: string[] = []
-    for (const phrase of FORBIDDEN_PHRASES) {
+    for (const phrase of FORBIDDEN_BY_LOCALE[locale]) {
       for (const value of collectStrings(dictionary)) {
         if (value.toLowerCase().includes(phrase)) offenders.push(value)
       }
@@ -45,5 +52,10 @@ describe('libellés i18n — règle « fatigue = indicateur indirect »', () => 
   it('en : the fatigue card summary explicitly says "indirect indicator"', () => {
     const summary = en.translation.insights.cards.fatigue.summary
     expect(summary.toLowerCase()).toContain('indirect indicator')
+  })
+
+  it('es : el resumen de la tarjeta de fatiga recuerda explícitamente « indicador indirecto »', () => {
+    const summary = es.translation.insights.cards.fatigue.summary
+    expect(summary.toLowerCase()).toContain('indicador indirecto')
   })
 })
