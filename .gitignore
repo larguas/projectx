@@ -230,3 +230,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# i18n — artefacts intermédiaires du workflow de traduction (F25)
+i18n/translations/
