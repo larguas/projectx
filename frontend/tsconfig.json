@@ -17,7 +17,8 @@
     "noEmit": true,
     "types": ["vite/client", "node"],
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@i18n/*": ["../i18n/*"]
     }
   },
   "include": ["src", "e2e", "vite.config.ts", "playwright.config.ts"]

@@ -25,6 +25,8 @@ export default defineConfig({
   plugins: [react(), tailwindcss(), mediaDevServer()],
   resolve: {
     alias: {
+      // Packs i18n partagés à la racine du repo (F25) — déclarés avant '@'.
+      '@i18n': fileURLToPath(new URL('../i18n', import.meta.url)),
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
