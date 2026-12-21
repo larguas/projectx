@@ -1,6 +1,6 @@
 # Frontend web — Découpage en features
 
-Chaque feature = une session opencode. Ordre à respecter (dépendances indiquées). Fichiers nommés `F01` à `F24`.
+Chaque feature = une session opencode. Ordre à respecter (dépendances indiquées). Fichiers nommés `F01` à `F25`.
 
 Parcours voulu : on arrive sur un **site vitrine** élégant, puis on se connecte à **l'application** (séances, graphiques, mesures…). Même application React : routes publiques (`/`, pages légales) et routes protégées (`/app/*`).
 
@@ -30,6 +30,7 @@ Parcours voulu : on arrive sur un **site vitrine** élégant, puis on se connect
 | F22 | `F22-body-weight.md` | Suivi du poids de corps (périodicité, objectif, invitations) | F07, backend 15 | M |
 | F23 | `F23-coach-ai.md` | Coach IA génératif (chat local, programmes, propositions) | F07, F10, backend 16 | L |
 | F24 | `F24-body-measurements.md` | Mensurations corporelles (mannequin interactif, courbes par point et côté) | F07, F22, backend 17 | M |
+| F25 | `F25-i18n-multilingue.md` | i18n multilingue partagée web + mobile (en source ; es/ar ; RTL) | F01, F03 | L |
 
 ## Parcours le plus court « voir un graphique »
 
@@ -72,7 +73,7 @@ Le backend est avancé à ton rythme : la page `/_dev/status` (F02) montre quell
 7. **Signaux** : séries décimées min/max demandées à la fenêtre visible (zoom → nouvelle requête). Pas de signal brut dans le navigateur. **Suivi en direct sur le web (révisé 2026-12)** : le temps réel web ne transporte TOUJOURS que des événements — l'aperçu live se contente d'invalider la requête fenêtre sur `ingestion.progress` / `session.status_changed` (repli : interrogation périodique si le WS de séance est absent). Les échantillons restent décimés via REST ; le stream brut temps réel demeure dans le module PC.
 8. **Graphiques** : Recharts pour les statistiques (cartes, tendances, barres), uPlot pour les signaux (canvas, plusieurs canaux, zoom fluide).
 9. **Design** : tokens CSS uniquement, clair/sombre, style Apple épuré (voir F03) ; une seule couleur d'accent ; polices auto-hébergées.
-10. **i18n** : fr par défaut, en prévu dès le départ ; aucun texte en dur.
+10. **i18n** : aucun texte en dur ; **en devient la langue source et par défaut**, contenu partagé web + mobile dans `i18n/` à la racine du repo (voir F25 — migration en cours).
 11. **Réserves de libellé** : fatigue = indicateur indirect, pas d'interprétation médicale, pas de promesse non justifiée (vitrine comprise).
 12. **Tests** : Vitest + MSW pour l'unité, Playwright contre le vrai backend pour les parcours ; captures d'écran examinées à chaque page.
 
