@@ -1,0 +1,60 @@
+// Extension web — namespaces non partagés. Source : frontend/src/i18n/en + mobile/src/i18n/locales/en — DEVICES (en).
+export const devices = {
+  eyebrow: 'Hardware',
+  title: 'Sensors',
+  description:
+    'Your EMG sensors registered by the capture relay; a coach sees the sensors of their authorized athletes.',
+  count: '{{count}} visible sensor(s)',
+  filter: {
+    statusLabel: 'Filter by status',
+    allStatuses: 'All statuses',
+  },
+  status: {
+    active: 'Active',
+    retired: 'Retired',
+  },
+  emptyTitle: 'No sensor detected',
+  emptyMessage:
+    'Sensors appear here as soon as they are registered by the capture relay (embedded module).',
+  column: {
+    name: 'Sensor',
+    model: 'Model',
+    serial: 'Serial number',
+    firmware: 'Firmware',
+    lastActivity: 'Last activity',
+    status: 'Status',
+    actions: 'Actions',
+  },
+  neverSeen: 'Never connected',
+  online: 'Online',
+  offline: 'Offline',
+  battery: 'Battery',
+  acquisition: 'Acquisition',
+  acquisitionIdle: 'Idle',
+  acquisitionRecording: 'Recording',
+  acquisitionPaused: 'Paused',
+  acquisitionUnknown: 'Unknown state',
+  temporaryBadge: 'Temporary sensor (test)',
+  temporaryHint:
+    'Marked as temporary model: this sensor is registered without a serial number — no serial is ever invented.',
+  detail: 'Details',
+  retire: 'Retire',
+  retireTitle: 'Retire this sensor?',
+  retireDescription:
+    '{{name}} will be marked as retired. This deactivation is permanent: the sensor cannot be reactivated.',
+  confirmRetire: 'Retire the sensor',
+  retiring: 'Retiring…',
+  cancel: 'Cancel',
+  retiredToast: 'Sensor retired.',
+  pageInfo: 'Page {{page}}',
+  detailDialog: {
+    capabilities: 'Model capabilities',
+    channelsMax: 'Max EMG channels',
+    imu: 'IMU',
+    yes: 'Yes',
+    no: 'No',
+    sampleRates: 'Sample rates (Hz)',
+    resolutionBits: 'Resolution (bits)',
+    connectionTypes: 'Connections',
+  },
+}

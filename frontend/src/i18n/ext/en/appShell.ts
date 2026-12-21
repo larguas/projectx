@@ -1,0 +1,53 @@
+// Extension web — namespaces non partagés. Source : frontend/src/i18n/en + mobile/src/i18n/locales/en — APPSHELL (en).
+export const appShell = {
+  loading: 'Loading the application…',
+  nav: {
+    label: 'Main navigation',
+    dashboard: 'Dashboard',
+    sessions: 'Sessions',
+    devices: 'Devices',
+    exercises: 'Exercises',
+    workouts: 'Workouts',
+    placements: 'Placements',
+    comparisons: 'Comparisons',
+    bodyWeight: 'Weight & measurements',
+    coachAi: 'AI Coach',
+    coach: 'Coach',
+    reports: 'Reports',
+    imports: 'Imports',
+    privacy: 'Privacy',
+  },
+  sidebar: {
+    collapse: 'Collapse the sidebar',
+    expand: 'Expand the sidebar',
+  },
+  topbar: {
+    openMenu: 'Open navigation',
+    signOut: 'Sign out',
+    signingOut: 'Signing out…',
+    appearance: 'Appearance',
+    athleteSelector: {
+      label: 'Active athlete',
+      self: 'Me',
+      read: 'Read',
+      readWrite: 'Read / write',
+      choose: 'Choose an athlete',
+      empty: 'No authorized athlete',
+    },
+    notifications: 'Notifications',
+    userSpace: 'User space',
+    themeSystem: 'System',
+    themeLight: 'Light',
+    themeDark: 'Dark',
+  },
+  unverifiedBanner: {
+    title: 'Unverified email address',
+    message: 'Sharing and exporting data stay unavailable until your address is confirmed.',
+    resendButton: 'Resend verification email',
+    sent: 'Email resent, check your inbox.',
+  },
+  viewingBanner: {
+    message: 'You are viewing the data of {{name}}.',
+    backToSelf: 'Back to my data',
+  },
+}

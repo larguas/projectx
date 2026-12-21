@@ -1,0 +1,86 @@
+// Extension web — namespaces non partagés. Source : frontend/src/i18n/en + mobile/src/i18n/locales/en — BILLING (en).
+export const billing = {
+  description:
+    'Your plan, your quotas and your actions. Reads stay available even when a quota is exceeded.',
+  offerCardTitle: 'Current plan',
+  offerCard: {
+    period: 'Period from {{start}} to {{end}}',
+    periodFrom: 'Period from {{start}}',
+    renews: 'Renewal on {{date}}',
+    cancels: 'Scheduled cancellation on {{date}}',
+    ended: 'Period ended on {{date}}',
+  },
+  quotaTitle: 'Quotas',
+  quotaDescription: 'Live tracking with a warning before exceeding. Reads stay available.',
+  gauges: {
+    athletesTitle: 'Athletes',
+    sessionsTitle: 'Sessions this month',
+    storageTitle: 'Storage',
+    unlimitedLabel: 'Unlimited',
+    unlimitedNote: 'No cap for this plan.',
+    warningMessage: 'Approaching the cap.',
+    exceededMessage: 'Cap reached — reads stay available.',
+  },
+  actionsTitle: 'Actions',
+  cancelButton: 'Cancel subscription',
+  cancelLoading: 'Cancelling…',
+  changeOffer: 'Compare plans',
+  resumeButton: 'Resume subscription',
+  resumeLoading: 'Resuming…',
+  resumeConflict: 'Could not resume right now. Check your plan or choose a new plan.',
+  resumeErrorLink: 'Compare plans',
+  offerEnded: 'Your subscription has ended. You can choose a new plan.',
+  emptyTitle: 'No active plan',
+  emptyMessage: 'No plan is linked to your account. Browse the plans to get started.',
+  emptyCta: 'Compare plans',
+  errorTitle: 'Could not load',
+  errorMessage: 'Could not load your subscription right now.',
+  degradedNotice: 'Your subscription has payment issues — your data stays readable.',
+  degraded: {
+    title: 'Subscription at risk',
+    message:
+      'Your subscription is {{status}}. Your account stays readable, but you should resolve your situation.',
+    link: 'Manage my subscription',
+  },
+  cancelSuccessToast: 'Subscription cancelled. It remains active until the end of the period.',
+  resumeSuccessToast: 'Subscription resumed.',
+  cancelConfirmTitle: 'Cancel subscription?',
+  cancelConfirmMessage:
+    'The subscription remains active until {{date}}. Nothing is cancelled before that date.',
+  cancelConfirmMessageNoDate:
+    'The subscription remains active until the end of the current period.',
+  cancelDialogCancel: 'Keep my subscription',
+  cancelConfirmButton: 'Confirm cancellation',
+  upgradePrompt: {
+    badge: 'Even more',
+    title: 'Unlock this with a higher plan',
+    message: 'Your current plan does not cover this access.',
+    cta: 'See plans',
+  },
+  entitlement: {
+    title: 'Your plan does not include this section',
+    message: 'The « {{entitlement}} » entitlement requires a higher plan.',
+  },
+  entitlementError: {
+    title: 'Access verification unavailable',
+    message: 'Could not verify your subscription right now. Check your connection and try again.',
+  },
+  status: {
+    trialing: 'Trial period',
+    active: 'Active',
+    past_due: 'Payment overdue',
+    canceled: 'Cancelled',
+    expired: 'Expired',
+  },
+  return: {
+    successTitle: 'Payment in progress',
+    successMessage:
+      'The payment is hosted by our provider: nothing has been forwarded by the app. Your plan will be updated as soon as it is confirmed.',
+    successProcessing: 'The payment is still being processed.',
+    successNotConfigured: 'Payment is still being set up.',
+    successCta: 'View my subscription',
+    cancelTitle: 'Payment cancelled',
+    cancelMessage: 'Nothing was charged. You can return to pricing when you are ready.',
+    cancelCta: 'View pricing',
+  },
+}

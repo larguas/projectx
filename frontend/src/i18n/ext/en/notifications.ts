@@ -1,0 +1,32 @@
+// Extension web — namespaces non partagés. Source : frontend/src/i18n/en + mobile/src/i18n/locales/en — NOTIFICATIONS (en).
+export const notifications = {
+  title: 'Notifications',
+  description: 'Alerts and events related to your sessions, sharing and analyses.',
+  emptyTitle: 'No notifications',
+  emptyMessage: 'Your notifications will appear here.',
+  loadErrorTitle: 'Notifications unavailable',
+  loadErrorMessage: 'Unable to load notifications. Check your connection and try again.',
+  reload: 'Retry',
+  markAllRead: 'Mark all as read',
+  markRead: 'Mark as read',
+  viewAll: 'View all',
+  viewAllCount: 'View all ({{count}})',
+  unreadCount: '{{count}} unread',
+  unreadOnly: 'Unread',
+  unread: 'unread',
+  viewLink: 'View details',
+  allRead: 'Everything is read',
+  connection: {
+    connected: 'Realtime connected',
+    connecting: 'Reconnecting…',
+    unavailable: 'Realtime unavailable — polling fallback',
+    closed: 'Realtime disabled',
+  },
+  types: {
+    analysis: 'Analysis',
+    grant: 'Sharing',
+    weight_checkin: 'Weigh-in',
+  },
+  seances: 'Session',
+  sharing: 'Sharing',
+}

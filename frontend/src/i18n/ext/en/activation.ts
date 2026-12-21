@@ -1,0 +1,32 @@
+// Extension web — namespaces non partagés. Source : frontend/src/i18n/en + mobile/src/i18n/locales/en — ACTIVATION (en).
+export const activation = {
+  title: 'Authorize an app',
+  description:
+    'Enter the code shown by the app to grant it access to your account. Your password is never asked for inside the app.',
+  clientUnknown: 'An app is requesting access to your account.',
+  clientKnown: 'Authorize {{name}}?',
+  clientTypePcAgent: 'PC module',
+  clientTypeMobile: 'Mobile app',
+  clientMeta: '{{type}} · v{{version}}',
+  codeLabel: 'Activation code',
+  codePlaceholder: 'XXXX-XXXX',
+  cancel: 'Cancel',
+  approve: 'Authorize',
+  deny: 'Deny',
+  approving: 'Authorizing…',
+  denying: 'Denying…',
+  successTitle: 'App authorized',
+  successMessage: 'The app can now connect to your account. You can close this page.',
+  deniedTitle: 'Request denied',
+  deniedMessage: 'The request was not authorized. The app can request a new code.',
+  retryWithAnotherCode: 'Try again with another code',
+  errors: {
+    invalidCode: 'This code is invalid or unknown.',
+    expired: 'This code has expired. Request a new code in the app, then try again.',
+    conflict: 'This request has already been processed.',
+    unauthenticated: 'Your session has expired. Sign back in and try again.',
+    rateLimited: 'Too many attempts: try again in a minute.',
+    network: 'Unable to reach the server. Check your connection and try again.',
+    server: 'A server error occurred. Try again in a moment.',
+  },
+}

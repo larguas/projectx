@@ -1,0 +1,58 @@
+// Extension web — namespaces non partagés. Source : frontend/src/i18n/en + mobile/src/i18n/locales/en — REPORTS (en).
+export const reports = {
+  title: 'Reports',
+  description: 'Generate, track and download reports for the consulted athlete’s sessions.',
+  noAthleteTitle: 'No athlete selected',
+  noAthleteMessage: 'Select an athlete in the top bar to view their reports.',
+  format: {
+    json: 'JSON',
+    csv: 'CSV',
+    pdf: 'PDF',
+  },
+  status: {
+    pending: 'Pending',
+    processing: 'Generating',
+    completed: 'Completed',
+    failed: 'Failed',
+  },
+  list: {
+    emptyTitle: 'No report yet',
+    emptyMessage: 'Generate a report from a completed session.',
+    columns: {
+      date: 'Date',
+      session: 'Session',
+      format: 'Format',
+      status: 'Status',
+    },
+    download: 'Download',
+  },
+  detail: {
+    title: 'Session report',
+    notFoundTitle: 'Report not found or inaccessible',
+    notFoundMessage:
+      'This report does not exist, you no longer have access to it, or its generation failed.',
+    back: 'Back to reports',
+    session: 'Session',
+    format: 'Format',
+    status: 'Status',
+    createdAt: 'Created at',
+    startedAt: 'Generation started',
+    finishedAt: 'Finished at',
+    errorTitle: 'Generation failed',
+    download: 'Download report',
+  },
+  actions: {
+    title: 'Reports & exports',
+    generate: 'Generate a report',
+    generating: 'Generating…',
+    noAnalysis: 'This session has no successful analysis: a report cannot be generated.',
+    error: 'Report generation failed. Please try again.',
+    forbidden: 'You do not have the required permissions to generate this report.',
+    trackingTitle: 'Report tracking',
+    download: 'Download report',
+    exportsTitle: 'CSV exports',
+    exportMetrics: 'Metrics (CSV)',
+    exportSignals: 'Signals (CSV)',
+    exportsNote: 'The file header states the algorithm version and the parameters used.',
+  },
+}

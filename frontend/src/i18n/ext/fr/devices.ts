@@ -1,0 +1,60 @@
+// Extension web — namespaces non partagés. Source : frontend/src/i18n/fr + mobile/src/i18n/locales/fr — DEVICES (fr).
+export const devices = {
+  eyebrow: 'Matériel',
+  title: 'Capteurs',
+  description:
+    'Vos capteurs EMG enregistrés par le relay de capture ; un coach voit ceux de ses sportifs autorisés.',
+  count: '{{count}} capteur(s) visible(s)',
+  filter: {
+    statusLabel: 'Filtrer par statut',
+    allStatuses: 'Tous les statuts',
+  },
+  status: {
+    active: 'Actif',
+    retired: 'Retiré',
+  },
+  emptyTitle: 'Aucun capteur détecté',
+  emptyMessage:
+    'Les capteurs apparaissent ici dès qu’ils sont enregistrés par le relay de capture (module embarqué).',
+  column: {
+    name: 'Capteur',
+    model: 'Modèle',
+    serial: 'N° de série',
+    firmware: 'Firmware',
+    lastActivity: 'Dernière activité',
+    status: 'Statut',
+    actions: 'Actions',
+  },
+  neverSeen: 'Jamais connecté',
+  online: 'En ligne',
+  offline: 'Hors ligne',
+  battery: 'Batterie',
+  acquisition: 'Acquisition',
+  acquisitionIdle: 'Inactif',
+  acquisitionRecording: 'Enregistrement',
+  acquisitionPaused: 'En pause',
+  acquisitionUnknown: 'État inconnu',
+  temporaryBadge: 'Capteur temporaire (test)',
+  temporaryHint:
+    'Modèle marqué temporaire : ce capteur est enregistré sans numéro de série — aucun numéro n’est inventé.',
+  detail: 'Détail',
+  retire: 'Désactiver',
+  retireTitle: 'Désactiver ce capteur ?',
+  retireDescription:
+    '{{name}} passera au statut « retiré ». Cette désactivation est définitive : le capteur ne pourra plus être réactivé.',
+  confirmRetire: 'Désactiver le capteur',
+  retiring: 'Désactivation en cours…',
+  cancel: 'Annuler',
+  retiredToast: 'Capteur désactivé.',
+  pageInfo: 'Page {{page}}',
+  detailDialog: {
+    capabilities: 'Capacités du modèle',
+    channelsMax: 'Canaux EMG max',
+    imu: 'IMU',
+    yes: 'Oui',
+    no: 'Non',
+    sampleRates: 'Fréquences d’échantillonnage (Hz)',
+    resolutionBits: 'Résolution (bits)',
+    connectionTypes: 'Connexions',
+  },
+}

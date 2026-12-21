@@ -1,0 +1,78 @@
+// Extension web — namespaces non partagés. Source : frontend/src/i18n/en + mobile/src/i18n/locales/en — AUTH (en).
+export const auth = {
+  login: {
+    title: 'Sign in',
+    description: 'Access your training space.',
+    emailLabel: 'Email address',
+    emailPlaceholder: 'you@example.com',
+    passwordLabel: 'Password',
+    submit: 'Sign in',
+    submitting: 'Signing in…',
+    forgotLink: 'Forgot your password?',
+    noAccount: 'No account yet?',
+    registerLink: 'Create an account',
+  },
+  register: {
+    title: 'Create an account',
+    description: 'Track your EMG sessions and compare your progress.',
+    firstNameLabel: 'First name',
+    lastNameLabel: 'Last name',
+    emailLabel: 'Email address',
+    passwordLabel: 'Password',
+    submit: 'Create my account',
+    submitting: 'Creating your account…',
+    successTitle: 'Check your inbox',
+    successMessage:
+      'A verification email has been sent to {{email}}. Click the link to activate your account.',
+    resendButton: 'Resend email',
+    resending: 'Resending…',
+    resendSent: 'Email resent, check your inbox.',
+    haveAccount: 'Already have an account?',
+    loginLink: 'Sign in',
+  },
+  forgotPassword: {
+    title: 'Forgot password',
+    description: 'Enter your email address: if an account exists, we will send a reset link to it.',
+    emailLabel: 'Email address',
+    submit: 'Send link',
+    submitting: 'Sending…',
+    successTitle: 'Check your inbox',
+    successMessage:
+      'If an account exists for {{email}}, a reset link has just been sent to it. The link stays valid for one hour.',
+    backToLogin: 'Back to sign in',
+  },
+  resetPassword: {
+    title: 'New password',
+    description: 'Choose a new password for your account.',
+    passwordLabel: 'New password',
+    confirmPasswordLabel: 'Confirm password',
+    submit: 'Save password',
+    submitting: 'Saving…',
+    successTitle: 'Password updated',
+    successMessage: 'Your password has been changed. You can sign in now.',
+    loginLink: 'Sign in',
+    invalidToken:
+      'This reset link is invalid or has expired. Request a new one from “Forgot password”.',
+  },
+  verifyEmail: {
+    title: 'Verifying your email',
+    verifying: 'Verifying…',
+    successTitle: 'Email verified',
+    successMessage: 'Your address is confirmed. You can now sign in and access all features.',
+    loginLink: 'Sign in',
+    invalidToken:
+      'This verification link is invalid or has expired (24 hours). Request a new one from the registration page.',
+  },
+  validation: {
+    email: 'Invalid email address.',
+    passwordMinLength: 'The password must be at least {{count}} characters long.',
+    passwordMismatch: 'The two passwords do not match.',
+    required: 'This field is required.',
+  },
+  errors: {
+    invalidCredentials: 'Incorrect email address or password.',
+    network: 'Cannot reach the server. Check your connection and try again.',
+    server: 'A server error occurred. Try again in a moment.',
+    rateLimited: 'Too many requests: try again in a minute.',
+  },
+}
