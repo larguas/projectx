@@ -147,7 +147,7 @@ function LastSessionCard() {
               </p>
             </div>
             <Badge variant={SESSION_STATUS_VARIANTS[session.status]} className="shrink-0">
-              {t(`sessionStatus.${session.status}`)}
+              {t(`common.sessionStatus.${session.status}`)}
             </Badge>
           </div>
         )}

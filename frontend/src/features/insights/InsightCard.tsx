@@ -98,7 +98,7 @@ function ProgressBody({ insight }: { insight: Insight }) {
     <div className="space-y-3">
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
         <dt className="text-muted-foreground">{t('insights.cards.progress.level')}</dt>
-        <dd className="text-right font-medium">{t(`comparability.${level}`)}</dd>
+        <dd className="text-right font-medium">{t(`common.comparability.${level}`)}</dd>
       </dl>
       {data.reasons.length > 0 ? (
         <div>

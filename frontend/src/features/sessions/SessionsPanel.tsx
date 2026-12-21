@@ -169,7 +169,7 @@ export function SessionsPanel() {
             aria-live="polite"
             data-testid="sessions-count"
           >
-            {t('sessions.count', { count: data?.count ?? 0 })}
+            {t('sessions.count', { count: data?.count ?? 0, n: data?.count ?? 0 })}
           </p>
 
           {isError && !isInvalidSortError ? (
@@ -296,7 +296,7 @@ function SessionFilters({
           >
             {STATUSES.map((status) => (
               <SelectItem key={status} value={status}>
-                {t(`sessionStatus.${status}`)}
+                {t(`common.sessionStatus.${status}`)}
               </SelectItem>
             ))}
           </FilterSelect>

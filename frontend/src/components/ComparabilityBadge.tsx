@@ -32,7 +32,7 @@ function ComparabilityBadge({
 
   return (
     <Badge variant={VARIANT_BY_LEVEL[level]} className={cn(className)} {...props}>
-      {t(`comparability.${level}`)}
+      {t(`common.comparability.${level}`)}
     </Badge>
   )
 }

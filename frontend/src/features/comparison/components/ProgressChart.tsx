@@ -371,7 +371,7 @@ export function ProgressChart({ athleteId, filters, onFilterChange }: ProgressCh
                       key={level}
                       type="monotone"
                       dataKey={level}
-                      name={t(`comparability.${level}`)}
+                      name={t(`common.comparability.${level}`)}
                       stroke={chartTheme.categorical[index]}
                       strokeWidth={2}
                       dot={(props) => {
@@ -396,7 +396,7 @@ export function ProgressChart({ athleteId, filters, onFilterChange }: ProgressCh
                     level={level}
                     color={chartTheme.categorical[PROGRESS_LEVELS.indexOf(level)]}
                   />
-                  {t(`comparability.${level}`)}
+                  {t(`common.comparability.${level}`)}
                 </span>
               ))}
             </div>

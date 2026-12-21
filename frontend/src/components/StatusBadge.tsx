@@ -41,14 +41,15 @@ const ANALYSIS_VARIANT: Record<AnalysisStatus, NonNullable<BadgeProps['variant']
 }
 
 /**
- * Pastille de statut. Le libellé vient de l'i18n (`sessionStatus.*` /
- * `analysisStatus.*`) ; le badge est autonome et réutilisable partout.
+ * Pastille de statut. Le libellé vient de l'i18n (`common.sessionStatus.*` /
+ * `common.analysisStatus.*`) ; le badge est autonome et réutilisable partout.
  */
 function StatusBadge({ className, kind, status, ...props }: StatusBadgeProps) {
   const { t } = useTranslation()
 
   const variant = kind === 'session' ? SESSION_VARIANT[status] : ANALYSIS_VARIANT[status]
-  const label = kind === 'session' ? t(`sessionStatus.${status}`) : t(`analysisStatus.${status}`)
+  const label =
+    kind === 'session' ? t(`common.sessionStatus.${status}`) : t(`common.analysisStatus.${status}`)
   const isActive = status === 'recording' || status === 'running'
 
   return (
