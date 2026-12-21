@@ -39,7 +39,7 @@ projectx/
 └── mobile/src/i18n/ext/{en,fr}/    # namespaces propres au mobile (11)
 ```
 
-- **Pack partagé** (`i18n/locales/`, 538 clés/langue) : `common` unifié
+- **Pack partagé** (`i18n/locales/`, 459 clés/langue) : `common` unifié
   (web ⊕ mobile, avec `sessionStatus`/`comparability`/`analysisStatus` du web
   fusionnés sous `common.*` — structure imbriquée déjà en place côté mobile),
   `analytics`, `insights`, `sessions`, `signals`. L'audit a montré
@@ -90,8 +90,11 @@ identique ou disjoint) :
   perdue, aucune valeur altérée hors canoniques actées, aucune clé fantôme) ;
   `tsc`, ESLint, Prettier et les 1 233 tests web passent avec les fichiers
   générés.
-- [ ] **Phase 1 (reste)** — `languages.ts`, `types.ts`, `scripts/check.mjs`,
-  wiring tsconfig paths + alias Vite (web) / tsconfig (mobile).
+- [x] **Phase 1** — `languages.ts` (registre en/fr/es/ar, `en-GB`),
+  `types.ts` (`SharedTranslation` dérivé de `en`), `scripts/check.mjs`
+  (parité de clés + placeholders + pluriels — verts en/fr : 459 clés partagé,
+  2 281 web, 1 220 mobile), wiring web (tsconfig `@i18n/*` + alias Vite).
+  Wiring mobile reporté en phase 3 (au moment des imports réels).
 - [ ] **Phase 3** — bascule des apps (zéro changement visible). ⚠️ Inclut :
   passage du web sous namespaces + fusion `partagé + ext` ; adaptation du test
   de parité mobile ; `SessionsPanel.tsx` → passer `n`.
