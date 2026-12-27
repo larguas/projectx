@@ -2446,6 +2446,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sessions/{id}/set-logs/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Journal de séries d'une séance : liste + validation d'une série.
+         *
+         *     ``GET`` : journaux triés par position (lecture = accès à la séance ;
+         *     non-propriétaire tracé ``session.viewed``). ``POST`` : validation d'une
+         *     série pendant ``recording`` UNIQUEMENT (``setlog_blocked``, 409), plan
+         *     rattaché obligatoire (``plan_required``, 409), position et unicité
+         *     contrôlées en service sous verrouillage (``set_index_invalid`` /
+         *     ``duplicate_set_log``, 409). Les cibles sont figées en snapshot à la
+         *     validation.
+         */
+        get: operations["sessions_set_logs_list"];
+        put?: never;
+        /**
+         * @description Journal de séries d'une séance : liste + validation d'une série.
+         *
+         *     ``GET`` : journaux triés par position (lecture = accès à la séance ;
+         *     non-propriétaire tracé ``session.viewed``). ``POST`` : validation d'une
+         *     série pendant ``recording`` UNIQUEMENT (``setlog_blocked``, 409), plan
+         *     rattaché obligatoire (``plan_required``, 409), position et unicité
+         *     contrôlées en service sous verrouillage (``set_index_invalid`` /
+         *     ``duplicate_set_log``, 409). Les cibles sont figées en snapshot à la
+         *     validation.
+         */
+        post: operations["sessions_set_log_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sessions/{id}/set-logs/{lid}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * @description Suppression d'un journal de série (``DELETE .../set-logs/{lid}/``).
+         *
+         *     Même fenêtre d'écriture que la création : pendant ``recording``
+         *     uniquement (``setlog_blocked``, 409). 404 si le journal est inconnu ou
+         *     appartient à une autre séance.
+         */
+        delete: operations["sessions_set_log_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sessions/{id}/set-logs/bulk/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Validation groupée de séries (`POST .../set-logs/bulk/`).
+         *
+         *     Le lecteur guidé valide un EXERCICE (ou un CIRCUIT entier) d'un seul coup,
+         *     en fin d'étape : toutes les séries du lot sont journalisées dans une
+         *     transaction unique (tout-ou-rien, mêmes codes 409 que l'unitaire).
+         *     ``replace=True`` remplace les journaux des positions données (correction).
+         */
+        post: operations["sessions_set_log_bulk_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sessions/{id}/signals/": {
         parameters: {
             query?: never;
@@ -2480,6 +2565,59 @@ export interface paths {
         put?: never;
         /** @description Démarrage d'une séance (``POST .../start/``) : ``created → recording``. */
         post: operations["sessions_start"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sessions/{id}/workout-plan/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Plan résolu d'une séance guidée (``GET /sessions/{id}/workout-plan/``).
+         *
+         *     Lignes ordonnées avec cibles PAR série (pyramide replie, repos par défaut
+         *     90 s résolu — toute la résolution vit en service) et journaux déjà
+         *     validés rattachés par position. Séance sans plan : ``workout`` est
+         *     ``null`` (suivi libre). 404 si la séance est inconnue ou non lisible ;
+         *     lecture d'un non-propriétaire tracée (``session.viewed``).
+         */
+        get: operations["sessions_workout_plan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sessions/{id}/workout-summary/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Récapitulatif « déclaré vs fait » d'une séance guidée.
+         *
+         *     ``GET /sessions/{id}/workout-summary/`` : séries du plan avec cibles,
+         *     réel validé et conformité par métrique (``above`` / ``met`` / ``below``),
+         *     journaux orphelins (plan édité en cours de séance), segments mesurés
+         *     (analyse du temps : travail / repos par série ou par tour, dédupliqué en
+         *     circuit) et totaux (séries, reps, secondes tenues, volume kg, temps).
+         *     Séance sans plan : lignes et totaux vides, ``workout`` ``null``. 404 si
+         *     la séance est inconnue ou non lisible ; lecture d'un non-propriétaire
+         *     tracée (``session.viewed``).
+         */
+        get: operations["sessions_workout_summary"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4803,6 +4941,13 @@ export interface components {
             message: string;
         };
         /**
+         * @description * `circuit` - circuit
+         *     * `emom` - emom
+         *     * `amrap` - amrap
+         * @enum {string}
+         */
+        ModeEnum: "circuit" | "emom" | "amrap";
+        /**
          * @description * `compound` - Polyarticulaire
          *     * `isolation` - Monoarticulaire
          *     * `isometric` - Isométrique
@@ -5165,6 +5310,21 @@ export interface components {
             previous?: string | null;
             results: components["schemas"]["SessionReportListItem"][];
         };
+        PaginatedSessionSetLogList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["SessionSetLog"][];
+        };
         PaginatedTeamList: {
             /** @example 123 */
             count: number;
@@ -5415,6 +5575,25 @@ export interface components {
             readonly reference: string;
             readonly image: string | null;
         };
+        /** @description Configuration du circuit dont la ligne est membre (mode + réglages). */
+        PlanCircuit: {
+            token: string;
+            mode: components["schemas"]["ModeEnum"];
+            rounds: number | null;
+            gap: number | null;
+            rest: number | null;
+            every: number | null;
+            count: number | null;
+            cap: number | null;
+        };
+        /** @description Référence compacte d'un exercice du plan résolu (id, nom, médias). */
+        PlanExerciseReference: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            image_url: string | null;
+            animation_url: string | null;
+        };
         /** @description Offre tarifaire (liste publique des plans). */
         PlanRead: {
             /** Format: uuid */
@@ -5461,6 +5640,42 @@ export interface components {
             readonly max_storage_mb: number;
             /** Ordre d'affichage */
             readonly sort_order: number;
+        };
+        /** @description Une ligne du plan résolu : exercice, prescription, circuits, séries. */
+        PlanRow: {
+            order: number;
+            exercise: components["schemas"]["PlanExerciseReference"];
+            target_sets: number;
+            circuit: components["schemas"]["PlanCircuit"] | null;
+            sets: components["schemas"]["PlanSet"][];
+        };
+        /**
+         * @description Une série du plan résolu : cibles résolues (pyramide replie, repos
+         *     par défaut) + journal éventuel déjà validé.
+         */
+        PlanSet: {
+            set_number: number;
+            target_reps: number | null;
+            target_seconds: number | null;
+            /** Format: decimal */
+            target_weight: string | null;
+            rest_seconds: number;
+            target_reps_max: boolean;
+            log: components["schemas"]["PlanSetLog"] | null;
+        };
+        /** @description Journal déjà validé rattaché à une série du plan résolu. */
+        PlanSetLog: {
+            /** Format: uuid */
+            id: string;
+            actual_reps: number | null;
+            actual_seconds: number | null;
+            /** Format: decimal */
+            actual_weight: string | null;
+            duration_seconds: number | null;
+            rest_taken_seconds: number | null;
+            notes: string;
+            /** Format: date-time */
+            logged_at: string;
         };
         /** @description Référence de l'acteur d'un événement d'audit (email inclus — spec). */
         PrivacyActorRef: {
@@ -6150,6 +6365,129 @@ export interface components {
          */
         SessionReportStatusEnum: "pending" | "processing" | "completed" | "failed";
         /**
+         * @description Lecture d'un journal de série (réel validé + snapshot des cibles).
+         *
+         *     ``logged_by`` n'est JAMAIS exposé (même confidentialité que l'auteur d'une
+         *     annotation : l'accès au journal est l'accès à la séance). ``exercise`` est
+         *     une référence compacte ``null``-able (l'exercice peut avoir été supprimé —
+         *     le journal survit, ``SET_NULL``).
+         */
+        SessionSetLog: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly exercise: components["schemas"]["SetLogExerciseReference"] | null;
+            /**
+             * Ordre de la ligne
+             * @description Position 1-based de la ligne de plan au moment du journal (snapshot).
+             */
+            readonly line_order: number;
+            /**
+             * Numéro de série
+             * @description Numéro de série 1-based dans la ligne (snapshot).
+             */
+            readonly set_number: number;
+            /**
+             * Reps réalisées
+             * @description Répétitions réellement effectuées (exclusif avec la durée).
+             */
+            readonly actual_reps: number | null;
+            /**
+             * Durée réalisée (s)
+             * @description Secondes réellement tenues (mode isométrique ; exclusif avec les reps).
+             */
+            readonly actual_seconds: number | null;
+            /**
+             * Poids réel (kg)
+             * Format: decimal
+             * @description Poids réellement utilisé en kg (0 = poids du corps) ; NULL = non saisi.
+             */
+            readonly actual_weight: string | null;
+            /**
+             * Durée de la série/tour (s)
+             * @description Secondes mises pour la série (exercice isolé) ou le tour (circuit) : chrono du lecteur guidé entre le démarrage (ou la validation précédente) et cette validation, HORS temps de repos. NULL = non mesuré (rechargement, correction sans chrono).
+             */
+            readonly duration_seconds: number | null;
+            /**
+             * Repos réellement pris avant la série (s)
+             * @description Secondes de repos réellement écoulées AVANT cette série (du repos qui a suivi la validation précédente jusqu'au démarrage de cette série ou à sa « Fin du repos », pauses du minuteur exclues). NULL = non mesuré (pas de repos prescrit, rechargement).
+             */
+            readonly rest_taken_seconds: number | null;
+            readonly notes: string;
+            /**
+             * Reps cibles (snapshot)
+             * @description Cible de reps résolue (pyramide incluse) au moment de la validation.
+             */
+            readonly target_reps: number | null;
+            /**
+             * Durée cible (snapshot, s)
+             * @description Cible de durée résolue au moment de la validation.
+             */
+            readonly target_seconds: number | null;
+            /**
+             * Poids cible (snapshot, kg)
+             * Format: decimal
+             * @description Cible de poids résolue au moment de la validation.
+             */
+            readonly target_weight: string | null;
+            /**
+             * Repos (snapshot, s)
+             * @description Repos résolu au moment de la validation (NULL de plan = défaut 90 s).
+             */
+            readonly rest_seconds: number;
+            /**
+             * Cible « max » (snapshot)
+             * @description True quand la cible de la série était « max » (pyramide) : pas de nombre à comparer, le réel est journalisé librement.
+             */
+            readonly target_reps_max: boolean;
+            /** Format: date-time */
+            readonly created_at: string;
+        };
+        /**
+         * @description Validation groupée du journal de séries (`POST .../set-logs/bulk/`).
+         *
+         *     Contrat identique à une série unitaire par entrée
+         *     (``SessionSetLogInputSerializer``), plus ``replace`` : supprime au
+         *     préalable les journaux présents aux positions données (correction d'une
+         *     validation). Tout-ou-rien : la cohérence avec le plan est contrôlée en
+         *     SERVICE sous verrouillage ; une entrée invalide annule le lot entier.
+         */
+        SessionSetLogBulkInputRequest: {
+            logs: components["schemas"]["SessionSetLogInputRequest"][];
+            /** @default false */
+            replace: boolean;
+        };
+        /** @description Lecture d'une validation groupée : journaux créés, ordre du plan. */
+        SessionSetLogBulkOutput: {
+            logs: components["schemas"]["SessionSetLog"][];
+        };
+        /**
+         * @description Validation d'une série (`POST /sessions/{id}/set-logs/`).
+         *
+         *     Position dans le plan (``line_order`` / ``set_number``, 1-based) + réel :
+         *     ``actual_reps`` XOR ``actual_seconds`` (même contrat que les lignes de
+         *     plan), ``actual_weight`` (0 = poids du corps), ``duration_seconds`` (chrono
+         *     série/tour du lecteur guidé, hors repos), ``rest_taken_seconds`` (repos
+         *     réellement pris AVANT cette série — pauses du minuteur exclues) et
+         *     ``notes`` optionnels. ``0`` est
+         *     accepté pour ``actual_reps`` / ``actual_seconds`` : série abandonnée ou non
+         *     réalisée (fin anticipée d'un exercice / d'un circuit — l'athlète valide les
+         *     séries restantes à 0, modifiables). La cohérence avec le plan (ligne
+         *     existante, série dans la plage, unicité, séance ``recording``) est
+         *     contrôlée en SERVICE sous verrouillage.
+         */
+        SessionSetLogInputRequest: {
+            line_order: number;
+            set_number: number;
+            actual_reps?: number;
+            actual_seconds?: number;
+            duration_seconds?: number;
+            rest_taken_seconds?: number;
+            /** Format: decimal */
+            actual_weight?: string;
+            /** @default  */
+            notes: string;
+        };
+        /**
          * @description Un canal décimé : enveloppe min/max par bucket (doc 09 — visualisation).
          *
          *     ``channel`` est le numéro de canal de séance (``null`` pour une ligne non
@@ -6331,6 +6669,13 @@ export interface components {
             channels?: components["schemas"]["SetupChannelInputRequest"][];
         };
         /**
+         * @description * `above` - above
+         *     * `met` - met
+         *     * `below` - below
+         * @enum {string}
+         */
+        SetComplianceEnum: "above" | "met" | "below";
+        /**
          * @description Corps de ``POST /exercises/{id}/image/``.
          *
          *     Deux formes acceptées, une seule à la fois :
@@ -6346,6 +6691,12 @@ export interface components {
             library_slug?: string | null;
             /** Format: binary */
             photo?: string | null;
+        };
+        /** @description Référence compacte d'un exercice journalisé (``null`` si supprimé). */
+        SetLogExerciseReference: {
+            /** Format: uuid */
+            id: string;
+            name: string;
         };
         /**
          * @description Corps de ``POST /users/me/photo/`` : photo optionnelle nullable.
@@ -6588,6 +6939,116 @@ export interface components {
          */
         SuggestedSetup: {
             setup: components["schemas"]["SessionsSetupReference"] | null;
+        };
+        /** @description Réel validé d'une série du récapitulatif. */
+        SummaryActual: {
+            reps: number | null;
+            seconds: number | null;
+            /** Format: decimal */
+            weight: string | null;
+        };
+        /**
+         * @description Conformité d'une série : par métrique + écart global.
+         *
+         *     Chaque valeur est ``above`` (réel au-dessus de la cible), ``met`` (à la
+         *     cible), ``below`` (en dessous) ou ``null`` (rien à comparer). ``overall``
+         *     est la conformité la moins favorable des métriques comparables.
+         */
+        SummaryCompliance: {
+            reps: (components["schemas"]["SetComplianceEnum"] | components["schemas"]["NullEnum"]) | null;
+            seconds: (components["schemas"]["SetComplianceEnum"] | components["schemas"]["NullEnum"]) | null;
+            weight: (components["schemas"]["SetComplianceEnum"] | components["schemas"]["NullEnum"]) | null;
+            overall: (components["schemas"]["SetComplianceEnum"] | components["schemas"]["NullEnum"]) | null;
+        };
+        /** @description Journal sans ligne de plan correspondante (plan édité en cours de séance). */
+        SummaryExtraLog: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            exercise_id: string | null;
+            line_order: number;
+            set_number: number;
+            actual_reps: number | null;
+            actual_seconds: number | null;
+            /** Format: decimal */
+            actual_weight: string | null;
+        };
+        /** @description Une ligne du récapitulatif (exercice + séries déclarées/faites). */
+        SummaryRow: {
+            order: number;
+            exercise: components["schemas"]["PlanExerciseReference"];
+            circuit: components["schemas"]["PlanCircuit"] | null;
+            sets: components["schemas"]["SummarySet"][];
+        };
+        /**
+         * @description Un segment MESURÉ du récapitulatif — série (exercice isolé) ou tour
+         *     (circuit, dédupliqué : les stations partagent le chrono du tour).
+         *
+         *     Champs temps NULLABLES = non mesurés (rechargement, validation sans
+         *     « Début ») : le frontend affiche « non mesuré », jamais zéro inventé.
+         *     ``rest_on_target`` : repos pris dans la tolérance ±15 s du prescrit
+         *     (calculé côté backend — le frontend n'invente aucun seuil).
+         */
+        SummarySegment: {
+            kind: components["schemas"]["SummarySegmentKindEnum"];
+            number: number;
+            line_order: number;
+            work_seconds: number | null;
+            rest_taken_seconds: number | null;
+            rest_prescribed_seconds: number;
+            rest_gap_seconds: number | null;
+            rest_on_target: boolean | null;
+            reps_actual: number | null;
+            reps_target: number | null;
+            seconds_actual: number | null;
+            seconds_target: number | null;
+        };
+        /**
+         * @description * `set` - set
+         *     * `round` - round
+         * @enum {string}
+         */
+        SummarySegmentKindEnum: "set" | "round";
+        /** @description Une série du récapitulatif « déclaré vs fait ». */
+        SummarySet: {
+            set_number: number;
+            target: components["schemas"]["SummaryTarget"];
+            actual: components["schemas"]["SummaryActual"] | null;
+            compliance: components["schemas"]["SummaryCompliance"] | null;
+            /** Format: uuid */
+            log_id: string | null;
+        };
+        /** @description Cibles d'une série du récapitulatif (snapshot validé ou plan courant). */
+        SummaryTarget: {
+            reps: number | null;
+            seconds: number | null;
+            /** Format: decimal */
+            weight: string | null;
+            rest_seconds: number;
+            reps_max: boolean;
+        };
+        /**
+         * @description Totaux déclarés vs faits (séries, reps, secondes tenues, volume kg)
+         *     + totaux « temps » analysés par segment dédupliqué (travail, repos pris,
+         *     ratio travail:repos NULL si non mesurable, repos tenus ±15 s).
+         */
+        SummaryTotals: {
+            declared_sets: number;
+            logged_sets: number;
+            declared_reps: number;
+            actual_reps: number;
+            declared_seconds: number;
+            actual_seconds: number;
+            /** Format: decimal */
+            declared_volume_kg: string;
+            /** Format: decimal */
+            actual_volume_kg: string;
+            work_seconds_total: number;
+            rest_seconds_total: number;
+            /** Format: double */
+            work_rest_ratio: number | null;
+            rest_measured_segments: number;
+            rest_on_target_segments: number;
         };
         /** @description Équipe (vue par ses membres). */
         Team: {
@@ -6934,7 +7395,8 @@ export interface components {
          *     les lignes du plan.
          *
          *     Prescription openGym (plages portées ici, pas en modèle — elles doivent
-         *     être visibles dans le schéma OpenAPI) : ``target_sets`` 1–10 (requis) ;
+         *     être visibles dans le schéma OpenAPI) : ``target_sets`` 1–10 (requis ;
+         *     1–50 dans un circuit, aligné sur ``circuit_rounds`` — une série par tour) ;
          *     ``target_reps`` 1–100 OU ``target_seconds`` 5–3600 (mode temps, XOR
          *     validé ci-dessous) ; ``target_weight`` 0–9999.99 kg (0 = poids du corps) ;
          *     ``rest_seconds`` 0–3600 (``null`` = défaut plateforme 90 s). Tous
@@ -6967,6 +7429,24 @@ export interface components {
             circuit_count?: number | null;
             circuit_cap?: number | null;
             parameters?: unknown;
+        };
+        /**
+         * @description Réponse de ``GET /sessions/{id}/workout-plan/``.
+         *
+         *     ``workout`` est ``null`` pour une séance sans plan (suivi libre : le
+         *     lecteur guide sans cibles à comparer).
+         */
+        WorkoutPlan: {
+            workout: components["schemas"]["SessionsWorkoutReference"] | null;
+            rows: components["schemas"]["PlanRow"][];
+        };
+        /** @description Réponse de ``GET /sessions/{id}/workout-summary/``. */
+        WorkoutSummary: {
+            workout: components["schemas"]["SessionsWorkoutReference"] | null;
+            rows: components["schemas"]["SummaryRow"][];
+            extra_logs: components["schemas"]["SummaryExtraLog"][];
+            segments: components["schemas"]["SummarySegment"][];
+            totals: components["schemas"]["SummaryTotals"];
         };
     };
     responses: never;
@@ -18381,6 +18861,323 @@ export interface operations {
             };
         };
     };
+    sessions_set_logs_list: {
+        parameters: {
+            query?: {
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedSessionSetLogList"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    sessions_set_log_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionSetLogInputRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["SessionSetLogInputRequest"];
+                "multipart/form-data": components["schemas"]["SessionSetLogInputRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionSetLog"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    sessions_set_log_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                lid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    sessions_set_log_bulk_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionSetLogBulkInputRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["SessionSetLogBulkInputRequest"];
+                "multipart/form-data": components["schemas"]["SessionSetLogBulkInputRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionSetLogBulkOutput"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     sessions_signals_decimated: {
         parameters: {
             query?: {
@@ -18482,6 +19279,156 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SessionDetail"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    sessions_workout_plan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkoutPlan"];
+                };
+            };
+            /** @description Erreur de validation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentification requise ou jeton invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Ressource introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflit avec l'état actuel de la ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Erreur interne du serveur. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    sessions_workout_summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkoutSummary"];
                 };
             };
             /** @description Erreur de validation. */

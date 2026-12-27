@@ -9927,6 +9927,304 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/sessions/{id}/set-logs/:
+    get:
+      operationId: sessions_set_logs_list
+      description: |-
+        Journal de séries d'une séance : liste + validation d'une série.
+
+        ``GET`` : journaux triés par position (lecture = accès à la séance ;
+        non-propriétaire tracé ``session.viewed``). ``POST`` : validation d'une
+        série pendant ``recording`` UNIQUEMENT (``setlog_blocked``, 409), plan
+        rattaché obligatoire (``plan_required``, 409), position et unicité
+        contrôlées en service sous verrouillage (``set_index_invalid`` /
+        ``duplicate_set_log``, 409). Les cibles sont figées en snapshot à la
+        validation.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - sessions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedSessionSetLogList'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      operationId: sessions_set_log_create
+      description: |-
+        Journal de séries d'une séance : liste + validation d'une série.
+
+        ``GET`` : journaux triés par position (lecture = accès à la séance ;
+        non-propriétaire tracé ``session.viewed``). ``POST`` : validation d'une
+        série pendant ``recording`` UNIQUEMENT (``setlog_blocked``, 409), plan
+        rattaché obligatoire (``plan_required``, 409), position et unicité
+        contrôlées en service sous verrouillage (``set_index_invalid`` /
+        ``duplicate_set_log``, 409). Les cibles sont figées en snapshot à la
+        validation.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - sessions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SessionSetLogInputRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SessionSetLogInputRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SessionSetLogInputRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionSetLog'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/sessions/{id}/set-logs/{lid}/:
+    delete:
+      operationId: sessions_set_log_delete
+      description: |-
+        Suppression d'un journal de série (``DELETE .../set-logs/{lid}/``).
+
+        Même fenêtre d'écriture que la création : pendant ``recording``
+        uniquement (``setlog_blocked``, 409). 404 si le journal est inconnu ou
+        appartient à une autre séance.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: lid
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - sessions
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/sessions/{id}/set-logs/bulk/:
+    post:
+      operationId: sessions_set_log_bulk_create
+      description: |-
+        Validation groupée de séries (`POST .../set-logs/bulk/`).
+
+        Le lecteur guidé valide un EXERCICE (ou un CIRCUIT entier) d'un seul coup,
+        en fin d'étape : toutes les séries du lot sont journalisées dans une
+        transaction unique (tout-ou-rien, mêmes codes 409 que l'unitaire).
+        ``replace=True`` remplace les journaux des positions données (correction).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - sessions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SessionSetLogBulkInputRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SessionSetLogBulkInputRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SessionSetLogBulkInputRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionSetLogBulkOutput'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v1/sessions/{id}/signals/:
     get:
       operationId: sessions_signals_decimated
@@ -10031,6 +10329,139 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SessionDetail'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/sessions/{id}/workout-plan/:
+    get:
+      operationId: sessions_workout_plan
+      description: |-
+        Plan résolu d'une séance guidée (``GET /sessions/{id}/workout-plan/``).
+
+        Lignes ordonnées avec cibles PAR série (pyramide replie, repos par défaut
+        90 s résolu — toute la résolution vit en service) et journaux déjà
+        validés rattachés par position. Séance sans plan : ``workout`` est
+        ``null`` (suivi libre). 404 si la séance est inconnue ou non lisible ;
+        lecture d'un non-propriétaire tracée (``session.viewed``).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - sessions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkoutPlan'
+          description: ''
+        '400':
+          description: Erreur de validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentification requise ou jeton invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Accès refusé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ressource introuvable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflit avec l'état actuel de la ressource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erreur interne du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/sessions/{id}/workout-summary/:
+    get:
+      operationId: sessions_workout_summary
+      description: |-
+        Récapitulatif « déclaré vs fait » d'une séance guidée.
+
+        ``GET /sessions/{id}/workout-summary/`` : séries du plan avec cibles,
+        réel validé et conformité par métrique (``above`` / ``met`` / ``below``),
+        journaux orphelins (plan édité en cours de séance), segments mesurés
+        (analyse du temps : travail / repos par série ou par tour, dédupliqué en
+        circuit) et totaux (séries, reps, secondes tenues, volume kg, temps).
+        Séance sans plan : lignes et totaux vides, ``workout`` ``null``. 404 si
+        la séance est inconnue ou non lisible ; lecture d'un non-propriétaire
+        tracée (``session.viewed``).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - sessions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkoutSummary'
           description: ''
         '400':
           description: Erreur de validation.
@@ -15933,6 +16364,16 @@ components:
           type: string
       required:
       - message
+    ModeEnum:
+      enum:
+      - circuit
+      - emom
+      - amrap
+      type: string
+      description: |-
+        * `circuit` - circuit
+        * `emom` - emom
+        * `amrap` - amrap
     MovementTypeEnum:
       enum:
       - compound
@@ -16522,6 +16963,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SessionReportListItem'
+    PaginatedSessionSetLogList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/SessionSetLog'
     PaginatedTeamList:
       type: object
       required:
@@ -16925,6 +17389,61 @@ components:
       - muscle
       - reference
       - title
+    PlanCircuit:
+      type: object
+      description: Configuration du circuit dont la ligne est membre (mode + réglages).
+      properties:
+        token:
+          type: string
+        mode:
+          $ref: '#/components/schemas/ModeEnum'
+        rounds:
+          type: integer
+          nullable: true
+        gap:
+          type: integer
+          nullable: true
+        rest:
+          type: integer
+          nullable: true
+        every:
+          type: integer
+          nullable: true
+        count:
+          type: integer
+          nullable: true
+        cap:
+          type: integer
+          nullable: true
+      required:
+      - cap
+      - count
+      - every
+      - gap
+      - mode
+      - rest
+      - rounds
+      - token
+    PlanExerciseReference:
+      type: object
+      description: Référence compacte d'un exercice du plan résolu (id, nom, médias).
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        image_url:
+          type: string
+          nullable: true
+        animation_url:
+          type: string
+          nullable: true
+      required:
+      - animation_url
+      - id
+      - image_url
+      - name
     PlanRead:
       type: object
       description: Offre tarifaire (liste publique des plans).
@@ -17007,6 +17526,103 @@ components:
       - slug
       - sort_order
       - tagline
+    PlanRow:
+      type: object
+      description: 'Une ligne du plan résolu : exercice, prescription, circuits, séries.'
+      properties:
+        order:
+          type: integer
+        exercise:
+          $ref: '#/components/schemas/PlanExerciseReference'
+        target_sets:
+          type: integer
+        circuit:
+          allOf:
+          - $ref: '#/components/schemas/PlanCircuit'
+          nullable: true
+        sets:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanSet'
+      required:
+      - circuit
+      - exercise
+      - order
+      - sets
+      - target_sets
+    PlanSet:
+      type: object
+      description: |-
+        Une série du plan résolu : cibles résolues (pyramide replie, repos
+        par défaut) + journal éventuel déjà validé.
+      properties:
+        set_number:
+          type: integer
+        target_reps:
+          type: integer
+          nullable: true
+        target_seconds:
+          type: integer
+          nullable: true
+        target_weight:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,2})?$
+          nullable: true
+        rest_seconds:
+          type: integer
+        target_reps_max:
+          type: boolean
+        log:
+          allOf:
+          - $ref: '#/components/schemas/PlanSetLog'
+          nullable: true
+      required:
+      - log
+      - rest_seconds
+      - set_number
+      - target_reps
+      - target_reps_max
+      - target_seconds
+      - target_weight
+    PlanSetLog:
+      type: object
+      description: Journal déjà validé rattaché à une série du plan résolu.
+      properties:
+        id:
+          type: string
+          format: uuid
+        actual_reps:
+          type: integer
+          nullable: true
+        actual_seconds:
+          type: integer
+          nullable: true
+        actual_weight:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,2})?$
+          nullable: true
+        duration_seconds:
+          type: integer
+          nullable: true
+        rest_taken_seconds:
+          type: integer
+          nullable: true
+        notes:
+          type: string
+        logged_at:
+          type: string
+          format: date-time
+      required:
+      - actual_reps
+      - actual_seconds
+      - actual_weight
+      - duration_seconds
+      - id
+      - logged_at
+      - notes
+      - rest_taken_seconds
     PrivacyActorRef:
       type: object
       description: Référence de l'acteur d'un événement d'audit (email inclus — spec).
@@ -18360,6 +18976,211 @@ components:
         * `processing` - En cours
         * `completed` - Terminé
         * `failed` - Échoué
+    SessionSetLog:
+      type: object
+      description: |-
+        Lecture d'un journal de série (réel validé + snapshot des cibles).
+
+        ``logged_by`` n'est JAMAIS exposé (même confidentialité que l'auteur d'une
+        annotation : l'accès au journal est l'accès à la séance). ``exercise`` est
+        une référence compacte ``null``-able (l'exercice peut avoir été supprimé —
+        le journal survit, ``SET_NULL``).
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        exercise:
+          allOf:
+          - $ref: '#/components/schemas/SetLogExerciseReference'
+          nullable: true
+          readOnly: true
+        line_order:
+          type: integer
+          readOnly: true
+          title: Ordre de la ligne
+          description: Position 1-based de la ligne de plan au moment du journal (snapshot).
+        set_number:
+          type: integer
+          readOnly: true
+          title: Numéro de série
+          description: Numéro de série 1-based dans la ligne (snapshot).
+        actual_reps:
+          type: integer
+          readOnly: true
+          nullable: true
+          title: Reps réalisées
+          description: Répétitions réellement effectuées (exclusif avec la durée).
+        actual_seconds:
+          type: integer
+          readOnly: true
+          nullable: true
+          title: Durée réalisée (s)
+          description: Secondes réellement tenues (mode isométrique ; exclusif avec
+            les reps).
+        actual_weight:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+          title: Poids réel (kg)
+          description: Poids réellement utilisé en kg (0 = poids du corps) ; NULL
+            = non saisi.
+        duration_seconds:
+          type: integer
+          readOnly: true
+          nullable: true
+          title: Durée de la série/tour (s)
+          description: 'Secondes mises pour la série (exercice isolé) ou le tour (circuit)
+            : chrono du lecteur guidé entre le démarrage (ou la validation précédente)
+            et cette validation, HORS temps de repos. NULL = non mesuré (rechargement,
+            correction sans chrono).'
+        rest_taken_seconds:
+          type: integer
+          readOnly: true
+          nullable: true
+          title: Repos réellement pris avant la série (s)
+          description: Secondes de repos réellement écoulées AVANT cette série (du
+            repos qui a suivi la validation précédente jusqu'au démarrage de cette
+            série ou à sa « Fin du repos », pauses du minuteur exclues). NULL = non
+            mesuré (pas de repos prescrit, rechargement).
+        notes:
+          type: string
+          readOnly: true
+        target_reps:
+          type: integer
+          readOnly: true
+          nullable: true
+          title: Reps cibles (snapshot)
+          description: Cible de reps résolue (pyramide incluse) au moment de la validation.
+        target_seconds:
+          type: integer
+          readOnly: true
+          nullable: true
+          title: Durée cible (snapshot, s)
+          description: Cible de durée résolue au moment de la validation.
+        target_weight:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+          title: Poids cible (snapshot, kg)
+          description: Cible de poids résolue au moment de la validation.
+        rest_seconds:
+          type: integer
+          readOnly: true
+          title: Repos (snapshot, s)
+          description: Repos résolu au moment de la validation (NULL de plan = défaut
+            90 s).
+        target_reps_max:
+          type: boolean
+          readOnly: true
+          title: Cible « max » (snapshot)
+          description: 'True quand la cible de la série était « max » (pyramide) :
+            pas de nombre à comparer, le réel est journalisé librement.'
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - actual_reps
+      - actual_seconds
+      - actual_weight
+      - created_at
+      - duration_seconds
+      - exercise
+      - id
+      - line_order
+      - notes
+      - rest_seconds
+      - rest_taken_seconds
+      - set_number
+      - target_reps
+      - target_reps_max
+      - target_seconds
+      - target_weight
+    SessionSetLogBulkInputRequest:
+      type: object
+      description: |-
+        Validation groupée du journal de séries (`POST .../set-logs/bulk/`).
+
+        Contrat identique à une série unitaire par entrée
+        (``SessionSetLogInputSerializer``), plus ``replace`` : supprime au
+        préalable les journaux présents aux positions données (correction d'une
+        validation). Tout-ou-rien : la cohérence avec le plan est contrôlée en
+        SERVICE sous verrouillage ; une entrée invalide annule le lot entier.
+      properties:
+        logs:
+          type: array
+          items:
+            $ref: '#/components/schemas/SessionSetLogInputRequest'
+        replace:
+          type: boolean
+          default: false
+      required:
+      - logs
+    SessionSetLogBulkOutput:
+      type: object
+      description: 'Lecture d''une validation groupée : journaux créés, ordre du plan.'
+      properties:
+        logs:
+          type: array
+          items:
+            $ref: '#/components/schemas/SessionSetLog'
+      required:
+      - logs
+    SessionSetLogInputRequest:
+      type: object
+      description: |-
+        Validation d'une série (`POST /sessions/{id}/set-logs/`).
+
+        Position dans le plan (``line_order`` / ``set_number``, 1-based) + réel :
+        ``actual_reps`` XOR ``actual_seconds`` (même contrat que les lignes de
+        plan), ``actual_weight`` (0 = poids du corps), ``duration_seconds`` (chrono
+        série/tour du lecteur guidé, hors repos), ``rest_taken_seconds`` (repos
+        réellement pris AVANT cette série — pauses du minuteur exclues) et
+        ``notes`` optionnels. ``0`` est
+        accepté pour ``actual_reps`` / ``actual_seconds`` : série abandonnée ou non
+        réalisée (fin anticipée d'un exercice / d'un circuit — l'athlète valide les
+        séries restantes à 0, modifiables). La cohérence avec le plan (ligne
+        existante, série dans la plage, unicité, séance ``recording``) est
+        contrôlée en SERVICE sous verrouillage.
+      properties:
+        line_order:
+          type: integer
+          minimum: 1
+        set_number:
+          type: integer
+          minimum: 1
+        actual_reps:
+          type: integer
+          maximum: 999
+          minimum: 0
+        actual_seconds:
+          type: integer
+          maximum: 86400
+          minimum: 0
+        duration_seconds:
+          type: integer
+          maximum: 86400
+          minimum: 0
+        rest_taken_seconds:
+          type: integer
+          maximum: 86400
+          minimum: 0
+        actual_weight:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,2})?$
+        notes:
+          type: string
+          default: ''
+          maxLength: 2000
+      required:
+      - line_order
+      - set_number
     SessionSignalChannel:
       type: object
       description: |-
@@ -18722,6 +19543,16 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SetupChannelInputRequest'
+    SetComplianceEnum:
+      enum:
+      - above
+      - met
+      - below
+      type: string
+      description: |-
+        * `above` - above
+        * `met` - met
+        * `below` - below
     SetExerciseImageRequest:
       type: object
       description: |-
@@ -18745,6 +19576,18 @@ components:
           type: string
           format: binary
           nullable: true
+    SetLogExerciseReference:
+      type: object
+      description: Référence compacte d'un exercice journalisé (``null`` si supprimé).
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+      required:
+      - id
+      - name
     SetUserPhotoRequest:
       type: object
       description: |-
@@ -19205,6 +20048,283 @@ components:
           nullable: true
       required:
       - setup
+    SummaryActual:
+      type: object
+      description: Réel validé d'une série du récapitulatif.
+      properties:
+        reps:
+          type: integer
+          nullable: true
+        seconds:
+          type: integer
+          nullable: true
+        weight:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,2})?$
+          nullable: true
+      required:
+      - reps
+      - seconds
+      - weight
+    SummaryCompliance:
+      type: object
+      description: |-
+        Conformité d'une série : par métrique + écart global.
+
+        Chaque valeur est ``above`` (réel au-dessus de la cible), ``met`` (à la
+        cible), ``below`` (en dessous) ou ``null`` (rien à comparer). ``overall``
+        est la conformité la moins favorable des métriques comparables.
+      properties:
+        reps:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/SetComplianceEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        seconds:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/SetComplianceEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        weight:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/SetComplianceEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        overall:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/SetComplianceEnum'
+          - $ref: '#/components/schemas/NullEnum'
+      required:
+      - overall
+      - reps
+      - seconds
+      - weight
+    SummaryExtraLog:
+      type: object
+      description: Journal sans ligne de plan correspondante (plan édité en cours
+        de séance).
+      properties:
+        id:
+          type: string
+          format: uuid
+        exercise_id:
+          type: string
+          format: uuid
+          nullable: true
+        line_order:
+          type: integer
+        set_number:
+          type: integer
+        actual_reps:
+          type: integer
+          nullable: true
+        actual_seconds:
+          type: integer
+          nullable: true
+        actual_weight:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,2})?$
+          nullable: true
+      required:
+      - actual_reps
+      - actual_seconds
+      - actual_weight
+      - exercise_id
+      - id
+      - line_order
+      - set_number
+    SummaryRow:
+      type: object
+      description: Une ligne du récapitulatif (exercice + séries déclarées/faites).
+      properties:
+        order:
+          type: integer
+        exercise:
+          $ref: '#/components/schemas/PlanExerciseReference'
+        circuit:
+          allOf:
+          - $ref: '#/components/schemas/PlanCircuit'
+          nullable: true
+        sets:
+          type: array
+          items:
+            $ref: '#/components/schemas/SummarySet'
+      required:
+      - circuit
+      - exercise
+      - order
+      - sets
+    SummarySegment:
+      type: object
+      description: |-
+        Un segment MESURÉ du récapitulatif — série (exercice isolé) ou tour
+        (circuit, dédupliqué : les stations partagent le chrono du tour).
+
+        Champs temps NULLABLES = non mesurés (rechargement, validation sans
+        « Début ») : le frontend affiche « non mesuré », jamais zéro inventé.
+        ``rest_on_target`` : repos pris dans la tolérance ±15 s du prescrit
+        (calculé côté backend — le frontend n'invente aucun seuil).
+      properties:
+        kind:
+          $ref: '#/components/schemas/SummarySegmentKindEnum'
+        number:
+          type: integer
+        line_order:
+          type: integer
+        work_seconds:
+          type: integer
+          nullable: true
+        rest_taken_seconds:
+          type: integer
+          nullable: true
+        rest_prescribed_seconds:
+          type: integer
+        rest_gap_seconds:
+          type: integer
+          nullable: true
+        rest_on_target:
+          type: boolean
+          nullable: true
+        reps_actual:
+          type: integer
+          nullable: true
+        reps_target:
+          type: integer
+          nullable: true
+        seconds_actual:
+          type: integer
+          nullable: true
+        seconds_target:
+          type: integer
+          nullable: true
+      required:
+      - kind
+      - line_order
+      - number
+      - reps_actual
+      - reps_target
+      - rest_gap_seconds
+      - rest_on_target
+      - rest_prescribed_seconds
+      - rest_taken_seconds
+      - seconds_actual
+      - seconds_target
+      - work_seconds
+    SummarySegmentKindEnum:
+      enum:
+      - set
+      - round
+      type: string
+      description: |-
+        * `set` - set
+        * `round` - round
+    SummarySet:
+      type: object
+      description: Une série du récapitulatif « déclaré vs fait ».
+      properties:
+        set_number:
+          type: integer
+        target:
+          $ref: '#/components/schemas/SummaryTarget'
+        actual:
+          allOf:
+          - $ref: '#/components/schemas/SummaryActual'
+          nullable: true
+        compliance:
+          allOf:
+          - $ref: '#/components/schemas/SummaryCompliance'
+          nullable: true
+        log_id:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+      - actual
+      - compliance
+      - log_id
+      - set_number
+      - target
+    SummaryTarget:
+      type: object
+      description: Cibles d'une série du récapitulatif (snapshot validé ou plan courant).
+      properties:
+        reps:
+          type: integer
+          nullable: true
+        seconds:
+          type: integer
+          nullable: true
+        weight:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,2})?$
+          nullable: true
+        rest_seconds:
+          type: integer
+        reps_max:
+          type: boolean
+      required:
+      - reps
+      - reps_max
+      - rest_seconds
+      - seconds
+      - weight
+    SummaryTotals:
+      type: object
+      description: |-
+        Totaux déclarés vs faits (séries, reps, secondes tenues, volume kg)
+        + totaux « temps » analysés par segment dédupliqué (travail, repos pris,
+        ratio travail:repos NULL si non mesurable, repos tenus ±15 s).
+      properties:
+        declared_sets:
+          type: integer
+        logged_sets:
+          type: integer
+        declared_reps:
+          type: integer
+        actual_reps:
+          type: integer
+        declared_seconds:
+          type: integer
+        actual_seconds:
+          type: integer
+        declared_volume_kg:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        actual_volume_kg:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        work_seconds_total:
+          type: integer
+        rest_seconds_total:
+          type: integer
+        work_rest_ratio:
+          type: number
+          format: double
+          nullable: true
+        rest_measured_segments:
+          type: integer
+        rest_on_target_segments:
+          type: integer
+      required:
+      - actual_reps
+      - actual_seconds
+      - actual_volume_kg
+      - declared_reps
+      - declared_seconds
+      - declared_sets
+      - declared_volume_kg
+      - logged_sets
+      - rest_measured_segments
+      - rest_on_target_segments
+      - rest_seconds_total
+      - work_rest_ratio
+      - work_seconds_total
     Team:
       type: object
       description: Équipe (vue par ses membres).
@@ -19831,7 +20951,8 @@ components:
         les lignes du plan.
 
         Prescription openGym (plages portées ici, pas en modèle — elles doivent
-        être visibles dans le schéma OpenAPI) : ``target_sets`` 1–10 (requis) ;
+        être visibles dans le schéma OpenAPI) : ``target_sets`` 1–10 (requis ;
+        1–50 dans un circuit, aligné sur ``circuit_rounds`` — une série par tour) ;
         ``target_reps`` 1–100 OU ``target_seconds`` 5–3600 (mode temps, XOR
         validé ci-dessous) ; ``target_weight`` 0–9999.99 kg (0 = poids du corps) ;
         ``rest_seconds`` 0–3600 (``null`` = défaut plateforme 90 s). Tous
@@ -19848,7 +20969,7 @@ components:
           format: uuid
         target_sets:
           type: integer
-          maximum: 10
+          maximum: 50
           minimum: 1
         target_reps:
           type: integer
@@ -19941,6 +21062,53 @@ components:
       required:
       - exercise
       - target_sets
+    WorkoutPlan:
+      type: object
+      description: |-
+        Réponse de ``GET /sessions/{id}/workout-plan/``.
+
+        ``workout`` est ``null`` pour une séance sans plan (suivi libre : le
+        lecteur guide sans cibles à comparer).
+      properties:
+        workout:
+          allOf:
+          - $ref: '#/components/schemas/SessionsWorkoutReference'
+          nullable: true
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanRow'
+      required:
+      - rows
+      - workout
+    WorkoutSummary:
+      type: object
+      description: Réponse de ``GET /sessions/{id}/workout-summary/``.
+      properties:
+        workout:
+          allOf:
+          - $ref: '#/components/schemas/SessionsWorkoutReference'
+          nullable: true
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/SummaryRow'
+        extra_logs:
+          type: array
+          items:
+            $ref: '#/components/schemas/SummaryExtraLog'
+        segments:
+          type: array
+          items:
+            $ref: '#/components/schemas/SummarySegment'
+        totals:
+          $ref: '#/components/schemas/SummaryTotals'
+      required:
+      - extra_logs
+      - rows
+      - segments
+      - totals
+      - workout
   securitySchemes:
     jwtAuth:
       type: http
