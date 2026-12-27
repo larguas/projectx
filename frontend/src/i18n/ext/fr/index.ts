@@ -37,6 +37,8 @@ import { profilePhoto } from './profilePhoto'
 import { realtime } from './realtime'
 import { reports } from './reports'
 import { session } from './session'
+import { sessionRun } from './sessionRun'
+import { sessionTime } from './sessionTime'
 import { setups } from './setups'
 import { sharing } from './sharing'
 import { statCard } from './statCard'
@@ -83,6 +85,8 @@ export const fr = {
     realtime,
     reports,
     session,
+    sessionRun,
+    sessionTime,
     setups,
     sharing,
     statCard,

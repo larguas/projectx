@@ -12,6 +12,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { Skeleton } from '@/components/ui/skeleton'
+import { SessionTimeSection } from '@/features/sessions/time/SessionTimeSection'
 
 import { useCurrentRun, useRuns } from './hooks'
 import { formatRunDate } from './format'
@@ -115,14 +116,17 @@ export function AnalyticsTab({ sessionId, session }: AnalyticsTabProps) {
 
   if (currentQuery.isError) {
     // 404 `no_run` : la séance n'a aucun run réussi → état vide honnête.
+    // L'analyse du temps (journaux de séries) reste affichée : elle ne dépend
+    // pas du run capteur — c'est le cas des séances guidées sans capteur.
     if (currentQuery.error instanceof ApiError && currentQuery.error.code === 'no_run') {
       return (
-        <div data-testid="analytics-tab">
+        <div data-testid="analytics-tab" className="flex flex-col gap-6">
           <EmptyState
             data-testid="analytics-empty"
             title={t('analytics.noRuns.title')}
             message={t('analytics.noRuns.message')}
           />
+          <SessionTimeSection sessionId={sessionId} variant="full" />
         </div>
       )
     }
@@ -256,6 +260,10 @@ export function AnalyticsTab({ sessionId, session }: AnalyticsTabProps) {
           </div>
         </div>
       </header>
+
+      {/* Analyse du temps (journaux de séries guidées) — indépendante du run
+          capteur : les données viennent du récapitulatif, pas du worker. */}
+      <SessionTimeSection sessionId={sessionId} variant="full" />
 
       {/* Réserves racine de la réponse (localisées ; inconnues affichées telles quelles). */}
       <CaveatList items={localizeCaveats(view.caveats, t)} />

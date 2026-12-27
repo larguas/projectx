@@ -14,6 +14,17 @@ export type SessionDevice = Schemas['SessionDevice']
 /** Annotation positionnée par `offset_ms` depuis le début d'acquisition. */
 export type Annotation = Schemas['Annotation']
 
+/** Journal d'une série validée pendant une séance guidée (réel + snapshot des cibles). */
+export type SetLog = Schemas['SessionSetLog']
+/** Plan résolu d'une séance guidée (cibles par série, pyramide replie, repos résolu). */
+export type WorkoutPlan = Schemas['WorkoutPlan']
+/** Ligne du plan résolu : exercice + séries (cibles ciblées + journal éventuel). */
+export type PlanRow = Schemas['PlanRow']
+/** Série du plan résolu : cibles résolues (pyramide replie, repos) + journal. */
+export type PlanSet = Schemas['PlanSet']
+/** Récapitulatif « déclaré vs fait » d'une séance guidée (conformité + totaux). */
+export type WorkoutSummary = Schemas['WorkoutSummary']
+
 export type SessionStatus = Schemas['SessionStatusEnum']
 export type SessionType = Schemas['SessionTypeEnum']
 export type Source = Schemas['SourceEnum']
@@ -90,6 +101,29 @@ export interface CreateSessionInput {
 export interface UpdateSessionInput {
   notes?: string
   acquisition_config?: Record<string, unknown>
+}
+
+/**
+ * Validation d'une série (`SessionSetLogInputSerializer`) : position 1-based
+ * dans le plan + réel — `actual_reps` OU `actual_seconds` (jamais les deux),
+ * `actual_weight` (0 = poids du corps), `duration_seconds` (chrono série/tour
+ * du lecteur guidé, HORS repos — mesuré entre le « Début » / la validation
+ * précédente et le « Fin »), `rest_taken_seconds` (repos réellement pris
+ * AVANT la série : du repos qui a suivi la validation précédente jusqu'au
+ * « Début » de la série ou à sa « Fin du repos », pauses du minuteur exclues)
+ * et `notes` optionnels. Les cibles sont figées côté backend au moment de la
+ * validation (snapshot pyramide + repos résolu) : le client ne les renvoie
+ * jamais.
+ */
+export interface SetLogInput {
+  line_order: number
+  set_number: number
+  actual_reps?: number
+  actual_seconds?: number
+  actual_weight?: string
+  duration_seconds?: number
+  rest_taken_seconds?: number
+  notes?: string
 }
 
 /** Corps de création d'annotation (`AnnotationCreateSerializer`). */
@@ -305,4 +339,91 @@ export function getSuggestedSetup(
 /** Statistiques d'ingestion d'une séance (`GET /sessions/{id}/ingestion/`) : par flux, blocs reçus + séquences manquantes. */
 export function getSessionIngestion(id: string): Promise<Schemas['IngestionStats']> {
   return call(() => api.GET('/api/v1/sessions/{id}/ingestion/', { params: { path: { id } } }))
+}
+
+/**
+ * Plan résolu de la séance guidée (`GET /sessions/{id}/workout-plan/`) :
+ * cibles PAR série (pyramide replie côté backend, repos par défaut 90 s
+ * résolu) + journaux déjà validés. `workout` est `null` pour une séance sans
+ * plan (suivi libre).
+ */
+export function getWorkoutPlan(id: string): Promise<WorkoutPlan> {
+  return call(() => api.GET('/api/v1/sessions/{id}/workout-plan/', { params: { path: { id } } }))
+}
+
+/**
+ * Valide une série pendant `recording` (201) : le backend fige les cibles en
+ * snapshot et refuse la double validation (`duplicate_set_log`, 409).
+ * Erreurs stables : `setlog_blocked` (409 — hors `recording`),
+ * `plan_required` (409 — séance sans plan), `set_index_invalid` (409),
+ * `duplicate_set_log` (409), `forbidden` (403), `validation` (400).
+ */
+export function createSetLog(sessionId: string, input: SetLogInput): Promise<SetLog> {
+  const body: Schemas['SessionSetLogInputRequest'] = {
+    line_order: input.line_order,
+    set_number: input.set_number,
+    actual_reps: input.actual_reps,
+    actual_seconds: input.actual_seconds,
+    actual_weight: input.actual_weight,
+    duration_seconds: input.duration_seconds,
+    rest_taken_seconds: input.rest_taken_seconds,
+    notes: input.notes ?? '',
+  }
+  return call(() =>
+    api.POST('/api/v1/sessions/{id}/set-logs/', {
+      params: { path: { id: sessionId } },
+      body,
+    }),
+  )
+}
+
+/**
+ * Validation GROUPÉE de séries (201) : fin d'exercice ou fin de circuit, le
+ * lecteur journalise tout le lot d'un coup (transaction tout-ou-rien côté
+ * backend). `replace` remplace les journaux des positions données — le lecteur
+ * l'active dès que l'étape porte déjà des séries validées (correction).
+ * Erreurs stables : identiques à `createSetLog`.
+ */
+export function createSetLogBulk(
+  sessionId: string,
+  inputs: SetLogInput[],
+  replace = false,
+): Promise<SetLog[]> {
+  const body: Schemas['SessionSetLogBulkInputRequest'] = {
+    logs: inputs.map((input) => ({
+      line_order: input.line_order,
+      set_number: input.set_number,
+      actual_reps: input.actual_reps,
+      actual_seconds: input.actual_seconds,
+      actual_weight: input.actual_weight,
+      duration_seconds: input.duration_seconds,
+      rest_taken_seconds: input.rest_taken_seconds,
+      notes: input.notes ?? '',
+    })),
+    replace,
+  }
+  return call(() =>
+    api.POST('/api/v1/sessions/{id}/set-logs/bulk/', {
+      params: { path: { id: sessionId } },
+      body,
+    }),
+  ).then((data) => data.logs)
+}
+
+/** Supprime un journal de série (204) — pendant `recording` seulement. */
+export function deleteSetLog(sessionId: string, logId: string): Promise<void> {
+  return callVoid(() =>
+    api.DELETE('/api/v1/sessions/{id}/set-logs/{lid}/', {
+      params: { path: { id: sessionId, lid: logId } },
+    }),
+  )
+}
+
+/**
+ * Récapitulatif « déclaré vs fait » (`GET /sessions/{id}/workout-summary/`) :
+ * séries du plan avec cibles, réel validé, conformité par métrique et totaux
+ * — tout est calculé côté backend, l'interface affiche sans recalculer.
+ */
+export function getWorkoutSummary(id: string): Promise<WorkoutSummary> {
+  return call(() => api.GET('/api/v1/sessions/{id}/workout-summary/', { params: { path: { id } } }))
 }

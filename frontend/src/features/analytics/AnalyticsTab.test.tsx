@@ -23,6 +23,7 @@ const {
   runsListFixture,
   succeededRunFixture,
 } = await import('./fixtures')
+const { makeTimeSummary } = await import('@/features/sessions/time/fixtures')
 
 type SessionDetail = components['schemas']['SessionDetail']
 
@@ -33,6 +34,7 @@ const NEW_RUN_ID = 'f09a0009-9999-4999-8999-999999999999'
 
 const CURRENT_URL = `${O}/api/v1/sessions/${SESSION_ID}/analytics/`
 const RUNS_URL = `${O}/api/v1/sessions/${SESSION_ID}/analytics/runs/`
+const SUMMARY_URL = `${O}/api/v1/sessions/${SESSION_ID}/workout-summary/`
 
 const DEVICE_REF = {
   id: 'dev-1',
@@ -91,6 +93,9 @@ function makeSession(overrides: Partial<SessionDetail> = {}): SessionDetail {
 
 /** Rendu de l'onglet + Toaster ; les handlers MSW sont fournis par le test. */
 function renderTab(session: SessionDetail = makeSession()) {
+  // Handler par défaut : « Analyse du temps » (récapitulatif de séance) —
+  // monté dans les vues no_run et succeeded ; les tests le surchargent si besoin.
+  server.use(http.get(SUMMARY_URL, () => HttpResponse.json(makeTimeSummary())))
   return renderWithProviders([
     {
       path: '*',
@@ -144,6 +149,8 @@ describe('AnalyticsTab — états sans données', () => {
         "Cette séance n'a pas encore produit de résultats d'analyse (séance incomplète ou non traitée).",
       ),
     ).toBeInTheDocument()
+    // L'analyse du temps (journaux guidés) s'affiche même sans run capteur.
+    expect(screen.getByTestId('session-time-section')).toBeInTheDocument()
   })
 
   it('500 : état d’erreur + « Réessayer » qui recharge le run courant', async () => {

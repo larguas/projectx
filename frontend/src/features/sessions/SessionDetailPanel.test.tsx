@@ -148,6 +148,22 @@ describe('SessionDetailPanel — résumé', () => {
     expect(within(table).getByText('µV')).toBeInTheDocument()
   })
 
+  it('séance rattachée à un plan : entrée du lecteur guidé', async () => {
+    renderPanel(makeSession({ status: 'created', workout: { id: 'wk-1', name: 'Haut du corps' } }))
+
+    const runLink = await screen.findByRole('link', { name: /Lecteur guidé/ })
+    expect(runLink).toHaveAttribute('href', `/app/sessions/${SESSION_ID}/run`)
+  })
+
+  it('séance terminée avec plan : entrée « Récapitulatif » vers le lecteur', async () => {
+    renderPanel(makeSession({ workout: { id: 'wk-1', name: 'Haut du corps' } }))
+
+    expect(await screen.findByRole('link', { name: /Récapitulatif/ })).toHaveAttribute(
+      'href',
+      `/app/sessions/${SESSION_ID}/run`,
+    )
+  })
+
   it('séance sans placement déclaré : avertissement + badge', async () => {
     renderPanel(
       makeSession({

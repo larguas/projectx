@@ -226,6 +226,15 @@ export const queryKeys = {
     /** Placement de la dernière séance d'un sportif (`GET /athletes/{id}/sessions/suggested-setup/`). */
     suggestedSetup: (athleteId: string) =>
       [...queryKeys.sessions.all, 'suggested-setup', athleteId] as const,
+    /**
+     * Séance guidée : plan résolu (`GET /sessions/{id}/workout-plan/`),
+     * journaux de séries (`GET /sessions/{id}/set-logs/`) et récapitulatif
+     * « déclaré vs fait » (`GET /sessions/{id}/workout-summary/`). Invalidées
+     * ensemble après chaque validation de série.
+     */
+    workoutPlan: (id: string) => [...queryKeys.sessions.all, id, 'workout-plan'] as const,
+    setLogs: (id: string) => [...queryKeys.sessions.all, id, 'set-logs'] as const,
+    workoutSummary: (id: string) => [...queryKeys.sessions.all, id, 'workout-summary'] as const,
   },
   imports: {
     all: ['imports'] as const,

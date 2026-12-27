@@ -249,6 +249,25 @@ function circuitPayload(line: BuilderLine): {
 }
 
 /**
+ * Nombre de séries EFFECTIVEMENT envoyées au backend pour une ligne — la
+ * convention du lecteur guidé, où `targetSets` local est ignoré sur une ligne
+ * circuit :
+ * - mode « circuit » : 1 série par tour → `circuit_rounds` (le lecteur valide
+ *   le circuit tour par tour) ;
+ * - EMOM / AMRAP : pas de tours → 1 série par station ;
+ * - hors circuit : `targetSets` local (plage 1–10).
+ * Sert au payload ET au dirty check (comparer la valeur brute locale sur une
+ * ligne circuit comparerait deux nombres sans effet).
+ */
+function effectiveTargetSets(
+  line: Pick<BuilderLine, 'circuitMode' | 'circuitRounds' | 'targetSets'>,
+): number {
+  if (line.circuitMode === 'circuit') return line.circuitRounds ?? 1
+  if (line.circuitMode !== null) return 1
+  return line.targetSets
+}
+
+/**
  * Tous les groupes de circuit sont-ils valides — ≥ 2 lignes CONSÉCUTIVES à
  * configuration identique (règle backend `_validate_circuit_groups`) ? La
  * suppression répare les groupes orphelins ; seul le glisser-déposer peut
@@ -607,9 +626,11 @@ export function WorkoutBuilder({ workout, onBack }: { workout: Workout; onBack: 
   // circuit » ouvre le dialogue avec la liste des exercices du plan TOUTE
   // cochée par défaut (décocher exclut) ; le dialogue configure le mode et
   // refuse une sélection non contiguë. Sur une ligne circuit, séries / repos /
-  // pyramide sont masqués et forcés au payload (1 série par tour, repos 0,
-  // pyramide `null`) : le nombre de passages vit dans les TOURS, la pause dans
-  // le repos ENTRE tours (pas de pause entre exercices — un circuit s'enchaîne).
+  // pyramide sont masqués et forcés au payload (1 série par tour en mode
+  // « circuit » — `target_sets` suit les TOURS —, 1 série en EMOM/AMRAP,
+  // repos 0, pyramide `null`) : le nombre de passages vit dans les TOURS, la
+  // pause dans le repos ENTRE tours (pas de pause entre exercices — un circuit
+  // s'enchaîne).
 
   /** Ouvre le dialogue de création : liste des exercices figée à l'ouverture. */
   const openCreateCircuit = () => {
@@ -677,7 +698,10 @@ export function WorkoutBuilder({ workout, onBack }: { workout: Workout; onBack: 
     return lines.some(
       (line, index) =>
         line.exerciseId !== original[index].exercise.id ||
-        line.targetSets !== original[index].target_sets ||
+        // Séries comparées sur leur valeur EFFECTIVE (payload) : sur une ligne
+        // circuit le nombre de séries vient du circuit (tours ou 1), pas de la
+        // valeur locale — changer les TOURS doit marquer le plan modifié.
+        effectiveTargetSets(line) !== original[index].target_sets ||
         (line.targetReps ?? null) !== (original[index].target_reps ?? null) ||
         (line.targetSeconds ?? null) !== (original[index].target_seconds ?? null) ||
         (line.targetWeight ?? null) !== (original[index].target_weight ?? null) ||
@@ -708,7 +732,13 @@ export function WorkoutBuilder({ workout, onBack }: { workout: Workout; onBack: 
    */
   const validateLines = (): string | null => {
     for (const line of lines) {
-      if (!Number.isInteger(line.targetSets) || line.targetSets < 1 || line.targetSets > 10) {
+      // Ligne circuit : les séries du payload viennent du CIRCUIT (tours en
+      // mode « circuit », 1 sinon) — la plage locale 1–10 ne s'applique pas
+      // (les tours sont validés 1–50 par le dialogue de configuration).
+      if (
+        line.circuitMode === null &&
+        (!Number.isInteger(line.targetSets) || line.targetSets < 1 || line.targetSets > 10)
+      ) {
         return t('workouts.builder.invalidSets')
       }
       if (line.targetReps !== null && line.targetSeconds !== null) {
@@ -786,15 +816,17 @@ export function WorkoutBuilder({ workout, onBack }: { workout: Workout; onBack: 
           workout.id,
           lines.map((line) => {
             // Ligne circuit : séries, repos et pyramide sont PORTÉS PAR LE
-            // CIRCUIT (les tours portent le nombre de passages, le repos
-            // entre tours la pause, l'enchaînement interdit la pyramide) —
-            // le payload force donc 1 série par tour, repos 0 et pyramide
-            // `null`. L'état local est préservé : au retrait du circuit, les
-            // valeurs redeviennent éditables et repartent telles quelles.
+            // CIRCUIT — en mode « circuit », 1 série par tour
+            // (`target_sets` = nombre de tours : le lecteur guidé valide le
+            // circuit tour par tour) ; EMOM/AMRAP n'ont pas de tours (1 série
+            // par station) ; le repos entre tours porte la pause et
+            // l'enchaînement interdit la pyramide (payload forcé à `null`).
+            // L'état local est préservé : au retrait du circuit, les valeurs
+            // redeviennent éditables et repartent telles quelles.
             const inCircuit = line.circuit !== null && line.circuitMode !== null
             return {
               exercise: line.exerciseId,
-              target_sets: inCircuit ? 1 : line.targetSets,
+              target_sets: effectiveTargetSets(line),
               target_reps: line.targetReps,
               target_seconds: line.targetSeconds,
               target_weight: line.targetWeight,

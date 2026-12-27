@@ -1,5 +1,14 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Pause, Play, RotateCcw, Square, XCircle } from 'lucide-react'
+import {
+  ArrowLeft,
+  ClipboardList,
+  ListChecks,
+  Pause,
+  Play,
+  RotateCcw,
+  Square,
+  XCircle,
+} from 'lucide-react'
 import { Link, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
@@ -221,6 +230,14 @@ export function SessionDetailPanel({ sessionId }: { sessionId: string }) {
     t('sessions.detail.titleFallback', { date: formatDateTime(session.created_at, locale) })
   const actions = session.editable ? actionsForStatus(session.status) : []
   const acquisitionPaused = acquisitionReport?.state === 'paused'
+  // Entrée du lecteur guidé : une séance rattachée à un plan se déroule
+  // (`created` / `recording`) ou se récapitule (`completed`). L'autorité
+  // d'écriture reste le backend (403 géré dans le lecteur).
+  const showRunEntry =
+    session.workout != null &&
+    (session.status === 'created' ||
+      session.status === 'recording' ||
+      session.status === 'completed')
 
   return (
     <div className="space-y-6">
@@ -247,8 +264,22 @@ export function SessionDetailPanel({ sessionId }: { sessionId: string }) {
           </p>
         </div>
 
-        {actions.length > 0 ? (
+        {actions.length > 0 || showRunEntry ? (
           <div className="flex shrink-0 flex-wrap gap-2">
+            {showRunEntry ? (
+              <Button variant="secondary" asChild>
+                <Link to={`/app/sessions/${sessionId}/run`}>
+                  {session.status === 'completed' ? (
+                    <ClipboardList className="size-4" aria-hidden />
+                  ) : (
+                    <ListChecks className="size-4" aria-hidden />
+                  )}
+                  {session.status === 'completed'
+                    ? t('sessionRun.entrySummary')
+                    : t('sessionRun.entry')}
+                </Link>
+              </Button>
+            ) : null}
             {actions.includes('start') ? (
               <Button onClick={() => setPendingAction('start')}>
                 <Play className="size-4" aria-hidden />

@@ -137,6 +137,9 @@ const SessionsPage = lazy(() =>
 const SessionsDetailPage = lazy(() =>
   import('@/pages/app/SessionsDetailPage').then((m) => ({ default: m.SessionsDetailPage })),
 )
+const SessionRunPage = lazy(() =>
+  import('@/pages/app/SessionRunPage').then((m) => ({ default: m.SessionRunPage })),
+)
 const ComparisonsPage = lazy(() =>
   import('@/pages/app/ComparisonsPage').then((m) => ({ default: m.ComparisonsPage })),
 )
@@ -277,6 +280,8 @@ const appRoutes: RouteObject[] = [
       // Séances : liste filtrable + détail à onglets (F10).
       { path: 'sessions', element: <SessionsPage /> },
       { path: 'sessions/:id', element: <SessionsDetailPage /> },
+      // Lecteur guidé : exécute le plan de la séance série par série.
+      { path: 'sessions/:id/run', element: <SessionRunPage /> },
       // Comparaison, progression et équilibre G/D (F14).
       { path: 'comparisons', element: <ComparisonsPage /> },
       // Suivi du poids de corps (F22) : personnel, propriétaire uniquement.

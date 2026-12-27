@@ -1041,9 +1041,10 @@ describe('WorkoutBuilder (F08 — « circuits » openGym)', () => {
     expect(first.circuit_rounds).toBe(5)
     expect(first.circuit_gap).toBe(0)
     expect(first.circuit_rest).toBe(90)
-    // Ligne circuit : payload FORCÉ — 1 série par tour, repos 0 (séries/repos
-    // portés par le circuit ; l'état local 3/90 est préservé mais pas envoyé).
-    expect(first.target_sets).toBe(1)
+    // Ligne circuit « circuit » : 1 série par tour — `target_sets` suit les
+    // TOURS (5 ici), repos 0 (séries/repos portés par le circuit ; l'état
+    // local 3/90 est préservé mais pas envoyé).
+    expect(first.target_sets).toBe(5)
     expect(first.rest_seconds).toBe(0)
     expect(third.circuit).toBeNull()
     expect(third.circuit_mode).toBeNull()
@@ -1054,7 +1055,7 @@ describe('WorkoutBuilder (F08 — « circuits » openGym)', () => {
     // évite un timeout sous forte charge (précédent : SetupCreateDialog.test).
   }, 15000)
 
-  it('lignes circuit : séries, repos et pyramide masqués — payload forcé (1 série, repos 0)', async () => {
+  it('lignes circuit : séries, repos et pyramide masqués — payload forcé (1 série par tour, repos 0)', async () => {
     let rows: Array<Record<string, unknown>> = []
     renderCircuit(WORKOUT_CIRCUIT, (exercises) => {
       rows = exercises as Array<Record<string, unknown>>
@@ -1081,10 +1082,11 @@ describe('WorkoutBuilder (F08 — « circuits » openGym)', () => {
     await waitFor(() => expect(rows).not.toHaveLength(0))
 
     const [first, second] = rows as Array<Record<string, unknown>>
-    expect(first.target_sets).toBe(1)
+    // Mode « circuit » : `target_sets` = nombre de tours (3), repos 0, pyramide null.
+    expect(first.target_sets).toBe(3)
     expect(first.rest_seconds).toBe(0)
     expect(first.pyramid).toBeNull()
-    expect(second.target_sets).toBe(1)
+    expect(second.target_sets).toBe(3)
     expect(second.rest_seconds).toBe(0)
   }, 15000)
 
@@ -1162,7 +1164,8 @@ describe('WorkoutBuilder (F08 — « circuits » openGym)', () => {
     // gap du mode circuit (0, enchaînement) ne vit plus qu'en circuit.
     expect(first.circuit_rounds).toBeNull()
     expect(first.circuit_gap).toBeNull()
-    // Lignes circuit : payload forcé (1 série par tour, repos 0).
+    // Lignes circuit : payload forcé — EMOM/AMRAP n'ont pas de tours : 1
+    // série par station, repos 0.
     expect(first.target_sets).toBe(1)
     expect(first.rest_seconds).toBe(0)
     expect(second.circuit).toBe(first.circuit)
