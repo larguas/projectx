@@ -31,6 +31,7 @@ Visualiseur de signaux (F12), comparaisons (F14), insights (F15).
 - [x] États : analyse en cours (squelettes + progression), échec, séance sans données.
 - [x] Captures Playwright.
 - [x] Restyle visuel « activity » (09/12/2026) : cartes d'indicateurs à accent par métrique (palette `--chart-1..8`), grande valeur, anneau `ActivityRing` (nouveau composant partagé) pour les métriques bornées 0–100 et le score de qualité ; hover lift. Captures 1440 px + 390 px, clair/sombre.
+- [x] **Analyse du temps (bloc 1)** : `SessionTimeSection` (variant `full`) montée dans l'onglet Analyse — branches `no_run` (le cas clé : séances guidées **sans capteur**, où l'analyse capteur n'existe pas) et run réussi ; KPIs + travail/repos + réel vs cible + **repos prescrit vs pris** + **rythme de séance** (indicateur indirect de fatigue, mention obligatoire). Données `segments`/totaux temps du récapitulatif (`GET …/workout-summary/`), backend autorité (écarts, tolérance ±15 s). Captures `session-time-analytics-*` desktop/mobile × clair/sombre. Voir `F10-sessions.md` (« Compte rendu — analyse du temps »).
 
 > **État au 21/11/2026** : l'onglet « Analyse » est entièrement branché sur le client généré (run courant avec suivi par interrogation régulière, historique des runs, retraitement avec bascule sur le nouveau run). Aucune séance de démonstration n'a de run d'analyse — le simulateur (F07/F08) n'est pas implémenté : les états avec données sont couverts par les fixtures MSW `// MOCK(backend-09)` (voir `MOCKS.md`) et l'E2E contre le vrai backend vérifie l'état vide honnête (`e2e/f11-analytics.spec.ts`, captures desktop/mobile × clair/sombre, axe sans violation).
 >
@@ -46,3 +47,22 @@ Visualiseur de signaux (F12), comparaisons (F14), insights (F15).
 ## Critères d'acceptation
 - Une séance simulée affiche ses indicateurs par muscle avec traçabilité et réserves.
 - `make check` passe.
+
+## Note — séances guidées sans capteur (bloc 1, 27/12/2026)
+
+Une séance guidée terminée **sans capteur** déclenche à la complétion un run
+d'analyse qui échoue côté worker (« Aucun fichier brut consolidé pour cette
+séance »). Comportement observé, **préexistant** : le bandeau de page affiche
+« Échec de l'analyse » (statut du dernier run, F18) — cosmétique pour le
+runner. Côté onglet Analyse, `GET /sessions/{id}/analytics/` ne renvoie comme
+« run courant » que le **run réussi le plus récent** (ou épinglé) : le run
+échoué n'y est jamais renvoyé, la séance reste donc sur l'état `no_run` —
+c'est précisément la branche où l'analyse du temps (journaux de séries guidées,
+indépendante du run capteur) est montée. Les branches `pending` / `running` /
+`failed` (run épinglé ou précis) restent inchangées : l'analyse du temps n'y
+est pas affichée (cas rare, hors périmètre du bloc 1).
+
+Suggestion (non bloquante) : court-circuiter le déclenchement de l'analyse
+côté serveur quand la séance n'a aucun appareil déclaré — le worker échoue
+aujourd'hui pour rien et le bandeau de page affiche un échec qui n'a pas lieu
+d'être.
