@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
 import { api, toApiError, ApiError } from '@/api/client';
@@ -24,7 +25,17 @@ export function SessionSummaryTab({ session }: { session: SessionDetail }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const queryClient = useQueryClient();
+  const router = useRouter();
   const [cancelError, setCancelError] = useState<string | null>(null);
+
+  // Lecteur guidé (F10) : disponible quand la séance porte un plan et dans un
+  // état où il a du sens — créée (démarrer), enregistrement (suivre),
+  // terminée (récapitulatif « déclaré vs fait »).
+  const runnerAvailable =
+    session.workout !== null &&
+    (session.status === 'created' ||
+      session.status === 'recording' ||
+      session.status === 'completed');
 
   // Annulation (F10) : séance éditable ET dans un état annulable (créée ou
   // enregistrement) — miroir du gating frontend (`actionsForStatus`). Start /
@@ -119,6 +130,28 @@ export function SessionSummaryTab({ session }: { session: SessionDetail }) {
 
       {/* Programme rattaché : exercices du plan + drill-down (F08). */}
       {session.workout !== null ? <SessionWorkoutCard session={session} /> : null}
+
+      {/* Lecteur guidé (F10) : entrée vers /session/:id/run — « Récapitulatif »
+          une fois la séance terminée (le lecteur affiche alors le « déclaré vs
+          fait »), « Lecteur guidé » sinon. */}
+      {runnerAvailable ? (
+        <Button
+          title={
+            session.status === 'completed'
+              ? t('sessionRun.entrySummary')
+              : t('sessionRun.entry')
+          }
+          icon={
+            <Ionicons
+              name={session.status === 'completed' ? 'clipboard-outline' : 'play-circle-outline'}
+              size={16}
+              color={colors.primaryForeground}
+            />
+          }
+          onPress={() => router.push(`/session/${session.id}/run`)}
+          fullWidth
+        />
+      ) : null}
 
       {/* Avertissements backend */}
       {session.warnings.length > 0 ? (

@@ -13,6 +13,7 @@ import { radius, spacing, typography } from '@/theme/tokens';
 import { useCurrentRun, useReprocess, useRuns } from './analyticsApi';
 import { formatMetricDisplay, formatDurationS, formatRatioPercent, formatRunDate } from './format';
 import { toAnalysisView } from './mapping';
+import { SessionTimeSection } from '@/features/sessions/time/SessionTimeSection';
 import type {
   AnalysisLabels,
   AllMetricId,
@@ -117,14 +118,19 @@ export function AnalysisTab({ sessionId, session }: AnalysisTabProps) {
   }
 
   if (currentQuery.isError) {
-    // 404 `no_run` : la séance n'a aucun run réussi → état vide honnête.
+    // 404 `no_run` : la séance n'a aucun run réussi → état vide honnête +
+    // analyse du temps (mesures du lecteur guidé, indépendantes du run
+    // capteur — miroir du frontend).
     if (currentQuery.error instanceof ApiError && currentQuery.error.code === 'no_run') {
       return (
-        <EmptyState
-          icon={<Ionicons name="analytics-outline" size={36} color={colors.mutedForeground} />}
-          title={t('analytics.noRuns.title')}
-          description={t('analytics.noRuns.message')}
-        />
+        <View style={styles.stack}>
+          <EmptyState
+            icon={<Ionicons name="analytics-outline" size={36} color={colors.mutedForeground} />}
+            title={t('analytics.noRuns.title')}
+            description={t('analytics.noRuns.message')}
+          />
+          <SessionTimeSection sessionId={sessionId} variant="full" />
+        </View>
       );
     }
     return (
@@ -230,6 +236,10 @@ export function AnalysisTab({ sessionId, session }: AnalysisTabProps) {
           })}
         </View>
       ) : null}
+
+      {/* Analyse du temps (miroir frontend : après l'en-tête en `succeeded` —
+          mesures du lecteur guidé, indépendantes du run capteur). */}
+      <SessionTimeSection sessionId={sessionId} variant="full" />
 
       {/* Réserves racine de la réponse (localisées ; inconnues affichées telles quelles). */}
       {view.caveats.length > 0 ? (
