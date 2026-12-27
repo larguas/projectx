@@ -50,6 +50,33 @@ urlpatterns = [
         views.SessionAnnotationDetailView.as_view(),
         name="sessions_annotations_detail",
     ),
+    # Séance guidée : plan résolu, journal de séries et récapitulatif
+    # « déclaré vs fait » (lecteur guidé du frontend).
+    path(
+        "<uuid:pk>/workout-plan/",
+        views.SessionWorkoutPlanView.as_view(),
+        name="sessions_workout_plan",
+    ),
+    path(
+        "<uuid:pk>/set-logs/",
+        views.SessionSetLogListView.as_view(),
+        name="sessions_set_logs",
+    ),
+    path(
+        "<uuid:pk>/set-logs/bulk/",
+        views.SessionSetLogBulkView.as_view(),
+        name="sessions_set_logs_bulk",
+    ),
+    path(
+        "<uuid:pk>/set-logs/<uuid:lid>/",
+        views.SessionSetLogDeleteView.as_view(),
+        name="sessions_set_log_delete",
+    ),
+    path(
+        "<uuid:pk>/workout-summary/",
+        views.SessionWorkoutSummaryView.as_view(),
+        name="sessions_workout_summary",
+    ),
     # Feature 07 : ingestion (vues de l'app ``measurements``, même convention
     # de routes imbriquées que les features 05b/06).
     path(

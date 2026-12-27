@@ -66,14 +66,22 @@ class TestPauseResume:
         session.refresh_from_db()
         assert session.status == "recording"
 
-    def test_pause_refused_without_device(self, client, reset_registry):
-        """Séance sans capteur (legacy) : impossible de la mettre en pause."""
+    def test_pause_sensorless_session_is_a_noop(self, client, reset_registry):
+        """Séance SANS capteur (séance guidée) : pause acceptée, rien à mettre en pause.
+
+        Depuis le support des séances sans capteur, ``pause/`` n'exige plus de
+        relay quand la séance ne porte AUCUN appareil — la commande est ignorée
+        (la séance reste ``recording``). Un capteur présent exige toujours le
+        relay en ligne (``test_pause_refused_without_relay``).
+        """
         owner = UserFactory()
         profile = AthleteProfileFactory(user=owner)
         session = make_session(athlete=profile, status="recording")
         response = client.post(f"/api/v1/sessions/{session.pk}/pause/", **auth_headers(owner))
-        assert response.status_code == 409
-        assert response.json()["error"]["code"] == "device_not_in_session"
+        assert response.status_code == 200
+        assert response.json()["status"] == "recording"
+        session.refresh_from_db()
+        assert session.status == "recording"
 
     def test_anonymous_refused(self, client, reset_registry):
         session = make_session(status="recording")

@@ -417,6 +417,17 @@ SPECTACULAR_SETTINGS = {
         "RawFileFormatEnum": "apps.measurements.models.RawFile.Format",
         # Feature 15 : fréquence de pesée du suivi pondéral (plan + entrée).
         "WeightFrequencyEnum": "apps.bodyweight.models.WeightPlan.Frequency",
+        # Séance guidée : les quatre champs de conformité du récapitulatif
+        # (reps / secondes / poids / global) partagent le MÊME ensemble — un
+        # seul nom, sans quoi drf-spectacular génère un enum par nom de champ.
+        "SetComplianceEnum": ["above", "met", "below"],
+        # Séance guidée : le champ ``kind`` du segment de récapitulatif
+        # (« set » / « round ») entre en collision avec le ``kind``
+        # d'annotation (même nom de champ, ensembles différents) — sans
+        # override l'enum d'annotation perd son nom net au profit d'un nom
+        # haché. Le segment garde ``SummarySegmentKindEnum`` (préfixe
+        # composant, résolu automatiquement).
+        "KindEnum": "apps.sessions.models.SessionAnnotation.Kind",
     },
 }
 

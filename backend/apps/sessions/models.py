@@ -23,6 +23,12 @@
   de séries et de répétitions, notes, artefacts, impulsions de synchronisation),
   positionnée par ``offset_ms`` par rapport au début d'acquisition (horloge de
   l'appareil primaire). Tri par ``offset_ms``.
+- ``SessionSetLog`` : journal des séries EFFECTIVEMENT réalisées pendant une
+  séance guidée (reps / durée / poids réels + SNAPSHOT des cibles au moment de
+  la validation — les lignes d'un plan sont remplacées atomiquement avec de
+  nouveaux UUID, le journal se référence donc par position + snapshot, jamais
+  par FK vers une ligne de plan mutable). Unicité
+  ``(session, line_order, set_number)``.
 
 Nom d'app : ``label = "training_sessions"`` — ``sessions`` entre en conflit
 avec ``django.contrib.sessions`` (décision n°2, cf. ``docs/00-index.md``) ; les
@@ -346,3 +352,140 @@ class SessionAnnotation(UUIDModel):
 
     def __str__(self) -> str:
         return f"{self.session} — {self.kind} @ {self.offset_ms} ms"
+
+
+class SessionSetLog(TimestampedModel, UUIDModel):
+    """Série EFFECTIVEMENT réalisée pendant une séance guidée (feature 06).
+
+    Écrit par l'athlète (ou son coach) quand il valide une série dans le
+    lecteur guidé : reps / durée / poids réels, puis comparaison avec la
+    prescription au moment du récapitulatif (« déclaré vs fait »).
+
+    Les cibles sont un SNAPSHOT figé à la validation (``target_*``) : les
+    lignes d'un plan sont remplacées de façon atomique (nouveaux UUID à chaque
+    ``PUT /workouts/{id}/exercises/``), une FK vers ``WorkoutExercise`` serait
+    un pied nickel. Le journal se référence donc par ``line_order`` (position
+    1-based de la ligne au moment du journal) + ``set_number`` (numéro de série
+    1-based), et le récapitulatif recalle les journaux sur les lignes COURANTES
+    du plan par ``(exercice, set_number)``.
+
+    ``actual_reps`` XOR ``actual_seconds`` : mode reps OU mode durée (même
+    contrat que les lignes de plan) ; les deux à NULL est refusé au
+    sérialiseur. ``actual_weight`` 0 = poids du corps (convention plan),
+    NULL = non prescrit. Le log n'est autorisé que pendant ``recording``
+    (contrôle en service sous verrouillage).
+    """
+
+    session = models.ForeignKey(
+        Session,
+        verbose_name="séance",
+        on_delete=models.CASCADE,
+        related_name="set_logs",
+    )
+    exercise = models.ForeignKey(
+        "exercises.Exercise",
+        verbose_name="exercice",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="session_set_logs",
+    )
+    logged_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="auteur de la validation",
+        on_delete=models.CASCADE,
+        related_name="session_set_logs",
+    )
+    line_order = models.PositiveIntegerField(
+        "ordre de la ligne",
+        help_text="Position 1-based de la ligne de plan au moment du journal (snapshot).",
+    )
+    set_number = models.PositiveIntegerField(
+        "numéro de série",
+        help_text="Numéro de série 1-based dans la ligne (snapshot).",
+    )
+    # --- Réel (saisi à la validation) ---------------------------------------
+    actual_reps = models.PositiveIntegerField(
+        "reps réalisées",
+        null=True,
+        blank=True,
+        help_text="Répétitions réellement effectuées (exclusif avec la durée).",
+    )
+    actual_seconds = models.PositiveIntegerField(
+        "durée réalisée (s)",
+        null=True,
+        blank=True,
+        help_text="Secondes réellement tenues (mode isométrique ; exclusif avec les reps).",
+    )
+    actual_weight = models.DecimalField(
+        "poids réel (kg)",
+        max_digits=6,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        help_text="Poids réellement utilisé en kg (0 = poids du corps) ; NULL = non saisi.",
+    )
+    duration_seconds = models.PositiveIntegerField(
+        "durée de la série/tour (s)",
+        null=True,
+        blank=True,
+        help_text="Secondes mises pour la série (exercice isolé) ou le tour (circuit) : "
+        "chrono du lecteur guidé entre le démarrage (ou la validation précédente) et "
+        "cette validation, HORS temps de repos. NULL = non mesuré (rechargement, "
+        "correction sans chrono).",
+    )
+    rest_taken_seconds = models.PositiveIntegerField(
+        "repos réellement pris avant la série (s)",
+        null=True,
+        blank=True,
+        help_text="Secondes de repos réellement écoulées AVANT cette série (du repos "
+        "qui a suivi la validation précédente jusqu'au démarrage de cette série ou "
+        "à sa « Fin du repos », pauses du minuteur exclues). NULL = non mesuré "
+        "(pas de repos prescrit, rechargement).",
+    )
+    notes = models.TextField("notes", blank=True)
+    # --- Snapshot des cibles au moment de la validation ----------------------
+    target_reps = models.PositiveIntegerField(
+        "reps cibles (snapshot)",
+        null=True,
+        blank=True,
+        help_text="Cible de reps résolue (pyramide incluse) au moment de la validation.",
+    )
+    target_seconds = models.PositiveIntegerField(
+        "durée cible (snapshot, s)",
+        null=True,
+        blank=True,
+        help_text="Cible de durée résolue au moment de la validation.",
+    )
+    target_weight = models.DecimalField(
+        "poids cible (snapshot, kg)",
+        max_digits=6,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        help_text="Cible de poids résolue au moment de la validation.",
+    )
+    rest_seconds = models.PositiveIntegerField(
+        "repos (snapshot, s)",
+        help_text="Repos résolu au moment de la validation (NULL de plan = défaut 90 s).",
+    )
+    target_reps_max = models.BooleanField(
+        "cible « max » (snapshot)",
+        default=False,
+        help_text="True quand la cible de la série était « max » (pyramide) : pas de "
+        "nombre à comparer, le réel est journalisé librement.",
+    )
+
+    class Meta:
+        verbose_name = "journal de série"
+        verbose_name_plural = "journaux de série"
+        ordering = ("line_order", "set_number")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("session", "line_order", "set_number"),
+                name="unique_set_log_per_position",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.session} — ligne {self.line_order} série {self.set_number}"

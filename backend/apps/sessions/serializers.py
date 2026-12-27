@@ -11,16 +11,28 @@ l'utilisateur courant (grant ``sessions:write`` sur le sportif rattaché).
 ``calibration`` ↔ ``setup`` / ``calibration_type``), ``SessionUpdateSerializer``
 (``notes`` / ``acquisition_config`` — jamais le statut),
 ``ReplaceChannelsSerializer`` / ``ReplaceDevicesSerializer`` (remplacement
-intégral pendant ``created``) et ``AnnotationSerializer``.
+intégral pendant ``created``) et ``AnnotationSerializer``. La séance guidée
+ajoute ``SessionSetLogInputSerializer`` (validation d'une série),
+``SessionSetLogSerializer`` (lecture) et les sérialiseurs de réponse du plan
+résolu / du récapitulatif (contrat OpenAPI des vues calculées).
 """
 
+from decimal import Decimal
+
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from rest_framework.fields import empty
 
 from apps.athletes.models import AthleteProfile
 from apps.devices.models import Device, DeviceModel
 from apps.exercises.models import Exercise, Muscle
-from apps.sessions.models import Session, SessionAnnotation, SessionChannel, SessionDevice
+from apps.sessions.models import (
+    Session,
+    SessionAnnotation,
+    SessionChannel,
+    SessionDevice,
+    SessionSetLog,
+)
 from apps.setups.models import Calibration, SensorSetup
 from apps.workouts.models import Workout
 
@@ -526,3 +538,312 @@ class SessionSimulateResponseSerializer(serializers.Serializer):
     """Réponse de ``POST /api/v1/sessions/simulate/`` (201)."""
 
     sessions = SessionSimulateItemSerializer(many=True)
+
+
+# --- Séance guidée : journal de séries, plan résolu, récapitulatif --------------
+
+#: Valeurs de conformité du récapitulatif « déclaré vs fait » : le réel est
+#: AU-DESSUS de la cible (``above``), À la cible (``met``) ou en DESSOUS
+#: (``below``) ; ``null`` quand il n'y a rien à comparer. Partagé par les
+#: quatre champs de conformité (override ``SetComplianceEnum`` du schéma).
+SET_COMPLIANCE_CHOICES = ("above", "met", "below")
+
+
+class SetLogExerciseReferenceSerializer(serializers.Serializer):
+    """Référence compacte d'un exercice journalisé (``null`` si supprimé)."""
+
+    id = serializers.UUIDField()
+    name = serializers.CharField()
+
+
+class SessionSetLogSerializer(serializers.ModelSerializer):
+    """Lecture d'un journal de série (réel validé + snapshot des cibles).
+
+    ``logged_by`` n'est JAMAIS exposé (même confidentialité que l'auteur d'une
+    annotation : l'accès au journal est l'accès à la séance). ``exercise`` est
+    une référence compacte ``null``-able (l'exercice peut avoir été supprimé —
+    le journal survit, ``SET_NULL``).
+    """
+
+    exercise = serializers.SerializerMethodField()
+
+    class Meta:
+        model = SessionSetLog
+        fields = (
+            "id",
+            "exercise",
+            "line_order",
+            "set_number",
+            "actual_reps",
+            "actual_seconds",
+            "actual_weight",
+            "duration_seconds",
+            "rest_taken_seconds",
+            "notes",
+            "target_reps",
+            "target_seconds",
+            "target_weight",
+            "rest_seconds",
+            "target_reps_max",
+            "created_at",
+        )
+        read_only_fields = fields
+
+    @extend_schema_field(SetLogExerciseReferenceSerializer(allow_null=True))
+    def get_exercise(self, obj):
+        if obj.exercise_id is None:
+            return None
+        return {"id": str(obj.exercise.pk), "name": obj.exercise.name}
+
+
+class SessionSetLogInputSerializer(serializers.Serializer):
+    """Validation d'une série (`POST /sessions/{id}/set-logs/`).
+
+    Position dans le plan (``line_order`` / ``set_number``, 1-based) + réel :
+    ``actual_reps`` XOR ``actual_seconds`` (même contrat que les lignes de
+    plan), ``actual_weight`` (0 = poids du corps), ``duration_seconds`` (chrono
+    série/tour du lecteur guidé, hors repos), ``rest_taken_seconds`` (repos
+    réellement pris AVANT cette série — pauses du minuteur exclues) et
+    ``notes`` optionnels. ``0`` est
+    accepté pour ``actual_reps`` / ``actual_seconds`` : série abandonnée ou non
+    réalisée (fin anticipée d'un exercice / d'un circuit — l'athlète valide les
+    séries restantes à 0, modifiables). La cohérence avec le plan (ligne
+    existante, série dans la plage, unicité, séance ``recording``) est
+    contrôlée en SERVICE sous verrouillage.
+    """
+
+    line_order = serializers.IntegerField(min_value=1)
+    set_number = serializers.IntegerField(min_value=1)
+    actual_reps = serializers.IntegerField(min_value=0, max_value=999, required=False)
+    actual_seconds = serializers.IntegerField(min_value=0, max_value=86400, required=False)
+    duration_seconds = serializers.IntegerField(min_value=0, max_value=86400, required=False)
+    rest_taken_seconds = serializers.IntegerField(min_value=0, max_value=86400, required=False)
+    actual_weight = serializers.DecimalField(
+        max_digits=6, decimal_places=2, min_value=0, max_value=Decimal("9999.99"), required=False
+    )
+    notes = serializers.CharField(required=False, allow_blank=True, default="", max_length=2000)
+
+    def validate(self, attrs):
+        """XOR reps / durée : une série est validée en reps OU en secondes tenues."""
+        if (attrs.get("actual_reps") is None) == (attrs.get("actual_seconds") is None):
+            raise serializers.ValidationError(
+                {"actual_reps": "Indiquez soit des répétitions, soit une durée (pas les deux)."}
+            )
+        return attrs
+
+
+#: Garde folle du lot groupé : un circuit ne dépasse jamais cette taille.
+BULK_SET_LOGS_MAX = 50
+
+
+class SessionSetLogBulkInputSerializer(serializers.Serializer):
+    """Validation groupée du journal de séries (`POST .../set-logs/bulk/`).
+
+    Contrat identique à une série unitaire par entrée
+    (``SessionSetLogInputSerializer``), plus ``replace`` : supprime au
+    préalable les journaux présents aux positions données (correction d'une
+    validation). Tout-ou-rien : la cohérence avec le plan est contrôlée en
+    SERVICE sous verrouillage ; une entrée invalide annule le lot entier.
+    """
+
+    logs = SessionSetLogInputSerializer(many=True, allow_empty=False)
+    replace = serializers.BooleanField(required=False, default=False)
+
+    def validate_logs(self, value):
+        if len(value) > BULK_SET_LOGS_MAX:
+            raise serializers.ValidationError(
+                f"{BULK_SET_LOGS_MAX} séries maximum par validation groupée."
+            )
+        return value
+
+
+class SessionSetLogBulkOutputSerializer(serializers.Serializer):
+    """Lecture d'une validation groupée : journaux créés, ordre du plan."""
+
+    logs = SessionSetLogSerializer(many=True)
+
+
+class PlanExerciseReferenceSerializer(serializers.Serializer):
+    """Référence compacte d'un exercice du plan résolu (id, nom, médias)."""
+
+    id = serializers.UUIDField()
+    name = serializers.CharField()
+    image_url = serializers.CharField(allow_null=True)
+    animation_url = serializers.CharField(allow_null=True)
+
+
+class PlanCircuitSerializer(serializers.Serializer):
+    """Configuration du circuit dont la ligne est membre (mode + réglages)."""
+
+    token = serializers.CharField()
+    mode = serializers.ChoiceField(choices=("circuit", "emom", "amrap"))
+    rounds = serializers.IntegerField(allow_null=True)
+    gap = serializers.IntegerField(allow_null=True)
+    rest = serializers.IntegerField(allow_null=True)
+    every = serializers.IntegerField(allow_null=True)
+    count = serializers.IntegerField(allow_null=True)
+    cap = serializers.IntegerField(allow_null=True)
+
+
+class PlanSetLogSerializer(serializers.Serializer):
+    """Journal déjà validé rattaché à une série du plan résolu."""
+
+    id = serializers.UUIDField()
+    actual_reps = serializers.IntegerField(allow_null=True)
+    actual_seconds = serializers.IntegerField(allow_null=True)
+    actual_weight = serializers.DecimalField(max_digits=6, decimal_places=2, allow_null=True)
+    duration_seconds = serializers.IntegerField(allow_null=True)
+    rest_taken_seconds = serializers.IntegerField(allow_null=True)
+    notes = serializers.CharField()
+    logged_at = serializers.DateTimeField()
+
+
+class PlanSetSerializer(serializers.Serializer):
+    """Une série du plan résolu : cibles résolues (pyramide replie, repos
+    par défaut) + journal éventuel déjà validé."""
+
+    set_number = serializers.IntegerField()
+    target_reps = serializers.IntegerField(allow_null=True)
+    target_seconds = serializers.IntegerField(allow_null=True)
+    target_weight = serializers.DecimalField(max_digits=6, decimal_places=2, allow_null=True)
+    rest_seconds = serializers.IntegerField()
+    target_reps_max = serializers.BooleanField()
+    log = PlanSetLogSerializer(allow_null=True)
+
+
+class PlanRowSerializer(serializers.Serializer):
+    """Une ligne du plan résolu : exercice, prescription, circuits, séries."""
+
+    order = serializers.IntegerField()
+    exercise = PlanExerciseReferenceSerializer()
+    target_sets = serializers.IntegerField()
+    circuit = PlanCircuitSerializer(allow_null=True)
+    sets = PlanSetSerializer(many=True)
+
+
+class WorkoutPlanSerializer(serializers.Serializer):
+    """Réponse de ``GET /sessions/{id}/workout-plan/``.
+
+    ``workout`` est ``null`` pour une séance sans plan (suivi libre : le
+    lecteur guide sans cibles à comparer).
+    """
+
+    workout = SessionsWorkoutReferenceSerializer(allow_null=True)
+    rows = PlanRowSerializer(many=True)
+
+
+class SummaryTargetSerializer(serializers.Serializer):
+    """Cibles d'une série du récapitulatif (snapshot validé ou plan courant)."""
+
+    reps = serializers.IntegerField(allow_null=True)
+    seconds = serializers.IntegerField(allow_null=True)
+    weight = serializers.DecimalField(max_digits=6, decimal_places=2, allow_null=True)
+    rest_seconds = serializers.IntegerField()
+    reps_max = serializers.BooleanField()
+
+
+class SummaryActualSerializer(serializers.Serializer):
+    """Réel validé d'une série du récapitulatif."""
+
+    reps = serializers.IntegerField(allow_null=True)
+    seconds = serializers.IntegerField(allow_null=True)
+    weight = serializers.DecimalField(max_digits=6, decimal_places=2, allow_null=True)
+
+
+class SummaryComplianceSerializer(serializers.Serializer):
+    """Conformité d'une série : par métrique + écart global.
+
+    Chaque valeur est ``above`` (réel au-dessus de la cible), ``met`` (à la
+    cible), ``below`` (en dessous) ou ``null`` (rien à comparer). ``overall``
+    est la conformité la moins favorable des métriques comparables.
+    """
+
+    reps = serializers.ChoiceField(choices=SET_COMPLIANCE_CHOICES, allow_null=True)
+    seconds = serializers.ChoiceField(choices=SET_COMPLIANCE_CHOICES, allow_null=True)
+    weight = serializers.ChoiceField(choices=SET_COMPLIANCE_CHOICES, allow_null=True)
+    overall = serializers.ChoiceField(choices=SET_COMPLIANCE_CHOICES, allow_null=True)
+
+
+class SummarySetSerializer(serializers.Serializer):
+    """Une série du récapitulatif « déclaré vs fait »."""
+
+    set_number = serializers.IntegerField()
+    target = SummaryTargetSerializer()
+    actual = SummaryActualSerializer(allow_null=True)
+    compliance = SummaryComplianceSerializer(allow_null=True)
+    log_id = serializers.UUIDField(allow_null=True)
+
+
+class SummaryRowSerializer(serializers.Serializer):
+    """Une ligne du récapitulatif (exercice + séries déclarées/faites)."""
+
+    order = serializers.IntegerField()
+    exercise = PlanExerciseReferenceSerializer()
+    circuit = PlanCircuitSerializer(allow_null=True)
+    sets = SummarySetSerializer(many=True)
+
+
+class SummaryExtraLogSerializer(serializers.Serializer):
+    """Journal sans ligne de plan correspondante (plan édité en cours de séance)."""
+
+    id = serializers.UUIDField()
+    exercise_id = serializers.UUIDField(allow_null=True)
+    line_order = serializers.IntegerField()
+    set_number = serializers.IntegerField()
+    actual_reps = serializers.IntegerField(allow_null=True)
+    actual_seconds = serializers.IntegerField(allow_null=True)
+    actual_weight = serializers.DecimalField(max_digits=6, decimal_places=2, allow_null=True)
+
+
+class SummarySegmentSerializer(serializers.Serializer):
+    """Un segment MESURÉ du récapitulatif — série (exercice isolé) ou tour
+    (circuit, dédupliqué : les stations partagent le chrono du tour).
+
+    Champs temps NULLABLES = non mesurés (rechargement, validation sans
+    « Début ») : le frontend affiche « non mesuré », jamais zéro inventé.
+    ``rest_on_target`` : repos pris dans la tolérance ±15 s du prescrit
+    (calculé côté backend — le frontend n'invente aucun seuil).
+    """
+
+    kind = serializers.ChoiceField(choices=("set", "round"))
+    number = serializers.IntegerField()
+    line_order = serializers.IntegerField()
+    work_seconds = serializers.IntegerField(allow_null=True)
+    rest_taken_seconds = serializers.IntegerField(allow_null=True)
+    rest_prescribed_seconds = serializers.IntegerField()
+    rest_gap_seconds = serializers.IntegerField(allow_null=True)
+    rest_on_target = serializers.BooleanField(allow_null=True)
+    reps_actual = serializers.IntegerField(allow_null=True)
+    reps_target = serializers.IntegerField(allow_null=True)
+    seconds_actual = serializers.IntegerField(allow_null=True)
+    seconds_target = serializers.IntegerField(allow_null=True)
+
+
+class SummaryTotalsSerializer(serializers.Serializer):
+    """Totaux déclarés vs faits (séries, reps, secondes tenues, volume kg)
+    + totaux « temps » analysés par segment dédupliqué (travail, repos pris,
+    ratio travail:repos NULL si non mesurable, repos tenus ±15 s)."""
+
+    declared_sets = serializers.IntegerField()
+    logged_sets = serializers.IntegerField()
+    declared_reps = serializers.IntegerField()
+    actual_reps = serializers.IntegerField()
+    declared_seconds = serializers.IntegerField()
+    actual_seconds = serializers.IntegerField()
+    declared_volume_kg = serializers.DecimalField(max_digits=12, decimal_places=2)
+    actual_volume_kg = serializers.DecimalField(max_digits=12, decimal_places=2)
+    work_seconds_total = serializers.IntegerField()
+    rest_seconds_total = serializers.IntegerField()
+    work_rest_ratio = serializers.FloatField(allow_null=True)
+    rest_measured_segments = serializers.IntegerField()
+    rest_on_target_segments = serializers.IntegerField()
+
+
+class WorkoutSummarySerializer(serializers.Serializer):
+    """Réponse de ``GET /sessions/{id}/workout-summary/``."""
+
+    workout = SessionsWorkoutReferenceSerializer(allow_null=True)
+    rows = SummaryRowSerializer(many=True)
+    extra_logs = SummaryExtraLogSerializer(many=True)
+    segments = SummarySegmentSerializer(many=True)
+    totals = SummaryTotalsSerializer()

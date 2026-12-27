@@ -56,14 +56,25 @@ class TestStartTransition:
         event = AuditEvent.objects.get(action="session.started")
         assert event.actor_id == owner.pk
 
-    def test_start_refused_without_device(self, client, reset_registry):
-        """Séance sans capteur : impossible de démarrer (aucun prérequis d'acquisition)."""
+    def test_start_sensorless_session_succeeds(self, client, reset_registry):
+        """Séance SANS capteur (séance guidée) : démarrage sans relay.
+
+        Depuis le support des séances sans capteur, ``start/`` n'exige plus de
+        relay quand la séance ne porte AUCUN appareil — la commande est
+        ignorée et la transition ``created → recording`` passe directement.
+        Un capteur présent exige toujours le relay en ligne
+        (``test_start_refused_when_relay_offline``).
+        """
         owner = UserFactory()
         profile = AthleteProfileFactory(user=owner)
         session = make_session(athlete=profile)
         response = client.post(f"/api/v1/sessions/{session.pk}/start/", **auth_headers(owner))
-        assert response.status_code == 409
-        assert response.json()["error"]["code"] == "device_not_in_session"
+        assert response.status_code == 200
+        body = response.json()
+        assert body["status"] == "recording"
+        assert body["started_at"] is not None
+        session.refresh_from_db()
+        assert session.status == "recording"
 
     def test_start_refused_when_relay_offline(self, client, fake_relay_offline, reset_registry):
         """Capteur en ligne côté base mais relay qui ne répond pas : refus honnête."""

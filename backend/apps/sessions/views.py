@@ -20,6 +20,15 @@
 - ``GET/POST .../annotations/``, ``PATCH/DELETE .../annotations/{aid}/`` :
   annotations / marqueurs — autorisées pendant ``recording`` et après
   ``completed``, jamais sur ``cancelled`` (``annotation_blocked``, 409) ;
+- ``GET /sessions/{id}/workout-plan/`` : plan résolu de la séance guidée
+  (cibles par série, pyramide replie, repos par défaut — résolution en
+  service) ; ``workout`` null = suivi libre ;
+- ``GET/POST /sessions/{id}/set-logs/`` + ``DELETE .../set-logs/{lid}/`` :
+  journal des séries validées pendant ``recording`` (snapshot des cibles à la
+  validation — ``setlog_blocked`` / ``plan_required`` / ``set_index_invalid`` /
+  ``duplicate_set_log``, 409) ;
+- ``GET /sessions/{id}/workout-summary/`` : récapitulatif « déclaré vs fait »
+  (conformité par métrique + totaux, calculés en service) ;
 - ``GET /api/v1/athletes/{id}/sessions/suggested-setup/`` : setup de la
   dernière séance du sportif (route imbriquée hébergée par l'app ``athletes``) ;
 - ``POST /api/v1/sessions/simulate/`` : DEV-ONLY (404 si ``settings.DEBUG`` est
@@ -43,7 +52,13 @@ from rest_framework.response import Response
 
 from apps.audit.services import record_event
 from apps.sessions import selectors, serializers, services
-from apps.sessions.models import Session, SessionAnnotation, SessionChannel, SessionDevice
+from apps.sessions.models import (
+    Session,
+    SessionAnnotation,
+    SessionChannel,
+    SessionDevice,
+    SessionSetLog,
+)
 from core.exceptions import error_response
 from core.pagination import apply_sorting, sorting_query_parameters
 
@@ -59,6 +74,10 @@ _ERROR_STATUS = {
     "channels_reference_device": status.HTTP_409_CONFLICT,
     "sensor_offline": status.HTTP_409_CONFLICT,
     "has_analysis_runs": status.HTTP_409_CONFLICT,
+    "setlog_blocked": status.HTTP_409_CONFLICT,
+    "plan_required": status.HTTP_409_CONFLICT,
+    "set_index_invalid": status.HTTP_409_CONFLICT,
+    "duplicate_set_log": status.HTTP_409_CONFLICT,
     "simulation_failed": status.HTTP_500_INTERNAL_SERVER_ERROR,
 }
 
@@ -636,6 +655,188 @@ class SessionAnnotationDetailView(generics.RetrieveUpdateDestroyAPIView):
         except services.SessionsServiceError as exc:
             return _service_error(exc)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class SessionWorkoutPlanView(generics.GenericAPIView):
+    """Plan résolu d'une séance guidée (``GET /sessions/{id}/workout-plan/``).
+
+    Lignes ordonnées avec cibles PAR série (pyramide replie, repos par défaut
+    90 s résolu — toute la résolution vit en service) et journaux déjà
+    validés rattachés par position. Séance sans plan : ``workout`` est
+    ``null`` (suivi libre). 404 si la séance est inconnue ou non lisible ;
+    lecture d'un non-propriétaire tracée (``session.viewed``).
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+    queryset = Session.objects.none()  # pour drf-spectacular (inférence modèle)
+    http_method_names = ["get"]
+
+    @extend_schema(
+        operation_id="sessions_workout_plan",
+        responses={status.HTTP_200_OK: serializers.WorkoutPlanSerializer},
+    )
+    def get(self, request, *args, **kwargs):
+        session = _get_visible_session(request.user, kwargs["pk"])
+        if not _is_owner(request.user, session):
+            record_event(
+                request.user, "session.viewed", session, athlete=session.athlete, request=request
+            )
+        try:
+            payload = services.get_workout_plan(request.user, session.pk)
+        except services.SessionsServiceError as exc:
+            return _service_error(exc)
+        # Le payload DOIT passer par le sérialiseur déclaré : il normalise les
+        # ``Decimal`` (poids) en chaînes décimales et préserve ``null`` — le
+        # contrat du schéma (``target_weight`` / ``actual_weight`` = ``string``
+        # ou ``null``). Renvoyé brut, DRF encoderait ``Decimal`` en NOMBRE JSON,
+        # cassant le typage généré côté frontend (pré-remplissage Zod ``string``).
+        return Response(serializers.WorkoutPlanSerializer(payload).data)
+
+
+class SessionSetLogListView(generics.ListCreateAPIView):
+    """Journal de séries d'une séance : liste + validation d'une série.
+
+    ``GET`` : journaux triés par position (lecture = accès à la séance ;
+    non-propriétaire tracé ``session.viewed``). ``POST`` : validation d'une
+    série pendant ``recording`` UNIQUEMENT (``setlog_blocked``, 409), plan
+    rattaché obligatoire (``plan_required``, 409), position et unicité
+    contrôlées en service sous verrouillage (``set_index_invalid`` /
+    ``duplicate_set_log``, 409). Les cibles sont figées en snapshot à la
+    validation.
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+    serializer_class = serializers.SessionSetLogSerializer
+    queryset = SessionSetLog.objects.none()  # pour drf-spectacular (inférence modèle)
+
+    def get_object(self):
+        return _get_visible_session(self.request.user, self.kwargs["pk"])
+
+    def get_queryset(self):
+        return self.get_object().set_logs.select_related("exercise").all()
+
+    def list(self, request, *args, **kwargs):
+        instance = self.get_object()
+        if not _is_owner(request.user, instance):
+            record_event(
+                request.user, "session.viewed", instance, athlete=instance.athlete, request=request
+            )
+        return super().list(request, *args, **kwargs)
+
+    # drf-spectacular inspecte la méthode HTTP (`post`) et non l'override
+    # `create` des vues génériques : le décorateur doit donc être porté par
+    # `post` pour que le ``requestBody`` soit émis dans le schéma (même
+    # convention que les annotations).
+    @extend_schema(
+        operation_id="sessions_set_log_create",
+        request=serializers.SessionSetLogInputSerializer,
+        responses={status.HTTP_201_CREATED: serializers.SessionSetLogSerializer},
+    )
+    def post(self, request, *args, **kwargs):
+        instance = self.get_object()
+        serializer = serializers.SessionSetLogInputSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            log = services.log_set(request.user, instance.pk, serializer.validated_data)
+        except services.SessionsServiceError as exc:
+            return _service_error(exc)
+        output = serializers.SessionSetLogSerializer(log, context={"request": request})
+        return Response(output.data, status=status.HTTP_201_CREATED)
+
+
+class SessionSetLogBulkView(generics.GenericAPIView):
+    """Validation groupée de séries (`POST .../set-logs/bulk/`).
+
+    Le lecteur guidé valide un EXERCICE (ou un CIRCUIT entier) d'un seul coup,
+    en fin d'étape : toutes les séries du lot sont journalisées dans une
+    transaction unique (tout-ou-rien, mêmes codes 409 que l'unitaire).
+    ``replace=True`` remplace les journaux des positions données (correction).
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+    http_method_names = ["post"]
+
+    @extend_schema(
+        operation_id="sessions_set_log_bulk_create",
+        request=serializers.SessionSetLogBulkInputSerializer,
+        responses={status.HTTP_201_CREATED: serializers.SessionSetLogBulkOutputSerializer},
+    )
+    def post(self, request, *args, **kwargs):
+        session = _get_visible_session(request.user, kwargs["pk"])
+        serializer = serializers.SessionSetLogBulkInputSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            logs = services.log_set_bulk(
+                request.user,
+                session.pk,
+                serializer.validated_data["logs"],
+                replace=serializer.validated_data["replace"],
+            )
+        except services.SessionsServiceError as exc:
+            return _service_error(exc)
+        output = serializers.SessionSetLogBulkOutputSerializer({"logs": logs})
+        return Response(output.data, status=status.HTTP_201_CREATED)
+
+
+class SessionSetLogDeleteView(generics.GenericAPIView):
+    """Suppression d'un journal de série (``DELETE .../set-logs/{lid}/``).
+
+    Même fenêtre d'écriture que la création : pendant ``recording``
+    uniquement (``setlog_blocked``, 409). 404 si le journal est inconnu ou
+    appartient à une autre séance.
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+    http_method_names = ["delete"]
+
+    @extend_schema(
+        operation_id="sessions_set_log_delete",
+        responses={status.HTTP_204_NO_CONTENT: None},
+    )
+    def delete(self, request, *args, **kwargs):
+        session = _get_visible_session(request.user, kwargs["pk"])
+        try:
+            services.delete_set_log(request.user, session.pk, kwargs["lid"])
+        except services.SessionsServiceError as exc:
+            return _service_error(exc)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class SessionWorkoutSummaryView(generics.GenericAPIView):
+    """Récapitulatif « déclaré vs fait » d'une séance guidée.
+
+    ``GET /sessions/{id}/workout-summary/`` : séries du plan avec cibles,
+    réel validé et conformité par métrique (``above`` / ``met`` / ``below``),
+    journaux orphelins (plan édité en cours de séance), segments mesurés
+    (analyse du temps : travail / repos par série ou par tour, dédupliqué en
+    circuit) et totaux (séries, reps, secondes tenues, volume kg, temps).
+    Séance sans plan : lignes et totaux vides, ``workout`` ``null``. 404 si
+    la séance est inconnue ou non lisible ; lecture d'un non-propriétaire
+    tracée (``session.viewed``).
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+    queryset = Session.objects.none()  # pour drf-spectacular (inférence modèle)
+    http_method_names = ["get"]
+
+    @extend_schema(
+        operation_id="sessions_workout_summary",
+        responses={status.HTTP_200_OK: serializers.WorkoutSummarySerializer},
+    )
+    def get(self, request, *args, **kwargs):
+        session = _get_visible_session(request.user, kwargs["pk"])
+        if not _is_owner(request.user, session):
+            record_event(
+                request.user, "session.viewed", session, athlete=session.athlete, request=request
+            )
+        try:
+            payload = services.get_workout_summary(request.user, session.pk)
+        except services.SessionsServiceError as exc:
+            return _service_error(exc)
+        # Même raison que ``SessionWorkoutPlanView`` : le sérialiseur déclaré
+        # normalise ``Decimal`` (poids, volumes) en chaînes et préserve ``null``
+        # — contrat du schéma (``string`` ou ``null``), pas un nombre JSON.
+        return Response(serializers.WorkoutSummarySerializer(payload).data)
 
 
 class AthleteSuggestedSetupView(generics.GenericAPIView):

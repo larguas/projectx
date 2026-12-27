@@ -335,7 +335,8 @@ class WorkoutExerciseInputSerializer(serializers.Serializer):
     les lignes du plan.
 
     Prescription openGym (plages portées ici, pas en modèle — elles doivent
-    être visibles dans le schéma OpenAPI) : ``target_sets`` 1–10 (requis) ;
+    être visibles dans le schéma OpenAPI) : ``target_sets`` 1–10 (requis ;
+    1–50 dans un circuit, aligné sur ``circuit_rounds`` — une série par tour) ;
     ``target_reps`` 1–100 OU ``target_seconds`` 5–3600 (mode temps, XOR
     validé ci-dessous) ; ``target_weight`` 0–9999.99 kg (0 = poids du corps) ;
     ``rest_seconds`` 0–3600 (``null`` = défaut plateforme 90 s). Tous
@@ -349,7 +350,11 @@ class WorkoutExerciseInputSerializer(serializers.Serializer):
     """
 
     exercise = serializers.PrimaryKeyRelatedField(queryset=Exercise.objects.all())
-    target_sets = serializers.IntegerField(min_value=1, max_value=10)
+    # Plafond du champ : 50 (borne ``circuit_rounds``). Hors circuit, la plage
+    # openGym 1–10 s'applique — contrôlée dans ``validate`` (le lecteur guidé
+    # valide un circuit TOUR PAR TOUR : une ligne circuit porte 1 série par
+    # tour, ``target_sets`` aligné sur ``circuit_rounds``).
+    target_sets = serializers.IntegerField(min_value=1, max_value=50)
     target_reps = serializers.IntegerField(
         min_value=1, max_value=100, required=False, allow_null=True, default=None
     )
@@ -424,6 +429,16 @@ class WorkoutExerciseInputSerializer(serializers.Serializer):
     parameters = serializers.JSONField(required=False, default=dict)
 
     def validate(self, data):
+        # Ligne circuit (mode « circuit ») : 1 série par tour — ``target_sets``
+        # suit ``circuit_rounds`` (plafond 50, comme le champ). Ailleurs
+        # (hors circuit, EMOM, AMRAP), la plage openGym 1–10 s'applique : le
+        # champ est plafonné à 50 pour laisser passer les circuits, c'est ici
+        # que la borne 10 est tenue.
+        if data.get("circuit_mode") != "circuit" and data.get("target_sets", 1) > 10:
+            raise serializers.ValidationError(
+                {"target_sets": "Hors circuit, « target_sets » est borné à 1–10 "
+                "(1–50 uniquement dans un circuit, aligné sur « circuit_rounds »)."}
+            )
         # XOR reps/temps (modèle openGym) : une ligne porte soit des
         # répétitions, soit une durée — jamais les deux. Les deux à ``null``
         # est autorisé (ligne « séries seules »).

@@ -500,6 +500,152 @@ class TestCircuitRejections:
         assert not workout.exercises.exists()
 
 
+class TestCircuitSetsPerRound:
+    """Convention du lecteur guidé : 1 série par tour en mode « circuit ».
+
+    ``target_sets`` suit ``circuit_rounds`` (plafond 50) : le lecteur valide
+    le circuit TOUR PAR TOUR (une validation par tour = une série par
+    station). Ailleurs (hors circuit, EMOM, AMRAP), la plage openGym 1–10
+    est conservée.
+    """
+
+    def test_circuit_sets_follow_rounds(self, client):
+        """Ligne circuit : ``target_sets`` = nombre de tours (ici 5) → accepté."""
+        owner = UserFactory()
+        workout = WorkoutFactory(owner=owner)
+        config = {**CIRCUIT_CONFIG, "circuit_rounds": 5}
+        response = _put(
+            client,
+            owner,
+            workout.pk,
+            [
+                _entry(
+                    _seeded("Bicep Curl"),
+                    target_reps=10,
+                    target_sets=5,
+                    circuit="c1",
+                    **config,
+                ),
+                _entry(
+                    _seeded("Push-Up"),
+                    target_reps=10,
+                    target_sets=5,
+                    circuit="c1",
+                    **config,
+                ),
+            ],
+        )
+        assert response.status_code == 200, response.data
+        for line in workout.exercises.order_by("order"):
+            assert line.target_sets == 5
+
+    def test_circuit_sets_cap_50(self, client):
+        """Plafond 50 (comme ``circuit_rounds``) : accepté."""
+        owner = UserFactory()
+        workout = WorkoutFactory(owner=owner)
+        config = {**CIRCUIT_CONFIG, "circuit_rounds": 50}
+        response = _put(
+            client,
+            owner,
+            workout.pk,
+            [
+                _entry(
+                    _seeded("Bicep Curl"),
+                    target_reps=10,
+                    target_sets=50,
+                    circuit="c1",
+                    **config,
+                ),
+                _entry(
+                    _seeded("Push-Up"),
+                    target_reps=10,
+                    target_sets=50,
+                    circuit="c1",
+                    **config,
+                ),
+            ],
+        )
+        assert response.status_code == 200, response.data
+
+    def test_circuit_sets_above_cap_rejected(self, client):
+        """``target_sets`` = 51 → 400 (plafond du champ, aligné sur les tours)."""
+        owner = UserFactory()
+        workout = WorkoutFactory(owner=owner)
+        response = _put(
+            client,
+            owner,
+            workout.pk,
+            [
+                _entry(
+                    _seeded("Bicep Curl"),
+                    target_reps=10,
+                    target_sets=51,
+                    circuit="c1",
+                    **CIRCUIT_CONFIG,
+                ),
+                _entry(
+                    _seeded("Push-Up"),
+                    target_reps=10,
+                    target_sets=51,
+                    circuit="c1",
+                    **CIRCUIT_CONFIG,
+                ),
+            ],
+        )
+        assert response.status_code == 400, response.data
+        assert not workout.exercises.exists()
+
+    def test_non_circuit_sets_above_10_rejected(self, client):
+        """Hors circuit : ``target_sets`` = 11 → 400 (plage openGym 1–10)."""
+        owner = UserFactory()
+        workout = WorkoutFactory(owner=owner)
+        response = _put(
+            client,
+            owner,
+            workout.pk,
+            [
+                _entry(
+                    _seeded("Bicep Curl"),
+                    target_reps=10,
+                    target_sets=11,
+                ),
+                _entry(
+                    _seeded("Push-Up"),
+                    target_reps=10,
+                ),
+            ],
+        )
+        assert response.status_code == 400, response.data
+        assert not workout.exercises.exists()
+
+    def test_emom_sets_above_10_rejected(self, client):
+        """EMOM : pas de tours — ``target_sets`` = 11 → 400 (plage 1–10)."""
+        owner = UserFactory()
+        workout = WorkoutFactory(owner=owner)
+        response = _put(
+            client,
+            owner,
+            workout.pk,
+            [
+                _entry(
+                    _seeded("Bicep Curl"),
+                    target_reps=10,
+                    target_sets=11,
+                    circuit="c1",
+                    **EMOM_CONFIG,
+                ),
+                _entry(
+                    _seeded("Push-Up"),
+                    target_reps=10,
+                    circuit="c1",
+                    **EMOM_CONFIG,
+                ),
+            ],
+        )
+        assert response.status_code == 400, response.data
+        assert not workout.exercises.exists()
+
+
 class TestCircuitReadShape:
     def test_detail_exposes_circuit_fields(self, client):
         """``GET /workouts/{id}/`` : les 8 clés circuit sur chaque ligne (valeur ou ``null``)."""
