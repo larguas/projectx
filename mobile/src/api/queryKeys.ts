@@ -31,6 +31,12 @@ export const queryKeys = {
   sessionIngestion: (id: string) => ['sessions', id, 'ingestion'] as const,
   sessionSignals: (id: string, params: Record<string, unknown>) =>
     ['sessions', id, 'signals', params] as const,
+  /** Plan résolu d'une séance guidée (`GET /sessions/{id}/workout-plan/`). */
+  sessionWorkoutPlan: (id: string) => ['sessions', id, 'workout-plan'] as const,
+  /** Journaux de séries d'une séance guidée (invalidation après validation). */
+  sessionSetLogs: (id: string) => ['sessions', id, 'set-logs'] as const,
+  /** Récapitulatif « déclaré vs fait » (`GET /sessions/{id}/workout-summary/`). */
+  sessionWorkoutSummary: (id: string) => ['sessions', id, 'workout-summary'] as const,
   sessionSuggestedSetup: (athleteId: string) =>
     ['athletes', athleteId, 'suggested-setup'] as const,
 

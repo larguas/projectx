@@ -9,6 +9,8 @@ import { live } from './live';
 import { navigation } from './navigation';
 import { progress } from './progress';
 import { screens } from './screens';
+import { sessionRun } from './sessionRun';
+import { sessionTime } from './sessionTime';
 import { settings } from './settings';
 
 export const en = {
@@ -23,6 +25,8 @@ export const en = {
     navigation,
     progress,
     screens,
+    sessionRun,
+    sessionTime,
     settings,
   },
 };
